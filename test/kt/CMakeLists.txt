@@ -213,6 +213,10 @@ if (ONEDPL_TEST_ENABLE_KT_SYCL)
     _generate_test("kt_sycl_batched_stable_sort_non_arithmetic.pass" "batched_stable_sort_non_arithmetic.cpp")
     add_dependencies(build-kt_sycl-sort-tests kt_sycl_batched_stable_sort_non_arithmetic.pass)
     add_dependencies(run-kt_sycl-sort-tests kt_sycl_batched_stable_sort_non_arithmetic.pass)
+    _generate_test("kt_sycl_batched_stable_sort_non_default_constructible.pass"
+                   "batched_stable_sort_non_default_constructible.cpp")
+    add_dependencies(build-kt_sycl-sort-tests kt_sycl_batched_stable_sort_non_default_constructible.pass)
+    add_dependencies(run-kt_sycl-sort-tests kt_sycl_batched_stable_sort_non_default_constructible.pass)
 
     # Pin some cases to track them
     _generate_sort_test("kt_sycl" "batched_stable_sort_radix_multi_wg" "8" "512" "uint32_t" "" 1000)
