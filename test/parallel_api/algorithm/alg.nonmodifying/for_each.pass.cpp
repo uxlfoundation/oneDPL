@@ -20,12 +20,50 @@
 
 #include "support/utils.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+
 #if  !defined(FOR_EACH) && !defined(FOR_EACH_N)
 #define FOR_EACH
 #define FOR_EACH_N
 #endif
 
 using namespace TestUtils;
+
+// A trivially copyable value type of a given size: __parallel_for did not compile for multiples of 256 bytes (#2936)
+template <std::size_t Bytes>
+struct SizedValue
+{
+    std::uint8_t v[Bytes] = {};
+
+    SizedValue() = default;
+    explicit SizedValue(std::size_t x)
+    {
+        for (std::size_t k = 0; k < Bytes; ++k)
+            v[k] = static_cast<std::uint8_t>(x + k);
+    }
+
+    friend SizedValue
+    operator-(std::int32_t y, const SizedValue& x)
+    {
+        SizedValue result;
+        for (std::size_t k = 0; k < Bytes; ++k)
+            result.v[k] = static_cast<std::uint8_t>(y - x.v[k]);
+        return result;
+    }
+
+    friend bool
+    operator==(const SizedValue& a, const SizedValue& b)
+    {
+        for (std::size_t k = 0; k < Bytes; ++k)
+        {
+            if (a.v[k] != b.v[k])
+                return false;
+        }
+        return true;
+    }
+};
 
 template <typename Type>
 struct Gen
@@ -83,10 +121,13 @@ struct test_for_each_n
 
 template <typename T>
 void
-test()
+test(std::size_t max_size = std::numeric_limits<std::size_t>::max())
 {
     for (size_t n : TestUtils::get_pattern_for_test_sizes())
     {
+        if (n > max_size)
+            break;
+
         Sequence<T> in_out(n, Gen<T>());
         Sequence<T> expected(n, Gen<T>());
 #ifdef FOR_EACH
@@ -137,7 +178,8 @@ main()
     test<std::int32_t>();
     test<std::uint16_t>();
     test<float64_t>();
-
+    // A value type of 256 bytes, in shorter sequences to keep the memory use small
+    test<SizedValue<256>>(TestUtils::max_n);
 
 #ifdef FOR_EACH
     test_algo_basic_single<std::int64_t>(run_for_rnd_fw<test_non_const_for_each>());
