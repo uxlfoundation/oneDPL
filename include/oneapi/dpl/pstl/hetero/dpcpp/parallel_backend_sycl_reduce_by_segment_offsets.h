@@ -396,14 +396,18 @@ struct __segmented_reduce_flat_tuning
     static constexpr std::size_t __piece_store_input_size_max = std::size_t(1) << 24;
 
     // A piece per hardware thread for the tuned sub-group size, with elements per work-item within the bounds, and at
-    // least two work-groups per GPU core. A piece is the elements per work-item times the largest supported sub-group
-    // size; a work-group takes as many pieces as it holds sub-groups of that size, so the number of work-groups
-    // does not depend on the sizes the sub-groups take. The caller passes the queried sub-group sizes and largest
-    // work-group size
+    // least two work-groups per GPU core. Beyond the upper bound the pieces of an input up to
+    // __piece_store_input_size_max fill whole waves of hardware threads, as an almost empty last wave would cost as
+    // much as a full one, and several waves balance pieces of different costs; larger inputs take many waves, where the
+    // last one matters little. A piece is the elements per work-item times the largest supported sub-group size; a
+    // work-group takes as many pieces as it holds sub-groups of that size, so the number of work-groups does not depend
+    // on the sizes the sub-groups take. The caller passes the queried sub-group sizes and largest work-group size
     static __segmented_reduce_flat_geometry
     __geometry(const sycl::queue& __q, const std::size_t __input_size,
                const __segmented_reduce_sub_group_sizes __sub_group_sizes, const std::size_t __max_work_group_size)
     {
+        using oneapi::dpl::__internal::__dpl_ceiling_div;
+
         const std::size_t __max_sub_group_size = __sub_group_sizes.second;
         std::size_t __work_group_size = __max_work_group_size;
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
@@ -414,12 +418,16 @@ struct __segmented_reduce_flat_tuning
             __input_size <= __tiny_input_size_max_per_thread * __hw_threads    ? __tiny_min_inputs_per_item
             : __input_size <= __small_input_size_max_per_thread * __hw_threads ? __small_min_inputs_per_item
                                                                                : __min_inputs_per_item;
-        const std::size_t __inputs_per_item = std::clamp<std::size_t>(
-            oneapi::dpl::__internal::__dpl_ceiling_div(__input_size, __hw_threads * __sub_group_size), __min_inputs,
-            __max_inputs_per_item);
+        const std::size_t __inputs_for_one_wave = __dpl_ceiling_div(__input_size, __hw_threads * __sub_group_size);
+        const std::size_t __waves =
+            __input_size <= __piece_store_input_size_max
+                ? std::max<std::size_t>(1, __dpl_ceiling_div(__inputs_for_one_wave, __max_inputs_per_item))
+                : 1;
+        const std::size_t __inputs_per_item = std::clamp<std::size_t>(__dpl_ceiling_div(__inputs_for_one_wave, __waves),
+                                                                      __min_inputs, __max_inputs_per_item);
 
         auto __num_work_groups_for = [__input_size, __inputs_per_item](const std::size_t __size) {
-            return oneapi::dpl::__internal::__dpl_ceiling_div(__input_size, __inputs_per_item * __size);
+            return __dpl_ceiling_div(__input_size, __inputs_per_item * __size);
         };
 
         while (__work_group_size > __max_sub_group_size && __num_work_groups_for(__work_group_size) < __min_work_groups)
