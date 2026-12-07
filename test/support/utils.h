@@ -789,7 +789,6 @@ struct SizedValue
     SizedValue() = default;
     explicit SizedValue(std::size_t x)
     {
-        // Not at class scope, where the class is still incomplete
         static_assert(std::is_trivially_copyable_v<SizedValue>);
 
         for (std::size_t k = 0; k < Bytes; ++k)
