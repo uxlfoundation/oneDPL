@@ -602,9 +602,9 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                                   sycl::range<1>(__work_group_size)),
                 [=, *this](sycl::nd_item<1> __item)
                     [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
-                        _Size* const __tail_segments = reinterpret_cast<_Size*>(__units_acc.__data());
-                        _Acc* const __heads = reinterpret_cast<_Acc*>(__units_acc.__data() + __segment_slots);
-                        _Acc* const __tails = __heads + __num_units;
+                        _Size* __tail_segments = reinterpret_cast<_Size*>(__units_acc.__data());
+                        _Acc* __heads = reinterpret_cast<_Acc*>(__units_acc.__data() + __segment_slots);
+                        _Acc* __tails = __heads + __num_units;
 
                         const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
                         const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
@@ -668,11 +668,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                             // Uniform across the sub-group; the extra sub-groups and those past the last unit idle
                             if (__sg_id < __num_tail_sub_groups && __unit < __num_units)
                             {
-                                const _Size* const __tail_segments =
-                                    reinterpret_cast<const _Size*>(__units_acc.__data());
-                                const _Acc* const __heads =
+                                const _Size* __tail_segments = reinterpret_cast<const _Size*>(__units_acc.__data());
+                                const _Acc* __heads =
                                     reinterpret_cast<const _Acc*>(__units_acc.__data() + __segment_slots);
-                                const _Acc* const __tails = __heads + __num_units;
+                                const _Acc* __tails = __heads + __num_units;
                                 __combine_tail_with_heads(__sg, __get_actual_sub_group_size(__sg), __offsets, __result,
                                                           __input_size, __num_segments, __unit, __unit_size, __heads,
                                                           __tails, __tail_segments);
@@ -761,7 +760,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             if constexpr (std::is_arithmetic_v<_T> && !std::is_same_v<_T, bool> &&
                           (sizeof(_T) == 1 || sizeof(_T) == 2 || sizeof(_T) == 4 || sizeof(_T) == 8))
             {
-                const _T* const __piece_data = __input.begin() + __piece_begin;
+                const _T* __piece_data = __input.begin() + __piece_begin;
 
                 // Four elements per vector, two for 8-byte types: at most 16 bytes
                 constexpr std::uint32_t __vector_width = std::min<std::uint32_t>(4, 16 / sizeof(_T));
@@ -1019,8 +1018,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     template <typename _Size>
     static void
     __store_piece_parts(const std::uint32_t __lane, const std::uint32_t __piece, const _Size __num_segments,
-                        const __piece_parts<_Size>& __parts, _Acc* const __heads, _Acc* const __tails,
-                        _Size* const __tail_segments)
+                        const __piece_parts<_Size>& __parts, _Acc* __heads, _Acc* __tails, _Size* __tail_segments)
     {
         if (__lane == 0 && __parts.__head_state != __segmented_reduce_head_state::__none)
             __heads[__piece] = __parts.__head.__v;
@@ -1041,7 +1039,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         const std::uint32_t __lane, const std::uint32_t __work_group_id, const std::uint32_t __pieces_per_work_group,
         const _Size __num_segments, const __piece_parts<_Size>& __parts,
         const __dpl_sycl::__local_accessor<__segmented_reduce_flat_piece<_Acc, _Size>> __loc_pieces_acc,
-        const _OutRange __result, _Acc* const __heads, _Acc* const __tails, _Size* const __tail_segments) const
+        const _OutRange __result, _Acc* __heads, _Acc* __tails, _Size* __tail_segments) const
     {
         if (__lane == 0 && __sg_id < __pieces_per_work_group)
         {
@@ -1107,8 +1105,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     __combine_tail_with_heads(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size,
                               const _OffsetRange __offsets, const _OutRange __result, const _Size __input_size,
                               const _Size __num_segments, const std::uint32_t __unit, const std::size_t __unit_size,
-                              const _Acc* const __heads, const _Acc* const __tails,
-                              const _Size* const __tail_segments) const
+                              const _Acc* __heads, const _Acc* __tails, const _Size* __tail_segments) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
 
@@ -1130,7 +1127,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
         // Following heads, one per lane, then strided; a head is an accumulator, so a lane may start from it alone.
         // Idle lanes hold the tail, unused
-        const _Acc* const __first_head = __heads + (__unit + 1);
+        const _Acc* __first_head = __heads + (__unit + 1);
 
         _Acc __acc = __fold_strided(
             __lane < __num_heads ? __first_head[__lane] : __tail, __lane + __sub_group_size, __num_heads,
