@@ -20,7 +20,7 @@
 #if _ONEDPL_BACKEND_SYCL
 #    include "../pstl/hetero/dpcpp/parallel_backend_sycl_utils.h"
 #endif
-#include "../functional"
+#include <functional>
 #include <tuple>
 
 namespace oneapi
