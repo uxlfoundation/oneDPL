@@ -245,11 +245,11 @@ struct __segmented_reduce_chunk_brick
     _Acc __init;             // init converted to _Acc
     mutable _BinaryOperation __binary_op;
 
-    template <typename _IsFull, typename _Params, typename _ChunkEnds, typename _Offsets, typename _ChunkPartials,
-              typename _Input>
+    template <typename _IsFull, typename _Params, typename _Offsets, typename _Input>
     void
-    operator()(_IsFull, const std::size_t __idx, _Params, const _ChunkEnds __chunk_ends, const _Offsets __offsets,
-               const _ChunkPartials __chunk_partials, const _Input __input) const
+    operator()(_IsFull, const std::size_t __idx, _Params, const typename __block_storage<_Size, 0>::__view __chunk_ends,
+               const _Offsets __offsets, const typename __block_storage<_Acc, 0>::__view __chunk_partials,
+               const _Input __input) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
         using oneapi::dpl::__internal::__serial_accumulate;
@@ -301,10 +301,10 @@ struct __segmented_reduce_combine_brick
     _Size __max_chunks = {}; // bound of the chunks: the size of the chunk partials
     mutable _BinaryOperation __binary_op;
 
-    template <typename _IsFull, typename _Params, typename _ChunkEnds, typename _ChunkPartials, typename _Result>
+    template <typename _IsFull, typename _Params, typename _Result>
     void
-    operator()(_IsFull, const std::size_t __idx, _Params, const _ChunkEnds __chunk_ends,
-               const _ChunkPartials __chunk_partials, const _Result __result) const
+    operator()(_IsFull, const std::size_t __idx, _Params, const typename __block_storage<_Size, 0>::__view __chunk_ends,
+               const typename __block_storage<_Acc, 0>::__view __chunk_partials, const _Result __result) const
     {
         using oneapi::dpl::__internal::__serial_accumulate;
 
