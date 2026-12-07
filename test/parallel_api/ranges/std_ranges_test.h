@@ -39,6 +39,7 @@ static_assert(ONEDPL_HAS_RANGE_ALGORITHMS >= 202608L);
 #include <algorithm>
 #include <memory>
 #include <array>
+#include <cmath>
 
 // Controls how many range/view permutations each test builds. When set to 1
 // (the default), every view-type permutation is built and run, giving full
@@ -104,6 +105,7 @@ enum TestDataMode
     data_in_out,
     data_in_out_lim,
     data_in_in,
+    data_in_in_short, // shorter in2 compared to data_in_in
     data_in_in_out,
     data_in_in_out_lim,
     data_in_out_out_lim
@@ -569,6 +571,30 @@ public:
         process_data_in_in(max_n, 0, 0, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
         process_data_in_in(max_n, r_size, 0, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
         process_data_in_in(max_n, 0, r_size, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
+    }
+
+    template<typename Policy, typename Algo, typename Checker, typename TransIn, typename TransOut,
+             TestDataMode mode = test_mode>
+    std::enable_if_t<mode == data_in_in_short>
+    operator()(int max_n, Policy&& exec, Algo algo, Checker& checker, TransIn tr_in, TransOut, auto... args)
+    {
+        const int r_size = max_n;
+        const int r_short_size = (r_size >= small_size) ? static_cast<int>(std::sqrt(r_size)) : r_size;
+
+        // N1 > N2
+        process_data_in_in(max_n, r_size, r_short_size, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
+        process_data_in_in(max_n, r_size, r_short_size/2, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
+
+        // N1 < N2
+        process_data_in_in(max_n, r_short_size/2, r_short_size, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
+
+        // N1 == N2
+        process_data_in_in(max_n, r_short_size, r_short_size, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
+
+        // N1 == 0 || N2 == 0
+        process_data_in_in(max_n, 0, 0, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
+        process_data_in_in(max_n, r_size, 0, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
+        process_data_in_in(max_n, 0, r_short_size, CLONE_TEST_POLICY(exec), algo, checker, tr_in, args...);
     }
 
 private:
