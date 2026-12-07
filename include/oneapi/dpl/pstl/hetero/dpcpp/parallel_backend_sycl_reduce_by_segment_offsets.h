@@ -635,8 +635,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
                         if (__combine_in_work_group)
                             __combine_pieces_in_work_group(
-                                __item, __sg_size, __sg_id, __lane, __group_id, __pieces_per_work_group,
-                                __num_segments, __parts, __loc_pieces_acc, __result, __heads, __tails, __tail_segments);
+                                __item, __sg_size, __sg_id, __lane, __group_id, __pieces_per_work_group, __num_segments,
+                                __parts, __loc_pieces_acc, __result, __heads, __tails, __tail_segments);
                         else if (__has_piece)
                             __store_piece_parts(__lane, __piece, __num_segments, __parts, __heads, __tails,
                                                 __tail_segments);
