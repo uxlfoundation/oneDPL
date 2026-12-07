@@ -176,7 +176,7 @@ struct __no_storage_tag
 };
 
 // The type to exchange information between storage types.
-// Useful for the interoperability during the transition period
+// It is used for interoperability with __future via __storage_holder::extract
 template <typename _T>
 struct __copyable_storage_state
 {
