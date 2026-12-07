@@ -777,6 +777,41 @@ template <typename T>
 template <typename T>
 ::std::atomic<size_t> Wrapper<T>::move_count = {0};
 
+// A trivially copyable value type of a given size, e.g. to test the algorithms with large value types.
+// It is made from an index, compares with "==" and computes "n - x" byte by byte, as the tests of integer types do.
+template <std::size_t Bytes>
+struct SizedValue
+{
+    std::uint8_t v[Bytes] = {};
+
+    SizedValue() = default;
+    explicit SizedValue(std::size_t x)
+    {
+        for (std::size_t k = 0; k < Bytes; ++k)
+            v[k] = static_cast<std::uint8_t>(x + k);
+    }
+
+    friend SizedValue
+    operator-(std::int32_t y, const SizedValue& x)
+    {
+        SizedValue result;
+        for (std::size_t k = 0; k < Bytes; ++k)
+            result.v[k] = static_cast<std::uint8_t>(y - x.v[k]);
+        return result;
+    }
+
+    friend bool
+    operator==(const SizedValue& a, const SizedValue& b)
+    {
+        for (std::size_t k = 0; k < Bytes; ++k)
+        {
+            if (a.v[k] != b.v[k])
+                return false;
+        }
+        return true;
+    }
+};
+
 template <typename InputIterator, typename T, typename BinaryOperation, typename UnaryOperation>
 T
 transform_reduce_serial(InputIterator first, InputIterator last, T init, BinaryOperation binary_op,

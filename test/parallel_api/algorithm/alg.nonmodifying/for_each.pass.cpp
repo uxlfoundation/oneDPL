@@ -21,7 +21,6 @@
 #include "support/utils.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <limits>
 
 #if  !defined(FOR_EACH) && !defined(FOR_EACH_N)
@@ -30,40 +29,6 @@
 #endif
 
 using namespace TestUtils;
-
-// A trivially copyable value type of a given size: __parallel_for did not compile for multiples of 256 bytes (#2936)
-template <std::size_t Bytes>
-struct SizedValue
-{
-    std::uint8_t v[Bytes] = {};
-
-    SizedValue() = default;
-    explicit SizedValue(std::size_t x)
-    {
-        for (std::size_t k = 0; k < Bytes; ++k)
-            v[k] = static_cast<std::uint8_t>(x + k);
-    }
-
-    friend SizedValue
-    operator-(std::int32_t y, const SizedValue& x)
-    {
-        SizedValue result;
-        for (std::size_t k = 0; k < Bytes; ++k)
-            result.v[k] = static_cast<std::uint8_t>(y - x.v[k]);
-        return result;
-    }
-
-    friend bool
-    operator==(const SizedValue& a, const SizedValue& b)
-    {
-        for (std::size_t k = 0; k < Bytes; ++k)
-        {
-            if (a.v[k] != b.v[k])
-                return false;
-        }
-        return true;
-    }
-};
 
 template <typename Type>
 struct Gen
@@ -178,7 +143,7 @@ main()
     test<std::int32_t>();
     test<std::uint16_t>();
     test<float64_t>();
-    // A value type of 256 bytes, in shorter sequences to keep the memory use small
+    // __parallel_for did not compile for multiples of 256 bytes (#2936); shorter sequences keep the memory use small
     test<SizedValue<256>>(TestUtils::max_n);
 
 #ifdef FOR_EACH
