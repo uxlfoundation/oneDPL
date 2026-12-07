@@ -31,6 +31,19 @@ namespace __internal
 {
 
 using __bin_idx_t = std::int32_t;
+// Unsigned type of bin counts and bin indices
+using __bin_count_t = std::make_unsigned_t<__bin_idx_t>;
+
+// The largest supported number of bins: bin indices and the number of boundaries (num_bins + 1) fit in __bin_idx_t
+inline constexpr std::uint64_t __max_num_bins = std::uint64_t(std::numeric_limits<__bin_idx_t>::max()) - 1;
+
+template <typename _Size>
+constexpr bool
+__is_supported_num_bins(_Size __num_bins)
+{
+    // A negative count converts to a value above the limit
+    return std::uint64_t(__num_bins) <= __max_num_bins;
+}
 
 template <typename _T1>
 struct __evenly_divided_binhash_fp
@@ -44,7 +57,7 @@ struct __evenly_divided_binhash_fp
         : __minimum(__min), __maximum(__max), __scale(__max > __min ? _T1(__num_bins_) / (__max - __min) : _T1(0)),
           __num_bins(__num_bins_)
     {
-        assert(__num_bins_ < std::numeric_limits<__bin_idx_t>::max());
+        assert(__is_supported_num_bins(__num_bins_));
     }
 
     template <typename _T2>
@@ -93,7 +106,7 @@ struct __evenly_divided_binhash_int_base
         : __minimum(__min), __maximum(__max), __range(_RangeT(__unsigned_distance(__min, __max))),
           __num_bins(__num_bins_)
     {
-        assert(__num_bins_ < std::numeric_limits<__bin_idx_t>::max());
+        assert(__is_supported_num_bins(__num_bins_));
     }
 
     // Exact only where offset * num_bins fits in 64 bits
@@ -224,7 +237,7 @@ struct __custom_boundary_binhash
     __custom_boundary_binhash(_RandomAccessIterator __boundary_first_, _RandomAccessIterator __boundary_last_)
         : __boundary_first(__boundary_first_), __boundary_last(__boundary_last_)
     {
-        assert(std::distance(__boundary_first, __boundary_last) < std::numeric_limits<__bin_idx_t>::max());
+        assert(__is_supported_num_bins(std::distance(__boundary_first, __boundary_last) - 1));
     }
 
     template <typename _T2>
