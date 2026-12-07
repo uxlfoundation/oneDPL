@@ -611,11 +611,11 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                         const std::uint32_t __lane = __sg.get_local_linear_id();
                         const std::uint32_t __sg_id = __sg.get_group_linear_id();
                         const std::uint32_t __sg_base = __get_sub_group_base(__item);
-                        const std::uint32_t __work_group_id = __item.get_group(0);
+                        const std::uint32_t __group_id = __item.get_group(0);
 
                         // A sub-group without a piece idles, but writes empty segments and reaches the barrier
                         const bool __has_piece = __sg_id < __pieces_per_work_group;
-                        const std::uint32_t __piece = __work_group_id * __pieces_per_work_group + __sg_id;
+                        const std::uint32_t __piece = __group_id * __pieces_per_work_group + __sg_id;
 
                         // In 64 bits: the product may exceed 32 bits before clamping to __input_size
                         const _Size __piece_begin =
@@ -627,7 +627,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
                         // All the sub-groups write empty segments, the idle ones too
                         __write_empty_segments(__sg, __sg_size, __offsets, __result, __input_size, __num_segments,
-                                               __work_group_id * __work_group_size + __sg_base,
+                                               __group_id * __work_group_size + __sg_base,
                                                __num_work_groups * __work_group_size);
                         if (__piece_begin < __piece_end)
                             __reduce_piece(__sg, __sg_size, __input, __offsets, __result, __input_size, __num_segments,
@@ -635,7 +635,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
                         if (__combine_in_work_group)
                             __combine_pieces_in_work_group(
-                                __item, __sg_size, __sg_id, __lane, __work_group_id, __pieces_per_work_group,
+                                __item, __sg_size, __sg_id, __lane, __group_id, __pieces_per_work_group,
                                 __num_segments, __parts, __loc_pieces_acc, __result, __heads, __tails, __tail_segments);
                         else if (__has_piece)
                             __store_piece_parts(__lane, __piece, __num_segments, __parts, __heads, __tails,
@@ -1036,7 +1036,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     void
     __combine_pieces_in_work_group(
         const sycl::nd_item<1> __item, const std::uint32_t __sub_group_size, const std::uint32_t __sg_id,
-        const std::uint32_t __lane, const std::uint32_t __work_group_id, const std::uint32_t __pieces_per_work_group,
+        const std::uint32_t __lane, const std::uint32_t __group_id, const std::uint32_t __pieces_per_work_group,
         const _Size __num_segments, const __piece_parts<_Size>& __parts,
         const __dpl_sycl::__local_accessor<__segmented_reduce_flat_piece<_Acc, _Size>> __loc_pieces_acc,
         const _OutRange __result, _Acc* __heads, _Acc* __tails, _Size* __tail_segments) const
@@ -1053,7 +1053,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
         // No tail unless found below; the barrier orders this before the writes after it
         if (__sg_id == 0 && __lane == 0)
-            __tail_segments[__work_group_id] = __num_segments;
+            __tail_segments[__group_id] = __num_segments;
 
         sycl::group_barrier(__item.get_group());
         if (__sg_id != 0)
@@ -1085,8 +1085,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
                 if (__state != __segmented_reduce_head_state::__ends_in_piece)
                 {
-                    __tails[__work_group_id] = __acc;
-                    __tail_segments[__work_group_id] = __tail_segment;
+                    __tails[__group_id] = __acc;
+                    __tail_segments[__group_id] = __tail_segment;
                 }
             }
         }
@@ -1095,7 +1095,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         {
             _Acc __acc = __loc_pieces_acc[0].__head;
             __chain(__acc, __loc_pieces_acc[0].__head_state, 1);
-            __heads[__work_group_id] = __acc;
+            __heads[__group_id] = __acc;
         }
     }
 
