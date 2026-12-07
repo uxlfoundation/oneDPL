@@ -42,7 +42,6 @@ test()
     test(T(100), T(0), dpl::complex<T>(100, 0));
 }
 
-#if !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES
 void test_edges()
 {
     const unsigned N = sizeof(testcases) / sizeof(testcases[0]);
@@ -50,14 +49,22 @@ void test_edges()
     {
         double r = real(testcases[i]);
         double theta = imag(testcases[i]);
+
+        // skip the cases where the preconditions are not met:
+        // [complex.value.ops] rho is non-negative and non-NaN, theta is not infinite.
+        if (r < 0 || std::isnan(r) || std::isinf(theta))
+            continue;
+
         dpl::complex<double> z = dpl::polar(r, theta);
         switch (classify(r))
         {
         case zero:
             if (std::signbit(r) || classify(theta) == inf || classify(theta) == NaN)
             {
-                int c = classify(z); // testcases[59]
+#if !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES         // testcases[59]
+                int c = classify(z);
                 assert(c == NaN || c == non_zero_nan);
+#endif // !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES
             }
             else
             {
@@ -67,8 +74,10 @@ void test_edges()
         case non_zero:
             if (std::signbit(r) || classify(theta) == inf || classify(theta) == NaN)
             {
-                int c = classify(z); // testcases[1]
+#if !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES         // testcases[1]
+                int c = classify(z);
                 assert(c == NaN || c == non_zero_nan);
+#endif // !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES
             }
             else
             {
@@ -78,16 +87,22 @@ void test_edges()
         case inf:
             if (r < 0)
             {
-                int c = classify(z); // testcases[55]
+#if !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES         // testcases[55]
+                int c = classify(z);
                 assert(c == NaN || c == non_zero_nan);
+#endif // _PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES
             }
             else
             {
-                assert(classify(z) == inf); // testcases[42]
+#if !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES         // testcases[42]
+                assert(classify(z) == inf);
+#endif // _PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES
                 if (classify(theta) != NaN && classify(theta) != inf)
                 {
                     assert(classify(dpl::real(z)) != NaN);
-                    assert(classify(dpl::imag(z)) != NaN); // testcases[97]
+#if !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES         // testcases[97]
+                    assert(classify(dpl::imag(z)) != NaN);
+#endif // _PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES
                 }
             }
             break;
@@ -101,16 +116,13 @@ void test_edges()
         }
     }
 }
-#endif // !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES
 
 ONEDPL_TEST_NUM_MAIN
 {
     test<float>();
     IF_DOUBLE_SUPPORT(test<double>())
     IF_LONG_DOUBLE_SUPPORT(test<long double>())
-#if !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES
     IF_DOUBLE_SUPPORT(test_edges())
-#endif // !_PSTL_ICC_TEST_COMPLEX_POLAR_BROKEN_TEST_EDGES
 
   return 0;
 }
