@@ -20,9 +20,9 @@
 
 #include "support/utils.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <limits>
+#include <cstddef> // for std::size_t
+#include <cstdint> // for std::uint8_t, std::uint16_t, std::int32_t, std::int64_t
+#include <limits>  // for std::numeric_limits
 
 #if  !defined(FOR_EACH) && !defined(FOR_EACH_N)
 #define FOR_EACH
