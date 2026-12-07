@@ -782,6 +782,8 @@ template <typename T>
 template <std::size_t Bytes>
 struct SizedValue
 {
+    static_assert(Bytes > 0);
+
     std::uint8_t v[Bytes] = {};
 
     SizedValue() = default;
