@@ -1214,16 +1214,16 @@ operator()(__task* __self)
         return nullptr;
     }
 
-    _RandomAccessIterator1 __xm;
-    _RandomAccessIterator2 __ym;
+    _RandomAccessIterator1 __xm = _M_xs; // to avoid default initialization
+    _RandomAccessIterator2 __ym = _M_ys;
     if (_M_xe - _M_xs < _M_ye - _M_ys)
     {
-        __ym = _M_ys + (_M_ye - _M_ys) / 2;
+        __ym += (_M_ye - _M_ys) / 2;
         __xm = ::std::upper_bound(_M_xs, _M_xe, *__ym, _M_comp);
     }
     else
     {
-        __xm = _M_xs + (_M_xe - _M_xs) / 2;
+        __xm += (_M_xe - _M_xs) / 2;
         __ym = ::std::lower_bound(_M_ys, _M_ye, *__xm, _M_comp);
     }
     const _RandomAccessIterator3 __zm = _M_zs + ((__xm - _M_xs) + (__ym - _M_ys));
