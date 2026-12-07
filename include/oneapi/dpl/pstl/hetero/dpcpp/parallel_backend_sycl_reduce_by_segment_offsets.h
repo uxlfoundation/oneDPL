@@ -450,8 +450,8 @@ struct __segmented_reduce_flat_piece
 {
     _Acc __head;
     _Acc __tail;
-    _Size __tail_segment;
-    __segmented_reduce_head_state __head_state;
+    _Size __tail_segment = {};
+    __segmented_reduce_head_state __head_state = __segmented_reduce_head_state::__none;
 };
 
 // Op on two values converted to the accumulator type, so that it does not run in a narrower input type
