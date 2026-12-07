@@ -228,6 +228,7 @@ Known Limitations
   (for example, ``-Xcuda-ptxas --maxrregcount=64``), to avoid the issue.
   This issue may be fixed in AdaptiveCpp; see
   `issue #2343 <https://github.com/AdaptiveCpp/AdaptiveCpp/issues/2343>`_ in its repository.
+* ``histogram`` is limited to fewer than 2\ :sup:`31` - 1 (2147483647) bins.
 
 .. _`SYCL Specification`: https://registry.khronos.org/SYCL/specs/sycl-2020/html/sycl-2020.html
 .. _`SYCL device-copyable`: https://registry.khronos.org/SYCL/specs/sycl-2020/html/sycl-2020.html#sec::device.copyable

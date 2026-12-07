@@ -16,6 +16,8 @@
 #ifndef _ONEDPL_HISTOGRAM_IMPL_H
 #define _ONEDPL_HISTOGRAM_IMPL_H
 
+#include <cassert>
+
 #include "histogram_extension_defs.h"
 #include "histogram_binhash_utils.h"
 #include "execution_impl.h"
@@ -124,6 +126,8 @@ oneapi::dpl::__internal::__enable_if_execution_policy<_ExecutionPolicy, _RandomA
 histogram(_ExecutionPolicy&& exec, _RandomAccessIterator1 first, _RandomAccessIterator1 last, _Size num_bins,
           _ValueType first_bin_min_val, _ValueType last_bin_max_val, _RandomAccessIterator2 histogram_first)
 {
+    assert(oneapi::dpl::__internal::__is_supported_num_bins(num_bins) && "histogram supports fewer than 2^31 - 1 bins");
+
     // With no bins there is no output, and no sample may be binned
     if (num_bins == 0)
         return histogram_first;
@@ -152,6 +156,7 @@ histogram(_ExecutionPolicy&& exec, _RandomAccessIterator1 first, _RandomAccessIt
     const auto __dispatch_tag = oneapi::dpl::__internal::__select_backend(exec, first, boundary_first, histogram_first);
 
     ::std::ptrdiff_t num_bins = boundary_last - boundary_first - 1;
+    assert(oneapi::dpl::__internal::__is_supported_num_bins(num_bins) && "histogram supports fewer than 2^31 - 1 bins");
     oneapi::dpl::__internal::__pattern_histogram(
         __dispatch_tag, ::std::forward<_ExecutionPolicy>(exec), first, last, num_bins,
         oneapi::dpl::__internal::__custom_boundary_binhash{boundary_first, boundary_last}, histogram_first);
