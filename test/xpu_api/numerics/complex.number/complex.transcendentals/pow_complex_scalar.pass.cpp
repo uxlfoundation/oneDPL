@@ -34,6 +34,7 @@ test()
     test(dpl::complex<T>(2, 3), T(2), dpl::complex<T>(-5, 12));
 }
 
+#if !_PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES
 void test_edges()
 {
     const unsigned N = sizeof(testcases) / sizeof(testcases[0]);
@@ -45,31 +46,24 @@ void test_edges()
             [[maybe_unused]] dpl::complex<double> z = dpl::exp(dpl::complex<double>(dpl::real(testcases[j])) * dpl::log(testcases[i]));
             if (std::isnan(dpl::real(r)))
             {
-#if !_PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES       // testcases[0], testcases[33]
-                assert(std::isnan(dpl::real(z)));
-#endif // _PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES
+                assert(std::isnan(dpl::real(z))); // testcases[0], testcases[33]
             }
             else
             {
-#if !_PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES       // testcases[0], testcases[35]
-                assert(dpl::real(r) == dpl::real(z));
-#endif // _PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES
+                assert(dpl::real(r) == dpl::real(z)); // testcases[0], testcases[35]
             }
             if (std::isnan(dpl::imag(r)))
             {
-#if !_PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES       // testcases[0], testcases[42]
-                assert(std::isnan(dpl::imag(z)));
-#endif // _PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES
+                assert(std::isnan(dpl::imag(z))); // testcases[0], testcases[42]
             }
             else
             {
-#if !_PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES       // testcases[0], testcases[36]
-                assert(dpl::imag(r) == dpl::imag(z));
-#endif // _PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES
+                assert(dpl::imag(r) == dpl::imag(z)); // testcases[0], testcases[36]
             }
         }
     }
 }
+#endif // !_PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES
 
 ONEDPL_TEST_NUM_MAIN
 {
@@ -83,7 +77,9 @@ ONEDPL_TEST_NUM_MAIN
 #if !_PSTL_TEST_COMPLEX_MSVC_LOG_POW_SYCL_DEVICE_BROKEN
     IF_DOUBLE_SUPPORT(test<double>())
     IF_LONG_DOUBLE_SUPPORT(test<long double>())
+#    if !_PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES
     IF_DOUBLE_SUPPORT(test_edges())
+#    endif // !_PSTL_ICC_TEST_COMPLEX_POW_COMPLEX_SCALAR_PASS_BROKEN_TEST_EDGES
 #endif // !_PSTL_TEST_COMPLEX_MSVC_LOG_POW_SYCL_DEVICE_BROKEN
 
     return 0;
