@@ -708,6 +708,14 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         explicit __piece_parts(const _Size __num_segments) : __tail_segment(__num_segments) {}
     };
 
+    // A run of very short segments: their count and the end of the last one
+    template <typename _Size>
+    struct __tiny_run
+    {
+        std::uint32_t __count = {};
+        _Size __end = {};
+    };
+
     // A very short segment held whole by the piece
     template <typename _Size>
     static bool
@@ -828,10 +836,9 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     }
 
     // Reduces the run of very short segments from __first_segment, a lane each, up to a longer one; empty and
-    // reversed segments belong to the run, but __write_empty_segments writes them. Returns the segment count of the
-    // run and the end of its last segment
+    // reversed segments belong to the run, but __write_empty_segments writes them. Returns the run
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
-    std::pair<std::uint32_t, _Size>
+    __tiny_run<_Size>
     __reduce_tiny_run(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, const _InRange __input,
                       const _OffsetRange __offsets, const _OutRange __result, const _Size __input_size,
                       const _Size __num_segments, const _Size __first_segment, const _Size __first_begin,
@@ -853,10 +860,11 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         }
 
         // Run length: the first lane not in the run, or the sub-group size if all are
-        const std::uint32_t __count =
+        __tiny_run<_Size> __run;
+        __run.__count =
             __dpl_sycl::__reduce_over_group(__sg, __in_run ? __sub_group_size : __lane, sycl::minimum<std::uint32_t>());
 
-        if (__lane < __count && __lane_begin < __lane_end)
+        if (__lane < __run.__count && __lane_begin < __lane_end)
         {
             // Within the piece, whose size fits in 32 bits
             const std::uint32_t __begin_in_piece = std::uint32_t(__lane_begin - __piece_begin);
@@ -869,7 +877,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                 [&](const std::uint32_t __j) { return __element(__input, __piece_begin, __j); }, __binary_op);
         }
 
-        return {__count, __dpl_sycl::__select_from_group(__sg, __lane_end, __count - 1)};
+        __run.__end = __dpl_sycl::__select_from_group(__sg, __lane_end, __run.__count - 1);
+        return __run;
     }
 
     // Skips the empty segments from __first_segment, all at __begin (__write_empty_segments writes them); returns
@@ -984,18 +993,18 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             const _Size __end = __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size);
             if (__is_tiny(__begin, __end, __piece_begin, __piece_end))
             {
-                const auto [__count, __run_end] =
+                const __tiny_run<_Size> __run =
                     __reduce_tiny_run(__sg, __sub_group_size, __input, __offsets, __result, __input_size,
                                       __num_segments, __segment, __begin, __piece_begin, __piece_end);
 
-                // Continue after the run; __count >= 1, as __segment is tiny
-                __segment += _Size(__count) - 1;
+                // Continue after the run; __run.__count >= 1, as __segment is tiny
+                __segment += _Size(__run.__count) - 1;
 
                 // All lanes hold empty segments at __begin: the run may go on far, so the rest of it is skipped
-                if (__count == __sub_group_size && __run_end == __begin)
+                if (__run.__count == __sub_group_size && __run.__end == __begin)
                     __segment = __skip_empty_run(__sg, __offsets, __input_size, __num_segments, __segment + 1, __begin);
 
-                __begin = __run_end;
+                __begin = __run.__end;
 
                 continue;
             }
