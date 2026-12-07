@@ -443,19 +443,25 @@ enum class __segmented_reduce_head_state : std::uint8_t
     __goes_on        // the segment goes on past the piece
 };
 
-// Local memory of the first kernel for combining the pieces of a work-group: head and tail partials, tail segments and
-// head states, per piece
+// What the first kernel keeps of a piece in local memory to combine the pieces of a work-group
+template <typename _Acc, typename _Size>
+struct __segmented_reduce_flat_piece
+{
+    _Acc __head;
+    _Acc __tail;
+    _Size __tail_segment;
+    __segmented_reduce_head_state __head_state;
+};
+
+// Local memory of the first kernel for combining the pieces of a work-group, one accessor: each accessor costs at the
+// launch
 template <typename _Acc, typename _Size>
 struct __segmented_reduce_flat_local
 {
-    __dpl_sycl::__local_accessor<_Acc> __loc_heads_tails_acc;
-    __dpl_sycl::__local_accessor<_Size> __loc_tail_segments_acc;
-    __dpl_sycl::__local_accessor<__segmented_reduce_head_state> __loc_head_states_acc;
+    __dpl_sycl::__local_accessor<__segmented_reduce_flat_piece<_Acc, _Size>> __loc_pieces_acc;
 
     __segmented_reduce_flat_local(sycl::handler& __cgh, std::size_t __pieces_per_work_group)
-        : __loc_heads_tails_acc(sycl::range<1>(2 * __pieces_per_work_group), __cgh),
-          __loc_tail_segments_acc(sycl::range<1>(__pieces_per_work_group), __cgh),
-          __loc_head_states_acc(sycl::range<1>(__pieces_per_work_group), __cgh)
+        : __loc_pieces_acc(sycl::range<1>(__pieces_per_work_group), __cgh)
     {
     }
 };
@@ -595,12 +601,13 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         __device_storage<_StorageWord> __units_storage(__q, __segment_slots + __head_tail_slots);
 
         // First kernel: for a large input its work-groups combine their pieces in local memory, else it stores the
-        // parts of each piece; the local memory is set up in both cases
+        // parts of each piece and its local accessors are empty
         sycl::event __event = __q.submit([&](sycl::handler& __cgh) {
             oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
             auto __units_acc = __get_accessor(sycl::write_only, __units_storage, __cgh, __dpl_sycl::__no_init{});
 
-            const __segmented_reduce_flat_local<_Acc, _Size> __local(__cgh, __pieces_per_work_group);
+            const __segmented_reduce_flat_local<_Acc, _Size> __local(
+                __cgh, __combine_in_work_group ? __pieces_per_work_group : 0);
 
             __cgh.parallel_for<_Name...>(
                 sycl::nd_range<1>(sycl::range<1>(std::size_t(__num_work_groups) * __work_group_size),
@@ -1035,11 +1042,11 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         if (__lane == 0 && __sg_id < __pieces_per_work_group)
         {
             if (__parts.__head_state != __segmented_reduce_head_state::__none)
-                __local.__loc_heads_tails_acc[__sg_id] = __parts.__head.__v;
+                __local.__loc_pieces_acc[__sg_id].__head = __parts.__head.__v;
             if (__parts.__tail_segment < __num_segments)
-                __local.__loc_heads_tails_acc[__pieces_per_work_group + __sg_id] = __parts.__tail.__v;
-            __local.__loc_tail_segments_acc[__sg_id] = __parts.__tail_segment;
-            __local.__loc_head_states_acc[__sg_id] = __parts.__head_state;
+                __local.__loc_pieces_acc[__sg_id].__tail = __parts.__tail.__v;
+            __local.__loc_pieces_acc[__sg_id].__tail_segment = __parts.__tail_segment;
+            __local.__loc_pieces_acc[__sg_id].__head_state = __parts.__head_state;
         }
 
         // No tail unless found below; the barrier orders this before the writes after it
@@ -1054,9 +1061,9 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         auto __chain = [&](_Acc& __acc, __segmented_reduce_head_state __state, std::uint32_t __piece) {
             for (; __state == __segmented_reduce_head_state::__goes_on && __piece < __pieces_per_work_group; ++__piece)
             {
-                __state = __local.__loc_head_states_acc[__piece];
+                __state = __local.__loc_pieces_acc[__piece].__head_state;
                 if (__state != __segmented_reduce_head_state::__none)
-                    __acc = __reduce_pair<_Acc>(__acc, __local.__loc_heads_tails_acc[__piece], __binary_op);
+                    __acc = __reduce_pair<_Acc>(__acc, __local.__loc_pieces_acc[__piece].__head, __binary_op);
             }
             return __state;
         };
@@ -1064,10 +1071,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         for (std::uint32_t __tail_piece = __lane; __tail_piece < __pieces_per_work_group;
              __tail_piece += __sub_group_size)
         {
-            const _Size __tail_segment = __local.__loc_tail_segments_acc[__tail_piece];
+            const _Size __tail_segment = __local.__loc_pieces_acc[__tail_piece].__tail_segment;
             if (__tail_segment < __num_segments)
             {
-                _Acc __acc = __local.__loc_heads_tails_acc[__pieces_per_work_group + __tail_piece];
+                _Acc __acc = __local.__loc_pieces_acc[__tail_piece].__tail;
                 const __segmented_reduce_head_state __state =
                     __chain(__acc, __segmented_reduce_head_state::__goes_on, __tail_piece + 1);
 
@@ -1082,10 +1089,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             }
         }
 
-        if (__lane == 0 && __local.__loc_head_states_acc[0] != __segmented_reduce_head_state::__none)
+        if (__lane == 0 && __local.__loc_pieces_acc[0].__head_state != __segmented_reduce_head_state::__none)
         {
-            _Acc __acc = __local.__loc_heads_tails_acc[0];
-            __chain(__acc, __local.__loc_head_states_acc[0], 1);
+            _Acc __acc = __local.__loc_pieces_acc[0].__head;
+            __chain(__acc, __local.__loc_pieces_acc[0].__head_state, 1);
             __heads[__work_group_id] = __acc;
         }
     }
