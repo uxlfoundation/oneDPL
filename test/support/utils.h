@@ -778,7 +778,7 @@ template <typename T>
 ::std::atomic<size_t> Wrapper<T>::move_count = {0};
 
 // A trivially copyable value type of a given size, e.g. to test the algorithms with large value types.
-// It is made from an index, compares with "==" and computes "n - x" byte by byte, as the tests of integer types do.
+// It is made from an index and compared with "==".
 template <std::size_t Bytes>
 struct SizedValue
 {
@@ -789,15 +789,6 @@ struct SizedValue
     {
         for (std::size_t k = 0; k < Bytes; ++k)
             v[k] = static_cast<std::uint8_t>(x + k);
-    }
-
-    friend SizedValue
-    operator-(std::int32_t y, const SizedValue& x)
-    {
-        SizedValue result;
-        for (std::size_t k = 0; k < Bytes; ++k)
-            result.v[k] = static_cast<std::uint8_t>(y - x.v[k]);
-        return result;
     }
 
     friend bool

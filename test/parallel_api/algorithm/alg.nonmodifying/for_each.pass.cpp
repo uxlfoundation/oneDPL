@@ -21,6 +21,7 @@
 #include "support/utils.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 
 #if  !defined(FOR_EACH) && !defined(FOR_EACH_N)
@@ -49,6 +50,21 @@ struct Flip
     operator()(T& x) const
     {
         return x = val - x;
+    }
+};
+
+// SizedValue has no arithmetic: flip each of its bytes
+template <std::size_t Bytes>
+struct Flip<SizedValue<Bytes>>
+{
+    std::int32_t val;
+    Flip(std::int32_t y) : val(y) {}
+    SizedValue<Bytes>
+    operator()(SizedValue<Bytes>& x) const
+    {
+        for (std::size_t k = 0; k < Bytes; ++k)
+            x.v[k] = static_cast<std::uint8_t>(val - x.v[k]);
+        return x;
     }
 };
 
@@ -143,7 +159,6 @@ main()
     test<std::int32_t>();
     test<std::uint16_t>();
     test<float64_t>();
-    // __parallel_for did not compile for multiples of 256 bytes (#2936); shorter sequences keep the memory use small
     test<SizedValue<256>>(TestUtils::max_n);
 
 #ifdef FOR_EACH
