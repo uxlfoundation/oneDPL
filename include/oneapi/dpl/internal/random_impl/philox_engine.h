@@ -289,7 +289,7 @@ class philox_engine
         {
             return (__idx == 0) ? state_.Y[0] : state_.Y[1];
         }
-        else
+        else // word_count == 4
         {
             return (__idx == 0) ? state_.Y[0] : (__idx == 1) ? state_.Y[1] : (__idx == 2) ? state_.Y[2] : state_.Y[3];
         }
