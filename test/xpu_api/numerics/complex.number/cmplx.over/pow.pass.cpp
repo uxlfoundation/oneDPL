@@ -40,7 +40,7 @@ test(T x, const dpl::complex<U>& y)
 {
     typedef decltype(promote(x) + promote(dpl::real(y))) V;
     static_assert((std::is_same_v<decltype(dpl::pow(x, y)), dpl::complex<V> >));
-    is_about(dpl::pow(x, y), dpl::pow(dpl::complex<V>(x, 0), dpl::complex<V>(y)));
+    assert(is_about(dpl::pow(x, y), dpl::pow(dpl::complex<V>(x, 0), dpl::complex<V>(y))));
 }
 
 template <class T, class U>
@@ -49,7 +49,7 @@ test(const dpl::complex<T>& x, U y)
 {
     typedef decltype(promote(dpl::real(x)) + promote(y)) V;
     static_assert((std::is_same_v<decltype(dpl::pow(x, y)), dpl::complex<V> >));
-    is_about(dpl::pow(x, y), dpl::pow(dpl::complex<V>(x), dpl::complex<V>(y, 0)));
+    assert(is_about(dpl::pow(x, y), dpl::pow(dpl::complex<V>(x), dpl::complex<V>(y, 0))));
 }
 
 template <class T, class U>
@@ -80,6 +80,10 @@ test(::std::enable_if_t<!std::is_integral_v<T>>* = 0, ::std::enable_if_t<!std::i
 
 ONEDPL_TEST_NUM_MAIN
 {
+    // These pow overloads promote to complex<double> (or complex<long double>), which MSVC STL
+    // implements via a runtime CPU-feature dispatch that reads a non-const global variable that
+    // cannot be referenced from SYCL device code.
+#if !_PSTL_TEST_COMPLEX_MSVC_LOG_POW_SYCL_DEVICE_BROKEN
     IF_DOUBLE_SUPPORT(
 #if !_PSTL_GLIBCXX_TEST_COMPLEX_POW_BROKEN
                       test<int, float>();
@@ -100,6 +104,7 @@ ONEDPL_TEST_NUM_MAIN
                            test<double, long double>();
                            test<long double, float>();
                            test<long double, double>())
+#endif // !_PSTL_TEST_COMPLEX_MSVC_LOG_POW_SYCL_DEVICE_BROKEN
 
-  return 0;
+    return 0;
 }

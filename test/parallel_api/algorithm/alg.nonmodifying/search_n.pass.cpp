@@ -31,8 +31,23 @@ struct test_search_n
     {
         using namespace std;
         auto expected = search_n(b, e, count, value, pred);
-        auto actual = search_n(exec, b, e, count, value);
-        EXPECT_TRUE(actual == expected, "wrong return result from search_n");
+        auto actual = search_n(std::forward<ExecutionPolicy>(exec), b, e, count, value);
+        EXPECT_EQ(expected, actual, "wrong return result from search_n");
+    }
+};
+
+// The default predicate must compare the elements with the value as is ([alg.search]),
+// without converting the value to the value type of the sequence
+template <typename Type>
+struct test_search_n_mixed_types
+{
+    template <typename ExecutionPolicy, typename Iterator, typename Size, typename T>
+    void
+    operator()(ExecutionPolicy&& exec, Iterator b, Iterator e, Size count, const T& value)
+    {
+        auto expected = std::search_n(b, e, count, value);
+        auto actual = search_n(std::forward<ExecutionPolicy>(exec), b, e, count, value);
+        EXPECT_EQ(expected, actual, "wrong return result from search_n with mixed types");
     }
 };
 
@@ -45,8 +60,8 @@ struct test_search_n_predicate
     {
         using namespace std;
         auto expected = search_n(b, e, count, value, pred);
-        auto actual = search_n(exec, b, e, count, value, pred);
-        EXPECT_TRUE(actual == expected, "wrong return result from search_n with a predicate");
+        auto actual = search_n(std::forward<ExecutionPolicy>(exec), b, e, count, value, pred);
+        EXPECT_EQ(expected, actual, "wrong return result from search_n with a predicate");
     }
 };
 
@@ -85,6 +100,18 @@ test()
     }
 }
 
+void
+test_mixed_types()
+{
+    const std::size_t n = 1000;
+    Sequence<std::int32_t> in(n, [](std::size_t) { return std::int32_t(2); });
+
+    // 2.5 is not equal to any element; converting it to std::int32_t would give a match at the beginning
+    invoke_on_all_policies<4>()(test_search_n_mixed_types<std::int32_t>(), in.begin(), in.end(), 2, 2.5);
+    // 2.0 is equal to the elements
+    invoke_on_all_policies<5>()(test_search_n_mixed_types<std::int32_t>(), in.begin(), in.end(), 2, 2.0);
+}
+
 template <typename T>
 struct test_non_const
 {
@@ -92,9 +119,55 @@ struct test_non_const
     void
     operator()(Policy&& exec, Iterator iter)
     {
-        invoke_if(exec, [&]() { search_n(exec, iter, iter, 0, T(0), non_const(::std::equal_to<T>())); });
+        search_n(std::forward<Policy>(exec), iter, iter, 0, T(0), non_const(std::equal_to<T>()));
     }
 };
+
+void test_empty_list_initialization()
+{
+    std::vector<int> v{3,6,5,4,0,0,0,0,2,4};
+    {
+        auto it = oneapi::dpl::search_n(oneapi::dpl::execution::seq, v.begin(), v.end(), 4, {});
+        EXPECT_TRUE(it == (v.begin() + 4), "an empty list-initialized value is not found by oneapi::dpl::search_n with `seq` policy");
+    }
+    {
+        auto it = oneapi::dpl::search_n(oneapi::dpl::execution::seq, v.begin(), v.end(), 4, {}, std::equal_to{});
+        EXPECT_TRUE(it == (v.begin() + 4), "an empty list-initialized value is not found by oneapi::dpl::search_n with `seq` policy with predicate");
+    }
+    {
+        auto it = oneapi::dpl::search_n(oneapi::dpl::execution::unseq, v.begin(), v.end(), 4, {});
+        EXPECT_TRUE(it == (v.begin() + 4), "an empty list-initialized value is not found by oneapi::dpl::search_n with `unseq` policy");
+    }
+    {
+        auto it = oneapi::dpl::search_n(oneapi::dpl::execution::unseq, v.begin(), v.end(), 4, {}, std::equal_to{});
+        EXPECT_TRUE(it == (v.begin() + 4), "an empty list-initialized value is not found by oneapi::dpl::search_n with `unseq` policy with predicate");
+    }
+
+    {
+        std::vector<TestUtils::DefaultInitializedToOne> v_custom{{3},{6},{5},{4},{3},{1},{1},{1},{1},{4}};
+        {
+            auto it = oneapi::dpl::search_n(oneapi::dpl::execution::par, v_custom.begin(), v_custom.end(), 4, {});
+            EXPECT_TRUE(it == (v_custom.begin() + 5), "an empty list-initialized value is not found by oneapi::dpl::search_n with `par` policy");
+        }
+        {
+            auto it = oneapi::dpl::search_n(oneapi::dpl::execution::par, v_custom.begin(), v_custom.end(), 4, {}, std::equal_to{});
+            EXPECT_TRUE(it == (v_custom.begin() + 5), "an empty list-initialized value is not found by oneapi::dpl::search_n with `par` policy with predicate");
+        }
+        {
+            auto it = oneapi::dpl::search_n(oneapi::dpl::execution::par_unseq, v_custom.begin(), v_custom.end(), 4, {});
+            EXPECT_TRUE(it == (v_custom.begin() + 5), "an empty list-initialized value is not found by oneapi::dpl::search_n with `par_unseq` policy");
+        }
+        {
+            auto it = oneapi::dpl::search_n(oneapi::dpl::execution::par_unseq, v_custom.begin(), v_custom.end(), 4, {}, std::equal_to{});
+            EXPECT_TRUE(it == (v_custom.begin() + 5), "an empty list-initialized value is not found by oneapi::dpl::search_n with `par_unseq` policy with predicate");
+        }
+    }
+#if TEST_DPCPP_BACKEND_PRESENT
+    sycl::buffer<int> buf(v);
+    auto it = oneapi::dpl::search_n(oneapi::dpl::execution::dpcpp_default, oneapi::dpl::begin(buf), oneapi::dpl::end(buf), 4, {});
+    EXPECT_TRUE(it.get_idx() == 4, "an empty list-initialized value is not found by oneapi::dpl::search_n with `device_policy` policy");
+#endif
+}
 
 int
 main()
@@ -107,6 +180,9 @@ main()
     test<bool>();
 
     test_algo_basic_single<std::int32_t>(run_for_rnd_fw<test_non_const<std::int32_t>>());
+
+    test_empty_list_initialization();
+    test_mixed_types();
 
     return done();
 }

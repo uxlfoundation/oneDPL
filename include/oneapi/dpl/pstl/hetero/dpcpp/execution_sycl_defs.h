@@ -18,10 +18,15 @@
 
 #include "../../onedpl_config.h"
 #include "../../execution_defs.h"
+#include "../../iterator_defs.h"
 
 #include "sycl_defs.h"
 
 #include <type_traits>
+#include <utility> // std::pair
+#include <cstdint> // std::uintptr_t
+#include <atomic>  // atomic_signal_fence
+#include <cassert>
 
 namespace oneapi
 {
@@ -31,6 +36,120 @@ namespace execution
 {
 inline namespace __dpl
 {
+
+namespace __internal
+{
+
+#if _ONEDPL_PREDEFINED_POLICIES
+struct __global_instance_tag {};
+#endif
+using __queue_factory = sycl::queue (*)();
+
+class alignas(sycl::queue) __queue_holder
+{
+    static_assert(sizeof(sycl::queue) >= sizeof(std::pair<std::uintptr_t, __queue_factory>));
+    static_assert(alignof(sycl::queue) >= alignof(std::uintptr_t));
+
+    union
+    {
+        sycl::queue __q;
+        std::pair<std::uintptr_t, __queue_factory> __flag_and_factory;
+    };
+
+#if _ONEDPL_PREDEFINED_POLICIES
+    // Avoid using 0: some implementations may leave the first bytes of sycl::queue uninitialized.
+    // Those bytes may also hold a pointer (e.g. to the queue implementation), so the value is chosen to never be
+    // a valid address: its topmost bits mix 0 and 1 (non-canonical), and it is odd (not properly aligned).
+    static constexpr std::uintptr_t __no_queue_flag = static_cast<std::uintptr_t>(0x5EA1ED005EA1ED01);
+#endif
+
+    bool
+    __has_queue() const
+    {
+        bool res = true;
+#if _ONEDPL_PREDEFINED_POLICIES
+        // If the first size-of-pointer bytes hold the flag, we consider there is no valid queue.
+        res = (__flag_and_factory.first != __no_queue_flag);
+        std::atomic_signal_fence(std::memory_order_acq_rel); // to prevent possible reordering due to type punning
+#endif
+        return res;
+    }
+
+  public:
+    template <typename T, std::enable_if_t<std::is_constructible_v<sycl::queue, T&&>, int> = 0>
+    __queue_holder(T&& __qarg) : __q(std::forward<T>(__qarg)) {}
+
+#if _ONEDPL_PREDEFINED_POLICIES
+    // The ctor for predefined policy instances does not create a queue but stores a queue factory.
+    // The first size-of-pointer bytes - the "flag" - are set to indicate that there is no valid queue.
+    // Then a pointer to a factory function is stored.
+    __queue_holder(__global_instance_tag, __queue_factory __f) : __flag_and_factory(__no_queue_flag, __f) {}
+#endif
+
+    ~__queue_holder()
+    {
+        if (__has_queue())
+            __q.~queue();
+        else
+            __flag_and_factory.second = nullptr;
+    }
+
+    // Copy operations must be provided explicitly
+    __queue_holder(const __queue_holder& __h) : __q(__h.__get_queue()) {}
+
+    __queue_holder&
+    operator=(const __queue_holder& __h)
+    {
+        if (this != &__h)
+            __q = __h.__get_queue();
+        return *this;
+    }
+
+    // Move operations must be provided explicitly
+    // Predefined policies should never be moved, so the move-from object must have a valid queue
+    __queue_holder(__queue_holder&& __h) : __q(std::move(__h.__q)) {}
+
+    __queue_holder&
+    operator=(__queue_holder&& __h)
+    {
+        if (this != &__h)
+            __q = std::move(__h.__q);
+        return *this;
+    }
+
+    sycl::queue
+    __get_queue() const
+    {
+        if (__has_queue())
+            return __q;
+        return (__flag_and_factory.second)();
+    }
+};
+
+// Queue factory functions to use with the queue holder
+inline sycl::queue
+__get_default_queue()
+{
+    static sycl::queue __q;
+    return __q;
+}
+
+#if _ONEDPL_FPGA_DEVICE
+inline sycl::queue
+__get_fpga_default_queue()
+{
+    static sycl::queue __q(
+#if _ONEDPL_FPGA_EMU
+        __dpl_sycl::__fpga_emulator_selector()
+#else
+        __dpl_sycl::__fpga_selector()
+#endif
+    );
+    return __q;
+}
+#endif // _ONEDPL_FPGA_DEVICE
+
+} // namespace __internal
 
 struct DefaultKernelName;
 
@@ -45,77 +164,56 @@ class device_policy
   public:
     using kernel_name = KernelName;
 
-    device_policy() = default;
+    device_policy() : device_policy(__internal::__get_default_queue()) {}
     template <typename OtherName>
-    device_policy(const device_policy<OtherName>& other) : q(other.queue())
-    {
-    }
-    explicit device_policy(sycl::queue q_) : q(q_) {}
-    explicit device_policy(sycl::device d_) : q(d_) {}
-    operator sycl::queue() const { return q; }
+    device_policy(const device_policy<OtherName>& other) : __qh(other.queue()) {}
+    explicit device_policy(sycl::queue q) : __qh(std::move(q)) {}
+    explicit device_policy(sycl::device d) : __qh(std::move(d)) {}
+
+    operator sycl::queue() const { return queue(); }
     sycl::queue
     queue() const
     {
-        return q;
+        return __qh.__get_queue();
     }
 
-    // For internal use only
-    static constexpr ::std::true_type
-    __allow_unsequenced()
-    {
-        return ::std::true_type{};
-    }
-    // __allow_vector is needed for __is_vectorization_preferred
-    static constexpr ::std::true_type
-    __allow_vector()
-    {
-        return ::std::true_type{};
-    }
-    static constexpr ::std::true_type
-    __allow_parallel()
-    {
-        return ::std::true_type{};
-    }
+#if _ONEDPL_PREDEFINED_POLICIES
+    explicit device_policy(__internal::__global_instance_tag __t)
+        : __qh(__t, /*factory*/__internal::__get_default_queue) {}
+
+  protected:
+    device_policy(__internal::__global_instance_tag __t, __internal::__queue_factory __f) : __qh(__t, __f) {}
+#endif
 
   private:
-    sycl::queue q;
+    static_assert(sizeof(__internal::__queue_holder) == sizeof(sycl::queue));
+    static_assert(alignof(__internal::__queue_holder) == alignof(sycl::queue));
+    __internal::__queue_holder __qh;
 };
 
 #if _ONEDPL_FPGA_DEVICE
 struct DefaultKernelNameFPGA;
+
 template <unsigned int factor = 1, typename KernelName = DefaultKernelNameFPGA>
-class fpga_policy : public device_policy<KernelName>
+class [[deprecated("oneDPL execution policies for FPGA are deprecated and will be removed in a future release.")]]
+fpga_policy : public device_policy<KernelName>
 {
     using base = device_policy<KernelName>;
 
   public:
     static constexpr unsigned int unroll_factor = factor;
 
-    fpga_policy()
-        : base(sycl::queue(
-#    if _ONEDPL_FPGA_EMU
-              __dpl_sycl::__fpga_emulator_selector()
-#    else
-              __dpl_sycl::__fpga_selector()
-#    endif // _ONEDPL_FPGA_EMU
-              ))
-    {
-    }
+    fpga_policy() : base(__internal::__get_fpga_default_queue()) {}
 
     template <unsigned int other_factor, typename OtherName>
-    fpga_policy(const fpga_policy<other_factor, OtherName>& other) : base(other.queue()){};
+    fpga_policy(const fpga_policy<other_factor, OtherName>& other) : base(other.queue()) {}
     explicit fpga_policy(sycl::queue q) : base(q) {}
     explicit fpga_policy(sycl::device d) : base(d) {}
-
-    // For internal use only
-
-    const base&
-    __device_policy() const
-    {
-        return static_cast<const base&>(*this);
-    };
+#if _ONEDPL_PREDEFINED_POLICIES
+    explicit fpga_policy(__internal::__global_instance_tag __t)
+        : base(__t, /*factory*/__internal::__get_fpga_default_queue) {}
+#endif
 };
-
 #endif // _ONEDPL_FPGA_DEVICE
 
 // 2.8, Execution policy objects
@@ -126,9 +224,14 @@ class fpga_policy : public device_policy<KernelName>
 // Starting with c++17 we can simply define sycl as inline variable.
 #    if _ONEDPL___cplusplus >= 201703L
 
-inline device_policy<> dpcpp_default{};
+inline const device_policy<> dpcpp_default{__internal::__global_instance_tag{}};
 #        if _ONEDPL_FPGA_DEVICE
-inline fpga_policy<> dpcpp_fpga{};
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+inline const fpga_policy<> dpcpp_fpga
+    [[deprecated("oneDPL execution policies for FPGA are deprecated and will be removed in a future release.")]]
+    {__internal::__global_instance_tag{}};
+#pragma GCC diagnostic pop
 #        endif // _ONEDPL_FPGA_DEVICE
 
 #    endif // _ONEDPL___cplusplus >= 201703L
@@ -169,7 +272,10 @@ make_hetero_policy(const device_policy<OldKernelName>& policy)
 }
 
 #if _ONEDPL_FPGA_DEVICE
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 template <unsigned int unroll_factor = 1, typename KernelName = DefaultKernelNameFPGA>
+[[deprecated("oneDPL execution policies for FPGA are deprecated and will be removed in a future release.")]]
 fpga_policy<unroll_factor, KernelName>
 make_fpga_policy(sycl::queue q)
 {
@@ -177,6 +283,7 @@ make_fpga_policy(sycl::queue q)
 }
 
 template <unsigned int unroll_factor = 1, typename KernelName = DefaultKernelNameFPGA>
+[[deprecated("oneDPL execution policies for FPGA are deprecated and will be removed in a future release.")]]
 fpga_policy<unroll_factor, KernelName>
 make_fpga_policy(sycl::device d)
 {
@@ -185,6 +292,7 @@ make_fpga_policy(sycl::device d)
 
 template <unsigned int new_unroll_factor, typename NewKernelName, unsigned int old_unroll_factor = 1,
           typename OldKernelName = DefaultKernelNameFPGA>
+[[deprecated("oneDPL execution policies for FPGA are deprecated and will be removed in a future release.")]]
 fpga_policy<new_unroll_factor, NewKernelName>
 make_fpga_policy(const fpga_policy<old_unroll_factor, OldKernelName>& policy
 #    if _ONEDPL_PREDEFINED_POLICIES
@@ -197,11 +305,13 @@ make_fpga_policy(const fpga_policy<old_unroll_factor, OldKernelName>& policy
 
 template <unsigned int new_unroll_factor, typename NewKernelName, unsigned int old_unroll_factor = 1,
           typename OldKernelName = DefaultKernelNameFPGA>
+[[deprecated("oneDPL execution policies for FPGA are deprecated and will be removed in a future release.")]]
 fpga_policy<new_unroll_factor, NewKernelName>
 make_hetero_policy(const fpga_policy<old_unroll_factor, OldKernelName>& policy)
 {
     return fpga_policy<new_unroll_factor, NewKernelName>(policy);
 }
+#pragma GCC diagnostic pop
 #endif // _ONEDPL_FPGA_DEVICE
 
 } // namespace __dpl
@@ -216,10 +326,13 @@ struct is_execution_policy<device_policy<PolicyParams...>> : ::std::true_type
 };
 
 #if _ONEDPL_FPGA_DEVICE
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 template <unsigned int unroll_factor, typename... PolicyParams>
 struct is_execution_policy<fpga_policy<unroll_factor, PolicyParams...>> : ::std::true_type
 {
 };
+#pragma GCC diagnostic pop
 #endif
 
 } // namespace v1
@@ -252,6 +365,8 @@ struct __is_fpga_execution_policy : ::std::false_type
 };
 
 #if _ONEDPL_FPGA_DEVICE
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 template <unsigned int unroll_factor, typename... PolicyParams>
 struct __is_fpga_execution_policy<execution::fpga_policy<unroll_factor, PolicyParams...>> : ::std::true_type
 {
@@ -262,6 +377,7 @@ struct __ref_or_copy_impl<execution::fpga_policy<unroll_factor, PolicyParams...>
 {
     using type = _T;
 };
+#pragma GCC diagnostic pop
 #endif
 
 template <typename _T, typename... PolicyParams>
@@ -310,6 +426,69 @@ using __enable_if_device_execution_policy_double_no_default =
                            !::std::is_convertible_v<_Op1, sycl::event> && !::std::is_convertible_v<_Op2, sycl::event> &&
                            __is_convertible_to_event<_Events...>,
                        _T>;
+
+template <typename _BackendTag>
+struct __hetero_tag
+{
+    using __backend_tag = _BackendTag;
+};
+
+struct __device_backend_tag
+{
+};
+
+//----------------------------------------------------------
+// __select_backend (for the hetero policies)
+//----------------------------------------------------------
+
+template <class... _IteratorTypes, typename _KernelName>
+__hetero_tag<__device_backend_tag>
+__select_backend(const execution::device_policy<_KernelName>&, _IteratorTypes&&...)
+{
+    static_assert(__is_random_access_iterator_v<_IteratorTypes...>);
+    return {};
+}
+
+#if _ONEDPL_FPGA_DEVICE
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+struct __fpga_backend_tag : __device_backend_tag
+{
+};
+
+template <class... _IteratorTypes, unsigned int _Factor, typename _KernelName>
+__hetero_tag<__fpga_backend_tag>
+__select_backend(const execution::fpga_policy<_Factor, _KernelName>&, _IteratorTypes&&...)
+{
+    static_assert(__is_random_access_iterator_v<_IteratorTypes...>);
+    return {};
+}
+#pragma GCC diagnostic pop
+#endif
+
+//----------------------------------------------------------
+// __is_hetero_backend_tag, __is_hetero_backend_tag_v
+//----------------------------------------------------------
+
+template <typename _BackendTag>
+struct __is_hetero_backend_tag : ::std::false_type
+{
+};
+
+template <>
+struct __is_hetero_backend_tag<__device_backend_tag> : ::std::true_type
+{
+};
+
+#if _ONEDPL_FPGA_DEVICE
+template <>
+struct __is_hetero_backend_tag<__fpga_backend_tag> : ::std::true_type
+{
+};
+#endif
+
+template <typename _BackendTag>
+inline constexpr bool __is_hetero_backend_tag_v = __is_hetero_backend_tag<_BackendTag>::value;
 
 } // namespace __internal
 

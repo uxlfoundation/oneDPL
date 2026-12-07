@@ -393,7 +393,7 @@ void update_data(TTestDataTransfer& helper, Args&& ...args)
 #endif // TEST_DPCPP_BACKEND_PRESENT
 
 #if TEST_DPCPP_BACKEND_PRESENT
-#define DEFINE_TEST_CONSTRUCTOR(TestClassName)                                                                    \
+#define DEFINE_TEST_CONSTRUCTOR(TestClassName, ScaleStepValue, ScaleMaxNValue)                                    \
     TestClassName(test_base_data<TestValueType>& _test_base_data)                                                 \
         : TestUtils::test_base<TestValueType>(_test_base_data)                                                    \
     {                                                                                                             \
@@ -402,9 +402,11 @@ void update_data(TTestDataTransfer& helper, Args&& ...args)
     template <UDTKind kind, typename Size>                                                                        \
     using TestDataTransfer = typename TestUtils::test_base<TestValueType>::template TestDataTransfer<kind, Size>; \
                                                                                                                   \
-    using UsedValueType = TestValueType;
+    using UsedValueType = TestValueType;                                                                          \
+    static constexpr float ScaleMax = ScaleMaxNValue;                                                             \
+    static constexpr float ScaleStep = ScaleStepValue;
 #else
-#define DEFINE_TEST_CONSTRUCTOR(TestClassName)
+#define DEFINE_TEST_CONSTRUCTOR(TestClassName, ScaleStepValue, ScaleMaxNValue)
 #endif // TEST_DPCPP_BACKEND_PRESENT
 
 //--------------------------------------------------------------------------------------------------------------------//
@@ -526,7 +528,7 @@ test_algo_three_sequences(int mult = kDefaultMultValue,
 }
 
 //--------------------------------------------------------------------------------------------------------------------//
-// Used with algorithms that have two input sequences and two output sequencess
+// Used with algorithms that have two input sequences and two output sequences
 template <typename T, typename TestName, typename TPolicyInvoker = default_sequence_invoker>
 void
 test_algo_four_sequences(int mult = kDefaultMultValue)
@@ -564,7 +566,7 @@ test_algo_four_sequences()
     test_algo_four_sequences<typename TestName::UsedValueType, TestName, TPolicyInvoker>();
 }
 
-}; // namespace TestUtils
+} // namespace  TestUtils
 
 //--------------------------------------------------------------------------------------------------------------------//
 #if TEST_DPCPP_BACKEND_PRESENT
@@ -673,7 +675,7 @@ TestUtils::test_base_data_buffer<TestValueType>::retrieve_data(UDTKind kind, Tes
     auto acc = data_item.src_data_buf.get_host_access(sycl::read_write);
 
     auto __index = data_item.offset;
-    for (auto __it = __it_from; __it != __it_to; ++__it, ++__index)
+    for (auto __it = __it_from; __it != __it_to; ++__it, (void) ++__index)
     {
         *__it = acc[__index];
     }

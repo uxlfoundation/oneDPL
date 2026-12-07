@@ -24,11 +24,11 @@ class basic_selection_handle_t
     Resource e_;
 
   public:
-    explicit basic_selection_handle_t(const Policy& p, Resource e = Resource{}) : p_(p), e_(e) {}
-    auto
+    explicit basic_selection_handle_t(const Policy& p, Resource e = Resource{}) : p_(p), e_(std::move(e)) {}
+    Resource
     unwrap()
     {
-        return oneapi::dpl::experimental::unwrap(e_);
+        return e_;
     }
     Policy
     get_policy()

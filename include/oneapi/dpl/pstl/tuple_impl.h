@@ -21,8 +21,6 @@
 #include <cassert>
 #include <type_traits>
 
-#include "utils.h"
-
 namespace oneapi
 {
 namespace dpl
@@ -49,6 +47,23 @@ struct tuple_element<0, oneapi::dpl::__internal::tuple<T, Rest...>>
     using type = T;
 };
 
+//forward declare new std::get<I>() functions so they can be used in impl
+template <size_t _Idx, typename... _Tp>
+constexpr std::tuple_element_t<_Idx, oneapi::dpl::__internal::tuple<_Tp...>>&
+get(oneapi::dpl::__internal::tuple<_Tp...>&);
+
+template <size_t _Idx, typename... _Tp>
+constexpr std::tuple_element_t<_Idx, oneapi::dpl::__internal::tuple<_Tp...>> const&
+get(const oneapi::dpl::__internal::tuple<_Tp...>&);
+
+template <size_t _Idx, typename... _Tp>
+constexpr std::tuple_element_t<_Idx, oneapi::dpl::__internal::tuple<_Tp...>>&&
+get(oneapi::dpl::__internal::tuple<_Tp...>&&);
+
+template <size_t _Idx, typename... _Tp>
+constexpr std::tuple_element_t<_Idx, oneapi::dpl::__internal::tuple<_Tp...>> const&&
+get(const oneapi::dpl::__internal::tuple<_Tp...>&&);
+
 template <typename... Args>
 struct tuple_size<oneapi::dpl::__internal::tuple<Args...>> : ::std::integral_constant<::std::size_t, sizeof...(Args)>
 {
@@ -62,6 +77,15 @@ namespace dpl
 {
 namespace __internal
 {
+
+template <typename _Tp>
+struct __type_identity
+{
+    using __type = _Tp;
+};
+template <typename _Tp>
+using __type_identity_t = typename __type_identity<_Tp>::__type;
+
 template <typename... Size>
 struct get_value_by_idx;
 
@@ -289,6 +313,82 @@ struct __copy_assignable_holder<_Tp, false> : oneapi::dpl::__internal::__value_h
     operator=(__copy_assignable_holder&& other) = default;
 };
 
+template <typename _Tuple1, typename _Tuple2, int I = 0>
+constexpr bool
+__equal(_Tuple1&& __lhs, _Tuple2&& __rhs)
+{
+    static_assert(std::tuple_size_v<std::decay_t<_Tuple1>> == std::tuple_size_v<std::decay_t<_Tuple2>>,
+                  "Tuples must have the same size to be equality compared");
+    if constexpr (I < std::tuple_size_v<std::decay_t<_Tuple1>>)
+    {
+        return std::get<I>(__lhs) == std::get<I>(__rhs) &&
+               oneapi::dpl::__internal::__equal<_Tuple1, _Tuple2, I + 1>(std::forward<_Tuple1>(__lhs),
+                                                                         std::forward<_Tuple2>(__rhs));
+    }
+    else
+    {
+        return true;
+    }
+}
+template <typename _Tuple1, typename _Tuple2, int I = 0>
+constexpr bool
+__less(_Tuple1&& __lhs, _Tuple2&& __rhs)
+{
+    static_assert(std::tuple_size_v<std::decay_t<_Tuple1>> == std::tuple_size_v<std::decay_t<_Tuple2>>,
+                  "Tuples must have the same size to be compared");
+    if constexpr (I < std::tuple_size_v<std::decay_t<_Tuple1>>)
+    {
+        return std::get<I>(__lhs) < std::get<I>(__rhs) ||
+               (!(std::get<I>(__rhs) < std::get<I>(__lhs)) &&
+                oneapi::dpl::__internal::__less<_Tuple1, _Tuple2, I + 1>(std::forward<_Tuple1>(__lhs),
+                                                                         std::forward<_Tuple2>(__rhs)));
+    }
+    else
+    {
+        return false;
+    }
+}
+
+template <typename T>
+struct __is_internal_tuple : std::false_type
+{
+};
+
+template <typename... Ts>
+struct __is_internal_tuple<oneapi::dpl::__internal::tuple<Ts...>> : std::true_type
+{
+};
+
+template <typename T>
+inline constexpr bool __is_internal_tuple_v = __is_internal_tuple<T>::value;
+
+template <typename T>
+struct __is_std_tuple : std::false_type
+{
+};
+
+template <typename... Ts>
+struct __is_std_tuple<std::tuple<Ts...>> : std::true_type
+{
+};
+
+template <typename T>
+inline constexpr bool __is_std_tuple_v = __is_std_tuple<T>::value;
+
+// Either LHS = this internal tuple type + RHS = any compatible tuple type
+// or     LHS = std::tuple               + RHS = this internal tuple type
+// Note: We do not allow LHS to be "any compatible type" with a RHS as this internal tuple type because then we would
+//       have ambiguity comparing two different compatible internal tuple types, because both instantiations would
+//       create the necessary comparison. As written, the type instantiation of the type in the LHS is always
+//       responsible for creating this comparison operator.
+template <typename _ThisTuple, typename _U, typename _V>
+inline constexpr bool __enable_comparison_op_v =
+    (std::is_same_v<std::decay_t<_ThisTuple>, std::decay_t<_U>> &&                         //LHS +
+                    (oneapi::dpl::__internal::__is_std_tuple_v<std::decay_t<_V>> ||        //RHS option 1
+                     oneapi::dpl::__internal::__is_internal_tuple_v<std::decay_t<_V>>)) || //RHS option 2  - OR -
+    (oneapi::dpl::__internal::__is_std_tuple_v<std::decay_t<_U>> &&                        //LHS +
+                    std::is_same_v<std::decay_t<_ThisTuple>, std::decay_t<_V>>);           //RHS
+
 template <typename T1, typename... T>
 struct tuple<T1, T...>
 {
@@ -325,7 +425,12 @@ struct tuple<T1, T...>
         return get_impl<I>()(::std::move(*this));
     }
 
-    tuple() = default;
+    template <typename _Tp = T1,
+              std::enable_if_t<
+                  std::conjunction_v<std::is_default_constructible<_Tp>, std::is_default_constructible<T>...>, int> = 0>
+    tuple() : holder{}, next{}
+    {
+    } //The std::tuple value-initializes all elements, so we also follow this.
     tuple(const tuple& other) = default;
     tuple(tuple&& other) = default;
     template <typename _U1, typename... _U, typename = ::std::enable_if_t<(sizeof...(_U) == sizeof...(T))>>
@@ -353,18 +458,16 @@ struct tuple<T1, T...>
     }
 
     // conversion to ::std::tuple with the same template arguments
-    operator ::std::tuple<T1, T...>() const
+    operator std::tuple<T1, T...>() const
     {
-        static constexpr ::std::size_t __tuple_size = sizeof...(T) + 1;
-        return to_std_tuple(*this, ::std::make_index_sequence<__tuple_size>());
+        return to_std_tuple(__type_identity<std::tuple<T1, T...>>{}, std::make_index_sequence<sizeof...(T) + 1>());
     }
 
     // conversion to ::std::tuple with the different template arguments
     template <typename U1, typename... U>
-    operator ::std::tuple<U1, U...>() const
+    operator std::tuple<U1, U...>() const
     {
-        constexpr ::std::size_t __tuple_size = sizeof...(T) + 1;
-        return to_std_tuple(static_cast<tuple<U1, U...>>(*this), ::std::make_index_sequence<__tuple_size>());
+        return to_std_tuple(__type_identity<std::tuple<U1, U...>>{}, std::make_index_sequence<sizeof...(T) + 1>());
     }
 
     // non-const subscript operator with tuple argument
@@ -408,6 +511,15 @@ struct tuple<T1, T...>
         return *this;
     }
 
+    template <typename U1, typename... U>
+    const tuple&
+    operator=(const tuple<U1, U...>& other) const
+    {
+        holder.value = other.holder.value;
+        next = other.next;
+        return *this;
+    }
+
     // if T1 is deduced with reference, compiler generates deleted operator= and,
     // since "template operator=" is not considered as operator= overload
     // the deleted operator= has a preference during lookup
@@ -424,22 +536,59 @@ struct tuple<T1, T...>
         return *this;
     }
 
-    friend bool
-    operator==(const tuple& __lhs, const tuple& __rhs)
+    template <typename _U, typename _V,
+              std::enable_if_t<oneapi::dpl::__internal::__enable_comparison_op_v<tuple, _U, _V>, int> = 0>
+    friend constexpr bool
+    operator==(_U&& __lhs, _V&& __rhs)
     {
-        return __lhs.holder.value == __rhs.holder.value && __lhs.next == __rhs.next;
-    }
-    friend bool
-    operator!=(const tuple& __lhs, const tuple& __rhs)
-    {
-        return !(__lhs == __rhs);
+        return oneapi::dpl::__internal::__equal(std::forward<_U>(__lhs), std::forward<_V>(__rhs));
     }
 
-    template <typename U1, typename... U, ::std::size_t... _Ip>
-    static ::std::tuple<U1, U...>
-    to_std_tuple(const oneapi::dpl::__internal::tuple<U1, U...>& __t, ::std::index_sequence<_Ip...>)
+    template <typename _U, typename _V,
+              std::enable_if_t<oneapi::dpl::__internal::__enable_comparison_op_v<tuple, _U, _V>, int> = 0>
+    friend constexpr bool
+    operator!=(_U&& __lhs, _V&& __rhs)
     {
-        return ::std::tuple<U1, U...>(oneapi::dpl::__internal::get_impl<_Ip>()(__t)...);
+        return !oneapi::dpl::__internal::__equal(std::forward<_U>(__lhs), std::forward<_V>(__rhs));
+    }
+
+    template <typename _U, typename _V,
+              std::enable_if_t<oneapi::dpl::__internal::__enable_comparison_op_v<tuple, _U, _V>, int> = 0>
+    friend constexpr bool
+    operator<(_U&& __lhs, _V&& __rhs)
+    {
+        return oneapi::dpl::__internal::__less(std::forward<_U>(__lhs), std::forward<_V>(__rhs));
+    }
+
+    template <typename _U, typename _V,
+              std::enable_if_t<oneapi::dpl::__internal::__enable_comparison_op_v<tuple, _U, _V>, int> = 0>
+    friend constexpr bool
+    operator<=(_U&& __lhs, _V&& __rhs)
+    {
+        return !oneapi::dpl::__internal::__less(std::forward<_V>(__rhs), std::forward<_U>(__lhs));
+    }
+
+    template <typename _U, typename _V,
+              std::enable_if_t<oneapi::dpl::__internal::__enable_comparison_op_v<tuple, _U, _V>, int> = 0>
+    friend constexpr bool
+    operator>(_U&& __lhs, _V&& __rhs)
+    {
+        return oneapi::dpl::__internal::__less(std::forward<_V>(__rhs), std::forward<_U>(__lhs));
+    }
+
+    template <typename _U, typename _V,
+              std::enable_if_t<oneapi::dpl::__internal::__enable_comparison_op_v<tuple, _U, _V>, int> = 0>
+    friend constexpr bool
+    operator>=(_U&& __lhs, _V&& __rhs)
+    {
+        return !oneapi::dpl::__internal::__less(std::forward<_U>(__lhs), std::forward<_V>(__rhs));
+    }
+
+    template <typename U1, typename... U, std::size_t... _Ip>
+    std::tuple<U1, U...>
+    to_std_tuple(__type_identity<std::tuple<U1, U...>>, std::index_sequence<_Ip...>) const
+    {
+        return std::tuple<U1, U...>(oneapi::dpl::__internal::get_impl<_Ip>()(*this)...);
     }
 };
 
@@ -456,6 +605,7 @@ struct tuple<>
 
     tuple operator[](tuple) { return {}; }
     tuple operator[](const tuple&) const { return {}; }
+    operator tuple_type() const { return tuple_type{}; }
     tuple&
     operator=(const tuple&) = default;
     tuple&
@@ -463,8 +613,38 @@ struct tuple<>
     {
         return *this;
     }
-    friend bool
-    operator==(const tuple& /*__lhs*/, const tuple& /*__rhs*/)
+    const tuple&
+    operator=(const std::tuple<>&) const
+    {
+        return *this;
+    }
+    friend constexpr bool
+    operator==(const tuple&, const tuple&)
+    {
+        return true;
+    }
+    friend constexpr bool
+    operator!=(const tuple&, const tuple&)
+    {
+        return false;
+    }
+    friend constexpr bool
+    operator<(const tuple&, const tuple&)
+    {
+        return false;
+    }
+    friend constexpr bool
+    operator<=(const tuple&, const tuple&)
+    {
+        return true;
+    }
+    friend constexpr bool
+    operator>(const tuple&, const tuple&)
+    {
+        return false;
+    }
+    friend constexpr bool
+    operator>=(const tuple&, const tuple&)
     {
         return true;
     }
@@ -493,26 +673,21 @@ swap(oneapi::dpl::__internal::tuple<_T...>&& __x, oneapi::dpl::__internal::tuple
     swap(__x.next, __y.next);
 }
 
-// Get corresponding ::std::tuple for our internal tuple(i.e. access tuple_type member
-// which is ::std::tuple<Ts...> for internal::tuple<Ts...>).
-// Do nothing for other types or if both operands are internal tuples.
-template <class _T, class>
-struct __get_tuple_type
+// Converts std::tuple to the internal tuple
+template <typename T>
+struct __repacked_tuple
 {
-    using __type = _T;
+    using __type = T;
 };
 
-template <class... _Ts, class... _Us>
-struct __get_tuple_type<oneapi::dpl::__internal::tuple<_Ts...>, oneapi::dpl::__internal::tuple<_Us...>>
+template <typename... Args>
+struct __repacked_tuple<std::tuple<Args...>>
 {
-    using __type = typename oneapi::dpl::__internal::tuple<_Ts...>;
+    using __type = oneapi::dpl::__internal::tuple<Args...>;
 };
 
-template <class... _Ts, class _Other>
-struct __get_tuple_type<oneapi::dpl::__internal::tuple<_Ts...>, _Other>
-{
-    using __type = typename oneapi::dpl::__internal::tuple<_Ts...>::tuple_type;
-};
+template <typename T>
+using __repacked_tuple_t = typename __repacked_tuple<T>::__type;
 
 template <typename Size>
 struct AddIndexes
@@ -669,6 +844,19 @@ get(const oneapi::dpl::__internal::tuple<_Tp...>&& __a)
 {
     return ::std::move(__a).template get<_Idx>();
 }
+
+// To enable oneapi::dpl::zip_iterator to satisfy the requirements for the std::input_iterator concept in C++20,
+// we must provide a basic_common_reference specialization for our internal tuple implementation. std::basic_common_reference
+// is introduced in __cpp_lib_concepts, so we must ensure this feature is present.
+#if _ONEDPL_CPP20_CONCEPTS_PRESENT
+template <typename... TTypes, typename... UTypes, template <typename> typename TQual,
+          template <typename> typename UQual>
+struct basic_common_reference<oneapi::dpl::__internal::tuple<TTypes...>, oneapi::dpl::__internal::tuple<UTypes...>,
+                              TQual, UQual>
+{
+    using type = oneapi::dpl::__internal::tuple<::std::common_reference_t<TQual<TTypes>, UQual<UTypes>>...>;
+};
+#endif
 } // namespace std
 
 #endif // _ONEDPL_TUPLE_IMPL_H

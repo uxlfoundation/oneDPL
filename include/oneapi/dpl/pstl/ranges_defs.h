@@ -19,6 +19,13 @@
 #include "ranges/nanorange.hpp"
 #include "ranges/nanorange_ext.h"
 
+#if _ONEDPL_CPP20_RANGES_PRESENT
+#include <ranges>
+//support zip_view (like in C++23) for C++20
+#include "zip_view_impl.h"
+#endif
+
+#include "utils_ranges.h"
 #if _ONEDPL_BACKEND_SYCL
 #    include "hetero/dpcpp/utils_ranges_sycl.h"
 #endif
@@ -27,15 +34,22 @@ namespace oneapi
 {
 namespace dpl
 {
+
 namespace experimental
 {
 namespace ranges
 {
 
 //custom views
+#if _ONEDPL_BACKEND_SYCL
 using oneapi::dpl::__ranges::all_view;
+#endif // _ONEDPL_BACKEND_SYCL
 using oneapi::dpl::__ranges::guard_view;
+#if _ONEDPL_CPP20_RANGES_PRESENT
+using oneapi::dpl::ranges::__internal::zip_view;
+#else
 using oneapi::dpl::__ranges::zip_view;
+#endif //_ONEDPL_CPP20_RANGES_PRESENT
 
 //views
 using __nanorange::nano::ranges::drop_view;
@@ -47,11 +61,12 @@ using __nanorange::nano::ranges::transform_view;
 //adaptors
 namespace views
 {
+#if _ONEDPL_BACKEND_SYCL
 using oneapi::dpl::__ranges::views::all;
 using oneapi::dpl::__ranges::views::all_read;
 using oneapi::dpl::__ranges::views::all_write;
-
 using oneapi::dpl::__ranges::views::host_all;
+#endif // _ONEDPL_BACKEND_SYCL
 
 using __nanorange::nano::views::drop;
 using __nanorange::nano::views::fill;
@@ -63,9 +78,20 @@ using __nanorange::nano::views::take;
 using __nanorange::nano::views::transform;
 
 using __nanorange::nano::subrange;
+#if _ONEDPL_CPP20_RANGES_PRESENT
+using oneapi::dpl::ranges::__internal::zip;
+#endif //_ONEDPL_CPP20_RANGES_PRESENT
 } // namespace views
 
 } // namespace ranges
+
+#if _ONEDPL_CPP20_RANGES_PRESENT
+namespace views
+{
+using oneapi::dpl::ranges::__internal::zip;
+} // namespace views
+#endif //_ONEDPL_CPP20_RANGES_PRESENT
+
 } // namespace experimental
 } // namespace dpl
 } // namespace oneapi

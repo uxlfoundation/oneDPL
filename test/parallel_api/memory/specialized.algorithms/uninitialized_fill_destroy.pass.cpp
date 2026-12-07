@@ -42,7 +42,7 @@ struct test_uninitialized_fill
     {
         using namespace std;
 
-        uninitialized_fill(exec, first, last, in);
+        uninitialized_fill(std::forward<Policy>(exec), first, last, in);
         size_t count = count_if(first, last, [&in](T& x) -> bool { return x == in; });
         EXPECT_TRUE(n == count, "wrong work of uninitialized_fill");
 
@@ -55,7 +55,7 @@ struct test_uninitialized_fill
     {
         using namespace std;
 
-        uninitialized_fill(exec, first, last, in);
+        uninitialized_fill(std::forward<Policy>(exec), first, last, in);
         size_t count = count_if(first, last, [&in](T& x) -> bool { return x == in; });
         EXPECT_EQ(n, count, "wrong work of uninitialized_fill");
     }
@@ -70,7 +70,7 @@ struct test_uninitialized_fill_n
     {
         using namespace std;
 
-        auto res = uninitialized_fill_n(exec, first, n, in);
+        auto res = uninitialized_fill_n(std::forward<Policy>(exec), first, n, in);
         EXPECT_TRUE(res == last, "wrong result of uninitialized_fill_n");
         size_t count = count_if(first, last, [&in](T& x) -> bool { return x == in; });
         EXPECT_TRUE(n == count, "wrong work of uninitialized_fill_n");
@@ -83,7 +83,7 @@ struct test_uninitialized_fill_n
     {
         using namespace std;
 
-        auto res = uninitialized_fill_n(exec, first, n, in);
+        auto res = uninitialized_fill_n(std::forward<Policy>(exec), first, n, in);
         size_t count = count_if(first, last, [&in](T& x) -> bool { return x == in; });
         EXPECT_EQ(n, count, "wrong work of uninitialized_fill_n");
         EXPECT_TRUE(res == last, "wrong result of uninitialized_fill_n");
@@ -105,7 +105,7 @@ struct test_destroy
 #else
         uninitialized_fill(first, last, in);
 #endif
-        destroy(exec, first, last);
+        destroy(std::forward<Policy>(exec), first, last);
         EXPECT_TRUE(T::Count() == 0, "wrong work of destroy");
     }
 
@@ -120,7 +120,7 @@ struct test_destroy
 #else
         uninitialized_fill(first, last, in);
 #endif
-        destroy(exec, first, last);
+        destroy(std::forward<Policy>(exec), first, last);
         size_t count = count_if(first, last, [&in](T& x) -> bool { return x != in; });
         size_t tmp_n = 0;
         EXPECT_EQ(tmp_n, count, "wrong work of destroy");
@@ -142,7 +142,7 @@ struct test_destroy_n
 #else
         uninitialized_fill(first, last, in);
 #endif
-        auto dres = destroy_n(exec, first, n);
+        auto dres = destroy_n(std::forward<Policy>(exec), first, n);
         EXPECT_TRUE(dres == last, "wrong result of destroy_n");
         EXPECT_TRUE(T::Count() == 0, "wrong work of destroy_n");
     }
@@ -158,7 +158,7 @@ struct test_destroy_n
 #else
         uninitialized_fill(first, last, in);
 #endif
-        auto dres = destroy_n(exec, first, n);
+        auto dres = destroy_n(std::forward<Policy>(exec), first, n);
         EXPECT_TRUE(dres == last, "wrong result of destroy_n");
         size_t count = count_if(first, last, [&in](T& x) -> bool { return x != in; });
         size_t tmp_n = 0;
@@ -207,6 +207,170 @@ test_uninitialized_fill_destroy_by_type()
     }
 }
 
+void test_empty_list_initialization_for_uninitialized_fill()
+{
+    constexpr std::size_t size = 10;
+    const auto deleter = [](auto ptr) { operator delete(ptr); };
+    using deleter_type = decltype(deleter);
+    {
+        using value_type = TestUtils::Wrapper<int>;
+        value_type::SetCount(0);
+        std::unique_ptr<value_type, deleter_type> ptr((value_type*)operator new(sizeof(value_type) * size), deleter);
+        oneapi::dpl::uninitialized_fill(oneapi::dpl::execution::seq, ptr.get(), ptr.get() + size, {1});
+        EXPECT_TRUE(std::count_if(ptr.get(), ptr.get() + size, [](auto x) { return (*x.get_my_field()) == 1; }) == size,
+                    "a sequence is not filled properly by oneapi::dpl::uninitialized_fill with `seq` policy");
+        EXPECT_TRUE(value_type::Count() == 10, "wrong effect of calling `oneapi::dpl::uninitialized_fill with `seq` policy");
+        oneapi::dpl::destroy(oneapi::dpl::execution::seq, ptr.get(), ptr.get() + size);
+        EXPECT_TRUE(value_type::Count() == 0, "wrong effect of calling `oneapi::dpl::destroy with `seq` policy");
+    }
+    {
+        using value_type = TestUtils::Wrapper<int>;
+        value_type::SetCount(0);
+        std::unique_ptr<TestUtils::Wrapper<int>, deleter_type> ptr((value_type*)operator new(sizeof(value_type) * size), deleter);
+        oneapi::dpl::uninitialized_fill(oneapi::dpl::execution::unseq, ptr.get(), ptr.get() + size, {1});
+        EXPECT_TRUE(std::count_if(ptr.get(), ptr.get() + size, [](auto x) { return (*x.get_my_field()) == 1; }) == size,
+                    "a sequence is not filled properly by oneapi::dpl::uninitialized_fill with `unseq` policy");
+        EXPECT_TRUE(value_type::Count() == 10, "wrong effect of calling `oneapi::dpl::uninitialized_fill with `unseq` policy");
+        oneapi::dpl::destroy(oneapi::dpl::execution::unseq, ptr.get(), ptr.get() + size);
+        EXPECT_TRUE(value_type::Count() == 0, "wrong effect of calling `oneapi::dpl::destroy with `unseq` policy");
+    }
+
+    {
+        using value_type = TestUtils::Wrapper<TestUtils::DefaultInitializedToOne>;
+        value_type::SetCount(0);
+        std::unique_ptr<value_type, deleter_type> ptr_custom{(value_type*)operator new(sizeof(value_type) * size), deleter};
+        oneapi::dpl::uninitialized_fill(oneapi::dpl::execution::par, ptr_custom.get(), ptr_custom.get() + size, {});
+        EXPECT_TRUE(std::count_if(ptr_custom.get(), ptr_custom.get() + size, [](auto x) { return (*x.get_my_field()) == TestUtils::DefaultInitializedToOne{1}; }) == size,
+                    "a sequence is not filled properly by oneapi::dpl::uninitialized_fill with `par` policy");
+        EXPECT_TRUE(value_type::Count() == 10, "wrong effect of calling `oneapi::dpl::uninitialized_fill with `par` policy");
+        oneapi::dpl::destroy(oneapi::dpl::execution::par, ptr_custom.get(), ptr_custom.get() + size);
+        EXPECT_TRUE(value_type::Count() == 0, "wrong effect of calling `oneapi::dpl::destroy with `par` policy");
+    }
+    {
+        using value_type = TestUtils::Wrapper<TestUtils::DefaultInitializedToOne>;
+        value_type::SetCount(0);
+        std::unique_ptr<value_type, deleter_type> ptr_custom{(value_type*)operator new(sizeof(value_type) * size), deleter};
+        oneapi::dpl::uninitialized_fill(oneapi::dpl::execution::par_unseq, ptr_custom.get(), ptr_custom.get() + size, {});
+        EXPECT_TRUE(std::count_if(ptr_custom.get(), ptr_custom.get() + size, [](auto x) { return (*x.get_my_field()) == TestUtils::DefaultInitializedToOne{1}; }) == size,
+                    "a sequence is not filled properly by oneapi::dpl::uninitialized_fill with `par_unseq` policy");
+        EXPECT_TRUE(value_type::Count() == 10, "wrong effect of calling `oneapi::dpl::uninitialized_fill with `par_unseq` policy");
+        oneapi::dpl::destroy(oneapi::dpl::execution::par_unseq, ptr_custom.get(), ptr_custom.get() + size);
+        EXPECT_TRUE(value_type::Count() == 0, "wrong effect of calling `oneapi::dpl::destroy with `par_unseq` policy");
+    }
+#if TEST_DPCPP_BACKEND_PRESENT
+    auto usm_deleter = [] (auto ptr) { sycl::free(ptr, oneapi::dpl::execution::dpcpp_default.queue()); };
+    using usm_deleter_type = decltype(usm_deleter);
+    std::unique_ptr<int, usm_deleter_type> ptr{sycl::malloc_shared<int>(size, oneapi::dpl::execution::dpcpp_default.queue()), usm_deleter};
+    oneapi::dpl::uninitialized_fill(oneapi::dpl::execution::dpcpp_default, ptr.get(), ptr.get() + size, {1});
+    EXPECT_TRUE(std::count(ptr.get(), ptr.get() + size, 1) == size, "a sequence is not filled properly by oneapi::dpl::uninitialized_fill with `device_policy` policy");
+    // no need to call destroy for a trivial type
+#endif
+}
+
+void test_empty_list_initialization_for_uninitialized_fill_n()
+{
+    constexpr std::size_t size = 10;
+    const auto deleter = [](auto ptr) { operator delete(ptr); };
+    using deleter_type = decltype(deleter);
+    {
+        using value_type = TestUtils::Wrapper<int>;
+        value_type::SetCount(0);
+        std::unique_ptr<value_type, deleter_type> ptr((value_type*)operator new(sizeof(value_type) * size), deleter);
+        oneapi::dpl::uninitialized_fill_n(oneapi::dpl::execution::seq, ptr.get(), size, {1});
+        EXPECT_TRUE(std::count_if(ptr.get(), ptr.get() + size, [](auto x) { return (*x.get_my_field()) == 1; }) == size,
+                    "a sequence is not filled properly by oneapi::dpl::uninitialized_fill_n with `seq` policy");
+        EXPECT_TRUE(value_type::Count() == 10, "wrong effect of calling `oneapi::dpl::uninitialized_fill_n with `seq` policy");
+        oneapi::dpl::destroy(oneapi::dpl::execution::seq, ptr.get(), ptr.get() + size);
+        EXPECT_TRUE(value_type::Count() == 0, "wrong effect of calling `oneapi::dpl::destroy with `seq` policy");
+    }
+    {
+        using value_type = TestUtils::Wrapper<int>;
+        value_type::SetCount(0);
+        std::unique_ptr<TestUtils::Wrapper<int>, deleter_type> ptr((value_type*)operator new(sizeof(value_type) * size), deleter);
+        oneapi::dpl::uninitialized_fill_n(oneapi::dpl::execution::unseq, ptr.get(), size, {1});
+        EXPECT_TRUE(std::count_if(ptr.get(), ptr.get() + size, [](auto x) { return (*x.get_my_field()) == 1; }) == size,
+                    "a sequence is not filled properly by oneapi::dpl::uninitialized_fill_n with `unseq` policy");
+        EXPECT_TRUE(value_type::Count() == 10, "wrong effect of calling `oneapi::dpl::uninitialized_fill_n with `unseq` policy");
+        oneapi::dpl::destroy(oneapi::dpl::execution::unseq, ptr.get(), ptr.get() + size);
+        EXPECT_TRUE(value_type::Count() == 0, "wrong effect of calling `oneapi::dpl::destroy with `unseq` policy");
+    }
+
+    {
+        using value_type = TestUtils::Wrapper<TestUtils::DefaultInitializedToOne>;
+        value_type::SetCount(0);
+        std::unique_ptr<value_type, deleter_type> ptr_custom{(value_type*)operator new(sizeof(value_type) * size), deleter};
+        oneapi::dpl::uninitialized_fill_n(oneapi::dpl::execution::par, ptr_custom.get(), size, {});
+        EXPECT_TRUE(std::count_if(ptr_custom.get(), ptr_custom.get() + size, [](auto x) { return (*x.get_my_field()) == TestUtils::DefaultInitializedToOne{1}; }) == size,
+                    "a sequence is not filled properly by oneapi::dpl::uninitialized_fill_n with `par` policy");
+        EXPECT_TRUE(value_type::Count() == 10, "wrong effect of calling `oneapi::dpl::uninitialized_fill_n with `par` policy");
+        oneapi::dpl::destroy(oneapi::dpl::execution::par, ptr_custom.get(), ptr_custom.get() + size);
+        EXPECT_TRUE(value_type::Count() == 0, "wrong effect of calling `oneapi::dpl::destroy with `par` policy");
+    }
+    {
+        using value_type = TestUtils::Wrapper<TestUtils::DefaultInitializedToOne>;
+        value_type::SetCount(0);
+        std::unique_ptr<value_type, deleter_type> ptr_custom{(value_type*)operator new(sizeof(value_type) * size), deleter};
+        oneapi::dpl::uninitialized_fill_n(oneapi::dpl::execution::par_unseq, ptr_custom.get(), size, {});
+        EXPECT_TRUE(std::count_if(ptr_custom.get(), ptr_custom.get() + size, [](auto x) { return (*x.get_my_field()) == TestUtils::DefaultInitializedToOne{1}; }) == size,
+                    "a sequence is not filled properly by oneapi::dpl::uninitialized_fill_n with `par_unseq` policy");
+        EXPECT_TRUE(value_type::Count() == 10, "wrong effect of calling `oneapi::dpl::uninitialized_fill_n with `par_unseq` policy");
+        oneapi::dpl::destroy(oneapi::dpl::execution::par_unseq, ptr_custom.get(), ptr_custom.get() + size);
+        EXPECT_TRUE(value_type::Count() == 0, "wrong effect of calling `oneapi::dpl::destroy with `par_unseq` policy");
+    }
+#if TEST_DPCPP_BACKEND_PRESENT
+    auto usm_deleter = [] (auto ptr) { sycl::free(ptr, oneapi::dpl::execution::dpcpp_default.queue()); };
+    using usm_deleter_type = decltype(usm_deleter);
+    std::unique_ptr<int, usm_deleter_type> ptr{sycl::malloc_shared<int>(size, oneapi::dpl::execution::dpcpp_default.queue()), usm_deleter};
+    oneapi::dpl::uninitialized_fill_n(oneapi::dpl::execution::dpcpp_default, ptr.get(), size, {1});
+    EXPECT_TRUE(std::count(ptr.get(), ptr.get() + size, 1) == size, "a sequence is not filled properly by oneapi::dpl::uninitialized_fill with `device_policy` policy");
+    // no need to call destroy for a trivial type
+#endif
+}
+
+#if TEST_DPCPP_BACKEND_PRESENT
+struct FlaggedValue
+{
+    int value;
+    int* flag;
+    FlaggedValue(const int& v, int* f) : value(v), flag(f) {}
+    ~FlaggedValue() { *flag = -117; }
+    static bool is_destroyed(int flag) { return flag == -117; }
+    bool operator==(const FlaggedValue& other) const { return value == other.value; }
+};
+
+void test_destroy_sycl()
+{
+    constexpr std::size_t n = 10;
+    sycl::queue q = TestUtils::get_test_queue();
+    auto del_v = [&q](FlaggedValue* ptr) { sycl::free(ptr, q); };
+    auto del_f = [&q](int* f) { sycl::free(f, q); };
+    using del_v_t = decltype(del_v);
+    using del_f_t = decltype(del_f);
+    {
+        std::unique_ptr<FlaggedValue[], del_v_t> ptr(sycl::malloc_shared<FlaggedValue>(n, q), del_v);
+        std::unique_ptr<int[], del_f_t> flags(sycl::malloc_shared<int>(n, q), del_f);
+        for (size_t i = 0; i < n; ++i) new (ptr.get() + i) FlaggedValue(4, flags.get() + i);
+        for (size_t i = 0; i < n; ++i) new (flags.get() + i) int(4);
+
+        auto p = TestUtils::make_device_policy<class Destroy>(q);
+        oneapi::dpl::destroy(p, ptr.get(), ptr.get() + n);
+        bool all_done = std::all_of(flags.get(), flags.get() + n, FlaggedValue::is_destroyed);
+        EXPECT_TRUE(all_done, "destroy did not call destructors of all elements in the range");
+    }
+    {
+        std::unique_ptr<FlaggedValue[], del_v_t> ptr(sycl::malloc_shared<FlaggedValue>(n, q), del_v);
+        std::unique_ptr<int[], del_f_t> flags(sycl::malloc_shared<int>(n, q), del_f);
+        for (size_t i = 0; i < n; ++i) new (ptr.get() + i) FlaggedValue(4, flags.get() + i);
+        for (size_t i = 0; i < n; ++i) new (flags.get() + i) int(4);
+
+        auto p = TestUtils::make_device_policy<class DestroyN>(q);
+        oneapi::dpl::destroy_n(p, ptr.get(), n);
+        bool all_done = std::all_of(flags.get(), flags.get() + n, FlaggedValue::is_destroyed);
+        EXPECT_TRUE(all_done, "destroy_n did not call destructors of all elements in the range");
+    }
+}
+#endif // TEST_DPCPP_BACKEND_PRESENT
+
 int
 main()
 {
@@ -214,11 +378,16 @@ main()
     test_uninitialized_fill_destroy_by_type<std::int32_t>();
     test_uninitialized_fill_destroy_by_type<float64_t>();
 
-#if !TEST_DPCPP_BACKEND_PRESENT
     // for user-defined types
-    test_uninitialized_fill_destroy_by_type<Wrapper<::std::string>>();
+#if TEST_DPCPP_BACKEND_PRESENT
+    test_destroy_sycl();
+#else
+    test_uninitialized_fill_destroy_by_type<Wrapper<std::string>>();
     test_uninitialized_fill_destroy_by_type<Wrapper<std::int8_t*>>();
 #endif
+
+    test_empty_list_initialization_for_uninitialized_fill();
+    test_empty_list_initialization_for_uninitialized_fill_n();
 
     return done();
 }

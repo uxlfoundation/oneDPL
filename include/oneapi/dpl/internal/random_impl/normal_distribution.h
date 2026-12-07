@@ -12,13 +12,12 @@
 // See https://llvm.org/LICENSE.txt for license information.
 //
 //===----------------------------------------------------------------------===//
-//
-// Abstract:
-//
-// Public header file provides implementation for Normal Distribution
 
 #ifndef _ONEDPL_NORMAL_DISTRIBUTION_H
 #define _ONEDPL_NORMAL_DISTRIBUTION_H
+
+#include "random_common.h"
+#include "uniform_real_distribution.h"
 
 namespace oneapi
 {
@@ -160,6 +159,77 @@ class normal_distribution
         return result_portion_internal<size_of_type_, _Engine>(__engine, __params, __random_nums);
     }
 
+    friend bool
+    operator==(const normal_distribution& __x, const normal_distribution& __y)
+    {
+        return __x.param() == __y.param();
+    }
+
+    friend bool
+    operator!=(const normal_distribution& __x, const normal_distribution& __y)
+    {
+        return !(__x == __y);
+    }
+
+    template <class CharT, class Traits>
+    friend ::std::basic_ostream<CharT, Traits>&
+    operator<<(::std::basic_ostream<CharT, Traits>& __os, const normal_distribution& __d)
+    {
+        internal::save_stream_flags<CharT, Traits> __flags(__os);
+
+        __os.setf(std::ios_base::dec | std::ios_base::left);
+        CharT __sp = __os.widen(' ');
+        __os.fill(__sp);
+
+        __os << __d.mean() << __sp << __d.stddev() << __sp << __d.flag_;
+        if (__d.flag_)
+            __os << __sp << __d.saved_ln_ << __sp << __d.saved_u2_;
+
+        return __os;
+    }
+
+    friend const sycl::stream&
+    operator<<(const sycl::stream& __os, const normal_distribution& __d)
+    {
+        __os << __d.mean() << ' ' << __d.stddev() << ' ' << __d.flag_;
+
+        if (__d.flag_)
+            __os << ' ' << __d.saved_ln_ << ' ' << __d.saved_u2_;
+
+        return __os;
+    }
+
+    template <class CharT, class Traits>
+    friend ::std::basic_istream<CharT, Traits>&
+    operator>>(::std::basic_istream<CharT, Traits>& __is, normal_distribution& __d)
+    {
+        using __scalar_type = normal_distribution::scalar_type;
+
+        internal::save_stream_flags<CharT, Traits> __flags(__is);
+
+        __is.setf(std::ios_base::dec);
+
+        __scalar_type __mean;
+        __scalar_type __stddev;
+        bool __flag_;
+        __scalar_type __saved_ln_;
+        __scalar_type __saved_u2_;
+
+        if (__is >> __mean >> __stddev)
+            __d.param(param_type(__mean, __stddev));
+        if (__is >> __flag_)
+        {
+            __d.flag_ = __flag_;
+            if (__flag_ && (__is >> __saved_ln_ >> __saved_u2_))
+            {
+                __d.saved_ln_ = __saved_ln_;
+                __d.saved_u2_ = __saved_u2_;
+            }
+        }
+
+        return __is;
+    }
+
   private:
     // Size of type
     static constexpr int size_of_type_ = internal::type_traits_t<result_type>::num_elems;
@@ -188,14 +258,10 @@ class normal_distribution
     inline scalar_type
     callback()
     {
-        return ((scalar_type*)(internal::gaussian_sp_table))[1];
-    }
-
-    template <>
-    inline scalar_type
-    callback<double>()
-    {
-        return ((scalar_type*)(internal::gaussian_dp_table))[1];
+        if constexpr (std::is_same_v<_Type, double>)
+            return ((scalar_type*)(internal::gaussian_dp_table))[1];
+        else
+            return ((scalar_type*)(internal::gaussian_sp_table))[1];
     }
 
     // Get 2 * pi function
@@ -203,14 +269,10 @@ class normal_distribution
     inline scalar_type
     pi2()
     {
-        return ((scalar_type*)(internal::gaussian_sp_table))[0];
-    }
-
-    template <>
-    inline scalar_type
-    pi2<double>()
-    {
-        return ((scalar_type*)(internal::gaussian_dp_table))[0];
+        if constexpr (std::is_same_v<_Type, double>)
+            return ((scalar_type*)(internal::gaussian_dp_table))[0];
+        else
+            return ((scalar_type*)(internal::gaussian_sp_table))[0];
     }
 
     // Implementation for generate function

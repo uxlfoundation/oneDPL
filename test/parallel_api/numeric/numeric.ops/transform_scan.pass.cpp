@@ -53,7 +53,7 @@ struct test_transform_exclusive_scan
         using namespace std;
 
         transform_exclusive_scan(oneapi::dpl::execution::seq, first, last, expected_first, init, binary_op, unary_op);
-        auto orr2 = transform_exclusive_scan(exec, first, last, out_first, init, binary_op, unary_op);
+        auto orr2 = transform_exclusive_scan(std::forward<Policy>(exec), first, last, out_first, init, binary_op, unary_op);
         EXPECT_TRUE(out_last == orr2, "transform_exclusive_scan returned wrong iterator");
         EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_exclusive_scan");
         ::std::fill_n(out_first, n, trash);
@@ -82,7 +82,7 @@ struct test_transform_inclusive_scan_init
         using namespace std;
 
         transform_inclusive_scan(oneapi::dpl::execution::seq, first, last, expected_first, binary_op, unary_op, init);
-        auto orr2 = transform_inclusive_scan(exec, first, last, out_first, binary_op, unary_op, init);
+        auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op, init);
         EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
         EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
         ::std::fill_n(out_first, n, trash);
@@ -113,7 +113,7 @@ struct test_transform_inclusive_scan
         if (n > 0)
         {
             transform_inclusive_scan(oneapi::dpl::execution::seq, first, last, expected_first, binary_op, unary_op);
-            auto orr2 = transform_inclusive_scan(exec, first, last, out_first, binary_op, unary_op);
+            auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op);
             EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
             EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
             ::std::fill_n(out_first, n, trash);
@@ -138,7 +138,7 @@ template <typename InputIterator, typename OutputIterator, typename UnaryOperati
 transform_inclusive_scan_serial(InputIterator first, InputIterator last, OutputIterator result, UnaryOperation unary_op,
                                 T init, BinaryOperation binary_op) noexcept
 {
-    for (; first != last; ++first, ++result)
+    for (; first != last; ++first, (void) ++result)
     {
         init = binary_op(init, unary_op(*first));
         *result = init;
@@ -152,7 +152,7 @@ template <typename InputIterator, typename OutputIterator, typename UnaryOperati
 transform_exclusive_scan_serial(InputIterator first, InputIterator last, OutputIterator result, UnaryOperation unary_op,
                                 T init, BinaryOperation binary_op) noexcept
 {
-    for (; first != last; ++first, ++result)
+    for (; first != last; ++first, (void) ++result)
     {
         *result = init;
         init = binary_op(init, unary_op(*first));
@@ -164,7 +164,7 @@ template <typename In, typename Out, typename UnaryOp, typename BinaryOp>
 void
 test(UnaryOp unary_op, Out init, BinaryOp binary_op, Out trash)
 {
-    for (size_t n = 1; n <= 100000; n = n <= 16 ? n + 1 : size_t(3.1415 * n))
+    for (size_t n = 1; n <= TestUtils::get_scan_test_max_n(); n = n <= 16 ? n + 1 : size_t(3.1415 * n))
     {
         Sequence<In> in(n, [](size_t k) { return In(k ^ encryption_mask); });
 
@@ -221,7 +221,7 @@ template <typename In, typename Out, typename UnaryOp, typename BinaryOp>
 void
 test_matrix(UnaryOp unary_op, Out init, BinaryOp binary_op, Out trash)
 {
-    for (size_t n = 0; n <= 100000; n = n <= 16 ? n + 1 : size_t(3.1415 * n))
+    for (size_t n = 0; n <= TestUtils::get_scan_test_max_n(); n = n <= 16 ? n + 1 : size_t(3.1415 * n))
     {
         Sequence<In> in(n, [](size_t k) { return In(k, k + 1); });
 

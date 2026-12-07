@@ -12,13 +12,12 @@
 // See https://llvm.org/LICENSE.txt for license information.
 //
 //===----------------------------------------------------------------------===//
-//
-// Abstract:
-//
-// Public header file provides implementation for Uniform Int Distribution
 
 #ifndef _ONEDPL_UNIFORM_INT_DISTRIBUTION_H
 #define _ONEDPL_UNIFORM_INT_DISTRIBUTION_H
+
+#include "random_common.h"
+#include "uniform_real_distribution.h"
 
 namespace oneapi
 {
@@ -144,6 +143,54 @@ class uniform_int_distribution
     operator()(_Engine& __engine, const param_type& __params, unsigned int __random_nums)
     {
         return result_portion_internal<size_of_type_, _Engine>(__engine, __params, __random_nums);
+    }
+
+    friend bool
+    operator==(const uniform_int_distribution& __x, const uniform_int_distribution& __y)
+    {
+        return __x.param() == __y.param();
+    }
+
+    friend bool
+    operator!=(const uniform_int_distribution& __x, const uniform_int_distribution& __y)
+    {
+        return !(__x == __y);
+    }
+
+    template <class CharT, class Traits>
+    friend ::std::basic_ostream<CharT, Traits>&
+    operator<<(::std::basic_ostream<CharT, Traits>& __os, const uniform_int_distribution& __d)
+    {
+        internal::save_stream_flags<CharT, Traits> __flags(__os);
+
+        __os.setf(std::ios_base::dec | std::ios_base::left);
+        CharT __sp = __os.widen(' ');
+        __os.fill(__sp);
+
+        return __os << __d.a() << __sp << __d.b();
+    }
+
+    friend const sycl::stream&
+    operator<<(const sycl::stream& __os, const uniform_int_distribution& __d)
+    {
+        return __os << __d.a() << ' ' << __d.b();
+    }
+
+    template <class CharT, class Traits>
+    friend ::std::basic_istream<CharT, Traits>&
+    operator>>(::std::basic_istream<CharT, Traits>& __is, uniform_int_distribution& __d)
+    {
+        internal::save_stream_flags<CharT, Traits> __flags(__is);
+
+        __is.setf(std::ios_base::dec);
+
+        uniform_int_distribution::scalar_type __a;
+        uniform_int_distribution::scalar_type __b;
+
+        if (__is >> __a >> __b)
+            __d.param(uniform_int_distribution::param_type(__a, __b));
+
+        return __is;
     }
 
   private:

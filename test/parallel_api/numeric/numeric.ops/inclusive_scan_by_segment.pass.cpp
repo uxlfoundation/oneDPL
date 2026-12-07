@@ -13,17 +13,18 @@
 //
 //===----------------------------------------------------------------------===//
 
-#include "oneapi/dpl/execution"
-#include "oneapi/dpl/algorithm"
-#include "oneapi/dpl/iterator"
-#include "oneapi/dpl/complex"
-
 #include "support/test_config.h"
+
+#include "oneapi/dpl/execution"
+#include "oneapi/dpl/numeric"
+#include "oneapi/dpl/iterator"
+
 #include "support/utils.h"
+#include "support/utils_invoke.h" // CLONE_TEST_POLICY_IDX
 #include "support/scan_serial_impl.h"
 
 #if TEST_DPCPP_BACKEND_PRESENT
-#    include <CL/sycl.hpp>
+#include "support/utils_sycl_defs.h"
 
 using namespace oneapi::dpl::execution;
 #endif // TEST_DPCPP_BACKEND_PRESENT
@@ -35,7 +36,7 @@ using namespace TestUtils;
 
 DEFINE_TEST_2(test_inclusive_scan_by_segment, BinaryPredicate, BinaryOperation)
 {
-    DEFINE_TEST_CONSTRUCTOR(test_inclusive_scan_by_segment)
+    DEFINE_TEST_CONSTRUCTOR(test_inclusive_scan_by_segment, 1.0f, 1.0f)
 
     template <typename Iterator1, typename Iterator2, typename Iterator3, typename Size>
     void initialize_data(Iterator1 host_keys, Iterator2 host_vals, Iterator3 host_val_res, Size n)
@@ -76,11 +77,10 @@ DEFINE_TEST_2(test_inclusive_scan_by_segment, BinaryPredicate, BinaryOperation)
 #endif // DUMP_CHECK_RESULTS
 
     template <typename Iterator1, typename Iterator2, typename Iterator3, typename Size,
-              typename BinaryPredicateCheck = oneapi::dpl::__internal::__pstl_equal,
-              typename BinaryOperationCheck = oneapi::dpl::__internal::__pstl_plus>
-    void check_values(Iterator1 host_keys, Iterator2 host_vals, Iterator3 val_res, Size n,
-                      BinaryPredicateCheck pred = BinaryPredicateCheck(),
-                      BinaryOperationCheck op = BinaryOperationCheck())
+              typename BinaryPredicateCheck = std::equal_to<>, typename BinaryOperationCheck = std::plus<>>
+    void
+    check_values(Iterator1 host_keys, Iterator2 host_vals, Iterator3 val_res, Size n,
+                 BinaryPredicateCheck pred = BinaryPredicateCheck(), BinaryOperationCheck op = BinaryOperationCheck())
     {
         // https://docs.oneapi.io/versions/latest/onedpl/extension_api.html
         // keys:   [ 0, 0, 0, 1, 1, 1 ]
@@ -90,14 +90,13 @@ DEFINE_TEST_2(test_inclusive_scan_by_segment, BinaryPredicate, BinaryOperation)
         if (n < 1)
             return;
 
-        typedef typename ::std::iterator_traits<Iterator2>::value_type ValT;
+        using ValT = typename std::iterator_traits<Iterator2>::value_type;
 
-        ::std::vector<ValT> expected_val_res(n);
-        inclusive_scan_by_segment_serial(host_keys, host_vals, ::std::begin(expected_val_res),
-            n, pred, op);
+        std::vector<ValT> expected_val_res(n);
+        inclusive_scan_by_segment_serial(host_keys, host_vals, std::begin(expected_val_res), n, pred, op);
 
 #ifdef DUMP_CHECK_RESULTS
-        ::std::cout << "check_values(n = " << n << ") : " << ::std::endl;
+        std::cout << "check_values(n = " << n << ") : " << std::endl;
         display_param("           keys:   ", host_keys, n);
         display_param("         values: ", host_vals, n);
         display_param("         result: ", val_res, n);
@@ -112,24 +111,22 @@ DEFINE_TEST_2(test_inclusive_scan_by_segment, BinaryPredicate, BinaryOperation)
     template <typename Policy, typename Iterator1, typename Iterator2, typename Iterator3, typename Size>
     ::std::enable_if_t<oneapi::dpl::__internal::__is_hetero_execution_policy_v<::std::decay_t<Policy>> &&
                        is_base_of_iterator_category_v<::std::random_access_iterator_tag, Iterator3>>
-    operator()(Policy&& exec, Iterator1 keys_first, Iterator1 keys_last, Iterator2 vals_first, Iterator2 vals_last,
-               Iterator3 val_res_first, Iterator3 val_res_last, Size n)
+    operator()(Policy&& exec, Iterator1 keys_first, Iterator1 keys_last, Iterator2 vals_first, Iterator2 /*vals_last*/,
+               Iterator3 val_res_first, Iterator3 /*val_res_last*/, Size n)
     {
         TestDataTransfer<UDTKind::eKeys, Size> host_keys(*this, n);
         TestDataTransfer<UDTKind::eVals, Size> host_vals(*this, n);
         TestDataTransfer<UDTKind::eRes, Size> host_res(*this, n);
 
-        typedef typename ::std::iterator_traits<Iterator1>::value_type KeyT;
-
         // call algorithm with no optional arguments
         initialize_data(host_keys.get(), host_vals.get(), host_res.get(), n);
         update_data(host_keys, host_vals, host_res);
 
-        auto new_policy = make_new_policy<new_kernel_name<Policy, 0>>(exec);
         auto res1 =
-            oneapi::dpl::inclusive_scan_by_segment(new_policy, keys_first, keys_last, vals_first, val_res_first);
+            oneapi::dpl::inclusive_scan_by_segment(CLONE_TEST_POLICY_IDX(exec, 0), keys_first, keys_last, vals_first, val_res_first);
         exec.queue().wait_and_throw();
 
+        EXPECT_EQ(n, std::distance(val_res_first, res1), "wrong return value, device policy");
         retrieve_data(host_keys, host_vals, host_res);
         check_values(host_keys.get(), host_vals.get(), host_res.get(), n);
 
@@ -137,11 +134,11 @@ DEFINE_TEST_2(test_inclusive_scan_by_segment, BinaryPredicate, BinaryOperation)
         initialize_data(host_keys.get(), host_vals.get(), host_res.get(), n);
         update_data(host_keys, host_vals, host_res);
 
-        auto new_policy2 = make_new_policy<new_kernel_name<Policy, 1>>(exec);
-        auto res2 = oneapi::dpl::inclusive_scan_by_segment(new_policy2, keys_first, keys_last, vals_first,
+        auto res2 = oneapi::dpl::inclusive_scan_by_segment(CLONE_TEST_POLICY_IDX(exec, 1), keys_first, keys_last, vals_first,
                                                            val_res_first, BinaryPredicate());
         exec.queue().wait_and_throw();
 
+        EXPECT_EQ(n, std::distance(val_res_first, res2), "wrong return value, with predicate, device policy");
         retrieve_data(host_keys, host_vals, host_res);
         check_values(host_keys.get(), host_vals.get(), host_res.get(), n, BinaryPredicate());
 
@@ -149,11 +146,11 @@ DEFINE_TEST_2(test_inclusive_scan_by_segment, BinaryPredicate, BinaryOperation)
         initialize_data(host_keys.get(), host_vals.get(), host_res.get(), n);
         update_data(host_keys, host_vals, host_res);
 
-        auto new_policy3 = make_new_policy<new_kernel_name<Policy, 2>>(exec);
-        auto res3 = oneapi::dpl::inclusive_scan_by_segment(new_policy3, keys_first, keys_last, vals_first,
+        auto res3 = oneapi::dpl::inclusive_scan_by_segment(CLONE_TEST_POLICY_IDX(exec, 2), keys_first, keys_last, vals_first,
                                                            val_res_first, BinaryPredicate(), BinaryOperation());
         exec.queue().wait_and_throw();
 
+        EXPECT_EQ(n, std::distance(val_res_first, res3), "wrong return value, with predicate and operator, device policy");
         retrieve_data(host_keys, host_vals, host_res);
         check_values(host_keys.get(), host_vals.get(), host_res.get(), n, BinaryPredicate(), BinaryOperation());
     }
@@ -166,37 +163,93 @@ DEFINE_TEST_2(test_inclusive_scan_by_segment, BinaryPredicate, BinaryOperation)
         !oneapi::dpl::__internal::__is_hetero_execution_policy_v<::std::decay_t<Policy>> &&
 #endif
             is_base_of_iterator_category_v<::std::random_access_iterator_tag, Iterator3>>
-    operator()(Policy&& exec, Iterator1 keys_first, Iterator1 keys_last, Iterator2 vals_first, Iterator2 vals_last,
-               Iterator3 val_res_first, Iterator3 val_res_last, Size n)
+    operator()(Policy&& exec, Iterator1 keys_first, Iterator1 keys_last, Iterator2 vals_first, Iterator2 /*vals_last*/,
+               Iterator3 val_res_first, Iterator3 /*val_res_last*/, Size n)
     {
-        typedef typename ::std::iterator_traits<Iterator1>::value_type KeyT;
-
         // call algorithm with no optional arguments
         initialize_data(keys_first, vals_first, val_res_first, n);
-        auto res1 = oneapi::dpl::inclusive_scan_by_segment(exec, keys_first, keys_last, vals_first, val_res_first);
+        auto res1 = oneapi::dpl::inclusive_scan_by_segment(CLONE_TEST_POLICY(exec), keys_first, keys_last, vals_first, val_res_first);
+        EXPECT_EQ(n, std::distance(val_res_first, res1), "wrong return value, no predicate, host policy");
         check_values(keys_first, vals_first, val_res_first, n);
 
         // call algorithm with predicate
         initialize_data(keys_first, vals_first, val_res_first, n);
-        auto res2 = oneapi::dpl::inclusive_scan_by_segment(exec, keys_first, keys_last, vals_first, val_res_first,
+        auto res2 = oneapi::dpl::inclusive_scan_by_segment(CLONE_TEST_POLICY(exec), keys_first, keys_last, vals_first, val_res_first,
                                                            BinaryPredicate());
+        EXPECT_EQ(n, std::distance(val_res_first, res2), "wrong return value, with predicate, host policy");
         check_values(keys_first, vals_first, val_res_first, n, BinaryPredicate());
 
         // call algorithm with predicate and operator
         initialize_data(keys_first, vals_first, val_res_first, n);
-        auto res3 = oneapi::dpl::inclusive_scan_by_segment(exec, keys_first, keys_last, vals_first, val_res_first,
+        auto res3 = oneapi::dpl::inclusive_scan_by_segment(CLONE_TEST_POLICY(exec), keys_first, keys_last, vals_first, val_res_first,
                                                            BinaryPredicate(), BinaryOperation());
+        EXPECT_EQ(n, std::distance(val_res_first, res3), "wrong return value, with predicate and operator, host policy");
         check_values(keys_first, vals_first, val_res_first, n, BinaryPredicate(), BinaryOperation());
     }
 
     // specialization for non-random_access iterators
     template <typename Policy, typename Iterator1, typename Iterator2, typename Iterator3, typename Size>
     ::std::enable_if_t<!is_base_of_iterator_category_v<::std::random_access_iterator_tag, Iterator3>>
-    operator()(Policy&& exec, Iterator1 keys_first, Iterator1 keys_last, Iterator2 vals_first, Iterator2 vals_last,
-               Iterator3 val_res_first, Iterator3 val_res_last, Size n)
+    operator()(Policy&&, Iterator1, Iterator1, Iterator2, Iterator2, Iterator3, Iterator3, Size)
     {
     }
 };
+
+#if TEST_DPCPP_BACKEND_PRESENT && defined(SYCL_IMPLEMENTATION_INTEL)
+void test_with_bfloat16(std::size_t n)
+{
+    using T = sycl::ext::oneapi::bfloat16;
+    // Truncate n to be a multiple of num_segments for simplicity
+    const std::size_t num_segments = n / 100;
+    const std::size_t row_n = n / num_segments;
+    const std::size_t total_n = row_n * num_segments;
+
+    auto q = TestUtils::get_test_queue();
+
+    std::vector<T> expected(total_n);
+    T* in = sycl::malloc_shared<T>(total_n, q);
+    T* out = sycl::malloc_shared<T>(total_n, q);
+
+    // Initialize and compute expected results
+    for (std::size_t seg = 0; seg < num_segments; ++seg)
+    {
+        T prefix = 0;
+        for (std::size_t i = 0; i < row_n; ++i)
+        {
+            T value = static_cast<T>(i % 3 + 1); // 1, 2, 3, 1, 2, 3, ...
+            in[seg * row_n + i] = value;
+            prefix += value;
+            expected[seg * row_n + i] = prefix;
+        }
+    }
+
+    auto policy = oneapi::dpl::execution::make_device_policy(q);
+    auto idx_iter = oneapi::dpl::counting_iterator<std::size_t>(0);
+    auto col_iter = oneapi::dpl::make_transform_iterator(
+        idx_iter, [row_n](std::size_t i) { return i / row_n; }
+    );
+    oneapi::dpl::inclusive_scan_by_segment(
+        policy, col_iter, col_iter + total_n, in, out, std::equal_to<std::size_t>(), std::plus<T>()
+    );
+
+    // Validation
+    // EXPECT* utilities cannot be used because their precision requirements are too strict for bfloat16
+    // 2% relative tolerance, 0.02 absolute tolerance for values near zero
+    auto approx_equal = [](float act, float exp) {return std::fabs(act - exp) <= std::max(0.02f * std::fabs(exp), 0.02f); };
+    for (std::size_t i = 0; i < total_n; ++i)
+    {
+        if (!approx_equal(static_cast<float>(out[i]), static_cast<float>(expected[i])))
+        {
+            std::string message = "inclusive_scan_by_segment failed for bfloat16 at index " + std::to_string(i) +
+                                  ": expected " + std::to_string(static_cast<float>(expected[i])) +
+                                  ", got " + std::to_string(static_cast<float>(out[i]));
+            EXPECT_TRUE(false, message.c_str());
+        }
+    }
+    sycl::free(in, q);
+    sycl::free(out, q);
+}
+#endif // TEST_DPCPP_BACKEND_PRESENT && defined(SYCL_IMPLEMENTATION_INTEL)
 
 int
 main()
@@ -223,7 +276,7 @@ main()
     }
 
     {
-        using ValueType = ::std::complex<float>;
+        using ValueType = MatrixPoint<float>;
         using BinaryPredicate = UserBinaryPredicate<ValueType>;
         using BinaryOperation = MaxFunctor<ValueType>;
 
@@ -242,6 +295,11 @@ main()
         test_algo_three_sequences<ValueType, test_inclusive_scan_by_segment<BinaryPredicate, BinaryOperation>>();
 #endif // TEST_DPCPP_BACKEND_PRESENT
     }
+
+#if TEST_DPCPP_BACKEND_PRESENT && defined(SYCL_IMPLEMENTATION_INTEL)
+    test_with_bfloat16(1000);
+    test_with_bfloat16(35000);
+#endif
 
     return TestUtils::done();
 }

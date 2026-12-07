@@ -7,65 +7,81 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include "support/test_config.h"
+
+#include "oneapi/dpl/dynamic_selection"
 #include <iostream>
 #include <thread>
-#include "oneapi/dpl/dynamic_selection"
 #include "support/test_dynamic_selection_utils.h"
-#include "support/test_config.h"
+#include "support/utils.h"
+#include "support/sycl_alloc_utils.h"
+
 #if TEST_DYNAMIC_SELECTION_AVAILABLE
-#    include "support/sycl_sanity.h"
+#if SYCL_EXT_ONEAPI_PROFILING_TAG
 
 int
 test_auto_initialization(const std::vector<sycl::queue>& u)
 {
     // initialize
-    oneapi::dpl::experimental::auto_tune_policy p{u};
+    oneapi::dpl::experimental::auto_tune_policy<sycl::queue, oneapi::dpl::identity,
+                                                oneapi::dpl::experimental::default_backend<sycl::queue>>
+        p{u};
     auto u2 = oneapi::dpl::experimental::get_resources(p);
-    auto u2s = u2.size();
-    if (!std::equal(std::begin(u2), std::end(u2), std::begin(u)))
-    {
-        std::cout << "ERROR: provided resources and queried resources are not equal\n";
-        return 1;
-    }
+    EXPECT_TRUE(std::equal(std::begin(u2), std::end(u2), std::begin(u)),
+                "ERROR: provided resources and queried resources are not equal\n");
 
     // deferred initialization
-    oneapi::dpl::experimental::auto_tune_policy p2{oneapi::dpl::experimental::deferred_initialization};
+    oneapi::dpl::experimental::auto_tune_policy<sycl::queue, oneapi::dpl::identity,
+                                                oneapi::dpl::experimental::default_backend<sycl::queue>>
+        p2{oneapi::dpl::experimental::deferred_initialization};
     try
     {
         auto u3 = oneapi::dpl::experimental::get_resources(p2);
-        if (!u3.empty())
-        {
-            std::cout << "ERROR: deferred initialization not respected\n";
-            return 1;
-        }
+        EXPECT_TRUE(u3.empty(), "ERROR: deferred initialization not respected\n");
     }
     catch (...)
     {
     }
     p2.initialize(u);
     auto u3 = oneapi::dpl::experimental::get_resources(p);
-    auto u3s = u3.size();
-    if (!std::equal(std::begin(u3), std::end(u3), std::begin(u)))
-    {
-        std::cout << "ERROR: reported resources and queried resources are not equal after deferred initialization\n";
-        return 1;
-    }
+    EXPECT_TRUE(std::equal(std::begin(u3), std::end(u3), std::begin(u)),
+                "ERROR: reported resources and queried resources are not equal after deferred initialization\n");
 
     std::cout << "initialization: OK\n" << std::flush;
     return 0;
 }
 
-template <bool call_select_before_submit, typename Policy, typename UniverseContainer>
+template <typename KernelName, typename ResourceType, typename Adapter>
+auto
+launch_kernel(ResourceType& q, Adapter adapter, int* j, volatile float* v)
+{
+    return adapter(q).submit([=](sycl::handler& h) {
+        h.parallel_for<KernelName>(
+            1000000, [=](sycl::id<1> idx) {
+                for (int j0 = 0; j0 < *j; ++j0)
+                {
+                    v[idx] += idx;
+                    v[idx] *= 1.0001f;
+                    v[idx] += j0 * 0.1f;
+                }
+            });
+    });
+}
+
+template <typename Policy, typename KernelName, typename UniverseContainer, typename Adapter>
 int
-test_auto_submit_wait_on_event(UniverseContainer u, int best_resource)
+test_auto_submit_wait_on_event(UniverseContainer u, int best_resource, Adapter adapter)
 {
     using my_policy_t = Policy;
 
-    // they are cpus so this is ok
-    double* v = sycl::malloc_shared<double>(1000000, u[0]);
-    int* j = sycl::malloc_shared<int>(1, u[0]);
+    TestUtils::usm_data_transfer<sycl::usm::alloc::shared, float> dt_helper_v(adapter(u[0]), 1000000);
+    TestUtils::usm_data_transfer<sycl::usm::alloc::shared, int> dt_helper_j(adapter(u[0]), 1);
 
-    my_policy_t p{u};
+    //Making v volatile so the release build does not optimize it in the for loop below
+    volatile float* v = dt_helper_v.get_data();
+    int* j = dt_helper_j.get_data();
+
+    my_policy_t p{u, adapter};
     auto n_samples = u.size();
 
     const int N = 10;
@@ -76,20 +92,20 @@ test_auto_submit_wait_on_event(UniverseContainer u, int best_resource)
     {
         if (i <= 2 * n_samples && (i - 1) % n_samples != best_resource)
         {
-            *j = 100;
+            *j = 2000;
         }
         else
         {
-            *j = 0;
+            *j = 1;
         }
         // we can capture all by reference
         // the inline_scheduler reports timings in submit
         // We wait but it should return immediately, since inline
         // scheduler does the work "inline".
         // The unwrapped wait type should be equal to the resource
-        if constexpr (call_select_before_submit)
-        {
-            auto f = [&](typename oneapi::dpl::experimental::policy_traits<Policy>::resource_type q) {
+        // it's ok to capture by reference since we are waiting on each call
+        auto s = oneapi::dpl::experimental::submit(
+            p, [&](typename oneapi::dpl::experimental::policy_traits<Policy>::resource_type q) {
                 if (i <= 2 * n_samples)
                 {
                     // we should be round-robining through the resources
@@ -108,106 +124,34 @@ test_auto_submit_wait_on_event(UniverseContainer u, int best_resource)
                     }
                 }
                 ecount += i;
-                if (*j == 0) 
-                {
-                     return sycl::event{};
-                } 
-                else 
-                {
-                    return q.submit([=](sycl::handler& h) {
-                        h.parallel_for<TestUtils::unique_kernel_name<
-                            class tune1, TestUtils::uniq_kernel_index<sycl::usm::alloc::shared>()>>(
-                            1000000, [=](sycl::id<1> idx) {
-                                for (int j0 = 0; j0 < *j; ++j0)
-                                {
-                                    v[idx] += idx;
-                                }
-                            });
-                    });
-                }
-            };
-            auto s = oneapi::dpl::experimental::select(p, f);
-            auto e = oneapi::dpl::experimental::submit(s, f);
-            oneapi::dpl::experimental::wait(e);
-        }
-        else
-        {
-            // it's ok to capture by reference since we are waiting on each call
-            auto s = oneapi::dpl::experimental::submit(
-                p, [&](typename oneapi::dpl::experimental::policy_traits<Policy>::resource_type q) {
-                    if (i <= 2 * n_samples)
-                    {
-                        // we should be round-robining through the resources
-                        if (q != u[(i - 1) % n_samples])
-                        {
-                            std::cout << i << ": mismatch during rr phase\n" << std::flush;
-                            pass = false;
-                        }
-                    }
-                    else
-                    {
-                        if (q != u[best_resource])
-                        {
-                            std::cout << i << ": mismatch during prod phase " << best_resource << "\n" << std::flush;
-                            pass = false;
-                        }
-                    }
-                    ecount += i;
-                    if (*j == 0) 
-                    {
-                         return sycl::event{};
-                    } 
-                    else 
-                    {
-                        return q.submit([=](sycl::handler& h) {
-                            h.parallel_for<TestUtils::unique_kernel_name<
-                                class tune2, TestUtils::uniq_kernel_index<sycl::usm::alloc::shared>()>>(
-                                1000000, [=](sycl::id<1> idx) {
-                                    for (int j0 = 0; j0 < *j; ++j0)
-                                    {
-                                        v[idx] += idx;
-                                    }
-                                });
-                        });
-                    }
-                });
-            oneapi::dpl::experimental::wait(s);
-        }
+
+                return launch_kernel<TestUtils::unique_kernel_name<KernelName, 1>>(q, adapter, j, v);
+            });
+        oneapi::dpl::experimental::wait(s);
 
         int count = ecount.load();
-        if (count != i * (i + 1) / 2)
-        {
-            std::cout << "ERROR: scheduler did not execute all tasks exactly once\n";
-            return 1;
-        }
+        EXPECT_EQ(i * (i + 1) / 2, count, "ERROR: scheduler did not execute all tasks exactly once\n");
     }
-    if (!pass)
-    {
-        std::cout << "ERROR: did not select expected resources\n";
-        return 1;
-    }
-    if constexpr (call_select_before_submit)
-    {
-        std::cout << "select then submit and wait on event: OK\n";
-    }
-    else
-    {
-        std::cout << "submit and wait on event: OK\n";
-    }
+    EXPECT_TRUE(pass, "ERROR: did not select expected resources\n");
+
+    std::cout << "submit and wait on event: OK\n";
     return 0;
 }
 
-template <bool call_select_before_submit, typename Policy, typename UniverseContainer>
+template <typename Policy, typename KernelName, typename UniverseContainer, typename Adapter>
 int
-test_auto_submit_wait_on_group(UniverseContainer u, int best_resource)
+test_auto_submit_wait_on_group(UniverseContainer u, int best_resource, Adapter adapter)
 {
     using my_policy_t = Policy;
 
-    // they are cpus so this is ok
-    double* v = sycl::malloc_shared<double>(1000000, u[0]);
-    int* j = sycl::malloc_shared<int>(1, u[0]);
+    TestUtils::usm_data_transfer<sycl::usm::alloc::shared, float> dt_helper_v(adapter(u[0]), 1000000);
+    TestUtils::usm_data_transfer<sycl::usm::alloc::shared, int> dt_helper_j(adapter(u[0]), 1);
 
-    my_policy_t p{u};
+    //Making v volatile so the release build does not optimize it in the for loop below
+    volatile float* v = dt_helper_v.get_data();
+    int* j = dt_helper_j.get_data();
+
+    my_policy_t p{u, adapter};
     auto n_samples = u.size();
 
     const int N = 10;
@@ -218,20 +162,20 @@ test_auto_submit_wait_on_group(UniverseContainer u, int best_resource)
     {
         if (i <= 2 * n_samples && (i - 1) % n_samples != best_resource)
         {
-            *j = 100;
+            *j = 2000;
         }
         else
         {
-            *j = 0;
+            *j = 1;
         }
         // we can capture all by reference
         // the inline_scheduler reports timings in submit
         // We wait but it should return immediately, since inline
         // scheduler does the work "inline".
         // The unwrapped wait type should be equal to the resource
-        if constexpr (call_select_before_submit)
-        {
-            auto f = [&](typename oneapi::dpl::experimental::policy_traits<Policy>::resource_type q) {
+        // it's ok to capture by reference since we are waiting on each call
+        auto s = oneapi::dpl::experimental::submit(
+            p, [&](typename oneapi::dpl::experimental::policy_traits<Policy>::resource_type q) {
                 if (i <= 2 * n_samples)
                 {
                     // we should be round-robining through the resources
@@ -250,106 +194,33 @@ test_auto_submit_wait_on_group(UniverseContainer u, int best_resource)
                     }
                 }
                 ecount += i;
-                if (*j == 0) 
-                {
-                     return sycl::event{};
-                } 
-                else 
-                {
-                    return q.submit([=](sycl::handler& h) {
-                        h.parallel_for<TestUtils::unique_kernel_name<
-                            class tune3, TestUtils::uniq_kernel_index<sycl::usm::alloc::shared>()>>(
-                            1000000, [=](sycl::id<1> idx) {
-                                for (int j0 = 0; j0 < *j; ++j0)
-                                {
-                                    v[idx] += idx;
-                                }
-                            });
-                    });
-                }
-            };
-            auto s = oneapi::dpl::experimental::select(p, f);
-            auto e = oneapi::dpl::experimental::submit(s, f);
-            oneapi::dpl::experimental::wait(p.get_submission_group());
-        }
-        else
-        {
-            // it's ok to capture by reference since we are waiting on each call
-            auto s = oneapi::dpl::experimental::submit(
-                p, [&](typename oneapi::dpl::experimental::policy_traits<Policy>::resource_type q) {
-                    if (i <= 2 * n_samples)
-                    {
-                        // we should be round-robining through the resources
-                        if (q != u[(i - 1) % n_samples])
-                        {
-                            std::cout << i << ": mismatch during rr phase\n" << std::flush;
-                            pass = false;
-                        }
-                    }
-                    else
-                    {
-                        if (q != u[best_resource])
-                        {
-                            std::cout << i << ": mismatch during prod phase " << best_resource << "\n" << std::flush;
-                            pass = false;
-                        }
-                    }
-                    ecount += i;
-                    if (*j == 0) 
-                    {
-                         return sycl::event{};
-                    } 
-                    else 
-                    {
-                        return q.submit([=](sycl::handler& h) {
-                            h.parallel_for<TestUtils::unique_kernel_name<
-                                class tune4, TestUtils::uniq_kernel_index<sycl::usm::alloc::shared>()>>(
-                                1000000, [=](sycl::id<1> idx) {
-                                    for (int j0 = 0; j0 < *j; ++j0)
-                                    {
-                                        v[idx] += idx;
-                                    }
-                                });
-                        });
-                    }
-                });
-            oneapi::dpl::experimental::wait(p.get_submission_group());
-        }
+                return launch_kernel<TestUtils::unique_kernel_name<KernelName, 1>>(q, adapter, j, v);
+            });
+        oneapi::dpl::experimental::wait(p.get_submission_group());
 
         int count = ecount.load();
-        if (count != i * (i + 1) / 2)
-        {
-            std::cout << "ERROR: scheduler did not execute all tasks exactly once\n";
-            return 1;
-        }
+        EXPECT_EQ(i * (i + 1) / 2, count, "ERROR: scheduler did not execute all tasks exactly once\n");
     }
-    if (!pass)
-    {
-        std::cout << "ERROR: did not select expected resources\n";
-        return 1;
-    }
-    if constexpr (call_select_before_submit)
-    {
-        std::cout << "select then submit and wait on group: OK\n";
-    }
-    else
-    {
-        std::cout << "submit and wait on group: OK\n";
-    }
+    EXPECT_TRUE(pass, "ERROR: did not select expected resources\n");
+    std::cout << "submit and wait on group: OK\n";
     return 0;
 }
 
-template <bool call_select_before_submit, typename Policy, typename UniverseContainer>
+template <typename Policy, typename KernelName, typename UniverseContainer, typename Adapter>
 int
-test_auto_submit_and_wait(UniverseContainer u, int best_resource)
+test_auto_submit_and_wait(UniverseContainer u, int best_resource, Adapter adapter)
 {
     using my_policy_t = Policy;
 
     // they are cpus so this is ok
-    double* v = sycl::malloc_shared<double>(1000000, u[0]);
-    int* j = sycl::malloc_shared<int>(1, u[0]);
+    TestUtils::usm_data_transfer<sycl::usm::alloc::shared, float> dt_helper_v(adapter(u[0]), 1000000);
+    TestUtils::usm_data_transfer<sycl::usm::alloc::shared, int> dt_helper_j(adapter(u[0]), 1);
 
-    my_policy_t p{u};
+    //Making v volatile so the release build does not optimize it in the for loop below
+    volatile float* v = dt_helper_v.get_data();
+    int* j = dt_helper_j.get_data();
+
+    my_policy_t p{u, adapter};
     auto n_samples = u.size();
 
     const int N = 10;
@@ -360,20 +231,20 @@ test_auto_submit_and_wait(UniverseContainer u, int best_resource)
     {
         if (i <= 2 * n_samples && (i - 1) % n_samples != best_resource)
         {
-            *j = 100;
+            *j = 2000;
         }
         else
         {
-            *j = 0;
+            *j = 1;
         }
         // we can capture all by reference
         // the inline_scheduler reports timings in submit
         // We wait but it should return immediately, since inline
         // scheduler does the work "inline".
         // The unwrapped wait type should be equal to the resource
-        if constexpr (call_select_before_submit)
-        {
-            auto f = [&](typename oneapi::dpl::experimental::policy_traits<Policy>::resource_type q) {
+        // it's ok to capture by reference since we are waiting on each call
+        oneapi::dpl::experimental::submit_and_wait(
+            p, [&](typename oneapi::dpl::experimental::policy_traits<Policy>::resource_type q) {
                 if (i <= 2 * n_samples)
                 {
                     // we should be round-robining through the resources
@@ -392,202 +263,188 @@ test_auto_submit_and_wait(UniverseContainer u, int best_resource)
                     }
                 }
                 ecount += i;
-                if (*j == 0) 
-                {
-                     return sycl::event{};
-                } 
-                else 
-                {
-                    return q.submit([=](sycl::handler& h) {
-                        h.parallel_for<TestUtils::unique_kernel_name<
-                            class tune5, TestUtils::uniq_kernel_index<sycl::usm::alloc::shared>()>>(
-                            1000000, [=](sycl::id<1> idx) {
-                                for (int j0 = 0; j0 < *j; ++j0)
-                                {
-                                    v[idx] += idx;
-                                }
-                            });
-                    });
-                }
-            };
-            auto s = oneapi::dpl::experimental::select(p, f);
-            oneapi::dpl::experimental::submit_and_wait(s, f);
-        }
-        else
-        {
-            // it's ok to capture by reference since we are waiting on each call
-            oneapi::dpl::experimental::submit_and_wait(
-                p, [&](typename oneapi::dpl::experimental::policy_traits<Policy>::resource_type q) {
-                    if (i <= 2 * n_samples)
-                    {
-                        // we should be round-robining through the resources
-                        if (q != u[(i - 1) % n_samples])
-                        {
-                            std::cout << i << ": mismatch during rr phase\n" << std::flush;
-                            pass = false;
-                        }
-                    }
-                    else
-                    {
-                        if (q != u[best_resource])
-                        {
-                            std::cout << i << ": mismatch during prod phase " << best_resource << "\n" << std::flush;
-                            pass = false;
-                        }
-                    }
-                    ecount += i;
-                    if (*j == 0) 
-                    {
-                         return sycl::event{};
-                    } 
-                    else 
-                    {
-                        return q.submit([=](sycl::handler& h) {
-                            h.parallel_for<TestUtils::unique_kernel_name<
-                                class tune6, TestUtils::uniq_kernel_index<sycl::usm::alloc::shared>()>>(
-                                1000000, [=](sycl::id<1> idx) {
-                                    for (int j0 = 0; j0 < *j; ++j0)
-                                    {
-                                        v[idx] += idx;
-                                    }
-                                });
-                        });
-                    }
-                });
-        }
+                return launch_kernel<TestUtils::unique_kernel_name<KernelName, 1>>(q, adapter, j, v);
+            });
 
         int count = ecount.load();
-        if (count != i * (i + 1) / 2)
-        {
-            std::cout << "ERROR: scheduler did not execute all tasks exactly once\n";
-            return 1;
-        }
+        EXPECT_EQ(i * (i + 1) / 2, count, "ERROR: scheduler did not execute all tasks exactly once\n");
     }
-    if (!pass)
-    {
-        std::cout << "ERROR: did not select expected resources\n";
-        return 1;
-    }
-    if constexpr (call_select_before_submit)
-    {
-        std::cout << "select then submit_and_wait: OK\n";
-    }
-    else
-    {
-        std::cout << "submit_and_wait: OK\n";
-    }
+    EXPECT_TRUE(pass, "ERROR: did not select expected resources\n");
+    std::cout << "submit_and_wait: OK\n";
     return 0;
+}
+
+bool
+check_profiling_enabled(const sycl::queue& q)
+{
+    return (q.get_device().has(sycl::aspect::ext_oneapi_queue_profiling_tag) &&
+            q.template has_property<sycl::property::queue::enable_profiling>());
 }
 
 static inline void
 build_auto_tune_universe(std::vector<sycl::queue>& u)
 {
+    auto prop_list = sycl::property_list{sycl::property::queue::enable_profiling()};
+
     try
     {
-        auto device_cpu1 = sycl::device(sycl::cpu_selector_v);
-        sycl::queue cpu1_queue(device_cpu1);
-        run_sycl_sanity_test(cpu1_queue);
-        u.push_back(cpu1_queue);
+        auto device_gpu1 = sycl::device(sycl::gpu_selector_v);
+        sycl::queue gpu1_queue{device_gpu1, prop_list};
+        if (check_profiling_enabled(gpu1_queue))
+            u.push_back(gpu1_queue);
     }
     catch (const sycl::exception&)
     {
-        std::cout << "SKIPPED: Unable to run with cpu_selector\n";
+        std::cout << "SKIPPED: Unable to run with gpu_selector\n";
     }
     try
     {
-        auto device_cpu2 = sycl::device(sycl::cpu_selector_v);
-        sycl::queue cpu2_queue(device_cpu2);
-        run_sycl_sanity_test(cpu2_queue);
-        u.push_back(cpu2_queue);
+        auto device_gpu2 = sycl::device(sycl::gpu_selector_v);
+        sycl::queue gpu2_queue{device_gpu2, prop_list};
+        if (check_profiling_enabled(gpu2_queue))
+            u.push_back(gpu2_queue);
     }
     catch (const sycl::exception&)
     {
-        std::cout << "SKIPPED: Unable to run with cpu_selector\n";
+        std::cout << "SKIPPED: Unable to run with gpu_selector\n";
     }
     try
     {
-        auto device_cpu3 = sycl::device(sycl::cpu_selector_v);
-        sycl::queue cpu3_queue(device_cpu3);
-        run_sycl_sanity_test(cpu3_queue);
-        u.push_back(cpu3_queue);
+        auto device_gpu3 = sycl::device(sycl::gpu_selector_v);
+        sycl::queue gpu3_queue{device_gpu3, prop_list};
+        if (check_profiling_enabled(gpu3_queue))
+            u.push_back(gpu3_queue);
     }
     catch (const sycl::exception&)
     {
-        std::cout << "SKIPPED: Unable to run with cpu_selector\n";
+        std::cout << "SKIPPED: Unable to run with gpu_selector\n";
     }
     try
     {
-        auto device_cpu4 = sycl::device(sycl::cpu_selector_v);
-        sycl::queue cpu4_queue(device_cpu4);
-        run_sycl_sanity_test(cpu4_queue);
-        u.push_back(cpu4_queue);
+        auto device_gpu4 = sycl::device(sycl::gpu_selector_v);
+        sycl::queue gpu4_queue{device_gpu4, prop_list};
+        if (check_profiling_enabled(gpu4_queue))
+            u.push_back(gpu4_queue);
     }
     catch (const sycl::exception&)
     {
-        std::cout << "SKIPPED: Unable to run with cpu_selector\n";
+        std::cout << "SKIPPED: Unable to run with gpu_selector\n";
     }
 }
-#endif
+
+#endif //SYCL_EXT_ONEAPI_PROFILING_TAG
+#endif //TEST_DYNAMIC_SELECTION_AVAILABLE
 
 int
 main()
 {
+    bool bProcessed = false;
+
+    try
+    {
 #if TEST_DYNAMIC_SELECTION_AVAILABLE
-    using policy_t = oneapi::dpl::experimental::auto_tune_policy<oneapi::dpl::experimental::sycl_backend>;
-    std::vector<sycl::queue> u;
-    build_auto_tune_universe(u);
+#if SYCL_EXT_ONEAPI_PROFILING_TAG
+#if !ONEDPL_FPGA_DEVICE || !ONEDPL_FPGA_EMULATOR
+        using policy_t =
+            oneapi::dpl::experimental::auto_tune_policy<sycl::queue, oneapi::dpl::identity,
+                                                        oneapi::dpl::experimental::default_backend<sycl::queue>>;
+        std::vector<sycl::queue> u;
+        build_auto_tune_universe(u);
 
-    //If building the universe is not a success, return
-    if (u.size() == 0)
-        return 0;
+        if (u.size() > 1)
+        {
+            bProcessed = true;
 
-    auto f = [u](int i) {
-        if (i <= 8)
-            return u[(i - 1) % 4];
+            std::cout << "\nRunning auto_tune tests for sycl::queue ...\n";
+            EXPECT_EQ(0, (test_auto_initialization(u)), "");
+            EXPECT_EQ(0, (test_default_universe_initialization<policy_t, oneapi::dpl::experimental::default_backend<sycl::queue>>(oneapi::dpl::identity{})), "");
+
+            EXPECT_EQ(0, (test_auto_submit_wait_on_event<policy_t, class Kernel1>(u, 0, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_event<policy_t, class Kernel2>(u, 1, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_event<policy_t, class Kernel3>(u, 2, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_event<policy_t, class Kernel4>(u, 3, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_group<policy_t, class Kernel5>(u, 0, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_group<policy_t, class Kernel6>(u, 1, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_group<policy_t, class Kernel7>(u, 2, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_group<policy_t, class Kernel8>(u, 3, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_and_wait<policy_t, class Kernel9>(u, 0, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_and_wait<policy_t, class Kernel10>(u, 1, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_and_wait<policy_t, class Kernel11>(u, 2, oneapi::dpl::identity{})), "");
+            EXPECT_EQ(0, (test_auto_submit_and_wait<policy_t, class Kernel12>(u, 3, oneapi::dpl::identity{})), "");
+
+            // Test with sycl::queue* resources and dereference adapter
+            auto deref_op = [](auto pointer) { return *pointer; };
+            using policy_pointer_t = oneapi::dpl::experimental::auto_tune_policy<
+                sycl::queue*, decltype(deref_op),
+                oneapi::dpl::experimental::default_backend<sycl::queue*, decltype(deref_op)>>;
+
+            std::vector<sycl::queue*> u_ptrs;
+            u_ptrs.reserve(u.size());
+            for (auto& e : u)
+            {
+                u_ptrs.push_back(&e);
+            }
+
+            std::cout << "\nRunning auto_tune tests for sycl::queue* ...\n";
+            EXPECT_EQ(0, (test_auto_submit_wait_on_event<policy_pointer_t, class Kernel37>(u_ptrs, 0, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_event<policy_pointer_t, class Kernel38>(u_ptrs, 1, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_event<policy_pointer_t, class Kernel39>(u_ptrs, 2, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_event<policy_pointer_t, class Kernel40>(u_ptrs, 3, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_group<policy_pointer_t, class Kernel41>(u_ptrs, 0, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_group<policy_pointer_t, class Kernel42>(u_ptrs, 1, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_group<policy_pointer_t, class Kernel43>(u_ptrs, 2, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_wait_on_group<policy_pointer_t, class Kernel44>(u_ptrs, 3, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_and_wait<policy_pointer_t, class Kernel45>(u_ptrs, 0, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_and_wait<policy_pointer_t, class Kernel46>(u_ptrs, 1, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_and_wait<policy_pointer_t, class Kernel47>(u_ptrs, 2, deref_op)), "");
+            EXPECT_EQ(0, (test_auto_submit_and_wait<policy_pointer_t, class Kernel48>(u_ptrs, 3, deref_op)), "");
+
+            //CTAD tests (testing policy construction without template arguments)
+            //Template arguments types are deduced with CTAD
+            sycl::queue q1(sycl::default_selector_v, sycl::property_list{sycl::property::queue::enable_profiling()});
+            sycl::queue q2(sycl::default_selector_v, sycl::property_list{sycl::property::queue::enable_profiling()});
+
+            //without resample time
+            oneapi::dpl::experimental::auto_tune_policy p1{{q1, q2}};
+            oneapi::dpl::experimental::auto_tune_policy p2({q1, q2});
+
+            oneapi::dpl::experimental::auto_tune_policy p3({&q1, &q2}, deref_op);
+            oneapi::dpl::experimental::auto_tune_policy p4{{&q1, &q2}, deref_op};
+
+            //with resample time
+            oneapi::dpl::experimental::auto_tune_policy p5{{q1, q2}, 1};
+            oneapi::dpl::experimental::auto_tune_policy p6({q1, q2}, 1);
+
+            oneapi::dpl::experimental::auto_tune_policy p7({&q1, &q2}, deref_op, 1);
+            oneapi::dpl::experimental::auto_tune_policy p8{{&q1, &q2}, deref_op, 1};
+
+            //Ambiguity tests
+            policy_t p9;
+            policy_t p10(1);
+            policy_t p11(u);
+            policy_t p12(u, 1);
+            policy_t p13(u, oneapi::dpl::identity());
+            policy_t p14(u, oneapi::dpl::identity(), 1);
+
+        }
         else
-            return u[0];
-    };
-
-    constexpr bool just_call_submit = false;
-    constexpr bool call_select_before_submit = true;
-
-    if (test_auto_initialization(u) || test_select<policy_t, decltype(u), const decltype(f)&, true>(u, f) ||
-        test_auto_submit_wait_on_event<just_call_submit, policy_t>(u, 0) ||
-        test_auto_submit_wait_on_event<just_call_submit, policy_t>(u, 1) ||
-        test_auto_submit_wait_on_event<just_call_submit, policy_t>(u, 2) ||
-        test_auto_submit_wait_on_event<just_call_submit, policy_t>(u, 3) ||
-        test_auto_submit_wait_on_group<just_call_submit, policy_t>(u, 0) ||
-        test_auto_submit_wait_on_group<just_call_submit, policy_t>(u, 1) ||
-        test_auto_submit_wait_on_group<just_call_submit, policy_t>(u, 2) ||
-        test_auto_submit_wait_on_group<just_call_submit, policy_t>(u, 3) ||
-        test_auto_submit_and_wait<just_call_submit, policy_t>(u, 0) ||
-        test_auto_submit_and_wait<just_call_submit, policy_t>(u, 1) ||
-        test_auto_submit_and_wait<just_call_submit, policy_t>(u, 2) ||
-        test_auto_submit_and_wait<just_call_submit, policy_t>(u, 3)
-        // now select then submits
-        || test_auto_submit_wait_on_event<call_select_before_submit, policy_t>(u, 0) ||
-        test_auto_submit_wait_on_event<call_select_before_submit, policy_t>(u, 1) ||
-        test_auto_submit_wait_on_event<call_select_before_submit, policy_t>(u, 2) ||
-        test_auto_submit_wait_on_event<call_select_before_submit, policy_t>(u, 3) ||
-        test_auto_submit_wait_on_group<call_select_before_submit, policy_t>(u, 0) ||
-        test_auto_submit_wait_on_group<call_select_before_submit, policy_t>(u, 1) ||
-        test_auto_submit_wait_on_group<call_select_before_submit, policy_t>(u, 2) ||
-        test_auto_submit_wait_on_group<call_select_before_submit, policy_t>(u, 3) ||
-        test_auto_submit_and_wait<call_select_before_submit, policy_t>(u, 0) ||
-        test_auto_submit_and_wait<call_select_before_submit, policy_t>(u, 1) ||
-        test_auto_submit_and_wait<call_select_before_submit, policy_t>(u, 2) ||
-        test_auto_submit_and_wait<call_select_before_submit, policy_t>(u, 3))
-    {
-        std::cout << "FAIL\n";
-        return 1;
-    }
-    else
-    {
-        std::cout << "PASS\n";
-        return 0;
-    }
-#else
-    std::cout << "SKIPPED\n";
-    return 0;
+        {
+            std::cout << "SKIPPED: Not enough valid devices to run auto_tune_policy tests\n";
+        }
+#endif // Devices available are CPU and GPU
+#endif // SYCL_EXT_ONEAPI_PROFILING_TAG
 #endif // TEST_DYNAMIC_SELECTION_AVAILABLE
+    }
+    catch (const std::exception& exc)
+    {
+        std::stringstream str;
+
+        str << "Exception occurred";
+        if (exc.what())
+            str << " : " << exc.what();
+
+        TestUtils::issue_error_message(str);
+    }
+
+    return TestUtils::done(bProcessed);
 }

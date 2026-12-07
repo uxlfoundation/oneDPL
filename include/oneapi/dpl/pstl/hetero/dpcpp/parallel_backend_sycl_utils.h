@@ -17,18 +17,23 @@
 #define _ONEDPL_PARALLEL_BACKEND_SYCL_UTILS_H
 
 //!!! NOTE: This file should be included under the macro _ONEDPL_BACKEND_SYCL
-#include <memory>
+#include <array>
 #include <type_traits>
-#include <tuple>
-
-#include "../../iterator_impl.h"
+#include <algorithm> // std::min, std::find
+#include <functional>
+#include <utility>
+#include <cstddef>
+#include <cstdint> // std::uint8_t
+#include <cassert>
+#include <vector>
 
 #include "sycl_defs.h"
 #include "execution_sycl_defs.h"
-#include "sycl_iterator.h"
 #include "../../utils.h"
+#include "utils_storage_sycl.h" // also includes dependencies for __result_and_scratch_storage and __future
 
 #if _ONEDPL_DEBUG_SYCL
+#    include <string>
 #    include <iostream>
 #endif
 
@@ -47,87 +52,104 @@ namespace __internal
 //-----------------------------------------------------------------------------
 
 #if _ONEDPL_DEBUG_SYCL
-template <typename _ExecutionPolicy>
-::std::string
-__device_info(const _ExecutionPolicy& __policy)
+inline std::string
+__device_info(const sycl::queue& __q)
 {
-    return __policy.queue().get_device().template get_info<sycl::info::device::name>();
+    return __q.get_device().template get_info<sycl::info::device::name>();
 }
 #endif
 
-template <typename _ExecutionPolicy>
-::std::size_t
-__max_work_group_size(const _ExecutionPolicy& __policy)
+inline std::size_t
+__max_work_group_size(const sycl::queue& __q, std::size_t __wg_size_limit = 8192)
 {
-    return __policy.queue().get_device().template get_info<sycl::info::device::max_work_group_size>();
+    std::size_t __wg_size = __q.get_device().template get_info<sycl::info::device::max_work_group_size>();
+    // Limit the maximum work-group size supported by the device to optimize the throughput or minimize communication
+    // costs. This is limited to 8192 which is the highest current limit of the tested hardware (opencl:cpu devices) to
+    // prevent huge work-group sizes returned on some devices (e.g., FPGU emulation).
+    return std::min(__wg_size, __wg_size_limit);
 }
 
-template <typename _ExecutionPolicy, typename _Size>
+template <typename _Size>
 _Size
-__slm_adjusted_work_group_size(const _ExecutionPolicy& __policy, _Size __local_mem_per_wi, _Size __wg_size = 0)
+__slm_adjusted_work_group_size(const sycl::queue& __q, _Size __local_mem_per_wi, _Size __wg_size = 0)
 {
     if (__wg_size == 0)
-        __wg_size = __max_work_group_size(__policy);
-    auto __local_mem_size = __policy.queue().get_device().template get_info<sycl::info::device::local_mem_size>();
-    return sycl::min(__local_mem_size / __local_mem_per_wi, __wg_size);
+        __wg_size = __max_work_group_size(__q);
+    auto __local_mem_size = __q.get_device().template get_info<sycl::info::device::local_mem_size>();
+    return std::min<_Size>(__local_mem_size / __local_mem_per_wi, __wg_size);
 }
 
-#if _USE_SUB_GROUPS
-template <typename _ExecutionPolicy>
-::std::size_t
-__max_sub_group_size(const _ExecutionPolicy& __policy)
+#if _ONEDPL_USE_SUB_GROUPS
+inline std::size_t
+__max_sub_group_size(const sycl::queue& __q)
 {
-    auto __supported_sg_sizes = __policy.queue().get_device().template get_info<sycl::info::device::sub_group_sizes>();
+    auto __supported_sg_sizes = __q.get_device().template get_info<sycl::info::device::sub_group_sizes>();
     //The result of get_info<sycl::info::device::sub_group_sizes>() can be empty; if so, return 0
     return __supported_sg_sizes.empty() ? 0 : __supported_sg_sizes.back();
 }
-#endif
 
-template <typename _ExecutionPolicy>
-::std::uint32_t
-__max_compute_units(const _ExecutionPolicy& __policy)
+inline std::size_t
+__min_sub_group_size(const sycl::queue& __q)
 {
-    return __policy.queue().get_device().template get_info<sycl::info::device::max_compute_units>();
+    auto __supported_sg_sizes = __q.get_device().template get_info<sycl::info::device::sub_group_sizes>();
+    //The result of get_info<sycl::info::device::sub_group_sizes>() can be empty; if so, return 1
+    return __supported_sg_sizes.empty() ? 1 : __supported_sg_sizes.front();
+}
+#endif // _ONEDPL_USE_SUB_GROUPS
+
+inline std::uint32_t
+__max_compute_units(const sycl::queue& __q)
+{
+    return __q.get_device().template get_info<sycl::info::device::max_compute_units>();
+}
+
+inline bool
+__supports_sub_group_size(const sycl::queue& __q, std::size_t __target_size)
+{
+    const std::vector<std::size_t> __subgroup_sizes =
+        __q.get_device().template get_info<sycl::info::device::sub_group_sizes>();
+    return std::find(__subgroup_sizes.begin(), __subgroup_sizes.end(), __target_size) != __subgroup_sizes.end();
+}
+
+inline bool
+__has_device_scope_atomics([[maybe_unused]] sycl::device __device)
+{
+#if _ONEDPL_SYCL2020_ATOMIC_MEMORY_SCOPE_CAPABILITIES_BROKEN
+    // AdaptiveCPP supports global atomics, but the check itself is broken
+    // Enable them assuming almost all devices support global atomics
+    return true;
+#else
+    const std::vector<sycl::memory_scope> __scopes =
+        __device.get_info<sycl::info::device::atomic_memory_scope_capabilities>();
+    return std::find(__scopes.begin(), __scopes.end(), sycl::memory_scope::device) != __scopes.end();
+#endif
 }
 
 //-----------------------------------------------------------------------------
 // Kernel run-time information helpers
 //-----------------------------------------------------------------------------
 
-// 20201214 value corresponds to Intel(R) oneAPI C++ Compiler Classic 2021.1.2 Patch release
-#define _USE_KERNEL_DEVICE_SPECIFIC_API (__SYCL_COMPILER_VERSION > 20201214) || (_ONEDPL_LIBSYCL_VERSION >= 50700)
-
-template <typename _ExecutionPolicy>
-::std::size_t
-__kernel_work_group_size(const _ExecutionPolicy& __policy, const sycl::kernel& __kernel)
+inline std::size_t
+__kernel_work_group_size(const sycl::queue& __q, const sycl::kernel& __kernel)
 {
-    const sycl::device& __device = __policy.queue().get_device();
-    ::std::size_t __max_wg_size =
-#if _USE_KERNEL_DEVICE_SPECIFIC_API
-        __kernel.template get_info<sycl::info::kernel_device_specific::work_group_size>(__device);
+    const sycl::device& __device = __q.get_device();
+#if _ONEDPL_SYCL2020_KERNEL_DEVICE_API_PRESENT
+    return __kernel.template get_info<sycl::info::kernel_device_specific::work_group_size>(__device);
 #else
-        __kernel.template get_work_group_info<sycl::info::kernel_work_group::work_group_size>(__device);
+    return __kernel.template get_work_group_info<sycl::info::kernel_work_group::work_group_size>(__device);
 #endif
-    // The variable below is needed to achieve better performance on CPU devices.
-    // Experimentally it was found that the most common divisor is 4 with all patterns.
-    // TODO: choose the divisor according to specific pattern.
-    if (__device.is_cpu() && __max_wg_size >= 4)
-        __max_wg_size /= 4;
-
-    return __max_wg_size;
 }
 
-template <typename _ExecutionPolicy>
-::std::uint32_t
-__kernel_sub_group_size(const _ExecutionPolicy& __policy, const sycl::kernel& __kernel)
+inline std::uint32_t
+__kernel_sub_group_size(const sycl::queue& __q, const sycl::kernel& __kernel)
 {
-    const sycl::device& __device = __policy.queue().get_device();
-    [[maybe_unused]] const ::std::size_t __wg_size = __kernel_work_group_size(__policy, __kernel);
+    const sycl::device& __device = __q.get_device();
+    [[maybe_unused]] const ::std::size_t __wg_size = __kernel_work_group_size(__q, __kernel);
     const ::std::uint32_t __sg_size =
-#if _USE_KERNEL_DEVICE_SPECIFIC_API
+#if _ONEDPL_SYCL2020_KERNEL_DEVICE_API_PRESENT
         __kernel.template get_info<sycl::info::kernel_device_specific::max_sub_group_size>(
             __device
-#    if _ONEDPL_LIBSYCL_VERSION < 60000
+#    if _ONEDPL_LIBSYCL_VERSION_LESS_THAN(60000)
             ,
             sycl::range<3> { __wg_size, 1, 1 }
 #    endif
@@ -148,14 +170,6 @@ namespace __par_backend_hetero
 // aliases for faster access to modes
 using access_mode = sycl::access_mode;
 
-// function to simplify zip_iterator creation
-template <typename... T>
-oneapi::dpl::zip_iterator<T...>
-zip(T... args)
-{
-    return oneapi::dpl::zip_iterator<T...>(args...);
-}
-
 // function is needed to wrap kernel name into another policy class
 template <template <typename> class _NewKernelName, typename _Policy,
           oneapi::dpl::__internal::__enable_if_device_execution_policy<_Policy, int> = 0>
@@ -167,6 +181,8 @@ make_wrapped_policy(_Policy&& __policy)
 }
 
 #if _ONEDPL_FPGA_DEVICE
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 template <template <typename> class _NewKernelName, typename _Policy,
           oneapi::dpl::__internal::__enable_if_fpga_execution_policy<_Policy, int> = 0>
 auto
@@ -176,6 +192,7 @@ make_wrapped_policy(_Policy&& __policy)
         oneapi::dpl::__internal::__policy_unroll_factor<_Policy>,
         _NewKernelName<oneapi::dpl::__internal::__policy_kernel_name<_Policy>>>(::std::forward<_Policy>(__policy));
 }
+#pragma GCC diagnostic pop
 #endif
 
 namespace __internal
@@ -252,6 +269,7 @@ using __kernel_name_generator =
     _BaseName<_CustomName>;
 #endif
 
+#if _ONEDPL_COMPILE_KERNEL
 template <typename... _KernelNames>
 class __kernel_compiler
 {
@@ -261,20 +279,19 @@ class __kernel_compiler
     static_assert(__kernel_count > 0, "At least one kernel name should be provided");
 
   public:
-#if _ONEDPL_KERNEL_BUNDLE_PRESENT
-    template <typename _Exec>
+#if _ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT
     static auto
-    __compile(_Exec&& __exec)
+    __compile(const sycl::queue& __q)
     {
-        ::std::vector<sycl::kernel_id> __kernel_ids{sycl::get_kernel_id<_KernelNames>()...};
+        std::vector<sycl::kernel_id> __kernel_ids{sycl::get_kernel_id<_KernelNames>()...};
 
         auto __kernel_bundle = sycl::get_kernel_bundle<sycl::bundle_state::executable>(
-            __exec.queue().get_context(), {__exec.queue().get_device()}, __kernel_ids);
+            __q.get_context(), {__q.get_device()}, __kernel_ids);
 
         if constexpr (__kernel_count > 1)
             return __make_kernels_array(__kernel_bundle, __kernel_ids, ::std::make_index_sequence<__kernel_count>());
         else
-            return __kernel_bundle.template get_kernel(__kernel_ids[0]);
+            return __kernel_bundle.get_kernel(__kernel_ids[0]);
     }
 
   private:
@@ -282,14 +299,13 @@ class __kernel_compiler
     static auto
     __make_kernels_array(_KernelBundle __kernel_bundle, _KernelIds& __kernel_ids, ::std::index_sequence<_Ip...>)
     {
-        return __kernel_array_type{__kernel_bundle.template get_kernel(__kernel_ids[_Ip])...};
+        return __kernel_array_type{__kernel_bundle.get_kernel(__kernel_ids[_Ip])...};
     }
-#else
-    template <typename _Exec>
+#elif _ONEDPL_LIBSYCL_PROGRAM_PRESENT
     static auto
-    __compile(_Exec&& __exec)
+    __compile(const sycl::queue& __q)
     {
-        sycl::program __program(__exec.queue().get_context());
+        sycl::program __program(__q.get_context());
 
         using __return_type = std::conditional_t<(__kernel_count > 1), __kernel_array_type, sycl::kernel>;
         return __return_type{
@@ -297,23 +313,23 @@ class __kernel_compiler
     }
 #endif
 };
+#endif // _ONEDPL_COMPILE_KERNEL
 
 #if _ONEDPL_DEBUG_SYCL
-template <typename _Policy>
 inline void
 // Passing policy by value should be enough for debugging
-__print_device_debug_info(_Policy __policy, size_t __wg_size = 0, size_t __max_cu = 0)
+__print_device_debug_info(const sycl::queue& __q, size_t __wg_size = 0, size_t __max_cu = 0)
 {
-    ::std::cout << "Device info" << ::std::endl;
-    ::std::cout << " > device name:         " << oneapi::dpl::__internal::__device_info(__policy) << ::std::endl;
-    ::std::cout << " > max compute units:   "
-                << (__max_cu ? __max_cu : oneapi::dpl::__internal::__max_compute_units(__policy)) << ::std::endl;
-    ::std::cout << " > max work-group size: "
-                << (__wg_size ? __wg_size : oneapi::dpl::__internal::__max_work_group_size(__policy)) << ::std::endl;
+    std::cout << "Device info" << ::std::endl;
+    std::cout << " > device name:         " << oneapi::dpl::__internal::__device_info(__q) << ::std::endl;
+    std::cout << " > max compute units:   " << (__max_cu ? __max_cu : oneapi::dpl::__internal::__max_compute_units(__q))
+              << ::std::endl;
+    std::cout << " > max work-group size: "
+              << (__wg_size ? __wg_size : oneapi::dpl::__internal::__max_work_group_size(__q)) << ::std::endl;
 }
 #else
-template <typename _Policy>
-inline void __print_device_debug_info(_Policy, size_t = 0, size_t = 0)
+inline void
+__print_device_debug_info(const sycl::queue&, size_t = 0, size_t = 0)
 {
 }
 #endif
@@ -329,15 +345,18 @@ struct __is_comp_ascending
     static constexpr bool value = false;
 };
 template <typename _T>
-struct __is_comp_ascending<::std::less<_T>>
+struct __is_comp_ascending<std::less<_T>>
 {
     static constexpr bool value = true;
 };
+
+#if defined(__cpp_lib_ranges) && __cpp_lib_ranges >= 201911L
 template <>
-struct __is_comp_ascending<oneapi::dpl::__internal::__pstl_less>
+struct __is_comp_ascending<std::ranges::less>
 {
     static constexpr bool value = true;
 };
+#endif
 
 // traits for descending functors
 template <typename _Comp>
@@ -346,218 +365,238 @@ struct __is_comp_descending
     static constexpr bool value = false;
 };
 template <typename _T>
-struct __is_comp_descending<::std::greater<_T>>
+struct __is_comp_descending<std::greater<_T>>
 {
     static constexpr bool value = true;
 };
+
+#if defined(__cpp_lib_ranges) && __cpp_lib_ranges >= 201911L
 template <>
-struct __is_comp_descending<oneapi::dpl::__internal::__pstl_greater>
+struct __is_comp_descending<std::ranges::greater>
 {
     static constexpr bool value = true;
 };
-
-//-----------------------------------------------------------------------
-// temporary "buffer" constructed over specified container type
-//-----------------------------------------------------------------------
-
-template <typename _Unknown>
-struct __local_buffer;
-
-template <int __dim, typename _AllocT, typename _T>
-struct __local_buffer<sycl::buffer<_T, __dim, _AllocT>>
-{
-    using type = sycl::buffer<_T, __dim, _AllocT>;
-};
-
-//if we take ::std::tuple as a type for buffer we should convert to internal::tuple
-template <int __dim, typename _AllocT, typename... _T>
-struct __local_buffer<sycl::buffer<::std::tuple<_T...>, __dim, _AllocT>>
-{
-    using type = sycl::buffer<oneapi::dpl::__internal::tuple<_T...>, __dim, _AllocT>;
-};
-
-// impl for sycl::buffer<...>
-template <typename _ExecutionPolicy, typename _T>
-class __buffer_impl
-{
-  private:
-    using __container_t = typename __local_buffer<sycl::buffer<_T>>::type;
-
-    __container_t __container;
-
-  public:
-    static_assert(::std::is_same_v<_ExecutionPolicy, ::std::decay_t<_ExecutionPolicy>>);
-
-    __buffer_impl(_ExecutionPolicy /*__exec*/, ::std::size_t __n_elements) : __container{sycl::range<1>(__n_elements)}
-    {
-    }
-
-    auto
-    get() -> decltype(oneapi::dpl::begin(__container)) const
-    {
-        return oneapi::dpl::begin(__container);
-    }
-
-    __container_t
-    get_buffer() const
-    {
-        return __container;
-    }
-};
-
-template <typename _ExecutionPolicy, typename _T>
-struct __sycl_usm_free
-{
-    _ExecutionPolicy __exec;
-
-    void
-    operator()(_T* __memory) const
-    {
-        sycl::free(__memory, __exec.queue().get_context());
-    }
-};
-
-template <typename _ExecutionPolicy, typename _T, sycl::usm::alloc __alloc_t>
-struct __sycl_usm_alloc
-{
-    _ExecutionPolicy __exec;
-
-    _T*
-    operator()(::std::size_t __elements) const
-    {
-        const auto& __queue = __exec.queue();
-        return (_T*)sycl::malloc(sizeof(_T) * __elements, __queue.get_device(), __queue.get_context(), __alloc_t);
-    }
-};
-
-//-----------------------------------------------------------------------
-// type traits for objects granting access to some value objects
-//-----------------------------------------------------------------------
-
-template <typename _ContainerOrIterator>
-struct __memobj_traits
-{
-    using value_type = typename _ContainerOrIterator::value_type;
-};
-
-template <typename _T>
-struct __memobj_traits<_T*>
-{
-    using value_type = _T;
-};
+#endif
 
 } // namespace __internal
 
-template <typename _ExecutionPolicy, typename _T>
-using __buffer = __internal::__buffer_impl<::std::decay_t<_ExecutionPolicy>, _T>;
-
-template <typename T>
-struct __repacked_tuple
+// This base class is provided to allow same-typed shared pointer return values from kernels in
+// a `__future` for keeping alive temporary data, while allowing run-time branches to lead to
+// differently typed temporary storage for kernels. Virtual destructor is required to call
+// derived class destructor when leaving scope.
+struct __result_and_scratch_storage_base
 {
-    using type = T;
+    virtual ~__result_and_scratch_storage_base() = default;
+    virtual std::size_t
+    __get_data(sycl::event, std::size_t* __p_buf) const = 0;
 };
 
-template <typename... Args>
-struct __repacked_tuple<::std::tuple<Args...>>
+template <typename _T, std::size_t _NResults = 1>
+struct __result_and_scratch_storage : __result_and_scratch_storage_base
 {
-    using type = oneapi::dpl::__internal::tuple<Args...>;
-};
+    static_assert(sycl::is_device_copyable_v<_T>,
+                  "The type _T must be device copyable to use __result_and_scratch_storage.");
 
-template <typename T>
-using __repacked_tuple_t = typename __repacked_tuple<T>::type;
-
-template <typename _ContainerOrIterable>
-using __value_t = typename __internal::__memobj_traits<_ContainerOrIterable>::value_type;
-
-template <typename _T>
-struct __usm_host_or_buffer_accessor
-{
-  private:
-    using __accessor_t = sycl::accessor<_T, 1, sycl::access::mode::read_write, __dpl_sycl::__target_device,
-                                        sycl::access::placeholder::false_t>;
-    __accessor_t __acc;
-    _T* __ptr = nullptr;
-    bool __usm = false;
-
-  public:
-    // Buffer accessor
-    __usm_host_or_buffer_accessor(sycl::handler& __cgh, sycl::buffer<_T, 1>* __sycl_buf)
-        : __acc(sycl::accessor(*__sycl_buf, __cgh, sycl::read_write, __dpl_sycl::__no_init{})), __usm(false)
-    {
-    }
-
-    // USM pointer
-    __usm_host_or_buffer_accessor(sycl::handler& __cgh, _T* __usm_buf) : __ptr(__usm_buf), __usm(true) {}
-
-    auto
-    __get_pointer() const // should be cached within a kernel
-    {
-        return __usm ? __ptr : &__acc[0];
-    }
-};
-
-template <typename _ExecutionPolicy, typename _T>
-struct __usm_host_or_buffer_storage
-{
   private:
     using __sycl_buffer_t = sycl::buffer<_T, 1>;
-    ::std::shared_ptr<__sycl_buffer_t> __sycl_buf;
-    ::std::shared_ptr<_T> __usm_buf;
-    bool __usm;
 
-    // Only use USM host allocations on L0 GPUs. Other devices show significant slowdowns and will use a buffer instead.
-    inline bool
-    __use_USM_host_allocations(sycl::queue __queue)
+    template <sycl::access_mode _AccessMode>
+    using __accessor_t =
+        sycl::accessor<_T, 1, _AccessMode, __dpl_sycl::__target_device, sycl::access::placeholder::false_t>;
+
+    std::shared_ptr<_T> __scratch_buf;
+    std::shared_ptr<_T> __result_buf;
+    mutable __sycl_buffer_t __sycl_buf;
+
+    std::size_t __scratch_n;
+    bool __use_USM_host;
+    bool __supports_USM_device;
+
+    // Only use USM host allocations on L0 GPUs. Other devices show significant slowdowns and will use a device allocation instead.
+    bool
+    __use_USM_host_allocations([[maybe_unused]] const sycl::queue& __q) const
     {
-// A buffer is used by default. Supporting compilers use the unified future on top of USM host memory or a buffer.
-#if _ONEDPL_SYCL_USM_HOST_PRESENT
-        auto __device = __queue.get_device();
-        if (!__device.is_gpu())
-            return false;
-        if (!__device.has(sycl::aspect::usm_host_allocations))
-            return false;
-        if (__device.get_backend() != sycl::backend::ext_oneapi_level_zero)
-            return false;
-        return true;
-#else
-        return false;
+        bool __result = false;
+#if _ONEDPL_SYCL_L0_EXT_PRESENT
+        auto __device = __q.get_device();
+        __result = __device.is_gpu() && __device.has(sycl::aspect::usm_host_allocations) &&
+                   __device.get_backend() == __dpl_sycl::__level_zero_backend;
 #endif
-    }
-
-  public:
-    __usm_host_or_buffer_storage(_ExecutionPolicy& __exec, ::std::size_t __n)
-    {
-        __usm = __use_USM_host_allocations(__exec.queue());
-        if (__usm)
-        {
-            __usm_buf = std::shared_ptr<_T>(
-                __internal::__sycl_usm_alloc<_ExecutionPolicy, _T, sycl::usm::alloc::host>{__exec}(__n),
-                __internal::__sycl_usm_free<_ExecutionPolicy, _T>{__exec});
-        }
-        else
-        {
-            __sycl_buf = ::std::make_shared<__sycl_buffer_t>(__sycl_buffer_t(__n));
-        }
-    }
-
-    auto
-    __get_acc(sycl::handler& __cgh)
-    {
-        return __usm ? __usm_host_or_buffer_accessor<_T>(__cgh, __usm_buf.get())
-                     : __usm_host_or_buffer_accessor<_T>(__cgh, __sycl_buf.get());
-    }
-
-    _T
-    __get_value(size_t idx = 0) const
-    {
-        return __usm ? *(__usm_buf.get() + idx) : __sycl_buf->get_host_access(sycl::read_only)[idx];
+        return __result;
     }
 
     bool
-    __get_usm() const
+    __use_USM_allocations(const sycl::queue& __q) const
     {
-        return __usm;
+        return __q.get_device().has(sycl::aspect::usm_device_allocations);
     }
+
+  public:
+    __result_and_scratch_storage(sycl::queue __q, std::size_t __scratch_n)
+        : __sycl_buf{nullptr, sycl::range{0}}, __scratch_n{__scratch_n},
+          __use_USM_host{__use_USM_host_allocations(__q)}, __supports_USM_device{__use_USM_allocations(__q)}
+    {
+        const std::size_t __total_n = _NResults + __scratch_n;
+        // Skip in case this is a dummy container
+        if (__total_n > 0)
+        {
+            if (__use_USM_host && __supports_USM_device)
+            {
+                // Separate scratch (device) and result (host) allocations on performant backends (i.e. L0)
+                if (__scratch_n > 0)
+                {
+                    __scratch_buf = std::shared_ptr<_T>(
+                        __internal::__sycl_usm_alloc<_T, sycl::usm::alloc::device>(__q, __scratch_n),
+                        __internal::__sycl_usm_free{__q});
+                }
+                if constexpr (_NResults > 0)
+                {
+                    __result_buf =
+                        std::shared_ptr<_T>(__internal::__sycl_usm_alloc<_T, sycl::usm::alloc::host>(__q, _NResults),
+                                            __internal::__sycl_usm_free{__q});
+                }
+            }
+            else if (__supports_USM_device)
+            {
+                // If we don't use host memory, malloc only a single unified device allocation
+                __scratch_buf =
+                    std::shared_ptr<_T>(__internal::__sycl_usm_alloc<_T, sycl::usm::alloc::device>(__q, __total_n),
+                                        __internal::__sycl_usm_free{__q});
+            }
+            else
+            {
+                // If we don't have USM support allocate memory here
+                __sycl_buf = __sycl_buffer_t(__total_n);
+            }
+        }
+#if _ONEDPL_SYCL2020_DEFAULT_ACCESSOR_CONSTRUCTOR_BROKEN
+        // A fake buffer to work around problems with accessor construction
+        if (__supports_USM_device)
+            __sycl_buf = __sycl_buffer_t(sycl::range{1});
+#endif
+    }
+
+    __result_and_scratch_storage(__internal::__copyable_storage_state<_T>&& __transfer)
+        : __scratch_buf(std::move(__transfer.__scratch_buf)), __result_buf(std::move(__transfer.__result_buf)),
+          __sycl_buf(std::move(__transfer.__sycl_buf).value_or(__sycl_buffer_t{nullptr, sycl::range{0}})),
+          __scratch_n(__transfer.__offset), __use_USM_host(__transfer.__kind == sycl::usm::alloc::host),
+          __supports_USM_device(__transfer.__kind != sycl::usm::alloc::unknown) {}
+
+    template <typename _Acc>
+    static auto
+    __get_usm_or_buffer_accessor_ptr(const _Acc& __acc, std::size_t = 0)
+    {
+        return __acc.__data();
+    }
+
+    template <sycl::access_mode _AccessMode = sycl::access_mode::read_write>
+    auto
+    __get_result_acc(sycl::handler& __cgh, const sycl::property_list& __prop_list = {}) const
+    {
+        if (__use_USM_host && __supports_USM_device)
+            return __combi_accessor<_T, _AccessMode>(__cgh, __sycl_buf, __result_buf.get(), __prop_list);
+        return __combi_accessor<_T, _AccessMode>(__cgh, __sycl_buf, __scratch_buf.get(), __scratch_n, _NResults,
+                                                 __prop_list);
+    }
+
+    template <sycl::access_mode _AccessMode = sycl::access_mode::read_write>
+    auto
+    __get_scratch_acc(sycl::handler& __cgh, const sycl::property_list& __prop_list = {}) const
+    {
+        return __combi_accessor<_T, _AccessMode>(__cgh, __sycl_buf, __scratch_buf.get(), __prop_list);
+    }
+
+    _T
+    __wait_and_get_value(sycl::event __event) const
+    {
+        static_assert(_NResults == 1);
+
+        if (is_USM())
+            __event.wait_and_throw();
+
+        return __get_value();
+    }
+
+    // Note: this member function assumes the result is *ready*, since the __future has already
+    // waited on the relevant event.
+    template <std::size_t _Idx = 0>
+    _T
+    __get_value() const
+    {
+        static_assert(0 <= _Idx && _Idx < _NResults);
+
+        if (__use_USM_host && __supports_USM_device)
+        {
+            return *(__result_buf.get() + _Idx);
+        }
+        else if (__supports_USM_device)
+        {
+            auto __q_proxy = std::get_deleter<__internal::__sycl_usm_free>(__scratch_buf);
+            assert(__q_proxy != nullptr && __q_proxy->__q.has_value());
+            // Avoid default constructor for _T. Since _T is device copyable, copy construction
+            // is equivalent to a bitwise copy and we may treat __space.__v as constructed after the memcpy.
+            // There is no need to destroy it afterwards, as the destructor must have no effect.
+            oneapi::dpl::__internal::__lazy_ctor_storage<_T> __space;
+            __q_proxy->__q->memcpy(&__space.__v, __scratch_buf.get() + __scratch_n + _Idx, sizeof(_T)).wait();
+            return __space.__v;
+        }
+        else
+        {
+            return __sycl_buf.get_host_access(sycl::read_only)[__scratch_n + _Idx];
+        }
+    }
+
+  private:
+    bool
+    is_USM() const
+    {
+        return __supports_USM_device;
+    }
+
+    template <typename _Type>
+    std::size_t
+    __fill_data(std::pair<_Type, _Type>&& __p, std::size_t* __p_buf) const
+    {
+        __p_buf[0] = __p.first;
+        __p_buf[1] = __p.second;
+        return 2;
+    }
+
+    template <typename _Args>
+    std::size_t
+    __fill_data(_Args&&...) const
+    {
+        assert(!"Unsupported return type");
+        return 0;
+    }
+
+    virtual std::size_t
+    __get_data(sycl::event __event, std::size_t* __p_buf) const override
+    {
+        static_assert(_NResults == 0 || _NResults == 1);
+
+        if (is_USM())
+            __event.wait_and_throw();
+
+        if constexpr (_NResults == 1)
+            return __fill_data(__get_value(), __p_buf);
+        else
+            return 0;
+    }
+};
+
+// Tag __async_mode describe a pattern call mode which should be executed asynchronously
+struct __async_mode
+{
+};
+// Tag __sync_mode describe a pattern call mode which should be executed synchronously
+struct __sync_mode
+{
+};
+// Tag __deferrable_mode describe a pattern call mode which should be executed
+// synchronously/asynchronously : it's depends on ONEDPL_ALLOW_DEFERRED_WAITING macro state
+struct __deferrable_mode
+{
 };
 
 //A contract for future class: <sycl::event or other event, a value, sycl::buffers..., or __usm_host_or_buffer_storage>
@@ -568,26 +607,41 @@ class __future : private std::tuple<_Args...>
     _Event __my_event;
 
     template <typename _T>
-    constexpr auto
-    __wait_and_get_value(sycl::buffer<_T>& __buf)
+    _T
+    __wait_and_get_value(const sycl::buffer<_T>& __buf)
     {
         //according to a contract, returned value is one-element sycl::buffer
         return __buf.get_host_access(sycl::read_only)[0];
     }
 
-    template <typename _ExecutionPolicy, typename _T>
-    constexpr auto
-    __wait_and_get_value(__usm_host_or_buffer_storage<_ExecutionPolicy, _T>& __buf)
+    template <typename _T, std::size_t _NResults>
+    _T
+    __wait_and_get_value(const __result_and_scratch_storage<_T, _NResults>& __storage)
     {
-        // Explicit wait in case of USM memory. Buffer accessors are synchronous.
-        if (__buf.__get_usm())
-            wait();
-        return __buf.__get_value();
+        return __storage.__wait_and_get_value(__my_event);
+    }
+
+    std::pair<std::size_t, std::size_t>
+    __wait_and_get_value(const std::shared_ptr<__result_and_scratch_storage_base>& __p_storage)
+    {
+        std::size_t __buf[2] = {0, 0};
+        [[maybe_unused]] auto __n = __p_storage->__get_data(__my_event, __buf);
+        assert(__n == 2);
+
+        return {__buf[0], __buf[1]};
     }
 
     template <typename _T>
-    constexpr auto
-    __wait_and_get_value(_T& __val)
+    _T
+    __wait_and_get_value(const __internal::__copyable_storage_state<_T>& __st)
+    {
+        __internal::__copyable_storage_state<_T> __st_copy = __st;
+        return __wait_and_get_value(__result_and_scratch_storage(std::move(__st_copy)));
+    }
+
+    template <typename _T>
+    _T
+    __wait_and_get_value(const _T& __val)
     {
         wait();
         return __val;
@@ -595,7 +649,7 @@ class __future : private std::tuple<_Args...>
 
   public:
     __future(_Event __e, _Args... __args) : std::tuple<_Args...>(__args...), __my_event(__e) {}
-    __future(_Event __e, std::tuple<_Args...> __t) : std::tuple<_Args...>(__t), __my_event(__e) {}
+    __future(_Event __e, std::tuple<_Args...> __t) : std::tuple<_Args...>(std::move(__t)), __my_event(__e) {}
 
     auto
     event() const
@@ -606,8 +660,29 @@ class __future : private std::tuple<_Args...>
     void
     wait()
     {
-#if !ONEDPL_ALLOW_DEFERRED_WAITING
         __my_event.wait_and_throw();
+    }
+    template <typename _WaitModeTag>
+    void
+    wait(_WaitModeTag)
+    {
+        if constexpr (std::is_same_v<_WaitModeTag, __sync_mode>)
+            wait();
+        else if constexpr (std::is_same_v<_WaitModeTag, __deferrable_mode>)
+            __checked_deferrable_wait();
+    }
+
+    void
+    __checked_deferrable_wait()
+    {
+#if !ONEDPL_ALLOW_DEFERRED_WAITING
+        wait();
+#else
+        if constexpr (sizeof...(_Args) > 0)
+        {
+            // We should have this wait() call to ensure that the temporary data is not destroyed before the kernel code finished
+            wait();
+        }
 #endif
     }
 
@@ -626,7 +701,7 @@ class __future : private std::tuple<_Args...>
     //The internal API. There are cases where the implementation specifies return value  "higher" than SYCL backend,
     //where a future is created.
     template <typename _T>
-    auto
+    __future<_Event, _T, _Args...>
     __make_future(_T __t) const
     {
         auto new_val = std::tuple<_T>(__t);
@@ -635,48 +710,172 @@ class __future : private std::tuple<_Args...>
     }
 };
 
-// Invoke a callable and pass a compile-time integer based on a provided run-time integer.
-// The compile-time integer that will be provided to the callable is defined as the smallest
-// value in the integer_sequence not less than the run-time integer. For example:
-//
-//   __static_monotonic_dispatcher<::std::integer_sequence<::std::uint16_t, 2, 4, 8, 16>::__dispatch(f, 3);
-//
-// will call f<4>(), since 4 is the smallest value in the sequence not less than 3.
-//
-// If there are no values in the sequence less than the run-time integer, the last value in
-// the sequence will be used.
-//
-// Note that the integers provided in the integer_sequence must be monotonically increasing
-template <typename>
-class __static_monotonic_dispatcher;
-
-template <::std::uint16_t _X, ::std::uint16_t... _Xs>
-class __static_monotonic_dispatcher<::std::integer_sequence<::std::uint16_t, _X, _Xs...>>
+struct __scalar_load_op
 {
-    template <::std::uint16_t... _Vals>
-    using _Head = typename ::std::conditional_t<
-        sizeof...(_Vals) != 0,
-        ::std::tuple_element<0, ::std::tuple<::std::integral_constant<::std::uint32_t, _Vals>...>>,
-        ::std::integral_constant<::std::uint32_t, ::std::numeric_limits<::std::uint32_t>::max()>>::type;
-
-    static_assert(_X < _Head<_Xs...>::value, "Sequence must be monotonically increasing");
-
-  public:
-    template <typename _F, typename... _Args>
-    static auto
-    __dispatch(_F&& __f, ::std::uint16_t __x, _Args&&... args)
+    oneapi::dpl::__internal::__pstl_assign __assigner;
+    template <typename _IdxType1, typename _IdxType2, typename _SourceAcc, typename _DestAcc>
+    void
+    operator()(_IdxType1 __idx_source, _IdxType2 __idx_dest, _SourceAcc __source_acc, _DestAcc __dest_acc) const
     {
-        if constexpr (sizeof...(_Xs) == 0)
+        __assigner(__source_acc[__idx_source], __dest_acc[__idx_dest]);
+    }
+};
+
+template <std::uint8_t __vec_size>
+struct __vector_load
+{
+    static_assert(__vec_size <= 4, "Only vector sizes of 4 or less are supported");
+    std::size_t __full_range_size;
+    template <typename _IdxType, typename _LoadOp, typename... _Rngs>
+    void
+    operator()(/*__is_full*/ std::true_type, _IdxType __start_idx, _LoadOp __load_op, _Rngs&&... __rngs) const
+    {
+        _ONEDPL_PRAGMA_UNROLL
+        for (std::uint8_t __i = 0; __i < __vec_size; ++__i)
+            __load_op(__start_idx + __i, __i, __rngs...);
+    }
+
+    template <typename _IdxType, typename _LoadOp, typename... _Rngs>
+    void
+    operator()(/*__is_full*/ std::false_type, _IdxType __start_idx, _LoadOp __load_op, _Rngs&&... __rngs) const
+    {
+        std::uint8_t __elements = std::min(std::size_t{__vec_size}, std::size_t{__full_range_size - __start_idx});
+        for (std::uint8_t __i = 0; __i < __elements; ++__i)
+            __load_op(__start_idx + __i, __i, __rngs...);
+    }
+};
+
+template <typename _TransformOp>
+struct __scalar_store_transform_op
+{
+    _TransformOp __transform;
+    // Unary transformations into an output buffer
+    template <typename _IdxType1, typename _IdxType2, typename _SourceAcc, typename _DestAcc>
+    void
+    operator()(_IdxType1 __idx_source, _IdxType2 __idx_dest, _SourceAcc&& __source_acc, _DestAcc&& __dest_acc) const
+    {
+        __transform(__source_acc[__idx_source], __dest_acc[__idx_dest]);
+    }
+    // Binary transformations into an output buffer
+    template <typename _IdxType1, typename _IdxType2, typename _Source1Acc, typename _Source2Acc, typename _DestAcc>
+    void
+    operator()(_IdxType1 __idx_source, _IdxType2 __idx_dest, _Source1Acc&& __source1_acc, _Source2Acc&& __source2_acc,
+               _DestAcc&& __dest_acc) const
+    {
+        __transform(__source1_acc[__idx_source], __source2_acc[__idx_source], __dest_acc[__idx_dest]);
+    }
+};
+
+// TODO: Consider unifying the implementations of __vector_walk, __vector_load, __vector_store, and potentially
+// __strided_loop with some common, generic utility
+template <std::uint8_t __vec_size>
+struct __vector_walk
+{
+    static_assert(__vec_size <= 4, "Only vector sizes of 4 or less are supported");
+    std::size_t __full_range_size;
+
+    template <typename _IdxType, typename _WalkFunction, typename... _Rngs>
+    void
+    operator()(std::true_type, _IdxType __idx, _WalkFunction __f, _Rngs&&... __rngs) const
+    {
+        _ONEDPL_PRAGMA_UNROLL
+        for (std::uint8_t __i = 0; __i < __vec_size; ++__i)
         {
-            return ::std::forward<_F>(__f).template operator()<_X>(::std::forward<_Args>(args)...);
+            __f(__rngs[__idx + __i]...);
         }
-        else
+    }
+    // For a non-full vector path, process it sequentially. This will always be the last sub or work group
+    // if it does not evenly divide into input
+    template <typename _IdxType, typename _WalkFunction, typename... _Rngs>
+    void
+    operator()(std::false_type, _IdxType __idx, _WalkFunction __f, _Rngs&&... __rngs) const
+    {
+        std::uint8_t __elements = std::min(std::size_t{__vec_size}, std::size_t{__full_range_size - __idx});
+        for (std::uint8_t __i = 0; __i < __elements; ++__i)
         {
-            if (__x <= _X)
-                return ::std::forward<_F>(__f).template operator()<_X>(::std::forward<_Args>(args)...);
-            else
-                return __static_monotonic_dispatcher<::std::integer_sequence<::std::uint16_t, _Xs...>>::__dispatch(
-                    ::std::forward<_F>(__f), __x, ::std::forward<_Args>(args)...);
+            __f(__rngs[__idx + __i]...);
+        }
+    }
+};
+
+template <std::uint8_t __vec_size>
+struct __vector_store
+{
+    static_assert(__vec_size <= 4, "Only vector sizes of 4 or less are supported");
+    std::size_t __full_range_size;
+
+    template <typename _IdxType, typename _StoreOp, typename... _Rngs>
+    void
+    operator()(std::true_type, _IdxType __start_idx, _StoreOp __store_op, _Rngs&&... __rngs) const
+    {
+        _ONEDPL_PRAGMA_UNROLL
+        for (std::uint8_t __i = 0; __i < __vec_size; ++__i)
+            __store_op(__i, __start_idx + __i, __rngs...);
+    }
+    template <typename _IdxType, typename _StoreOp, typename... _Rngs>
+    void
+    operator()(std::false_type, _IdxType __start_idx, _StoreOp __store_op, _Rngs&&... __rngs) const
+    {
+        std::uint8_t __elements = std::min(std::size_t{__vec_size}, std::size_t{__full_range_size - __start_idx});
+        for (std::uint8_t __i = 0; __i < __elements; ++__i)
+            __store_op(__i, __start_idx + __i, __rngs...);
+    }
+};
+
+template <std::uint8_t __vec_size>
+struct __vector_reverse
+{
+    static_assert(__vec_size <= 4, "Only vector sizes of 4 or less are supported");
+    template <typename _Idx, typename _Array>
+    void
+    operator()(/*__is_full*/ std::true_type, const _Idx /*__elements_to_process*/, _Array&& __array) const
+    {
+        _ONEDPL_PRAGMA_UNROLL
+        for (std::uint8_t __i = 0; __i < __vec_size / 2; ++__i)
+        {
+            using std::swap;
+            swap(__array[__i], __array[__vec_size - __i - 1]);
+        }
+    }
+    template <typename _Idx, typename _Array>
+    void
+    operator()(/*__is_full*/ std::false_type, const _Idx __elements_to_process, _Array&& __array) const
+    {
+        for (std::uint8_t __i = 0; __i < __elements_to_process / 2; ++__i)
+        {
+            using std::swap;
+            swap(__array[__i], __array[__elements_to_process - __i - 1]);
+        }
+    }
+};
+
+// Processes a loop with a given stride. Intended to be used with sub-group / work-group strides
+// for good memory access patterns (potentially with vectorization)
+template <std::uint8_t __num_strides>
+struct __strided_loop
+{
+    std::size_t __full_range_size = 0;
+    template <typename _LoopBodyOp, typename... _Args>
+    void
+    operator()(/*__is_full*/ std::true_type, std::size_t __idx, std::uint16_t __stride, _LoopBodyOp __loop_body_op,
+               _Args&&... __args) const
+    {
+        _ONEDPL_PRAGMA_UNROLL
+        for (std::uint8_t __i = 0; __i < __num_strides; ++__i)
+        {
+            __loop_body_op(std::true_type{}, __idx, __args...);
+            __idx += __stride;
+        }
+    }
+    template <typename _LoopBodyOp, typename... _Args>
+    void
+    operator()(/*__is_full*/ std::false_type, std::size_t __idx, std::uint16_t __stride, _LoopBodyOp __loop_body_op,
+               _Args&&... __args) const
+    {
+        std::size_t __limit = std::min(__full_range_size, __idx + __num_strides * __stride);
+        for (; __idx < __limit; __idx += __stride)
+        {
+            __loop_body_op(std::false_type{}, __idx, __args...);
         }
     }
 };

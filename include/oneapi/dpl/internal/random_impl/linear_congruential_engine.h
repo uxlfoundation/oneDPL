@@ -12,18 +12,35 @@
 // See https://llvm.org/LICENSE.txt for license information.
 //
 //===----------------------------------------------------------------------===//
-//
-// Abstract:
-//
-// Public header file provides implementation for Linear Congruential Engine
 
 #ifndef _ONEDPL_LINEAR_CONGRUENTIAL_ENGINE_H
 #define _ONEDPL_LINEAR_CONGRUENTIAL_ENGINE_H
+
+#include "random_common.h"
 
 namespace oneapi
 {
 namespace dpl
 {
+
+template <class _UIntType, internal::element_type_t<_UIntType> _A, internal::element_type_t<_UIntType> _C,
+          internal::element_type_t<_UIntType> _M>
+class linear_congruential_engine;
+
+template <class CharT, class Traits, class __UIntType, internal::element_type_t<__UIntType> __A,
+          internal::element_type_t<__UIntType> __C, internal::element_type_t<__UIntType> __M>
+::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>&, const linear_congruential_engine<__UIntType, __A, __C, __M>&);
+
+template <class __UIntType, internal::element_type_t<__UIntType> __A, internal::element_type_t<__UIntType> __C,
+          internal::element_type_t<__UIntType> __M>
+const sycl::stream&
+operator<<(const sycl::stream&, const linear_congruential_engine<__UIntType, __A, __C, __M>&);
+
+template <class CharT, class Traits, class __UIntType, internal::element_type_t<__UIntType> __A,
+          internal::element_type_t<__UIntType> __C, internal::element_type_t<__UIntType> __M>
+::std::basic_istream<CharT, Traits>&
+operator>>(::std::basic_istream<CharT, Traits>&, linear_congruential_engine<__UIntType, __A, __C, __M>&);
 
 template <class _UIntType, internal::element_type_t<_UIntType> _A, internal::element_type_t<_UIntType> _C,
           internal::element_type_t<_UIntType> _M>
@@ -52,7 +69,7 @@ class linear_congruential_engine
     static constexpr scalar_type default_seed = static_cast<scalar_type>(1u);
 
     // Constructors
-    linear_congruential_engine() : linear_congruential_engine(default_seed){};
+    linear_congruential_engine() : linear_congruential_engine(default_seed) {}
 
     explicit linear_congruential_engine(scalar_type __seed, unsigned long long __offset = 0)
     {
@@ -98,6 +115,34 @@ class linear_congruential_engine
     {
         return result_portion_internal<internal::type_traits_t<result_type>::num_elems>(__random_nums);
     }
+
+    friend bool
+    operator==(const linear_congruential_engine& __x, const linear_congruential_engine& __y)
+    {
+        return __x.state_ == __y.state_;
+    }
+
+    friend bool
+    operator!=(const linear_congruential_engine& __x, const linear_congruential_engine& __y)
+    {
+        return !(__x == __y);
+    }
+
+    template <class CharT, class Traits, class __UIntType, internal::element_type_t<__UIntType> __A,
+              internal::element_type_t<__UIntType> __C, internal::element_type_t<__UIntType> __M>
+    friend ::std::basic_ostream<CharT, Traits>&
+    operator<<(::std::basic_ostream<CharT, Traits>& __os,
+               const linear_congruential_engine<__UIntType, __A, __C, __M>& __e);
+
+    template <class __UIntType, internal::element_type_t<__UIntType> __A, internal::element_type_t<__UIntType> __C,
+              internal::element_type_t<__UIntType> __M>
+    friend const sycl::stream&
+    operator<<(const sycl::stream& __os, const linear_congruential_engine<__UIntType, __A, __C, __M>& __e);
+
+    template <class CharT, class Traits, class __UIntType, internal::element_type_t<__UIntType> __A,
+              internal::element_type_t<__UIntType> __C, internal::element_type_t<__UIntType> __M>
+    friend ::std::basic_istream<CharT, Traits>&
+    operator>>(::std::basic_istream<CharT, Traits>& __is, linear_congruential_engine<__UIntType, __A, __C, __M>& __e);
 
   private:
     // Static asserts
@@ -252,6 +297,43 @@ class linear_congruential_engine
 
     result_type state_;
 };
+
+template <class CharT, class Traits, class __UIntType, internal::element_type_t<__UIntType> __A,
+          internal::element_type_t<__UIntType> __C, internal::element_type_t<__UIntType> __M>
+::std::basic_ostream<CharT, Traits>&
+operator<<(::std::basic_ostream<CharT, Traits>& __os, const linear_congruential_engine<__UIntType, __A, __C, __M>& __e)
+{
+    internal::save_stream_flags<CharT, Traits> __flags(__os);
+
+    __os.setf(std::ios_base::dec | std::ios_base::left);
+    __os.fill(__os.widen(' '));
+
+    return __os << __e.state_;
+}
+
+template <class __UIntType, internal::element_type_t<__UIntType> __A, internal::element_type_t<__UIntType> __C,
+          internal::element_type_t<__UIntType> __M>
+const sycl::stream&
+operator<<(const sycl::stream& __os, const linear_congruential_engine<__UIntType, __A, __C, __M>& __e)
+{
+    return __os << __e.state_;
+}
+
+template <class CharT, class Traits, class __UIntType, internal::element_type_t<__UIntType> __A,
+          internal::element_type_t<__UIntType> __C, internal::element_type_t<__UIntType> __M>
+::std::basic_istream<CharT, Traits>&
+operator>>(::std::basic_istream<CharT, Traits>& __is, linear_congruential_engine<__UIntType, __A, __C, __M>& __e)
+{
+    internal::save_stream_flags<CharT, Traits> __flags(__is);
+
+    __is.setf(std::ios_base::dec);
+
+    __UIntType __t;
+    if (__is >> __t)
+        __e.state_ = __t;
+
+    return __is;
+}
 
 } // namespace dpl
 } // namespace oneapi

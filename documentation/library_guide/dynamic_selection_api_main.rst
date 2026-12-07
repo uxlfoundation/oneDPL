@@ -13,10 +13,13 @@ specified resource, ``round_robin_policy`` that rotates between resources,
 submissions, and ``auto_tune_policy`` that chooses the best resources based on runtime 
 profiling information.  
 
-Policy objects are used as arguments to the dynamic selection functions. The 
-``select`` function picks and returns a resource based on a policy. The ``submit`` 
-and ``submit_and_wait`` functions select a resource and then pass the chosen resource 
-to a developer-provided function. 
+Policy objects are used as arguments to the dynamic selection functions. The
+``try_submit`` function attempts to select and submit work to a resource, returning a
+``std::optional`` of a submission object, empty if none are available. The ``submit``
+function selects and submits work to a resource (retrying if needed) and returns
+the submission object, and the ``submit_and_wait`` function selects a resource and
+submits work to it, blocking until completion. All submission functions submit work
+by passing the chosen resource to a developer-provided function.
 
 The following code example shows some of the key aspects of the API. The use 
 of any empty ``single_task`` is for syntactic demonstration purposes only;
@@ -68,9 +71,7 @@ In the preceding example, the key points in the code include:
 #. The submit function returns an object that can be waited on. Calling ``wait`` on the ``done`` object blocks the main thread until the work submitted to the queue by your function is complete.
 #. The whole group of submissions made during the loop can be waited on. In this example, the call is redundant, since each submission was already waited for inside of the loop body.
  
-The output from this example is:
-
-.. code::
+The output from this example is::
 
   submit task to cpu
   submit task to gpu
@@ -86,7 +87,7 @@ More detailed information about the API is provided in the following sections:
 .. toctree::
    :maxdepth: 2
    :titlesonly:
-   :glob:
 
    dynamic_selection_api/functions
    dynamic_selection_api/policies
+   dynamic_selection_api/backends

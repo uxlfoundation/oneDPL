@@ -5,13 +5,10 @@
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
-// This file incorporates work covered by the following copyright and permission
-// notice:
-//
-// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
-// See https://llvm.org/LICENSE.txt for license information.
-//
 //===----------------------------------------------------------===//
+
+#ifndef _STATISTICS_COMMON_H
+#define _STATISTICS_COMMON_H
 
 #include <iostream>
 #include <vector>
@@ -48,3 +45,5 @@ compare_moments(int nsamples, const std::vector<ScalarIntType>& samples, double 
 
     return 0;
 }
+
+#endif // _STATISTICS_COMMON_H

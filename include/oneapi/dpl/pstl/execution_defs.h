@@ -31,88 +31,20 @@ inline namespace v1
 // 2.4, Sequential execution policy
 class sequenced_policy
 {
-  public:
-    // For internal use only
-    static constexpr ::std::false_type
-    __allow_unsequenced()
-    {
-        return ::std::false_type{};
-    }
-    static constexpr ::std::false_type
-    __allow_vector()
-    {
-        return ::std::false_type{};
-    }
-    static constexpr ::std::false_type
-    __allow_parallel()
-    {
-        return ::std::false_type{};
-    }
 };
 
 // 2.5, Parallel execution policy
 class parallel_policy
 {
-  public:
-    // For internal use only
-    static constexpr ::std::false_type
-    __allow_unsequenced()
-    {
-        return ::std::false_type{};
-    }
-    static constexpr ::std::false_type
-    __allow_vector()
-    {
-        return ::std::false_type{};
-    }
-    static constexpr ::std::true_type
-    __allow_parallel()
-    {
-        return ::std::true_type{};
-    }
 };
 
 // 2.6, Parallel+Vector execution policy
 class parallel_unsequenced_policy
 {
-  public:
-    // For internal use only
-    static constexpr ::std::true_type
-    __allow_unsequenced()
-    {
-        return ::std::true_type{};
-    }
-    static constexpr ::std::true_type
-    __allow_vector()
-    {
-        return ::std::true_type{};
-    }
-    static constexpr ::std::true_type
-    __allow_parallel()
-    {
-        return ::std::true_type{};
-    }
 };
 
 class unsequenced_policy
 {
-  public:
-    // For internal use only
-    static constexpr ::std::true_type
-    __allow_unsequenced()
-    {
-        return ::std::true_type{};
-    }
-    static constexpr ::std::true_type
-    __allow_vector()
-    {
-        return ::std::true_type{};
-    }
-    static constexpr ::std::false_type
-    __allow_parallel()
-    {
-        return ::std::false_type{};
-    }
 };
 
 // 2.8, Execution policy objects
@@ -150,6 +82,9 @@ inline constexpr bool is_execution_policy_v = oneapi::dpl::execution::is_executi
 } // namespace v1
 } // namespace execution
 
+using oneapi::dpl::execution::is_execution_policy;
+using oneapi::dpl::execution::is_execution_policy_v;
+
 namespace __internal
 {
 
@@ -176,18 +111,22 @@ struct __is_host_execution_policy<oneapi::dpl::execution::unsequenced_policy> : 
 {
 };
 
+//------------------------------------------------------------------------
+// simple utilities needed in *_defs.h files
+//------------------------------------------------------------------------
+
 template <class _ExecPolicy, class _T = void>
 using __enable_if_execution_policy =
-    ::std::enable_if_t<oneapi::dpl::execution::is_execution_policy_v<::std::decay_t<_ExecPolicy>>, _T>;
+    std::enable_if_t<oneapi::dpl::is_execution_policy_v<std::decay_t<_ExecPolicy>>, _T>;
 
-template <class _ExecPolicy, class _T = void>
-using __enable_if_host_execution_policy =
-    ::std::enable_if_t<__is_host_execution_policy<::std::decay_t<_ExecPolicy>>::value, _T>;
+// Syntax-sugar helpers to attach std::enable_if etc. to return value types
+template <typename _T, typename...>
+using __returns = _T;
 
-template <class _ExecPolicy, const bool __condition, class _T = void>
-using __enable_if_host_execution_policy_conditional =
-    ::std::enable_if_t<__is_host_execution_policy<::std::decay_t<_ExecPolicy>>::value && __condition, _T>;
+template <typename... _Conditions>
+using __constrained = std::void_t<std::enable_if_t<_Conditions::value>...>;
 
+// TODO: check if __ref_or_copy should really be here
 template <typename _ExecPolicy, typename _T>
 struct __ref_or_copy_impl
 {
@@ -197,21 +136,33 @@ struct __ref_or_copy_impl
 template <typename _ExecPolicy, typename _T>
 using __ref_or_copy = typename __ref_or_copy_impl<::std::decay_t<_ExecPolicy>, _T>::type;
 
-// utilities for Range API
-template <typename _R>
-auto
-__check_size(int) -> decltype(::std::declval<_R&>().size());
+//------------------------------------------------------------------------
+// backend tags
+//------------------------------------------------------------------------
 
-template <typename _R>
-auto
-__check_size(long) -> decltype(::std::declval<_R&>().get_count());
+struct __serial_backend_tag
+{
+};
 
-template <typename _It>
-auto
-__check_size(...) -> typename ::std::iterator_traits<_It>::difference_type;
+struct __tbb_backend_tag
+{
+};
 
-template <typename _R>
-using __difference_t = ::std::make_signed_t<decltype(__check_size<_R>(0))>;
+struct __omp_backend_tag
+{
+};
+
+//------------------------------------------------------------------------
+// dispatch tags
+//------------------------------------------------------------------------
+
+template <class _IsVector>
+struct __serial_tag;
+
+template <class _IsVector>
+struct __parallel_tag;
+
+struct __parallel_forward_tag;
 
 } // namespace __internal
 

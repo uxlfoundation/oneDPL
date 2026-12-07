@@ -18,10 +18,16 @@
 #define _ONEDPL_UNSEQ_BACKEND_SYCL_H
 
 #include <type_traits>
+#if defined(SYCL_EXT_ONEAPI_COMPLEX_ALGORITHMS)
+#    include <complex>
+#endif
 
 #include "../../onedpl_config.h"
 #include "../../utils.h"
 #include "sycl_defs.h"
+#include "utils_ranges_sycl.h"
+#include "parallel_backend_sycl_utils.h"
+#include "../../functional_impl.h" // for oneapi::dpl::identity
 
 namespace oneapi
 {
@@ -30,62 +36,83 @@ namespace dpl
 namespace unseq_backend
 {
 
-#if _USE_GROUP_ALGOS && defined(SYCL_IMPLEMENTATION_INTEL)
-//This optimization depends on Intel(R) oneAPI DPC++ Compiler implementation such as support of binary operators from std namespace.
-//We need to use defined(SYCL_IMPLEMENTATION_INTEL) macro as a guard.
+#if _ONEDPL_USE_GROUP_ALGOS
 
-//TODO: To change __has_known_identity implementation as soon as the Intel(R) oneAPI DPC++ Compiler implementation issues related to
-//std::multiplies, std::bit_or, std::bit_and and std::bit_xor operations will be fixed.
-//std::logical_and and std::logical_or are not supported in Intel(R) oneAPI DPC++ Compiler to be used in sycl::inclusive_scan_over_group and sycl::reduce_over_group
-template <typename _BinaryOp, typename _Tp>
-using __has_known_identity =
-#    if _ONEDPL_LIBSYCL_VERSION >= 50200
-    typename ::std::disjunction<
-        __dpl_sycl::__has_known_identity<_BinaryOp, _Tp>,
-        ::std::conjunction<::std::is_arithmetic<_Tp>,
-                           ::std::disjunction<::std::is_same<::std::decay_t<_BinaryOp>, ::std::plus<_Tp>>,
-                                              ::std::is_same<::std::decay_t<_BinaryOp>, ::std::plus<void>>,
-                                              ::std::is_same<::std::decay_t<_BinaryOp>, __dpl_sycl::__plus<_Tp>>,
-                                              ::std::is_same<::std::decay_t<_BinaryOp>, __dpl_sycl::__plus<void>>,
-                                              ::std::is_same<::std::decay_t<_BinaryOp>, __dpl_sycl::__minimum<_Tp>>,
-                                              ::std::is_same<::std::decay_t<_BinaryOp>, __dpl_sycl::__minimum<void>>,
-                                              ::std::is_same<::std::decay_t<_BinaryOp>, __dpl_sycl::__maximum<_Tp>>,
-                                              ::std::is_same<::std::decay_t<_BinaryOp>, __dpl_sycl::__maximum<void>>>>>;
-#    else  //_ONEDPL_LIBSYCL_VERSION >= 50200
-    typename ::std::conjunction<
-        ::std::is_arithmetic<_Tp>,
-        ::std::disjunction<::std::is_same<::std::decay_t<_BinaryOp>, ::std::plus<_Tp>>,
-                           ::std::is_same<::std::decay_t<_BinaryOp>, ::std::plus<void>>,
-                           ::std::is_same<::std::decay_t<_BinaryOp>, __dpl_sycl::__plus<_Tp>>,
-                           ::std::is_same<::std::decay_t<_BinaryOp>, __dpl_sycl::__plus<void>>>>;
-#    endif //_ONEDPL_LIBSYCL_VERSION >= 50200
+// When ONEDPL_WORKAROUND_FOR_IGPU_64BIT_REDUCTION is defined as non-zero, we avoid using known identity for 64-bit arithmetic data types
+template <typename _Tp>
+using __workaround_igpu_64_bit_reduction =
+#        if ONEDPL_WORKAROUND_FOR_IGPU_64BIT_REDUCTION
+    std::bool_constant<!(::std::is_arithmetic_v<_Tp> && sizeof(_Tp) == sizeof(::std::uint64_t))>;
+#        else
+    std::true_type;
+#        endif // ONEDPL_WORKAROUND_FOR_IGPU_64BIT_REDUCTION
 
-#else //_USE_GROUP_ALGOS && defined(SYCL_IMPLEMENTATION_INTEL)
+template <typename _BinaryOp, typename _Tp, template <typename> class... _Ops>
+using __is_one_of_ops = std::disjunction<std::is_same<std::decay_t<_BinaryOp>, _Ops<_Tp>>...,
+                                         std::is_same<std::decay_t<_BinaryOp>, _Ops<void>>...>;
+
+#    if defined(SYCL_IMPLEMENTATION_INTEL)
+
+// Intel SYCL implementation provides correct results only for std::complex with plus.
+#        if defined(SYCL_EXT_ONEAPI_COMPLEX_ALGORITHMS)
+template <typename _Tp>
+using __is_complex_float_or_double =
+    std::disjunction<std::is_same<_Tp, std::complex<float>>, std::is_same<_Tp, std::complex<double>>>;
 
 template <typename _BinaryOp, typename _Tp>
-using __has_known_identity = std::false_type;
-
-#endif //_USE_GROUP_ALGOS && defined(SYCL_IMPLEMENTATION_INTEL)
+using __can_use_group_reduce_scan_for_complex =
+    std::conjunction<__is_complex_float_or_double<_Tp>, __is_one_of_ops<_BinaryOp, _Tp, std::plus, sycl::plus>>;
+#        else
+template <typename _BinaryOp, typename _Tp>
+using __can_use_group_reduce_scan_for_complex = std::false_type;
+#        endif // defined(SYCL_EXT_ONEAPI_COMPLEX_ALGORITHMS)
 
 template <typename _BinaryOp, typename _Tp>
-struct __known_identity_for_plus
-{
-    static_assert(::std::is_same_v<::std::decay_t<_BinaryOp>, ::std::plus<_Tp>> ||
-                  ::std::is_same_v<::std::decay_t<_BinaryOp>, ::std::plus<void>> ||
-                  ::std::is_same_v<::std::decay_t<_BinaryOp>, __dpl_sycl::__plus<_Tp>> ||
-                  ::std::is_same_v<::std::decay_t<_BinaryOp>, __dpl_sycl::__plus<void>>);
-    static constexpr _Tp value = 0;
-};
+using __can_use_group_reduce_scan = std::conjunction<
+    __workaround_igpu_64_bit_reduction<_Tp>,
+    std::negation<std::is_same<_Tp, bool>>, // group algorithms are not implemented for bool in icpx as of 2026.0
+    sycl::has_known_identity<_BinaryOp, _Tp>,
+    std::disjunction<std::is_arithmetic<_Tp>, std::is_same<_Tp, sycl::half>,
+                     __can_use_group_reduce_scan_for_complex<_BinaryOp, _Tp>>,
+    __is_one_of_ops<_BinaryOp, _Tp,
+                    std::plus, sycl::plus,
+                    std::multiplies, sycl::multiplies,
+                    std::bit_and, sycl::bit_and,
+                    std::bit_or, sycl::bit_or,
+                    std::bit_xor, sycl::bit_xor,
+                    // std::logical_<and|or> are not accepted by icpx,
+                    // sycl::logical_<and|or> are off until group algorithms support bool.
+                    //
+                    // no std::minimum and std::maximum exist
+                    sycl::minimum,
+                    sycl::maximum>>;
+
+#    else  // Other SYCL implementations, assuming they are SYCL 2020 compliant
+// TODO: check acpp - it should support std::* ops as sycl::* ops are aliases to std::* ops.
+template <typename _BinaryOp, typename _Tp>
+using __can_use_group_reduce_scan = std::conjunction<
+    __workaround_igpu_64_bit_reduction<_Tp>,
+    std::is_arithmetic<_Tp>,
+    sycl::has_known_identity<_BinaryOp, _Tp>,
+    __is_one_of_ops<_BinaryOp, _Tp,
+                    sycl::plus,
+                    sycl::multiplies,
+                    sycl::bit_and,
+                    sycl::bit_or,
+                    sycl::bit_xor,
+                    sycl::logical_and,
+                    sycl::logical_or,
+                    sycl::minimum,
+                    sycl::maximum>>;
+#    endif // defined(SYCL_IMPLEMENTATION_INTEL)
+#else      // _ONEDPL_USE_GROUP_ALGOS
 
 template <typename _BinaryOp, typename _Tp>
-inline constexpr _Tp __known_identity =
-#if _ONEDPL_LIBSYCL_VERSION >= 50200
-    __dpl_sycl::__known_identity<_BinaryOp, _Tp>::value;
-#else  //_ONEDPL_LIBSYCL_VERSION >= 50200
-    __known_identity_for_plus<_BinaryOp, _Tp>::value; //for plus only
-#endif //_ONEDPL_LIBSYCL_VERSION >= 50200
+using __can_use_group_reduce_scan = std::false_type;
 
-template <typename _ExecutionPolicy, typename _F>
+#endif // _ONEDPL_USE_GROUP_ALGOS
+
+template <typename _F>
 struct walk_n
 {
     _F __f;
@@ -98,13 +125,13 @@ struct walk_n
     }
 };
 
-// If read accessor returns temporary value then __no_op returns lvalue reference to it.
-// After temporary value destroying it will be a reference on invalid object.
-// So let's don't call functor in case of __no_op
-template <typename _ExecutionPolicy>
-struct walk_n<_ExecutionPolicy, oneapi::dpl::__internal::__no_op>
+// If read accessor returns temporary value then oneapi::dpl::identity returns lvalue reference to it.
+// After temporary value destroying it will be a reference to an invalid object.
+// So let's not call the functor in case of oneapi::dpl::identity
+template <>
+struct walk_n<oneapi::dpl::identity>
 {
-    oneapi::dpl::__internal::__no_op __f;
+    oneapi::dpl::identity __f; // only needed for uniform initialization
 
     template <typename _ItemId, typename _Range>
     auto
@@ -114,26 +141,135 @@ struct walk_n<_ExecutionPolicy, oneapi::dpl::__internal::__no_op>
     }
 };
 
+using __unchanged = walk_n<oneapi::dpl::identity>;
+
+// walk_n_vectors_or_scalars
+template <typename _F>
+struct walk_n_vectors_or_scalars
+{
+  private:
+    //'mutable' is to relax the requirements for a user functor/lambda type operator() may be non-const
+    mutable _F __f;
+    std::size_t __n;
+    template <typename _IsFull, typename _Params, typename _InRng, typename _OutRng,
+              std::enable_if_t<_Params::__can_vectorize, int> = 0>
+    void
+    __vector_impl(_IsFull __is_full, const std::size_t __idx, _Params, _InRng&& __in_rng, _OutRng&& __out_rng) const
+    {
+        using _InValueType = oneapi::dpl::__internal::__value_t<_InRng>;
+        _InValueType __in_rng_vector[_Params::__vector_size];
+        oneapi::dpl::__par_backend_hetero::__vector_load<_Params::__vector_size> __vec_load{__n};
+        oneapi::dpl::__par_backend_hetero::__vector_store<_Params::__vector_size> __vec_store{__n};
+        oneapi::dpl::__par_backend_hetero::__scalar_load_op __load_op;
+        oneapi::dpl::__par_backend_hetero::__scalar_store_transform_op<_F> __store_op{__f};
+        // 1. Load input into a vector
+        __vec_load(__is_full, __idx, __load_op, __in_rng, __in_rng_vector);
+        // 2. Apply functor to vector and store into global memory
+        __vec_store(__is_full, __idx, __store_op, __in_rng_vector, __out_rng);
+    }
+    template <typename _IsFull, typename _Params, typename _InRng1, typename _InRng2, typename _OutRng,
+              std::enable_if_t<_Params::__can_vectorize, int> = 0>
+    void
+    __vector_impl(_IsFull __is_full, const std::size_t __idx, _Params, _InRng1&& __in_rng1, _InRng2&& __in_rng2,
+                  _OutRng&& __out_rng) const
+    {
+        using _InValueType1 = oneapi::dpl::__internal::__value_t<_InRng1>;
+        using _InValueType2 = oneapi::dpl::__internal::__value_t<_InRng2>;
+
+        _InValueType1 __in_rng1_vector[_Params::__vector_size];
+        _InValueType2 __in_rng2_vector[_Params::__vector_size];
+
+        oneapi::dpl::__par_backend_hetero::__vector_load<_Params::__vector_size> __vec_load{__n};
+        oneapi::dpl::__par_backend_hetero::__vector_store<_Params::__vector_size> __vec_store{__n};
+        oneapi::dpl::__par_backend_hetero::__scalar_load_op __load_op;
+        oneapi::dpl::__par_backend_hetero::__scalar_store_transform_op<_F> __store_op{__f};
+
+        // 1. Load inputs into vectors
+        __vec_load(__is_full, __idx, __load_op, __in_rng1, __in_rng1_vector);
+        __vec_load(__is_full, __idx, __load_op, __in_rng2, __in_rng2_vector);
+        // 2. Apply binary functor to vector and store into global memory
+        __vec_store(__is_full, __idx, __store_op, __in_rng1_vector, __in_rng2_vector, __out_rng);
+    }
+
+  public:
+    walk_n_vectors_or_scalars(_F __f, std::size_t __n) : __f(std::move(__f)), __n(__n) {}
+
+    template <typename _IsFull, typename _Params, typename... _Ranges,
+              std::enable_if_t<_Params::__can_vectorize, int> = 0>
+    void
+    operator()(_IsFull __is_full, const std::size_t __idx, _Params, _Ranges&&... __rngs) const
+    {
+        constexpr std::size_t __num_ranges = sizeof...(__rngs);
+        static_assert(__num_ranges <= 3,
+                      "walk_n_vectors_or_scalars only supports up to 3 range packs with vectorization enabled");
+        if constexpr (__num_ranges == 1)
+        {
+            using oneapi::dpl::__par_backend_hetero::__vector_walk;
+            __vector_walk<_Params::__vector_size>{__n}(__is_full, __idx, __f, std::forward<_Ranges>(__rngs)...);
+        }
+        else
+        {
+            __vector_impl(__is_full, __idx, _Params{}, std::forward<_Ranges>(__rngs)...);
+        }
+    }
+
+    // _IsFull is ignored here. We assume that boundary checking has been already performed for this index.
+    template <typename _IsFull, typename _Params, typename... _Ranges,
+              std::enable_if_t<!_Params::__can_vectorize, int> = 0>
+    void
+    operator()(_IsFull, const std::size_t __idx, _Params, _Ranges&&... __rngs) const
+    {
+        __f(__rngs[__idx]...);
+    }
+};
+
 //------------------------------------------------------------------------
 // walk_adjacent_difference
 //------------------------------------------------------------------------
 
-template <typename _ExecutionPolicy, typename _F>
+template <typename _F>
 struct walk_adjacent_difference
 {
+  private:
     _F __f;
+    std::size_t __n;
+    oneapi::dpl::__internal::__pstl_assign __assigner;
 
-    template <typename _ItemId, typename _Acc1, typename _Acc2>
+  public:
+    walk_adjacent_difference(_F __f, std::size_t __n) : __f(std::move(__f)), __n(__n) {}
+
+    template <typename _IsFull, typename _Params, typename _Range1, typename _Range2,
+              std::enable_if_t<!_Params::__can_vectorize, int> = 0>
     void
-    operator()(const _ItemId __idx, const _Acc1& _acc_src, _Acc2& _acc_dst) const
+    operator()(_IsFull, const std::size_t __idx, _Params, _Range1&& __rng1, _Range2&& __rng2) const
     {
-        using ::std::get;
-
         // just copy an element if it is the first one
         if (__idx == 0)
-            _acc_dst[__idx] = _acc_src[__idx];
+            __assigner(__rng1[__idx], __rng2[__idx]);
         else
-            __f(_acc_src[__idx + (-1)], _acc_src[__idx], _acc_dst[__idx]);
+            __f(__rng1[__idx + (-1)], __rng1[__idx], __rng2[__idx]);
+    }
+    template <typename _IsFull, typename _Params, typename _Range1, typename _Range2,
+              std::enable_if_t<_Params::__can_vectorize, int> = 0>
+    void
+    operator()(_IsFull __is_full, const std::size_t __idx, _Params, _Range1&& __rng1, _Range2&& __rng2) const
+    {
+        using _ValueType = oneapi::dpl::__internal::__value_t<_Range1>;
+        _ValueType __rng1_vector[_Params::__vector_size + 1];
+        oneapi::dpl::__par_backend_hetero::__vector_load<_Params::__vector_size> __vec_load{__n};
+        oneapi::dpl::__par_backend_hetero::__vector_store<_Params::__vector_size> __vec_store{__n};
+        oneapi::dpl::__par_backend_hetero::__scalar_load_op __load_op;
+        oneapi::dpl::__par_backend_hetero::__scalar_store_transform_op<_F> __store_op{__f};
+        // 1. Establish a vector of __preferred_vector_size + 1 where a scalar load is performed on the first element
+        // followed by a vector load of the specified length.
+        __assigner(__idx != 0 ? __rng1[__idx - 1] : __rng1[0], __rng1_vector[0]);
+        __vec_load(__is_full, __idx, __load_op, __rng1, &__rng1_vector[1]);
+        // 2. Perform a vector store of __preferred_vector_size adjacent differences.
+        __vec_store(__is_full, __idx, __store_op, __rng1_vector, &__rng1_vector[1], __rng2);
+        // A dummy value is first written to global memory followed by an overwrite for the first index. Pulling the vector loads / stores into an if branch
+        // to better handle this results in performance degradation.
+        if (__idx == 0)
+            __assigner(__rng1_vector[0], __rng2[0]);
     }
 };
 
@@ -191,110 +327,153 @@ struct __init_processing
 
 // Load elements consecutively from global memory, transform them, and apply a local reduction. Each local result is
 // stored in local memory.
-template <typename _ExecutionPolicy, ::std::uint8_t __iters_per_work_item, typename _Operation1, typename _Operation2,
-          typename _Commutative>
+template <typename _Operation1, typename _Operation2, typename _Tp, typename _Commutative, std::uint8_t _VecSize>
 struct transform_reduce
 {
     _Operation1 __binary_op;
     _Operation2 __unary_op;
 
-    template <typename _NDItemId, typename _Size, typename _AccLocal, typename... _Acc>
+    template <typename _Size, typename _Res, typename... _Acc>
     void
-    seq_impl(const _NDItemId __item_id, const _Size __n, const _Size __global_offset, const _AccLocal& __local_mem,
-             const _Acc&... __acc) const
+    vectorized_reduction_first(const _Size __start_idx, _Res& __res, const _Acc&... __acc) const
     {
-        auto __global_idx = __item_id.get_global_id(0);
-        auto __local_idx = __item_id.get_local_id(0);
-        const _Size __adjusted_global_id = __global_offset + __iters_per_work_item * __global_idx;
-        const _Size __adjusted_n = __global_offset + __n;
-        // Sequential load and reduce from global memory
-        if (__adjusted_global_id + __iters_per_work_item < __adjusted_n)
-        {
-            // Keep these statements in the same scope to allow for better memory alignment
-            typename _AccLocal::value_type __res = __unary_op(__adjusted_global_id, __acc...);
-            _ONEDPL_PRAGMA_UNROLL
-            for (_Size __i = 1; __i < __iters_per_work_item; ++__i)
-                __res = __binary_op(__res, __unary_op(__adjusted_global_id + __i, __acc...));
-            __local_mem[__local_idx] = __res;
-        }
-        else if (__adjusted_global_id < __adjusted_n)
-        {
-            const _Size __items_to_process = __adjusted_n - __adjusted_global_id;
-            // Keep these statements in the same scope to allow for better memory alignment
-            typename _AccLocal::value_type __res = __unary_op(__adjusted_global_id, __acc...);
-            for (_Size __i = 1; __i < __items_to_process; ++__i)
-                __res = __binary_op(__res, __unary_op(__adjusted_global_id + __i, __acc...));
-            __local_mem[__local_idx] = __res;
-        }
+        __res.__setup(__unary_op(__start_idx, __acc...));
+        _ONEDPL_PRAGMA_UNROLL
+        for (_Size __i = 1; __i < _VecSize; ++__i)
+            __res.__v = __binary_op(__res.__v, __unary_op(__start_idx + __i, __acc...));
     }
 
-    template <typename _NDItemId, typename _Size, typename _AccLocal, typename... _Acc>
+    template <typename _Size, typename _Res, typename... _Acc>
     void
-    nonseq_impl(const _NDItemId __item_id, const _Size __n, const _Size __global_offset, const _AccLocal& __local_mem,
-                const _Acc&... __acc) const
+    vectorized_reduction_remainder(const _Size __start_idx, _Res& __res, const _Acc&... __acc) const
     {
-        auto __local_idx = __item_id.get_local_id(0);
-        const _Size __stride = __item_id.get_local_range(0);
-
-        const _Size __adjusted_global_id =
-            __global_offset + __item_id.get_group_linear_id() * __stride * __iters_per_work_item + __local_idx;
-        const _Size __adjusted_n = __global_offset + __n;
-
-        // Coalesced load and reduce from global memory
-        if (__adjusted_global_id + __stride * __iters_per_work_item < __adjusted_n)
-        {
-            typename _AccLocal::value_type __res = __unary_op(__adjusted_global_id, __acc...);
-            _ONEDPL_PRAGMA_UNROLL
-            for (_Size __i = 1; __i < __iters_per_work_item; ++__i)
-                __res = __binary_op(__res, __unary_op(__adjusted_global_id + __stride * __i, __acc...));
-            __local_mem[__local_idx] = __res;
-        }
-        else if (__adjusted_global_id < __adjusted_n)
-        {
-            const _Size __items_to_process =
-                std::max(((__adjusted_n - __adjusted_global_id - 1) / __stride) + 1, static_cast<_Size>(0));
-            typename _AccLocal::value_type __res = __unary_op(__adjusted_global_id, __acc...);
-            for (_Size __i = 1; __i < __items_to_process; ++__i)
-                __res = __binary_op(__res, __unary_op(__adjusted_global_id + __stride * __i, __acc...));
-            __local_mem[__local_idx] = __res;
-        }
+        _ONEDPL_PRAGMA_UNROLL
+        for (_Size __i = 0; __i < _VecSize; ++__i)
+            __res.__v = __binary_op(__res.__v, __unary_op(__start_idx + __i, __acc...));
     }
-    template <typename _NDItemId, typename _Size, typename _AccLocal, typename... _Acc>
-    inline void
-    operator()(const _NDItemId& __item_id, const _Size& __n, const _Size& __global_offset, const _AccLocal& __local_mem,
+
+    template <typename _Size, typename _Res, typename... _Acc>
+    void
+    scalar_reduction_remainder(const _Size __start_idx, const _Size __adjusted_n, _Res& __res,
+                               const _Acc&... __acc) const
+    {
+        // The boundary checks are done in the caller, i.e., __start_idx <= __adjusted_n
+        const _Size __no_iters = __adjusted_n - __start_idx;
+        for (_Size __idx = 0; __idx < __no_iters; ++__idx)
+            __res.__v = __binary_op(__res.__v, __unary_op(__start_idx + __idx, __acc...));
+    }
+
+    template <typename _NDItemId, typename _Size, typename _Res, typename... _Acc>
+    void
+    operator()(const _NDItemId& __item, const _Size& __n, const _Size& __iters_per_work_item,
+               const _Size& __global_offset, const bool __is_full, const _Size __n_groups, _Res& __res,
                const _Acc&... __acc) const
     {
-#ifndef _ONEDPL_DETECT_SPIRV_COMPILATION
-        if constexpr (_Commutative::value)
-            return nonseq_impl(__item_id, __n, __global_offset, __local_mem, __acc...);
-#endif // _ONEDPL_DETECT_SPIRV_COMPILATION
-        return seq_impl(__item_id, __n, __global_offset, __local_mem, __acc...);
+        const _Size __global_idx = __item.get_global_id(0);
+        // Check if there is any work to do
+        if (__global_idx >= __n)
+            return;
+        if (__iters_per_work_item == 1)
+        {
+            __res.__setup(__unary_op(__global_idx, __acc...));
+            return;
+        }
+        const _Size __local_range = __item.get_local_range(0);
+        const _Size __no_vec_ops = __iters_per_work_item / _VecSize;
+        const _Size __adjusted_n = __global_offset + __n;
+        constexpr _Size __vec_size_minus_one = _VecSize - 1;
+
+        _Size __stride = _VecSize; // sequential loads with _VecSize-wide vectors
+        _Size __adjusted_global_id = __global_offset;
+        if constexpr (_Commutative{})
+        {
+            __stride *= __local_range; // coalesced loads with _VecSize-wide vectors
+            _Size __local_idx = __item.get_local_id(0);
+            _Size __group_idx = __item.get_group_linear_id();
+            __adjusted_global_id += __group_idx * __local_range * __iters_per_work_item + __local_idx * _VecSize;
+        }
+        else
+            __adjusted_global_id += __iters_per_work_item * __global_idx;
+
+        // Groups are full if n is evenly divisible by the number of elements processed per work-group.
+        // Multi group reductions will be full for all groups before the last group.
+        _Size __group_idx = __item.get_group(0);
+        _Size __n_groups_minus_one = __n_groups - 1;
+
+        // _VecSize-wide vectorized path (__iters_per_work_item are multiples of _VecSize)
+        if (__is_full || (__group_idx < __n_groups_minus_one))
+        {
+            vectorized_reduction_first(__adjusted_global_id, __res, __acc...);
+            for (_Size __i = 1; __i < __no_vec_ops; ++__i)
+                vectorized_reduction_remainder(__adjusted_global_id + __i * __stride, __res, __acc...);
+        }
+        // At least one vector operation
+        else if (__adjusted_global_id + __vec_size_minus_one < __adjusted_n)
+        {
+            vectorized_reduction_first(__adjusted_global_id, __res, __acc...);
+            if (__no_vec_ops > 1)
+            {
+                _Size __n_diff = __adjusted_n - __adjusted_global_id - _VecSize;
+                _Size __no_iters = __n_diff / __stride;
+                _Size __no_vec_ops_minus_one = __no_vec_ops - 1;
+                bool __excess_scalar_elements = false;
+                if (__no_iters >= __no_vec_ops_minus_one)
+                {
+                    // Completely full work item
+                    __no_iters = __no_vec_ops_minus_one;
+                    __excess_scalar_elements = false;
+                }
+                else
+                {
+                    // Partially full work item, but we need to consider if it's next iteration after its last
+                    // vector instruction begins within the sequence
+                    __excess_scalar_elements = __adjusted_global_id + (__no_iters + 1) * __stride < __adjusted_n;
+                }
+                _Size __base_idx = __adjusted_global_id + __stride;
+                for (_Size __i = 1; __i <= __no_iters; ++__i)
+                {
+                    vectorized_reduction_remainder(__base_idx, __res, __acc...);
+                    __base_idx += __stride;
+                }
+                if (__excess_scalar_elements)
+                    scalar_reduction_remainder(__base_idx, __adjusted_n, __res, __acc...);
+            }
+        }
+        // Scalar remainder
+        else if (__adjusted_global_id < __adjusted_n)
+        {
+            __res.__setup(__unary_op(__adjusted_global_id, __acc...));
+            const _Size __adjusted_global_id_plus_one = __adjusted_global_id + 1;
+            scalar_reduction_remainder(__adjusted_global_id_plus_one, __adjusted_n, __res, __acc...);
+        }
     }
 
     template <typename _Size>
     _Size
-    output_size(const _Size& __n, const ::std::uint16_t& __work_group_size) const
+    output_size(const _Size __n, const _Size __work_group_size, const _Size __iters_per_work_item) const
     {
-#ifndef _ONEDPL_DETECT_SPIRV_COMPILATION
-        if constexpr (_Commutative::value)
+        if (__iters_per_work_item == 1)
+            return __n;
+        if constexpr (_Commutative{})
         {
             _Size __items_per_work_group = __work_group_size * __iters_per_work_item;
             _Size __full_group_contrib = (__n / __items_per_work_group) * __work_group_size;
             _Size __last_wg_remainder = __n % __items_per_work_group;
-
-            _Size __last_wg_contrib = ::std::min(__last_wg_remainder, static_cast<_Size>(__work_group_size));
+            // Adjust remainder and wg size for vector size
+            _Size __last_wg_vec = oneapi::dpl::__internal::__dpl_ceiling_div(__last_wg_remainder, _VecSize);
+            _Size __last_wg_contrib = std::min(__last_wg_vec, __work_group_size);
             return __full_group_contrib + __last_wg_contrib;
         }
-#endif // _ONEDPL_DETECT_SPIRV_COMPILATION
-
+        // else (if not commutative)
         return oneapi::dpl::__internal::__dpl_ceiling_div(__n, __iters_per_work_item);
     }
 };
 
 // Reduce local reductions of each work item to a single reduced element per work group. The local reductions are held
 // in local memory. sycl::reduce_over_group is used for supported data types and operations. All other operations are
-// processed in order and without a known identity.
-template <typename _ExecutionPolicy, typename _BinaryOperation1, typename _Tp>
+// processed in order and without a known identity. For the local-memory path, only work-item 0 returns the reduced
+// value.
+template <typename _BinaryOperation1, typename _Tp>
 struct reduce_over_group
 {
     _BinaryOperation1 __bin_op1;
@@ -302,46 +481,49 @@ struct reduce_over_group
     // Reduce on local memory with subgroups
     template <typename _NDItemId, typename _Size, typename _AccLocal>
     _Tp
-    reduce_impl(const _NDItemId __item_id, const _Size __n, const _AccLocal& __local_mem,
-                std::true_type /*has_known_identity*/) const
+    reduce_impl(const _NDItemId __item, const _Size __n, oneapi::dpl::__internal::__lazy_ctor_storage<_Tp>& __val,
+                const _AccLocal& /*__local_mem*/, std::true_type /*__can_use_group_reduce_scan*/) const
     {
-        auto __local_idx = __item_id.get_local_id(0);
-        auto __global_idx = __item_id.get_global_id(0);
-        if (__global_idx >= __n)
-        {
-            // Fill the rest of local buffer with init elements so each of inclusive_scan method could correctly work
-            // for each work-item in sub-group
-            __local_mem[__local_idx] = __known_identity<_BinaryOperation1, _Tp>;
-        }
-        return __dpl_sycl::__reduce_over_group(__item_id.get_group(), __local_mem[__local_idx], __bin_op1);
+        const _Size __global_idx = __item.get_global_id(0);
+        return __dpl_sycl::__reduce_over_group(
+            __item.get_group(), __global_idx >= __n ? sycl::known_identity<_BinaryOperation1, _Tp>::value : __val.__v,
+            __bin_op1);
     }
 
     template <typename _NDItemId, typename _Size, typename _AccLocal>
     _Tp
-    reduce_impl(const _NDItemId __item_id, const _Size __n, const _AccLocal& __local_mem,
-                std::false_type /*has_known_identity*/) const
+    reduce_impl(const _NDItemId __item, const _Size __n, oneapi::dpl::__internal::__lazy_ctor_storage<_Tp>& __val,
+                const _AccLocal& __local_mem, std::false_type /*__can_use_group_reduce_scan*/) const
     {
-        auto __local_idx = __item_id.get_local_id(0);
-        auto __global_idx = __item_id.get_global_id(0);
-        auto __group_size = __item_id.get_local_range().size();
+        auto __local_idx = __item.get_local_id(0);
+        auto __group_size = __item.get_local_range().size();
 
-        for (::std::uint32_t __power_2 = 1; __power_2 < __group_size; __power_2 *= 2)
+        const _Size __global_idx = __item.get_global_id(0);
+        if (__global_idx < __n)
+            __local_mem[__local_idx] = __val.__v;
+
+        const _Size __group_start = __item.get_group(0) * __group_size;
+        _Size __active_count = __n > __group_start ? __n - __group_start : 0;
+        if (__active_count > __group_size)
+            __active_count = __group_size;
+
+        for (std::uint32_t __power_2 = 1; __power_2 < __group_size; __power_2 *= 2)
         {
-            __dpl_sycl::__group_barrier(__item_id);
-            if ((__local_idx & (2 * __power_2 - 1)) == 0 && __local_idx + __power_2 < __group_size &&
-                __global_idx + __power_2 < __n)
+            sycl::group_barrier(__item.get_group());
+            if ((__local_idx & (2 * __power_2 - 1)) == 0 && __local_idx + __power_2 < __active_count)
             {
                 __local_mem[__local_idx] = __bin_op1(__local_mem[__local_idx], __local_mem[__local_idx + __power_2]);
             }
         }
-        return __local_mem[__local_idx];
+        return __local_mem[0];
     }
 
     template <typename _NDItemId, typename _Size, typename _AccLocal>
     _Tp
-    operator()(const _NDItemId __item_id, const _Size __n, const _AccLocal& __local_mem) const
+    operator()(const _NDItemId __item, const _Size __n, oneapi::dpl::__internal::__lazy_ctor_storage<_Tp>& __val,
+               const _AccLocal& __local_mem) const
     {
-        return reduce_impl(__item_id, __n, __local_mem, __has_known_identity<_BinaryOperation1, _Tp>{});
+        return reduce_impl(__item, __n, __val, __local_mem, __can_use_group_reduce_scan<_BinaryOperation1, _Tp>{});
     }
 
     template <typename _InitType, typename _Result>
@@ -350,30 +532,39 @@ struct reduce_over_group
     {
         __init_processing<_Tp>{}(__init, __result, __bin_op1);
     }
+
+    inline std::size_t
+    local_mem_req(const std::uint16_t& __work_group_size) const
+    {
+        if constexpr (__can_use_group_reduce_scan<_BinaryOperation1, _Tp>{})
+            return 0;
+
+        return __work_group_size;
+    }
 };
 
 // Matchers for early_exit_or and early_exit_find
 
-template <typename _ExecutionPolicy, typename _Pred>
+template <typename _Pred>
 struct single_match_pred_by_idx
 {
     _Pred __pred;
 
-    template <typename _Idx, typename _Acc>
+    template <typename _Idx, typename... _Acc>
     bool
-    operator()(const _Idx __shifted_idx, _Acc& __acc) const
+    operator()(const _Idx __shifted_idx, const _Acc&... __acc) const
     {
-        return __pred(__shifted_idx, __acc);
+        return __pred(__shifted_idx, __acc...);
     }
 };
 
-template <typename _ExecutionPolicy, typename _Pred>
-struct single_match_pred : single_match_pred_by_idx<_ExecutionPolicy, walk_n<_ExecutionPolicy, _Pred>>
+template <typename _Pred>
+struct single_match_pred : single_match_pred_by_idx<walk_n<_Pred>>
 {
-    single_match_pred(_Pred __p) : single_match_pred_by_idx<_ExecutionPolicy, walk_n<_ExecutionPolicy, _Pred>>{__p} {}
+    single_match_pred(_Pred __p) : single_match_pred_by_idx<walk_n<_Pred>>{__p} {}
 };
 
-template <typename _ExecutionPolicy, typename _Pred>
+template <typename _Pred>
 struct multiple_match_pred
 {
     _Pred __pred;
@@ -405,7 +596,7 @@ struct multiple_match_pred
     }
 };
 
-template <typename _ExecutionPolicy, typename _Pred, typename _Tp, typename _Size>
+template <typename _Pred, typename _Tp, typename _Size>
 struct n_elem_match_pred
 {
     _Pred __pred;
@@ -427,7 +618,7 @@ struct n_elem_match_pred
     }
 };
 
-template <typename _ExecutionPolicy, typename _Pred>
+template <typename _Pred>
 struct first_match_pred
 {
     _Pred __pred;
@@ -450,415 +641,130 @@ struct first_match_pred
 };
 
 //------------------------------------------------------------------------
-// scan
-//------------------------------------------------------------------------
-
-// mask assigner for tuples
-template <::std::size_t N>
-struct __mask_assigner
-{
-    template <typename _Acc, typename _OutAcc, typename _OutIdx, typename _InAcc, typename _InIdx>
-    void
-    operator()(_Acc& __acc, _OutAcc&, const _OutIdx __out_idx, const _InAcc& __in_acc, const _InIdx __in_idx) const
-    {
-        using ::std::get;
-        get<N>(__acc[__out_idx]) = __in_acc[__in_idx];
-    }
-};
-
-// data assigners and accessors for transform_scan
-struct __scan_assigner
-{
-    template <typename _OutAcc, typename _OutIdx, typename _InAcc, typename _InIdx>
-    void
-    operator()(_OutAcc& __out_acc, const _OutIdx __out_idx, const _InAcc& __in_acc, _InIdx __in_idx) const
-    {
-        __out_acc[__out_idx] = __in_acc[__in_idx];
-    }
-
-    template <typename _Acc, typename _OutAcc, typename _OutIdx, typename _InAcc, typename _InIdx>
-    void
-    operator()(_Acc&, _OutAcc& __out_acc, const _OutIdx __out_idx, const _InAcc& __in_acc, _InIdx __in_idx) const
-    {
-        __out_acc[__out_idx] = __in_acc[__in_idx];
-    }
-};
-
-struct __scan_no_assign
-{
-    template <typename _OutAcc, typename _OutIdx, typename _InAcc, typename _InIdx>
-    void
-    operator()(_OutAcc&, const _OutIdx, const _InAcc&, const _InIdx) const
-    {
-    }
-};
-
-// create mask
-template <typename _Pred, typename _Tp>
-struct __create_mask
-{
-    _Pred __pred;
-
-    template <typename _Idx, typename _Input>
-    _Tp
-    operator()(const _Idx __idx, const _Input& __input) const
-    {
-        using ::std::get;
-        // 1. apply __pred
-        auto __temp = __pred(get<0>(__input[__idx]));
-        // 2. initialize mask
-        get<1>(__input[__idx]) = __temp;
-        return _Tp(__temp);
-    }
-};
-
-// functors for scan
-template <typename _BinaryOp, typename _Assigner, typename _Inclusive, ::std::size_t N>
-struct __copy_by_mask
-{
-    _BinaryOp __binary_op;
-    _Assigner __assigner;
-
-    template <typename _Item, typename _OutAcc, typename _InAcc, typename _WgSumsAcc, typename _Size,
-              typename _SizePerWg>
-    void
-    operator()(_Item __item, _OutAcc& __out_acc, const _InAcc& __in_acc, const _WgSumsAcc& __wg_sums_acc, _Size __n,
-               _SizePerWg __size_per_wg) const
-    {
-        using ::std::get;
-        auto __item_idx = __item.get_linear_id();
-        if (__item_idx < __n && get<N>(__in_acc[__item_idx]))
-        {
-            auto __out_idx = get<N>(__in_acc[__item_idx]) - 1;
-
-            using __tuple_type =
-                typename __internal::__get_tuple_type<::std::decay_t<decltype(get<0>(__in_acc[__item_idx]))>,
-                                                      ::std::decay_t<decltype(__out_acc[__out_idx])>>::__type;
-
-            // calculation of position for copy
-            if (__item_idx >= __size_per_wg)
-            {
-                auto __wg_sums_idx = __item_idx / __size_per_wg - 1;
-                __out_idx = __binary_op(__out_idx, __wg_sums_acc[__wg_sums_idx]);
-            }
-            if (__item_idx % __size_per_wg == 0 || (get<N>(__in_acc[__item_idx]) != get<N>(__in_acc[__item_idx - 1])))
-                // If we work with tuples we might have a situation when internal tuple is assigned to ::std::tuple
-                // (e.g. returned by user-provided lambda).
-                // For internal::tuple<T...> we have a conversion operator to ::std::tuple<T..>. The problem here
-                // is that the types of these 2 tuples may be different but still convertible to each other.
-                // Technically this should be solved by adding to internal::tuple<T..> an additional conversion
-                // operator to ::std::tuple<U...>, but for some reason this doesn't work(conversion from
-                // ::std::tuple<T...> to ::std::tuple<U..> fails). What does work is the explicit cast below:
-                // for internal::tuple<T..> we define a field that provides a corresponding ::std::tuple<T..>
-                // with matching types. We get this type(see __typle_type definition above) and use it
-                // for static cast to explicitly convert internal::tuple<T..> -> ::std::tuple<T..>.
-                // Now we have the following assignment ::std::tuple<U..> = ::std::tuple<T..> which works as expected.
-                // NOTE: we only need this explicit conversion when we have internal::tuple and
-                // ::std::tuple as operands, in all the other cases this is not necessary and no conversion
-                // is performed(i.e. __typle_type is the same type as its operand).
-                __assigner(static_cast<__tuple_type>(get<0>(__in_acc[__item_idx])), __out_acc[__out_idx]);
-        }
-    }
-};
-
-template <typename _BinaryOp, typename _Inclusive>
-struct __partition_by_mask
-{
-    _BinaryOp __binary_op;
-
-    template <typename _Item, typename _OutAcc, typename _InAcc, typename _WgSumsAcc, typename _Size,
-              typename _SizePerWg>
-    void
-    operator()(_Item __item, _OutAcc& __out_acc, const _InAcc& __in_acc, const _WgSumsAcc& __wg_sums_acc, _Size __n,
-               _SizePerWg __size_per_wg) const
-    {
-        auto __item_idx = __item.get_linear_id();
-        if (__item_idx < __n)
-        {
-            using ::std::get;
-            using __in_type = ::std::decay_t<decltype(get<0>(__in_acc[__item_idx]))>;
-            auto __wg_sums_idx = __item_idx / __size_per_wg;
-            bool __not_first_wg = __item_idx >= __size_per_wg;
-            if (get<1>(__in_acc[__item_idx]) &&
-                (__item_idx % __size_per_wg == 0 || get<1>(__in_acc[__item_idx]) != get<1>(__in_acc[__item_idx - 1])))
-            {
-                auto __out_idx = get<1>(__in_acc[__item_idx]) - 1;
-                using __tuple_type = typename __internal::__get_tuple_type<
-                    __in_type, ::std::decay_t<decltype(get<0>(__out_acc[__out_idx]))>>::__type;
-
-                if (__not_first_wg)
-                    __out_idx = __binary_op(__out_idx, __wg_sums_acc[__wg_sums_idx - 1]);
-                get<0>(__out_acc[__out_idx]) = static_cast<__tuple_type>(get<0>(__in_acc[__item_idx]));
-            }
-            else
-            {
-                auto __out_idx = __item_idx - get<1>(__in_acc[__item_idx]);
-                using __tuple_type = typename __internal::__get_tuple_type<
-                    __in_type, ::std::decay_t<decltype(get<1>(__out_acc[__out_idx]))>>::__type;
-
-                if (__not_first_wg)
-                    __out_idx -= __wg_sums_acc[__wg_sums_idx - 1];
-                get<1>(__out_acc[__out_idx]) = static_cast<__tuple_type>(get<0>(__in_acc[__item_idx]));
-            }
-        }
-    }
-};
-
-template <typename _Inclusive, typename _BinaryOp, typename _InitType>
-struct __global_scan_functor
-{
-    _BinaryOp __binary_op;
-    _InitType __init;
-
-    template <typename _Item, typename _OutAcc, typename _InAcc, typename _WgSumsAcc, typename _Size,
-              typename _SizePerWg>
-    void
-    operator()(_Item __item, _OutAcc& __out_acc, const _InAcc&, const _WgSumsAcc& __wg_sums_acc, _Size __n,
-               _SizePerWg __size_per_wg) const
-    {
-        constexpr auto __shift = _Inclusive{} ? 0 : 1;
-        auto __item_idx = __item.get_linear_id();
-        // skip the first group scanned locally
-        if (__item_idx >= __size_per_wg && __item_idx + __shift < __n)
-        {
-            auto __wg_sums_idx = __item_idx / __size_per_wg - 1;
-            // an initial value precedes the first group for the exclusive scan
-            __item_idx += __shift;
-            auto __bin_op_result = __binary_op(__wg_sums_acc[__wg_sums_idx], __out_acc[__item_idx]);
-            using __out_type = ::std::decay_t<decltype(__out_acc[__item_idx])>;
-            using __in_type = ::std::decay_t<decltype(__bin_op_result)>;
-            __out_acc[__item_idx] =
-                static_cast<typename __internal::__get_tuple_type<__in_type, __out_type>::__type>(__bin_op_result);
-        }
-        if constexpr (!_Inclusive::value)
-            //store an initial value to the output first position should be done as postprocess (for in-place scanning)
-            if (__item_idx == 0)
-            {
-                using _Tp = typename _InitType::__value_type;
-                __init_processing<_Tp> __use_init{};
-                __use_init(__init, __out_acc[__item_idx]);
-            }
-    }
-};
-
-template <typename _Inclusive, typename _ExecutionPolicy, typename _BinaryOperation, typename _UnaryOp,
-          typename _WgAssigner, typename _GlobalAssigner, typename _DataAccessor, typename _InitType>
-struct __scan
-{
-    using _Tp = typename _InitType::__value_type;
-    _BinaryOperation __bin_op;
-    _UnaryOp __unary_op;
-    _WgAssigner __wg_assigner;
-    _GlobalAssigner __gl_assigner;
-    _DataAccessor __data_acc;
-
-    template <typename _NDItemId, typename _Size, typename _AccLocal, typename _InAcc, typename _OutAcc,
-              typename _WGSumsAcc, typename _SizePerWG, typename _WGSize, typename _ItersPerWG>
-    void
-    scan_impl(_NDItemId __item, _Size __n, _AccLocal& __local_acc, const _InAcc& __acc, _OutAcc& __out_acc,
-              _WGSumsAcc& __wg_sums_acc, _SizePerWG __size_per_wg, _WGSize __wgroup_size, _ItersPerWG __iters_per_wg,
-              _InitType __init, std::false_type /*has_known_identity*/) const
-    {
-        ::std::size_t __group_id = __item.get_group(0);
-        ::std::size_t __global_id = __item.get_global_id(0);
-        ::std::size_t __local_id = __item.get_local_id(0);
-        __init_processing<_Tp> __use_init{};
-
-        constexpr ::std::size_t __shift = _Inclusive{} ? 0 : 1;
-
-        ::std::size_t __adjusted_global_id = __local_id + __size_per_wg * __group_id;
-        auto __adder = __local_acc[0];
-        for (_ItersPerWG __iter = 0; __iter < __iters_per_wg; ++__iter, __adjusted_global_id += __wgroup_size)
-        {
-            if (__adjusted_global_id < __n)
-            {
-                // get input data
-                __local_acc[__local_id] = __data_acc(__adjusted_global_id, __acc);
-                // apply unary op
-                __local_acc[__local_id] = __unary_op(__local_id, __local_acc);
-            }
-            if (__local_id == 0 && __iter > 0)
-                __local_acc[0] = __bin_op(__adder, __local_acc[0]);
-            else if (__global_id == 0)
-                __use_init(__init, __local_acc[__global_id], __bin_op);
-
-            // 1. reduce
-            ::std::size_t __k = 1;
-            // TODO: use adjacent work items for better SIMD utilization
-            // Consider the example with the mask of work items performing reduction:
-            // iter    now         proposed
-            // 1:      01010101    11110000
-            // 2:      00010001    11000000
-            // 3:      00000001    10000000
-            do
-            {
-                __dpl_sycl::__group_barrier(__item);
-
-                if (__adjusted_global_id < __n && __local_id % (2 * __k) == 2 * __k - 1)
-                {
-                    __local_acc[__local_id] = __bin_op(__local_acc[__local_id - __k], __local_acc[__local_id]);
-                }
-                __k *= 2;
-            } while (__k < __wgroup_size);
-            __dpl_sycl::__group_barrier(__item);
-
-            // 2. scan
-            auto __partial_sums = __local_acc[__local_id];
-            __k = 2;
-            do
-            {
-                // use signed type to avoid overflowing
-                ::std::int32_t __shifted_local_id = __local_id - __local_id % __k - 1;
-                if (__shifted_local_id >= 0 && __adjusted_global_id < __n && __local_id % (2 * __k) >= __k &&
-                    __local_id % (2 * __k) < 2 * __k - 1)
-                {
-                    __partial_sums = __bin_op(__local_acc[__shifted_local_id], __partial_sums);
-                }
-                __k *= 2;
-            } while (__k < __wgroup_size);
-            __dpl_sycl::__group_barrier(__item);
-
-            __local_acc[__local_id] = __partial_sums;
-            __dpl_sycl::__group_barrier(__item);
-            __adder = __local_acc[__wgroup_size - 1];
-
-            if (__adjusted_global_id + __shift < __n)
-                __gl_assigner(__acc, __out_acc, __adjusted_global_id + __shift, __local_acc, __local_id);
-
-            if (__adjusted_global_id == __n - 1)
-                __wg_assigner(__wg_sums_acc, __group_id, __local_acc, __local_id);
-        }
-
-        if (__local_id == __wgroup_size - 1 && __adjusted_global_id - __wgroup_size < __n)
-            __wg_assigner(__wg_sums_acc, __group_id, __local_acc, __local_id);
-    }
-
-    template <typename _NDItemId, typename _Size, typename _AccLocal, typename _InAcc, typename _OutAcc,
-              typename _WGSumsAcc, typename _SizePerWG, typename _WGSize, typename _ItersPerWG>
-    void
-    scan_impl(_NDItemId __item, _Size __n, _AccLocal& __local_acc, const _InAcc& __acc, _OutAcc& __out_acc,
-              _WGSumsAcc& __wg_sums_acc, _SizePerWG __size_per_wg, _WGSize __wgroup_size, _ItersPerWG __iters_per_wg,
-              _InitType __init, std::true_type /*has_known_identity*/) const
-    {
-        auto __group_id = __item.get_group(0);
-        auto __local_id = __item.get_local_id(0);
-        auto __use_init = __init_processing<_Tp>{};
-
-        constexpr auto __shift = _Inclusive{} ? 0 : 1;
-
-        auto __adjusted_global_id = __local_id + __size_per_wg * __group_id;
-        auto __adder = __local_acc[0];
-        for (auto __iter = 0; __iter < __iters_per_wg; ++__iter, __adjusted_global_id += __wgroup_size)
-        {
-            if (__adjusted_global_id < __n)
-                __local_acc[__local_id] = __data_acc(__adjusted_global_id, __acc);
-            else
-                __local_acc[__local_id] = _Tp{__known_identity<_BinaryOperation, _Tp>};
-
-            // the result of __unary_op must be convertible to _Tp
-            _Tp __old_value = __unary_op(__local_id, __local_acc);
-            if (__iter > 0 && __local_id == 0)
-                __old_value = __bin_op(__adder, __old_value);
-            else if (__adjusted_global_id == 0)
-                __use_init(__init, __old_value, __bin_op);
-
-            __local_acc[__local_id] =
-                __dpl_sycl::__inclusive_scan_over_group(__item.get_group(), __old_value, __bin_op);
-            __dpl_sycl::__group_barrier(__item);
-
-            __adder = __local_acc[__wgroup_size - 1];
-
-            if (__adjusted_global_id + __shift < __n)
-                __gl_assigner(__acc, __out_acc, __adjusted_global_id + __shift, __local_acc, __local_id);
-
-            if (__adjusted_global_id == __n - 1)
-                __wg_assigner(__wg_sums_acc, __group_id, __local_acc, __local_id);
-        }
-
-        if (__local_id == __wgroup_size - 1 && __adjusted_global_id - __wgroup_size < __n)
-            __wg_assigner(__wg_sums_acc, __group_id, __local_acc, __local_id);
-    }
-
-    template <typename _NDItemId, typename _Size, typename _AccLocal, typename _InAcc, typename _OutAcc,
-              typename _WGSumsAcc, typename _SizePerWG, typename _WGSize, typename _ItersPerWG>
-    void operator()(_NDItemId __item, _Size __n, _AccLocal& __local_acc, const _InAcc& __acc, _OutAcc& __out_acc,
-                    _WGSumsAcc& __wg_sums_acc, _SizePerWG __size_per_wg, _WGSize __wgroup_size,
-                    _ItersPerWG __iters_per_wg,
-                    _InitType __init = __no_init_value<typename _InitType::__value_type>{}) const
-    {
-        scan_impl(__item, __n, __local_acc, __acc, __out_acc, __wg_sums_acc, __size_per_wg, __wgroup_size,
-                  __iters_per_wg, __init, __has_known_identity<_BinaryOperation, _Tp>{});
-    }
-};
-
-//------------------------------------------------------------------------
 // __brick_includes
 //------------------------------------------------------------------------
 
-template <typename _ExecutionPolicy, typename _Compare, typename _Size1, typename _Size2>
+template <typename _SizeA, typename _SizeB, typename _Compare, typename _ProjA, typename _ProjB>
 struct __brick_includes
 {
+    _SizeA __na;
+    _SizeB __nb;
     _Compare __comp;
-    _Size1 __na;
-    _Size2 __nb;
+    _ProjA __projA;
+    _ProjB __projB;
 
-    __brick_includes(_Compare __c, _Size1 __n1, _Size2 __n2) : __comp(__c), __na(__n1), __nb(__n2) {}
+    __brick_includes(_SizeA __na, _SizeB __nb, _Compare __comp, _ProjA __projA, _ProjB __projB)
+        : __na(__na), __nb(__nb), __comp(__comp), __projA(__projA), __projB(__projB) {}
 
-    template <typename _ItemId, typename _Acc1, typename _Acc2>
+    template <typename _ItemId, typename __RngA, typename __RngB>
     bool
-    operator()(_ItemId __idx, const _Acc1& __b_acc, const _Acc2& __a_acc) const
+    operator()(_ItemId __idx, const __RngA& __rngA, const __RngB& __rngB) const
     {
-        using ::std::get;
+        using std::get;
 
-        auto __a = __a_acc;
-        auto __b = __b_acc;
+        const _SizeA __a_beg = 0;
+        const _SizeA __a_end = __na;
 
-        auto __a_beg = _Size1(0);
-        auto __a_end = __na;
-
-        auto __b_beg = _Size2(0);
-        auto __b_end = __nb;
+        const _SizeB __b_beg = 0;
+        const _SizeB __b_end = __nb;
 
         // testing __comp(*__first2, *__first1) or __comp(*(__last1 - 1), *(__last2 - 1))
-        if ((__idx == 0 && __comp(__b[__b_beg + 0], __a[__a_beg + 0])) ||
-            (__idx == __nb - 1 && __comp(__a[__a_end - 1], __b[__b_end - 1])))
-            return true; //__a doesn't include __b
+        if ((__idx == 0 && std::invoke(__comp, std::invoke(__projB, __rngB[__b_beg + 0]),
+                                               std::invoke(__projA, __rngA[__a_beg + 0]))) ||
+            (__idx == __nb - 1 && std::invoke(__comp, std::invoke(__projA, __rngA[__a_end - 1]),
+                                                      std::invoke(__projB, __rngB[__b_end - 1]))))
+            return true; //__rngA doesn't include __rngB
 
-        const auto __idx_b = __b_beg + __idx;
-        const auto __val_b = __b[__idx_b];
-        auto __res = __internal::__pstl_lower_bound(__a, __a_beg, __a_end, __val_b, __comp);
+        const _SizeB __idx_b = __b_beg + __idx;
 
-        // {a} < {b} or __val_b != __a[__res]
-        if (__res == __a_end || __comp(__val_b, __a[__res]))
-            return true; //__a doesn't include __b
+        const _SizeA __res =
+            __internal::__pstl_lower_bound_idx(__rngA, __a_beg, __a_end, __rngB, __idx_b, __comp, __projA, __projB);
 
-        auto __val_a = __a[__res];
+        // {a} < {b} or __rngB[__idx_b] != __rngA[__res]
+        if (__res == __a_end ||
+            std::invoke(__comp, std::invoke(__projB, __rngB[__idx_b]), std::invoke(__projA, __rngA[__res])))
+            return true; //__rngA doesn't include __rngB
 
         //searching number of duplication
-        const auto __count_a = __internal::__pstl_right_bound(__a, __res, __a_end, __val_a, __comp) - __res + __res -
-                               __internal::__pstl_left_bound(__a, __a_beg, __res, __val_a, __comp);
+        const auto __count_a =
+            __internal::__pstl_right_bound_idx(__rngA, __res, __a_end, __rngA, __res, __comp, __projA, __projA) -
+            __internal::__pstl_left_bound_idx(__rngA, __a_beg, __res, __rngA, __res, __comp, __projA, __projA);
 
-        const auto __count_b = __internal::__pstl_right_bound(__b, _Size2(__idx_b), __b_end, __val_b, __comp) -
-                               __idx_b + __idx_b -
-                               __internal::__pstl_left_bound(__b, __b_beg, _Size2(__idx_b), __val_b, __comp);
+        const auto __count_b =
+            __internal::__pstl_right_bound_idx(__rngB, __idx_b, __b_end, __rngB, __idx_b, __comp, __projB, __projB) -
+            __internal::__pstl_left_bound_idx(__rngB, __b_beg, __idx_b, __rngB, __idx_b, __comp, __projB, __projB);
 
-        return __count_b > __count_a; //false means __a includes __b
+        return __count_b > __count_a; //false means __rngA includes __rngB
     }
 };
 
 //------------------------------------------------------------------------
 // reverse
 //------------------------------------------------------------------------
-template <typename _Size>
 struct __reverse_functor
 {
-    _Size __size;
-    template <typename _Idx, typename _Accessor>
+  private:
+    const std::size_t __begin;
+    const std::size_t __end;
+
+  public:
+    // Construction parameters: the number of elements to reverse, the index of the first element (0 by default)
+    __reverse_functor(std::size_t __n, std::size_t __shift = 0) : __begin(__shift), __end(__n + __shift) {}
+
+    template <typename _IsFull, typename _Params, typename _Range, std::enable_if_t<_Params::__can_vectorize, int> = 0>
     void
-    operator()(const _Idx __idx, _Accessor& __acc) const
+    operator()(_IsFull, const std::size_t __idx, _Params, _Range&& __rng) const
     {
-        using ::std::swap;
-        swap(__acc[__idx], __acc[__size - __idx - 1]);
+        using _ValueType = oneapi::dpl::__internal::__value_t<_Range>;
+        _ValueType __rng_left_vector[_Params::__vector_size];
+        _ValueType __rng_right_vector[_Params::__vector_size];
+
+        oneapi::dpl::__par_backend_hetero::__vector_load<_Params::__vector_size> __vec_load{__end};
+        oneapi::dpl::__par_backend_hetero::__vector_reverse<_Params::__vector_size> __vec_reverse;
+        oneapi::dpl::__par_backend_hetero::__vector_store<_Params::__vector_size> __vec_store{__end - __idx};
+        oneapi::dpl::__par_backend_hetero::__scalar_load_op __load_op;
+        oneapi::dpl::__par_backend_hetero::__scalar_store_transform_op<oneapi::dpl::__internal::__pstl_assign>
+            __store_op;
+
+        const std::size_t __left_start_idx = __begin + __idx;
+
+        if constexpr (_IsFull::value == false)
+        {
+            if (__left_start_idx + _Params::__vector_size >= __end - __idx)
+            {
+                // The remaining data to reverse fits into a single vector
+                __vec_load(std::false_type{}, __left_start_idx, __load_op, __rng, __rng_left_vector);
+                __vec_reverse(std::false_type{}, __end - __idx - __left_start_idx, __rng_left_vector);
+                __vec_store(std::false_type{}, __left_start_idx, __store_op, __rng_left_vector, __rng);
+                return;
+            }
+        }
+
+        // In the below implementation, _IsFull is ignored in favor of std::true_type{} in all cases.
+        // This relaxation is due to the fact that in-place reverse iterates only over the first half of the buffer.
+        // Since there is more than a single vector of data to reverse, there is no OOB accesses or race condition.
+        // There may exist a single point of double processing between left and right vectors in the last work-item
+        // which reverses middle elements.
+
+        const std::size_t __right_start_idx = __end - __idx - _Params::__vector_size;
+
+        // 1. Load two vectors that we want to swap: one from the left half of the buffer and one from the right.
+        // Note that due to indices we have chosen, there will always be a full vector of elements to load.
+        __vec_load(std::true_type{}, __left_start_idx, __load_op, __rng, __rng_left_vector);
+        __vec_load(std::true_type{}, __right_start_idx, __load_op, __rng, __rng_right_vector);
+        // 2. Reverse vectors in registers.
+        __vec_reverse(std::true_type{}, _Params::__vector_size, __rng_left_vector);
+        __vec_reverse(std::true_type{}, _Params::__vector_size, __rng_right_vector);
+        // 3. Store the left-half vector to the corresponding right-half indices and vice versa
+        __vec_store(std::true_type{}, __right_start_idx, __store_op, __rng_left_vector, __rng);
+        __vec_store(std::true_type{}, __left_start_idx, __store_op, __rng_right_vector, __rng);
+    }
+    template <typename _IsFull, typename _Params, typename _Range, std::enable_if_t<!_Params::__can_vectorize, int> = 0>
+    void
+    operator()(_IsFull, const std::size_t __idx, _Params, _Range&& __rng) const
+    {
+        using std::swap;
+        swap(__rng[__begin + __idx], __rng[__end - __idx - 1]);
     }
 };
 
@@ -868,110 +774,195 @@ struct __reverse_functor
 template <typename _Size>
 struct __reverse_copy
 {
+  private:
     _Size __size;
-    template <typename _Idx, typename _AccessorSrc, typename _AccessorDst>
+    oneapi::dpl::__internal::__pstl_assign __assigner;
+
+  public:
+    __reverse_copy(_Size __size) : __size(__size) {}
+
+    template <typename _IsFull, typename _Params, typename _Range1, typename _Range2,
+              std::enable_if_t<!_Params::__can_vectorize, int> = 0>
     void
-    operator()(const _Idx __idx, const _AccessorSrc& __acc1, _AccessorDst& __acc2) const
+    operator()(_IsFull, const std::size_t __idx, _Params, _Range1&& __rng1, _Range2&& __rng2) const
     {
-        __acc2[__idx] = __acc1[__size - __idx - 1];
+        __rng2[__idx] = __rng1[__size - __idx - 1];
+    }
+    template <typename _IsFull, typename _Params, typename _Range1, typename _Range2,
+              std::enable_if_t<_Params::__can_vectorize, int> = 0>
+    void
+    operator()(_IsFull __is_full, const std::size_t __idx, _Params, _Range1&& __rng1, _Range2&& __rng2) const
+    {
+        using _ValueType = oneapi::dpl::__internal::__value_t<_Range1>;
+        const std::size_t __n = __size;
+        oneapi::dpl::__par_backend_hetero::__vector_load<_Params::__vector_size> __vec_load{__n};
+        oneapi::dpl::__par_backend_hetero::__scalar_load_op __load_op;
+        oneapi::dpl::__par_backend_hetero::__vector_store<_Params::__vector_size> __vec_store{__n};
+        oneapi::dpl::__par_backend_hetero::__scalar_store_transform_op<oneapi::dpl::__internal::__pstl_assign>
+            __store_op;
+        oneapi::dpl::__par_backend_hetero::__vector_reverse<_Params::__vector_size> __vec_reverse;
+        const std::size_t __remaining_elements = __n - __idx;
+        const std::uint8_t __elements_to_process =
+            std::min(static_cast<std::size_t>(_Params::__vector_size), __remaining_elements);
+        const std::size_t __output_start = __size - __idx - __elements_to_process;
+        // 1. Load vector to reverse
+        _ValueType __rng1_vector[_Params::__vector_size];
+        __vec_load(__is_full, __idx, __load_op, __rng1, __rng1_vector);
+        // 2. Reverse in registers
+        __vec_reverse(__is_full, __elements_to_process, __rng1_vector);
+        // 3. Flip the location of the vector in the output buffer
+        if constexpr (_IsFull::value)
+        {
+            __vec_store(std::true_type{}, __output_start, __store_op, __rng1_vector, __rng2);
+        }
+        else
+        {
+            // The non-full case is processed manually here due to the translation of indices in the reverse operation.
+            // The last few elements in the buffer are reversed into the beginning of the buffer. However,
+            // __vector_store would believe that we always have a full vector length of elements due to the starting
+            // index having greater than __preferred_vector_size elements until the end of the buffer.
+            for (std::uint8_t __i = 0; __i < __elements_to_process; ++__i)
+                __assigner(__rng1_vector[__i], __rng2[__output_start + __i]);
+        }
     }
 };
 
 //------------------------------------------------------------------------
 // rotate_copy
 //------------------------------------------------------------------------
-template <typename _Size>
 struct __rotate_copy
 {
-    _Size __size;
-    _Size __shift;
-    template <typename _Idx, typename _AccessorSrc, typename _AccessorDst>
+  private:
+    const std::size_t __size;
+    const std::size_t __size_in;
+    const std::size_t __shift;
+
+  public:
+    __rotate_copy(std::size_t __sz, std::size_t __sz_in, std::size_t __sh)
+        : __size(__sz), __size_in(__sz_in), __shift(__sh) {}
+
+    template <typename _IsFull, typename _Params, typename _Range1, typename _Range2,
+              std::enable_if_t<_Params::__can_vectorize, int> = 0>
     void
-    operator()(const _Idx __idx, const _AccessorSrc& __acc1, _AccessorDst& __acc2) const
+    operator()(_IsFull __is_full, const std::size_t __idx, _Params, _Range1&& __rng1, _Range2&& __rng2) const
     {
-        __acc2[__idx] = __acc1[(__shift + __idx) % __size];
+        using _ValueType = oneapi::dpl::__internal::__value_t<_Range1>;
+        oneapi::dpl::__par_backend_hetero::__vector_load<_Params::__vector_size> __vec_load{__size_in};
+        oneapi::dpl::__par_backend_hetero::__vector_store<_Params::__vector_size> __vec_store{__size};
+        oneapi::dpl::__par_backend_hetero::__scalar_load_op __load_op;
+        oneapi::dpl::__par_backend_hetero::__scalar_store_transform_op<oneapi::dpl::__internal::__pstl_assign>
+            __store_op;
+        std::size_t __shifted_idx = __shift + __idx;
+        if (__shifted_idx >= __size_in)
+            __shifted_idx -= __size_in;
+        _ValueType __rng1_vector[_Params::__vector_size];
+        // Vectorize loads only if we know the wraparound point is beyond the current vector elements to process
+        if (__shifted_idx + _Params::__vector_size <= __size_in)
+        {
+            __vec_load(std::true_type{}, __shifted_idx, __load_op, __rng1, __rng1_vector);
+        }
+        else
+        {
+            // Around the single wraparound point within the rotation, load elements in separate loops before and after
+            const std::uint8_t __elements_to_load = std::min<std::size_t>(_Params::__vector_size, __size - __idx);
+            const std::uint8_t __loop1_bound = std::min<std::size_t>(__elements_to_load, __size_in - __shifted_idx);
+            std::uint8_t __i = 0;
+            for (; __i < __loop1_bound; ++__i)
+                __rng1_vector[__i] = __rng1[__shifted_idx + __i];
+            for (; __i < __elements_to_load; ++__i)
+                __rng1_vector[__i] = __rng1[__shifted_idx + __i - __size_in];
+        }
+        __vec_store(__is_full, __idx, __store_op, __rng1_vector, __rng2);
+    }
+    template <typename _IsFull, typename _Params, typename _Range1, typename _Range2,
+              std::enable_if_t<!_Params::__can_vectorize, int> = 0>
+    void
+    operator()(_IsFull, const std::size_t __idx, _Params, _Range1&& __rng1, _Range2&& __rng2) const
+    {
+        std::size_t __shifted_idx = __shift + __idx;
+        if (__shifted_idx >= __size_in)
+            __shifted_idx -= __size_in;
+        __rng2[__idx] = __rng1[__shifted_idx];
     }
 };
 
 //------------------------------------------------------------------------
 // brick_set_op for difference and intersection operations
 //------------------------------------------------------------------------
-struct _IntersectionTag : public ::std::false_type
+
+struct _IntersectionTag
 {
 };
-struct _DifferenceTag : public ::std::true_type
+
+struct _DifferenceTag
 {
 };
 
-template <typename _ExecutionPolicy, typename _Compare, typename _Size1, typename _Size2, typename _IsOpDifference>
-class __brick_set_op
+struct _UnionTag
 {
-    _Compare __comp;
-    _Size1 __na;
-    _Size2 __nb;
-
-  public:
-    __brick_set_op(_Compare __c, _Size1 __n1, _Size2 __n2) : __comp(__c), __na(__n1), __nb(__n2) {}
-
-    template <typename _ItemId, typename _Acc>
-    bool
-    operator()(_ItemId __idx, const _Acc& __inout_acc) const
-    {
-        using ::std::get;
-        auto __a = get<0>(__inout_acc.tuple()); // first sequence
-        auto __b = get<1>(__inout_acc.tuple()); // second sequence
-        auto __c = get<2>(__inout_acc.tuple()); // mask buffer
-
-        auto __a_beg = _Size1(0);
-        auto __b_beg = _Size2(0);
-
-        auto __idx_c = __idx;
-        const auto __idx_a = __idx;
-        auto __val_a = __a[__a_beg + __idx_a];
-
-        auto __res = __internal::__pstl_lower_bound(__b, _Size2(0), __nb, __val_a, __comp);
-
-        bool bres = _IsOpDifference(); //initialization in true in case of difference operation; false - intersection.
-        if (__res == __nb || __comp(__val_a, __b[__b_beg + __res]))
-        {
-            // there is no __val_a in __b, so __b in the difference {__a}/{__b};
-        }
-        else
-        {
-            auto __val_b = __b[__b_beg + __res];
-
-            //Difference operation logic: if number of duplication in __a on left side from __idx > total number of
-            //duplication in __b than a mask is 1
-
-            //Intersection operation logic: if number of duplication in __a on left side from __idx <= total number of
-            //duplication in __b than a mask is 1
-
-            const _Size1 __count_a_left =
-                __idx_a - __internal::__pstl_left_bound(__a, _Size1(0), _Size1(__idx_a), __val_a, __comp) + 1;
-
-            const _Size2 __count_b = __internal::__pstl_right_bound(__b, _Size2(__res), __nb, __val_b, __comp) - __res +
-                                     __res -
-                                     __internal::__pstl_left_bound(__b, _Size2(0), _Size2(__res), __val_b, __comp);
-
-            if constexpr (_IsOpDifference::value)
-                bres = __count_a_left > __count_b; /*difference*/
-            else
-                bres = __count_a_left <= __count_b; /*intersection*/
-        }
-        __c[__idx_c] = bres; //store a mask
-        return bres;
-    }
 };
 
-template <typename _ExecutionPolicy, typename _DiffType>
+struct _SymmetricDifferenceTag
+{
+};
+
+template <typename _DiffType>
 struct __brick_shift_left
 {
+    // Multiple iterations per item are manually processed in the brick with a nd-range strided approach.
+    constexpr static std::uint8_t __iters_per_item = 1;
+
     _DiffType __size;
     _DiffType __n;
 
-    template <typename _ItemId, typename _Range>
+    template <typename _IsFull, typename _Params, typename _Range, std::enable_if_t<_Params::__can_vectorize, int> = 0>
     void
-    operator()(const _ItemId __idx, _Range&& __rng) const
+    operator()(_IsFull, const std::size_t __idx, _Params, _Range&& __rng) const
+    {
+        using _ValueType = oneapi::dpl::__internal::__value_t<_Range>;
+        const std::size_t __unsigned_size = __size;
+        const _DiffType __i = __idx - __n;
+        oneapi::dpl::__par_backend_hetero::__vector_load<_Params::__vector_size> __vec_load{__unsigned_size};
+        oneapi::dpl::__par_backend_hetero::__vector_store<_Params::__vector_size> __vec_store{__unsigned_size};
+        oneapi::dpl::__par_backend_hetero::__scalar_load_op __load_op;
+        oneapi::dpl::__par_backend_hetero::__scalar_store_transform_op<oneapi::dpl::__internal::__pstl_assign>
+            __store_op;
+        for (_DiffType __k = __n; __k < __size; __k += __n)
+        {
+            const _DiffType __read_offset = __k + __idx;
+            const _DiffType __write_offset = __k + __i;
+            if constexpr (_IsFull::value)
+            {
+                if (__read_offset + _Params::__vector_size <= __size)
+                {
+                    _ValueType __rng_vector[_Params::__vector_size];
+                    __vec_load(std::true_type{}, __read_offset, __load_op, __rng, __rng_vector);
+                    __vec_store(std::true_type{}, __write_offset, __store_op, __rng_vector, __rng);
+                }
+                else if (__read_offset < __size)
+                {
+                    const std::size_t __num_remaining = __size - __read_offset;
+                    for (_DiffType __j = 0; __j < __num_remaining; ++__j)
+                        __rng[__write_offset + __j] = __rng[__read_offset + __j];
+                }
+            }
+            else
+            {
+                // Some items within a sub-group may still have a full vector length to process even if _IsFull is
+                // false by intentional design of __stride_recommender. While these are vectorizable, this will result
+                // in branch divergence and masked execution of both vectorized and serial paths for all items in the
+                // sub-group which may worsen performance. Instead, have each item in the sub-group process its work
+                // serially.
+                for (_DiffType __j = 0; __j < std::min(std::size_t{_Params::__vector_size}, __n - __idx); ++__j)
+                    if (__read_offset + __j < __size)
+                        __rng[__write_offset + __j] = __rng[__read_offset + __j];
+            }
+        }
+    }
+
+    template <typename _IsFull, typename _Params, typename _Range, std::enable_if_t<!_Params::__can_vectorize, int> = 0>
+    void
+    operator()(_IsFull, const std::size_t __idx, _Params, _Range&& __rng) const
     {
         const _DiffType __i = __idx - __n; //loop invariant
         for (_DiffType __k = __n; __k < __size; __k += __n)
@@ -1001,9 +992,9 @@ struct __brick_reduce_idx
 {
     __brick_reduce_idx(const _BinaryOperator& __b, const _Size __n_) : __binary_op(__b), __n(__n_) {}
 
-    template <typename _Idx, typename _Values>
+    template <typename _Values>
     auto
-    reduce(_Idx __segment_begin, _Idx __segment_end, const _Values& __values) const
+    reduce(std::size_t __segment_begin, std::size_t __segment_end, const _Values& __values) const
     {
         using __ret_type = oneapi::dpl::__internal::__decay_with_tuple_specialization_t<decltype(__values[0])>;
         __ret_type __res = __values[__segment_begin];
@@ -1012,21 +1003,75 @@ struct __brick_reduce_idx
             __res = __binary_op(__res, __values[__segment_begin]);
         return __res;
     }
-
-    template <typename _ItemId, typename _ReduceIdx, typename _Values, typename _OutValues>
+    template <typename _IsFull, typename _Params, typename _ReduceIdx, typename _Values, typename _OutValues>
     void
-    operator()(const _ItemId __idx, const _ReduceIdx& __segment_starts, const _Values& __values,
+    operator()(_IsFull, std::size_t __idx, _Params, const _ReduceIdx& __segment_starts, const _Values& __values,
                _OutValues& __out_values) const
     {
         using __value_type = decltype(__segment_starts[__idx]);
-        __value_type __segment_end =
-            (__idx == __segment_starts.size() - 1) ? __value_type(__n) : __segment_starts[__idx + 1];
+        const std::size_t __end = __segment_starts.size();
+        __value_type __segment_end = (__idx == __end - 1) ? __value_type(__n) : __segment_starts[__idx + 1];
         __out_values[__idx] = reduce(__segment_starts[__idx], __segment_end, __values);
+
+        if constexpr (_Params::__vector_size > 1)
+        {
+            // repeat for adjacent elements
+            std::size_t __rest = std::min<std::size_t>(_Params::__vector_size, __end - __idx) - 1;
+            for (++__idx; __rest > 0; ++__idx, --__rest)
+            {
+                __segment_end = (__idx == __end - 1) ? __value_type(__n) : __segment_starts[__idx + 1];
+                __out_values[__idx] = reduce(__segment_starts[__idx], __segment_end, __values);
+            }
+        }
     }
 
   private:
     _BinaryOperator __binary_op;
     _Size __n;
+};
+
+// std::swap_ranges is unique in that both sets of provided ranges will be modified. Due to this,
+// we define a separate functor from walk_n_vectors_or_scalars with a customized vectorization path.
+template <typename _F>
+struct __brick_swap
+{
+  private:
+    _F __f;
+    std::size_t __n;
+
+  public:
+    __brick_swap(_F __f, std::size_t __n) : __f(std::move(__f)), __n(__n) {}
+
+    template <typename _IsFull, typename _Params, typename _Range1, typename _Range2,
+              std::enable_if_t<_Params::__can_vectorize, int> = 0>
+    void
+    operator()(_IsFull __is_full, const std::size_t __idx, _Params, _Range1&& __rng1, _Range2&& __rng2) const
+    {
+        // Copies are used in the vector path of swap due to the restriction to fundamental types.
+        using _ValueType = oneapi::dpl::__internal::__value_t<_Range1>;
+        _ValueType __rng_vector[_Params::__vector_size];
+        oneapi::dpl::__par_backend_hetero::__vector_load<_Params::__vector_size> __vec_load{__n};
+        oneapi::dpl::__par_backend_hetero::__vector_store<_Params::__vector_size> __vec_store{__n};
+        // 1. Load elements from __rng1.
+        __vec_load(__is_full, __idx, oneapi::dpl::__par_backend_hetero::__scalar_load_op{}, __rng1, __rng_vector);
+        // 2. Swap the __rng1 elements in the vector with __rng2 elements from global memory. Note the store operation
+        // updates __rng_vector due to the swap functor.
+        __vec_store(__is_full, __idx, oneapi::dpl::__par_backend_hetero::__scalar_store_transform_op<_F>{__f},
+                    __rng_vector, __rng2);
+        // 3. Store __rng2 elements in the vector into __rng1.
+        __vec_store(
+            __is_full, __idx,
+            oneapi::dpl::__par_backend_hetero::__scalar_store_transform_op<oneapi::dpl::__internal::__pstl_assign>{},
+            __rng_vector, __rng1);
+    }
+
+    template <typename _IsFull, typename _Params, typename _Range1, typename _Range2,
+              std::enable_if_t<!_Params::__can_vectorize, int> = 0>
+    void
+    operator()(_IsFull, const std::size_t __idx, _Params, _Range1&& __rng1, _Range2&& __rng2) const
+    {
+        __f(__rng1[__idx], __rng2[__idx]);
+    }
 };
 
 } // namespace unseq_backend

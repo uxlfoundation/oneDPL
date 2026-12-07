@@ -16,7 +16,13 @@
 #ifndef _ONEDPL_UNSEQ_BACKEND_SIMD_H
 #define _ONEDPL_UNSEQ_BACKEND_SIMD_H
 
-#include <type_traits>
+#include <algorithm>   // for std::min
+#include <functional>  // for std::invoke
+#include <iterator>    // for std::iterator_traits
+#include <limits>      // for std::numeric_limits
+#include <memory>      // for std::addressof
+#include <type_traits> // for std::true_type, std::is_copy_constructible_v
+#include <utility>     // for std::pair, std::make_pair
 
 #include "utils.h"
 
@@ -32,36 +38,16 @@ namespace __unseq_backend
 // Expect vector width up to 64 (or 512 bit)
 const ::std::size_t __lane_size = 64;
 
-template <class _Iterator, class _DifferenceType, class _Function>
-_Iterator
-__simd_walk_1(_Iterator __first, _DifferenceType __n, _Function __f) noexcept
+template <typename _DifferenceType, typename _Function, typename... _Iterators>
+auto
+__simd_walk_n(_DifferenceType __n, _Function __f, _Iterators... __it)
 {
     _ONEDPL_PRAGMA_SIMD
     for (_DifferenceType __i = 0; __i < __n; ++__i)
-        __f(__first[__i]);
+        __f(__it[__i]...);
 
-    return __first + __n;
-}
-
-template <class _Iterator1, class _DifferenceType, class _Iterator2, class _Function>
-_Iterator2
-__simd_walk_2(_Iterator1 __first1, _DifferenceType __n, _Iterator2 __first2, _Function __f) noexcept
-{
-    _ONEDPL_PRAGMA_SIMD
-    for (_DifferenceType __i = 0; __i < __n; ++__i)
-        __f(__first1[__i], __first2[__i]);
-    return __first2 + __n;
-}
-
-template <class _Iterator1, class _DifferenceType, class _Iterator2, class _Iterator3, class _Function>
-_Iterator3
-__simd_walk_3(_Iterator1 __first1, _DifferenceType __n, _Iterator2 __first2, _Iterator3 __first3,
-              _Function __f) noexcept
-{
-    _ONEDPL_PRAGMA_SIMD
-    for (_DifferenceType __i = 0; __i < __n; ++__i)
-        __f(__first1[__i], __first2[__i], __first3[__i]);
-    return __first3 + __n;
+    //A conciser writing (__it, ...) produces a warning in -Wunused-value mode.
+    return __internal::__get_last_arg(__it...) + __n;
 }
 
 // TODO: check whether __simd_first() can be used here
@@ -130,7 +116,7 @@ __simd_first(_Index __first, _DifferenceType __begin, _DifferenceType __end, _Co
     _ONEDPL_PRAGMA_VECTOR_UNALIGNED // Do not generate peel loop part
         _ONEDPL_PRAGMA_SIMD_EARLYEXIT for (; __i < __end; ++__i)
     {
-        if (__comp(__first, __i))
+        if (std::invoke(__comp, __first, __i))
         {
             break;
         }
@@ -148,7 +134,7 @@ __simd_first(_Index __first, _DifferenceType __begin, _DifferenceType __end, _Co
                                           : __found) for (_DifferenceType __i = __begin; __i < __begin + __block_size;
                                                           ++__i)
         {
-            const _DifferenceType __t = __comp(__first, __i);
+            const _DifferenceType __t = std::invoke(__comp, __first, __i);
             __lane[__i - __begin] = __t;
             __found |= __t;
         }
@@ -171,7 +157,7 @@ __simd_first(_Index __first, _DifferenceType __begin, _DifferenceType __end, _Co
     //Keep remainder scalar
     while (__begin != __end)
     {
-        if (__comp(__first, __begin))
+        if (std::invoke(__comp, __first, __begin))
         {
             return __first + __begin;
         }
@@ -227,7 +213,7 @@ __simd_first(_Index1 __first1, _DifferenceType __n, _Index2 __first2, _Pred __pr
     }
 
     //Keep remainder scalar
-    for (; __last1 != __first1; ++__first1, ++__first2)
+    for (; __last1 != __first1; ++__first1, (void)++__first2)
         if (__pred(*(__first1), *(__first2)))
             return ::std::make_pair(__first1, __first2);
 
@@ -248,30 +234,6 @@ __simd_count(_Index __index, _DifferenceType __n, _Pred __pred) noexcept
     return __count;
 }
 
-template <class _InputIterator, class _DifferenceType, class _OutputIterator, class _BinaryPredicate>
-_OutputIterator
-__simd_unique_copy(_InputIterator __first, _DifferenceType __n, _OutputIterator __result,
-                   _BinaryPredicate __pred) noexcept
-{
-    if (__n == 0)
-        return __result;
-
-    _DifferenceType __cnt = 1;
-    __result[0] = __first[0];
-
-    _ONEDPL_PRAGMA_SIMD
-    for (_DifferenceType __i = 1; __i < __n; ++__i)
-    {
-        _ONEDPL_PRAGMA_SIMD_ORDERED_MONOTONIC(__cnt : 1)
-        if (!__pred(__first[__i], __first[__i - 1]))
-        {
-            __result[__cnt] = __first[__i];
-            ++__cnt;
-        }
-    }
-    return __result + __cnt;
-}
-
 template <class _InputIterator, class _DifferenceType, class _OutputIterator, class _Assigner>
 _OutputIterator
 __simd_assign(_InputIterator __first, _DifferenceType __n, _OutputIterator __result, _Assigner __assigner) noexcept
@@ -283,73 +245,87 @@ __simd_assign(_InputIterator __first, _DifferenceType __n, _OutputIterator __res
     return __result + __n;
 }
 
-template <class _InputIterator, class _DifferenceType, class _OutputIterator, class _UnaryPredicate>
-_OutputIterator
-__simd_copy_if(_InputIterator __first, _DifferenceType __n, _OutputIterator __result, _UnaryPredicate __pred) noexcept
+template <bool __Bounded, class _InIterator, class _DifferenceType, class _OutIterator, class _IndexPredicate>
+std::pair<_DifferenceType, _DifferenceType>
+__simd_selective_copy(_InIterator __first, _DifferenceType __n, _OutIterator __result, _DifferenceType __n_out,
+                      _IndexPredicate __pred) noexcept
 {
-    _DifferenceType __cnt = 0;
+    static_assert(std::is_signed_v<_DifferenceType>);
+    _DifferenceType __stop = -1, __write_pos = -1; // to use inclusive scan
+    bool __suitable;
 
-    _ONEDPL_PRAGMA_SIMD
+#if _ONEDPL_OMP_SIMD_LASTPRIVATE_CONDITIONAL_BROKEN
+    _ONEDPL_PRAGMA_SIMD_SCAN_EX(+ : __write_pos, private(__suitable))
+#else
+    _ONEDPL_PRAGMA_SIMD_SCAN_EX(+ : __write_pos, private(__suitable) lastprivate(conditional : __stop))
+#endif
     for (_DifferenceType __i = 0; __i < __n; ++__i)
     {
-        _ONEDPL_PRAGMA_SIMD_ORDERED_MONOTONIC(__cnt : 1)
-        if (__pred(__first[__i]))
+        __suitable = __pred(__first, __i);
+        __write_pos += __suitable;
+        _ONEDPL_PRAGMA_SIMD_INCLUSIVE_SCAN(__write_pos)
+        if (__suitable)
         {
-            __result[__cnt] = __first[__i];
-            ++__cnt;
+            if constexpr (__Bounded)
+            {
+                if (__write_pos < __n_out)
+                    __result[__write_pos] = __first[__i];
+                if (__write_pos == __n_out) // together with __suitable, the conditions are true for only one index
+                    __stop = __i;
+            }
+            else
+                __result[__write_pos] = __first[__i];
         }
     }
-    return __result + __cnt;
+    _DifferenceType __cnt = __write_pos + 1;
+    return {__stop < 0 ? __n : __stop, __cnt < __n_out ? __cnt : __n_out};
 }
 
-template <class _InputIterator, class _DifferenceType, class _BinaryPredicate>
+template <typename _Iterator, typename _DifferenceType, typename _IndexPredicate>
 _DifferenceType
-__simd_calc_mask_2(_InputIterator __first, _DifferenceType __n, bool* __mask, _BinaryPredicate __pred) noexcept
+__simd_compute_mask(_Iterator __first, _DifferenceType __n, _IndexPredicate __pred, bool* __mask) noexcept
 {
     _DifferenceType __count = 0;
 
     _ONEDPL_PRAGMA_SIMD_REDUCTION(+ : __count)
     for (_DifferenceType __i = 0; __i < __n; ++__i)
     {
-        __mask[__i] = !__pred(__first[__i], __first[__i - 1]);
+        __mask[__i] = __pred(__first, __i);
         __count += __mask[__i];
     }
     return __count;
 }
 
-template <class _InputIterator, class _DifferenceType, class _UnaryPredicate>
+template <bool __Bounded, class _InputIterator, class _DifferenceType, class _OutputIterator, class _Assigner>
 _DifferenceType
-__simd_calc_mask_1(_InputIterator __first, _DifferenceType __n, bool* __mask, _UnaryPredicate __pred) noexcept
+__simd_copy_by_mask(_InputIterator __first, _DifferenceType __n, _OutputIterator __result, _DifferenceType __n_out,
+                    bool* __mask, _Assigner __assign) noexcept
 {
-    _DifferenceType __count = 0;
+    std::make_signed_t<_DifferenceType> __stop = -1, __write_pos = -1; // to use inclusive scan of the mask
 
-    _ONEDPL_PRAGMA_SIMD_REDUCTION(+ : __count)
+#if _ONEDPL_OMP_SIMD_LASTPRIVATE_CONDITIONAL_BROKEN
+    _ONEDPL_PRAGMA_SIMD_SCAN_EX(+ : __write_pos)
+#else
+    _ONEDPL_PRAGMA_SIMD_SCAN_EX(+ : __write_pos, lastprivate(conditional : __stop))
+#endif
     for (_DifferenceType __i = 0; __i < __n; ++__i)
     {
-        __mask[__i] = __pred(__first[__i]);
-        __count += __mask[__i];
-    }
-    return __count;
-}
-
-template <class _InputIterator, class _DifferenceType, class _OutputIterator, class _Assigner>
-void
-__simd_copy_by_mask(_InputIterator __first, _DifferenceType __n, _OutputIterator __result, bool* __mask,
-                    _Assigner __assigner) noexcept
-{
-    _DifferenceType __cnt = 0;
-    _ONEDPL_PRAGMA_SIMD
-    for (_DifferenceType __i = 0; __i < __n; ++__i)
-    {
+        __write_pos += __mask[__i];
+        _ONEDPL_PRAGMA_SIMD_INCLUSIVE_SCAN(__write_pos)
         if (__mask[__i])
         {
-            _ONEDPL_PRAGMA_SIMD_ORDERED_MONOTONIC(__cnt : 1)
+            if constexpr (__Bounded)
             {
-                __assigner(__first + __i, __result + __cnt);
-                ++__cnt;
+                if (__write_pos < __n_out)
+                    __assign(__first + __i, __result + __write_pos);
+                if (__write_pos == __n_out) // together with the mask, the conditions are true for only one index
+                    __stop = __i;
             }
+            else
+                __assign(__first + __i, __result + __write_pos);
         }
     }
+    return __stop < 0 ? __n : __stop;
 }
 
 template <class _InputIterator, class _DifferenceType, class _OutputIterator1, class _OutputIterator2>
@@ -404,7 +380,7 @@ __simd_adjacent_find(_Index __first, _Index __last, _BinaryPredicate __pred, boo
     if (__last - __first < 2)
         return __last;
 
-    typedef typename ::std::iterator_traits<_Index>::difference_type _DifferenceType;
+    using _DifferenceType = typename std::iterator_traits<_Index>::difference_type;
     _DifferenceType __i = 0;
 
 #if (_PSTL_EARLYEXIT_PRESENT || _ONEDPL_EARLYEXIT_PRESENT)
@@ -471,7 +447,7 @@ template <typename _Tp, typename _BinaryOperation>
 inline constexpr bool is_arithmetic_plus_v = is_arithmetic_plus<_Tp, _BinaryOperation>::value;
 
 template <typename _DifferenceType, typename _Tp, typename _BinaryOperation, typename _UnaryOperation>
-::std::enable_if_t<is_arithmetic_plus_v<_Tp, _BinaryOperation>, _Tp>
+::std::enable_if_t<is_arithmetic_plus_v<_Tp, _BinaryOperation> && std::is_copy_constructible_v<_Tp>, _Tp>
 __simd_transform_reduce(_DifferenceType __n, _Tp __init, _BinaryOperation, _UnaryOperation __f) noexcept
 {
     _ONEDPL_PRAGMA_SIMD_REDUCTION(+ : __init)
@@ -516,7 +492,7 @@ __simd_transform_reduce(_Size __n, _Tp __init, _BinaryOperation __binary_op, _Un
         // combiner
         for (_Size __i = 0; __i < __block_size; ++__i)
         {
-            __init = __binary_op(__init, __lane[__i]);
+            __init = __binary_op(std::move(__init), __lane[__i]);
         }
         // destroyer
         _ONEDPL_PRAGMA_SIMD
@@ -529,10 +505,10 @@ __simd_transform_reduce(_Size __n, _Tp __init, _BinaryOperation __binary_op, _Un
     {
         for (_Size __i = 0; __i < __n; ++__i)
         {
-            __init = __binary_op(__init, __f(__i));
+            __init = __binary_op(std::move(__init), __f(__i));
         }
     }
-    return __init;
+    return std::move(__init);
 }
 
 // Exclusive scan for "+" and arithmetic types
@@ -566,6 +542,12 @@ struct _Combiner
     // value unknown and it assumes getting an identity by _Tp value initialization - _Tp{}.
     _Combiner(const _Combiner& __obj) : __value{}, __bin_op(__obj.__bin_op) {}
 
+    // This assignment operator copies the reduced value back to the caller
+    // It does not participate in the creation of an initial value,
+    // hence its behaviour is different from the copy constructor above
+    _Combiner&
+    operator=(const _Combiner& __obj) = default;
+
     void
     operator()(const _Combiner& __obj)
     {
@@ -580,7 +562,7 @@ template <class _InputIterator, class _Size, class _OutputIterator, class _Unary
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
             _BinaryOperation __binary_op, /*Inclusive*/ ::std::false_type)
 {
-    typedef _Combiner<_Tp, _BinaryOperation> _CombinerType;
+    using _CombinerType = _Combiner<_Tp, _BinaryOperation>;
     _CombinerType __init_{__init, &__binary_op};
 
     _ONEDPL_PRAGMA_DECLARE_REDUCTION(__bin_op, _CombinerType)
@@ -620,7 +602,7 @@ template <class _InputIterator, class _Size, class _OutputIterator, class _Unary
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
             _BinaryOperation __binary_op, ::std::true_type)
 {
-    typedef _Combiner<_Tp, _BinaryOperation> _CombinerType;
+    using _CombinerType = _Combiner<_Tp, _BinaryOperation>;
     _CombinerType __init_{__init, &__binary_op};
 
     _ONEDPL_PRAGMA_DECLARE_REDUCTION(__bin_op, _CombinerType)
@@ -636,42 +618,43 @@ __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryO
     return ::std::make_pair(__result + __n, __init_.__value);
 }
 
-// [restriction] - ::std::iterator_traits<_ForwardIterator>::value_type should be DefaultConstructible.
+template <typename _Iterator, typename _ValueType = typename std::iterator_traits<_Iterator>::value_type,
+          typename _ReferenceType = typename std::iterator_traits<_Iterator>::reference>
+inline constexpr bool __is_indirectly_storable_v =
+    std::is_copy_constructible_v<_ValueType> && std::is_copy_assignable_v<_ValueType> &&
+    std::is_convertible_v<_ReferenceType, _ValueType>;
+
+// [restriction] - the restrictions are formulated in the trait __is_indirectly_storable_v
 // complexity [violation] - We will have at most (__n-1 + number_of_lanes) comparisons instead of at most __n-1.
 template <typename _ForwardIterator, typename _Size, typename _Compare>
 _ForwardIterator
 __simd_min_element(_ForwardIterator __first, _Size __n, _Compare __comp) noexcept
 {
+    static_assert(__is_indirectly_storable_v<_ForwardIterator>,
+                  "The value type of the iterator must be copy-constructible, copy-assignable and copy-initializable "
+                  "from the iterator's reference type");
+
     if (__n == 0)
     {
         return __first;
     }
 
-    typedef typename ::std::iterator_traits<_ForwardIterator>::value_type _ValueType;
+    using _ValueType = typename std::iterator_traits<_ForwardIterator>::value_type;
     struct _ComplexType
     {
         _ValueType __min_val;
         _Size __min_ind;
         _Compare* __min_comp;
-        // The default constructor is not used during the algorithm, so it is not required for it.
-        // However, some compilers may require it.
 
-        _ComplexType() : __min_val{}, __min_ind{}, __min_comp(nullptr) {}
-        _ComplexType(const _ValueType& val, const _Compare* comp)
-            : __min_val(val), __min_ind(0), __min_comp(const_cast<_Compare*>(comp))
-        {
-        }
-        _ComplexType(const _ComplexType& __obj)
-            : __min_val(__obj.__min_val), __min_ind(__obj.__min_ind), __min_comp(__obj.__min_comp)
-        {
-        }
+        _ComplexType(const _ValueType& val, _Compare* comp) : __min_val(val), __min_ind(0), __min_comp(comp) {}
+        _ComplexType(const _ComplexType& __obj) = default;
 
         _ONEDPL_PRAGMA_DECLARE_SIMD
         void
         operator()(const _ComplexType& __obj)
         {
-            if (!(*__min_comp)(__min_val, __obj.__min_val) &&
-                ((*__min_comp)(__obj.__min_val, __min_val) || __obj.__min_ind - __min_ind < 0))
+            if (!std::invoke(*__min_comp, __min_val, __obj.__min_val) &&
+                (std::invoke(*__min_comp, __obj.__min_val, __min_val) || __obj.__min_ind - __min_ind < 0))
             {
                 __min_val = __obj.__min_val;
                 __min_ind = __obj.__min_ind;
@@ -679,16 +662,15 @@ __simd_min_element(_ForwardIterator __first, _Size __n, _Compare __comp) noexcep
         }
     };
 
-    _ComplexType __init{*__first, &__comp};
+    _ComplexType __init(*__first, std::addressof(__comp));
 
     _ONEDPL_PRAGMA_DECLARE_REDUCTION(__min_func, _ComplexType)
 
     _ONEDPL_PRAGMA_SIMD_REDUCTION(__min_func : __init)
     for (_Size __i = 1; __i < __n; ++__i)
     {
-        const _ValueType __min_val = __init.__min_val;
         const _ValueType __current = __first[__i];
-        if (__comp(__current, __min_val))
+        if (std::invoke(__comp, __current, __init.__min_val))
         {
             __init.__min_val = __current;
             __init.__min_ind = __i;
@@ -697,17 +679,21 @@ __simd_min_element(_ForwardIterator __first, _Size __n, _Compare __comp) noexcep
     return __first + __init.__min_ind;
 }
 
-// [restriction] - ::std::iterator_traits<_ForwardIterator>::value_type should be DefaultConstructible.
+// [restriction] - the restrictions are formulated in the trait __is_indirectly_storable_v
 // complexity [violation] - We will have at most (2*(__n-1) + 4*number_of_lanes) comparisons instead of at most [1.5*(__n-1)].
 template <typename _ForwardIterator, typename _Size, typename _Compare>
-::std::pair<_ForwardIterator, _ForwardIterator>
+std::pair<_ForwardIterator, _ForwardIterator>
 __simd_minmax_element(_ForwardIterator __first, _Size __n, _Compare __comp) noexcept
 {
+    static_assert(__is_indirectly_storable_v<_ForwardIterator>,
+                  "The value type of the iterator must be copy-constructible, copy-assignable and copy-initializable "
+                  "from the iterator's reference type");
+
     if (__n == 0)
     {
         return ::std::make_pair(__first, __first);
     }
-    typedef typename ::std::iterator_traits<_ForwardIterator>::value_type _ValueType;
+    using _ValueType = typename std::iterator_traits<_ForwardIterator>::value_type;
 
     struct _ComplexType
     {
@@ -716,44 +702,36 @@ __simd_minmax_element(_ForwardIterator __first, _Size __n, _Compare __comp) noex
         _Size __min_ind;
         _Size __max_ind;
         _Compare* __minmax_comp;
-        // The default constructor is not used during the algorithm, so it is not required for it.
-        // However, some compilers may require it.
 
-        _ComplexType() : __min_val{}, __max_val{}, __min_ind{}, __max_ind{}, __minmax_comp(nullptr) {}
-        _ComplexType(const _ValueType& min_val, const _ValueType& max_val, const _Compare* comp)
-            : __min_val(min_val), __max_val(max_val), __min_ind(0), __max_ind(0),
-              __minmax_comp(const_cast<_Compare*>(comp))
+        _ComplexType(const _ValueType& min_val, const _ValueType& max_val, _Compare* comp)
+            : __min_val(min_val), __max_val(max_val), __min_ind(0), __max_ind(0), __minmax_comp(comp)
         {
         }
-        _ComplexType(const _ComplexType& __obj)
-            : __min_val(__obj.__min_val), __max_val(__obj.__max_val), __min_ind(__obj.__min_ind),
-              __max_ind(__obj.__max_ind), __minmax_comp(__obj.__minmax_comp)
-        {
-        }
+        _ComplexType(const _ComplexType& __obj) = default;
 
         _ONEDPL_PRAGMA_DECLARE_SIMD
         void
         operator()(const _ComplexType& __obj)
         {
             // min
-            if ((*__minmax_comp)(__obj.__min_val, __min_val))
+            if (std::invoke(*__minmax_comp, __obj.__min_val, __min_val))
             {
                 __min_val = __obj.__min_val;
                 __min_ind = __obj.__min_ind;
             }
-            else if (!(*__minmax_comp)(__min_val, __obj.__min_val))
+            else if (!std::invoke(*__minmax_comp, __min_val, __obj.__min_val))
             {
                 __min_val = __obj.__min_val;
                 __min_ind = (__min_ind - __obj.__min_ind < 0) ? __min_ind : __obj.__min_ind;
             }
 
             // max
-            if ((*__minmax_comp)(__max_val, __obj.__max_val))
+            if (std::invoke(*__minmax_comp, __max_val, __obj.__max_val))
             {
                 __max_val = __obj.__max_val;
                 __max_ind = __obj.__max_ind;
             }
-            else if (!(*__minmax_comp)(__obj.__max_val, __max_val))
+            else if (!std::invoke(*__minmax_comp, __obj.__max_val, __max_val))
             {
                 __max_val = __obj.__max_val;
                 __max_ind = (__max_ind - __obj.__max_ind < 0) ? __obj.__max_ind : __max_ind;
@@ -761,22 +739,20 @@ __simd_minmax_element(_ForwardIterator __first, _Size __n, _Compare __comp) noex
         }
     };
 
-    _ComplexType __init{*__first, *__first, &__comp};
+    _ComplexType __init(*__first, *__first, std::addressof(__comp));
 
     _ONEDPL_PRAGMA_DECLARE_REDUCTION(__min_func, _ComplexType);
 
     _ONEDPL_PRAGMA_SIMD_REDUCTION(__min_func : __init)
     for (_Size __i = 1; __i < __n; ++__i)
     {
-        auto __min_val = __init.__min_val;
-        auto __max_val = __init.__max_val;
-        auto __current = __first[__i];
-        if (__comp(__current, __min_val))
+        const _ValueType __current = __first[__i];
+        if (std::invoke(__comp, __current, __init.__min_val))
         {
             __init.__min_val = __current;
             __init.__min_ind = __i;
         }
-        else if (!__comp(__current, __max_val))
+        else if (!std::invoke(__comp, __current, __init.__max_val))
         {
             __init.__max_val = __current;
             __init.__max_ind = __i;
@@ -811,49 +787,136 @@ __simd_partition_copy(_InputIterator __first, _DifferenceType __n, _OutputIterat
     return ::std::make_pair(__out_true + __cnt_true, __out_false + __cnt_false);
 }
 
+// Finds the first element of the block [__first, __last) that matches any element of the second sequence.
+// The block is not split any further, so its size is fully controlled by the caller.
+template <class _ForwardIterator1, class _ForwardIterator2, class _BinaryPredicate>
+_ForwardIterator1
+__simd_find_first_of_block(_ForwardIterator1 __first, _ForwardIterator1 __last, _ForwardIterator2 __s_first,
+                           _ForwardIterator2 __s_last, _BinaryPredicate __pred) noexcept
+{
+    using _DifferenceType1 = typename std::iterator_traits<_ForwardIterator1>::difference_type;
+    using _DifferenceType2 = typename std::iterator_traits<_ForwardIterator2>::difference_type;
+
+    const _DifferenceType1 __n1 = __last - __first;
+    const _DifferenceType2 __n2 = __s_last - __s_first;
+
+    if (__n1 < __n2)
+    {
+        for (; __first != __last; ++__first)
+        {
+            auto __simd_pred = [&__pred, __first](auto&& __val) {
+                return __pred(*__first, std::forward<decltype(__val)>(__val));
+            };
+
+            if (__unseq_backend::__simd_or(__s_first, __n2, __simd_pred))
+                return __first;
+        }
+
+        return __last;
+    }
+
+    _DifferenceType1 __min_i = __n1;
+    for (; __s_first != __s_last && __min_i > 0; ++__s_first)
+    {
+        auto __simd_pred = [__s_first, &__pred](_ForwardIterator1 __it, _DifferenceType1 __i) {
+            return __pred(__it[__i], *__s_first);
+        };
+
+        __min_i = __unseq_backend::__simd_first(__first, _DifferenceType1(0), __min_i, __simd_pred) - __first;
+    }
+
+    return __first + __min_i;
+}
+
+// Finds the first element of [__first, __last) that matches any element of a second sequence too long to stay
+// in the L1 cache: the second sequence is walked tile by tile, each tile against the elements of the first one
+// that can still improve the result.
+template <class _ForwardIterator1, class _ForwardIterator2, class _DifferenceType2, class _BinaryPredicate>
+_ForwardIterator1
+__simd_find_first_of_tiled(_ForwardIterator1 __first, _ForwardIterator1 __last, _ForwardIterator2 __s_first,
+                           _DifferenceType2 __n2, _DifferenceType2 __tile_size, _BinaryPredicate __pred) noexcept
+{
+    using _DifferenceType1 = typename std::iterator_traits<_ForwardIterator1>::difference_type;
+
+    _DifferenceType1 __min_i = __last - __first;
+    for (_DifferenceType2 __tile_offset = 0; __tile_offset < __n2 && __min_i > 0;)
+    {
+        const _DifferenceType2 __tile_len = std::min<_DifferenceType2>(__n2 - __tile_offset, __tile_size);
+        for (_DifferenceType1 __i = 0; __i < __min_i; ++__i)
+        {
+            auto __simd_pred = [&__pred, __it = __first + __i](auto&& __val) {
+                return __pred(*__it, std::forward<decltype(__val)>(__val));
+            };
+
+            if (__unseq_backend::__simd_or(__s_first + __tile_offset, __tile_len, __simd_pred))
+            {
+                __min_i = __i;
+                break;
+            }
+        }
+        __tile_offset += __tile_len;
+    }
+
+    return __first + __min_i;
+}
+
 template <class _ForwardIterator1, class _ForwardIterator2, class _BinaryPredicate>
 _ForwardIterator1
 __simd_find_first_of(_ForwardIterator1 __first, _ForwardIterator1 __last, _ForwardIterator2 __s_first,
                      _ForwardIterator2 __s_last, _BinaryPredicate __pred) noexcept
 {
-    typedef typename ::std::iterator_traits<_ForwardIterator1>::difference_type _DifferencType;
+    using _ValueT1 = typename std::iterator_traits<_ForwardIterator1>::value_type;
+    using _DifferenceType1 = typename std::iterator_traits<_ForwardIterator1>::difference_type;
+    using _ValueT2 = typename std::iterator_traits<_ForwardIterator2>::value_type;
+    using _DifferenceType2 = typename std::iterator_traits<_ForwardIterator2>::difference_type;
 
-    const _DifferencType __n1 = __last - __first;
-    const _DifferencType __n2 = __s_last - __s_first;
-    if (__n1 == 0 || __n2 == 0)
-    {
+    // The first sequence is searched in blocks, so that an early match costs O(__n2 * __block_size) comparisons
+    // instead of O(__n2 * __n1). The block starts small and doubles, which amortizes the overhead of the small
+    // leading blocks, up to a size that stays in the L1 cache together with the second sequence.
+    constexpr std::size_t __target_block_bytes_min = __lane_size * 4; // 256 bytes
+    constexpr std::size_t __target_block_bytes_max = 16 * 1024;       // half of the smallest common L1d (32KB)
+
+    // A narrow difference type (e.g. of counting_iterator<std::int8_t>) cannot hold such a block: limit it
+    constexpr auto __bytes_to_block_size = [](std::size_t __bytes) -> std::size_t {
+        return std::min<std::size_t>(__internal::__dpl_ceiling_div(__bytes, sizeof(_ValueT1)),
+                                     std::numeric_limits<_DifferenceType1>::max());
+    };
+    constexpr std::size_t __block_size_min = __bytes_to_block_size(__target_block_bytes_min);
+    constexpr std::size_t __block_size_max = __bytes_to_block_size(__target_block_bytes_max);
+
+    // A longer second sequence does not stay in L1 while a block is walked over it, so it is walked in tiles.
+    // The tiles give up the early exit inside a block, so the blocks then start from a single element: the doubling
+    // keeps each block no larger than the work already done before it. A second sequence that still fits in L2 costs
+    // few cache misses, and the lost early exit costs more than they save, so a second sequence is tiled only when
+    // it holds more than __tiles_min tiles (1 MB).
+    constexpr _DifferenceType2 __tiles_min = 64;
+    constexpr _DifferenceType2 __tile_size =
+        _DifferenceType2(std::min(__internal::__dpl_ceiling_div(__target_block_bytes_max, sizeof(_ValueT2)),
+                                  std::size_t(std::numeric_limits<_DifferenceType2>::max())));
+
+    if (__first == __last || __s_first == __s_last)
         return __last; // according to the standard
+
+    const _DifferenceType2 __n2 = __s_last - __s_first;
+
+    // start small if tiled, else start at a size that stays in L1
+    const bool __tiled = (__n2 - 1) / __tile_size >= __tiles_min;
+    std::size_t __block_size = __tiled ? std::size_t(1) : __block_size_min;
+
+    for (_ForwardIterator1 __block_begin = __first; __block_begin != __last;)
+    {
+        const _ForwardIterator1 __block_end =
+            __block_begin + std::min<_DifferenceType1>(__last - __block_begin, __block_size);
+        const _ForwardIterator1 __res =
+            __tiled ? __simd_find_first_of_tiled(__block_begin, __block_end, __s_first, __n2, __tile_size, __pred)
+                    : __simd_find_first_of_block(__block_begin, __block_end, __s_first, __s_last, __pred);
+        if (__res != __block_end)
+            return __res;
+
+        __block_begin = __block_end;
+        __block_size = std::min(__block_size * 2, __block_size_max);
     }
 
-    // Common case
-    // If first sequence larger than second then we'll run simd_first with parameters of first sequence.
-    // Otherwise, vice versa.
-    if (__n1 < __n2)
-    {
-        for (; __first != __last; ++__first)
-        {
-            if (__unseq_backend::__simd_or(
-                    __s_first, __n2,
-                    __internal::__equal_value_by_pred<decltype(*__first), _BinaryPredicate&>(*__first, __pred)))
-            {
-                return __first;
-            }
-        }
-    }
-    else
-    {
-        for (; __s_first != __s_last; ++__s_first)
-        {
-            const auto __result = __unseq_backend::__simd_first(
-                __first, _DifferencType(0), __n1, [__s_first, &__pred](_ForwardIterator1 __it, _DifferencType __i) {
-                    return __pred(__it[__i], *__s_first);
-                });
-            if (__result != __last)
-            {
-                return __result;
-            }
-        }
-    }
     return __last;
 }
 
@@ -862,15 +925,13 @@ _RandomAccessIterator
 __simd_remove_if(_RandomAccessIterator __first, _DifferenceType __n, _UnaryPredicate __pred) noexcept
 {
     // find first element we need to remove
-    auto __current = __unseq_backend::__simd_first(
-        __first, _DifferenceType(0), __n,
-        [&__pred](_RandomAccessIterator __it, _DifferenceType __i) { return __pred(__it[__i]); });
-    __n -= __current - __first;
+    auto __start = __unseq_backend::__simd_first(__first, _DifferenceType(0), __n, __internal::__pred_at_index{__pred});
+    __n -= __start - __first;
 
-    // if we have in sequence only one element that pred(__current[1]) != false we can exit the function
+    // if we have in sequence only one element that pred(__start[1]) != false we can exit the function
     if (__n < 2)
     {
-        return __current;
+        return __start;
     }
 
     _DifferenceType __cnt = 0;
@@ -878,13 +939,13 @@ __simd_remove_if(_RandomAccessIterator __first, _DifferenceType __n, _UnaryPredi
     for (_DifferenceType __i = 1; __i < __n; ++__i)
     {
         _ONEDPL_PRAGMA_SIMD_ORDERED_MONOTONIC(__cnt : 1)
-        if (!__pred(__current[__i]))
+        if (!__pred(__start[__i]))
         {
-            __current[__cnt] = ::std::move(__current[__i]);
+            __start[__cnt] = ::std::move(__start[__i]);
             ++__cnt;
         }
     }
-    return __current + __cnt;
+    return __start + __cnt;
 }
 } // namespace __unseq_backend
 } // namespace dpl
