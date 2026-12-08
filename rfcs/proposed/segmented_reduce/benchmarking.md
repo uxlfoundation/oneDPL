@@ -27,6 +27,7 @@ Table of contents:
     - [The generator and its parameters](#the-generator-and-its-parameters)
     - [Choice of the important points](#choice-of-the-important-points)
     - [Describing the points with the generator](#describing-the-points-with-the-generator)
+  - [Layouts for the fixed-length overloads](#layouts-for-the-fixed-length-overloads)
 - [Proposal: measurement and reporting](#proposal-measurement-and-reporting)
   - [Measurement protocol](#measurement-protocol)
   - [What the time of a call consists of](#what-the-time-of-a-call-consists-of)
@@ -69,7 +70,9 @@ regime of their own.
 This RFC proposes the data and the measurement of the benchmarks of this algorithm: a generator of segment layouts that
 describes the documented uses of the algorithm, fitted copies (twins) of 16 reference inputs and the average-length
 sweep that other libraries use; the rules by which the results are measured and judged; and which measurements run where
-within the time budget of the benchmark suite.
+within the time budget of the benchmark suite. The fixed-length overloads of the RFC are not implemented yet; the points
+of these benchmarks whose segments all have one length are planned to serve their benchmarks too ([Layouts for the
+fixed-length overloads](#layouts-for-the-fixed-length-overloads)).
 
 Terms used below:
 
@@ -119,6 +122,10 @@ of the generator, the core regions, the real data files and the regions files.
   and measures again the points that break a bound.
 - **Real files.** The SuiteSparse and SNAP files are not run in continuous integration; they serve to fit and check the
   twins and for runs on demand with the prototype of a file mode ([Appendix C](#appendix-c-the-real-data-files)).
+- **Fixed-length overloads.** Their benchmarks, planned for when they are implemented, reuse the 81 points with equal
+  segments, the protocol and the rules, with 6 of the 21 core points as their core set, and compare them with the
+  offsets overload on the same points and with the fixed-size overload of CUB ([Layouts for the fixed-length
+  overloads](#layouts-for-the-fixed-length-overloads)).
 - **What is added.** The generator, the C++ tool `seggen` built with the benchmarks, the regions files and the benchmark
   of `reduce_by_segment` with offsets with its CUB counterpart.
 
@@ -742,6 +749,61 @@ and their roles.
    values of a list), so that every point stays the same.
 6. A new shape or placement rule goes into the generator together with a new test vector of `seggen --check`.
 
+### Layouts for the fixed-length overloads
+
+The [RFC](README.md) also defines overloads whose segments all have one length, given by `num_segments` and
+`segment_length` instead of offsets ([Fixed-Length Segments](README.md#fixed-length-segments)). They are not implemented
+yet; their benchmarks are planned on the layouts of this proposal, so that the protocol, the report and the rules of the
+next section apply to them as they are:
+
+- **Points.** A point fits these overloads when all its segments have one length `L`, i.e. `n = m * L`. Of the 189
+  points of `scripts/segment_regions.txt`, 81 are such: the 79 points of the 36 regions with one value of `len`, whose
+  sizes are all multiples of their lengths, and the twins of `dense2` and `conf5_4-8x8-05`. The core file has 10 of
+  them: 6 of the 21 core points (`fixed_1.n=2^24`, `fixed_2.n=2^20`, `fixed_2.n=2000000`, `fixed_7.n=7340032`,
+  `vocab_32000.n=2048000`, `vocab_128256.n=8208384`), the uses `fixed_table` and `fixed_2^22_m96`, and the two twins.
+  The core region `order_grouped` is not among them: it puts the 26 embedding features, each of its own length, into one
+  call. `seggen` is to select these points from a regions file, so they need no regions file of their own.
+- **Comparisons.** On each of these points the fixed-length overload is compared with the offsets overload on the same
+  layout, which shows what the boundaries computed from the index gain and how much the offsets overload loses on equal
+  lengths, and with the fixed-size `cub::DeviceSegmentedReduce::Reduce(..., num_segments, segment_size, ...)` on the
+  paired device. CUB has this overload since CCCL 3.1, so the CUB counterpart needs CCCL 3.1 or later. As with the
+  offsets, `num_segments` and `segment_length` are passed in 32 bits when the input size fits into 32 bits, else in 64
+  bits; CUB takes a 64-bit count and an `int` length.
+- **Judging.** The rules of [How results are judged](#how-results-are-judged) apply with these 6 core points as the core
+  set; all of them are of one family, fixed length, so the stricter bound on the set decides. The other points with
+  equal segments are bound by the 10 % rule.
+- **Runs.** As another algorithm of the suite, the benchmark has its own share of the time budget: the weekly full run
+  measures the 9 points of the core file with equal segments other than `fixed_2^22_m96`, warm and cold, and an A/B run
+  all 81 points.
+- **Results.** They have the form of those of the offsets benchmark, with the length in place of the width of the
+  offsets; the report gives the ratio of the two overloads on every common point.
+
+**Real data.** With equal lengths a layout is set by `m` and `L` alone, so a region with the `m` and `L` of a documented
+use reproduces its layout exactly, not as a fit; real files add only their values, which do not change the time of a sum
+(see [Open Questions](#open-questions)). Of the 15 real reference inputs, only `conf5_4-8x8-05` has rows of one length;
+`mc2depi` (cv 0.02) and the others do not, and the 16th, `dense2`, is generated. The real data and the documented uses
+with equal segments, with the regions that reproduce them:
+
+- the lattice QCD matrices of SuiteSparse [[12]](#ref-12): `conf5_4-8x8-05` and the other matrices of its group, e.g.
+  `conf5_0-4x4-10` and `conf6_0-4x4-30` with 3,072 rows and `conf6_0-8x8-30` with 49,152 rows, have 39 entries in every
+  row (`twin_conf5_4-8x8-05`);
+- argmax over the vocabulary of a model: rows of 1,000 to 256,000 elements, 64 rows of 32,000 and of 128,256 elements at
+  the core points [[63]](#ref-63) (`vocab_*`);
+- batched sums over a short last axis in array libraries, of 1 to 16 elements, and the columns of network-flow linear
+  programs, of exactly 2 [[47]](#ref-47), [[50]](#ref-50), [[51]](#ref-51) (`fixed_1`, `fixed_2`, `fixed_4`, `fixed_8`,
+  `fixed_16`);
+- the multi-hot embedding features of the MLPerf recommendation benchmark: every feature has one length, from 1 to 100,
+  over a batch of 65,536, so a call per feature fits [[48]](#ref-48), [[49]](#ref-49) (`fixed_6`, `fixed_10`,
+  `fixed_12`, `fixed_27`, `fixed_100` and the other `fixed_*` of the same lengths);
+- the interior rows of the 3- to 27-point stencils of PDE solvers, whose boundary rows are shorter [[9]](#ref-9)
+  (`fixed_3`, `fixed_5`, `fixed_7`, `fixed_9`, `fixed_27`);
+- long segments of HPC reductions, of 110,592 to 4,194,304 elements: trace columns of a prover and slices and
+  correlators of lattice QCD (`fixed_2^22*`, `fixed_slices_*`, `fixed_lattice`);
+- other documented uses: the cuDF example of 25 elements, whole images and tables as one segment, the trials of an
+  information-theory toolkit and the tiles of an analog-hardware simulator (`fixed_25*`, `fixed_image`, `fixed_table`,
+  `fixed_jidt_*`, `fixed_512`); the sources of these and of the previous item are in the comments of the regions
+  ([Appendix D](#appendix-d-the-regions-files)).
+
 ## Proposal: measurement and reporting
 
 ### Measurement protocol
@@ -931,7 +993,10 @@ Not done yet:
 - an input of the CI workflow that passes the regions file; until then the weekly full run measures the full file;
 - a driver of the A/B run: the rounds, the A/A run that gives `σ` and the 5 new rounds;
 - the evaluation of the rules of [How results are judged](#how-results-are-judged) in the report;
-- the removal of the earlier synthetic regimes from the CI runs.
+- the removal of the earlier synthetic regimes from the CI runs;
+- the benchmarks of the fixed-length overloads, once these are implemented, with their CUB counterpart and the selection
+  of the points with equal segments by `seggen` ([Layouts for the fixed-length
+  overloads](#layouts-for-the-fixed-length-overloads)).
 
 ## Open Questions
 
