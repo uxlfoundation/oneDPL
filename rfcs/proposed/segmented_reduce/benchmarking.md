@@ -112,7 +112,7 @@ of the generator, the core regions, the real data files and the regions files.
   synthetic shapes without a documented use are not run.
 - **Decision.** A change is judged on the 21 points of the core set against the previous version, by a robust rule per
   point, per family of lengths and over the set, with a bound on the slowest point, and against CUB by raw times; the
-  twins are judged separately.
+  twins and the other documented uses are bound only by the limit on the slowest point.
 - **Where it runs.** The weekly full run measures the core file within 1/N of its time (N algorithms, now 93); an A/B
   run of a change measures all 189 points and re-runs the points that break a bound.
 - **Real files.** The SuiteSparse and SNAP files are not run in continuous integration; they serve to fit and check the
@@ -383,8 +383,9 @@ occurs, the reference inputs that have it, and how the generator of the proposal
 Each family loads another part of the cost of a call: short and empty segments the work per segment, heavy tails and
 giant segments the balance of the work, long fixed segments the reading of the data, small inputs the fixed cost of the
 call. Hence every family gets points of its own. The collections and the usage study show which families occur, but not
-how often, so the families are covered evenly and are not weighted. The average length follows the input size only
-loosely (the rank correlation is 0.45 over the reference inputs), so the two are swept separately.
+how often, so every family gets core points and is judged on its own, without weights by frequency. The average length
+follows the input size only loosely (the rank correlation is 0.45 over the reference inputs), so the two are swept
+separately.
 
 ### Statistics of the real data sets
 
@@ -588,9 +589,10 @@ A](#appendix-a-the-generator).
   judged](#how-results-are-judged) are computed on them, while the other documented points enter only through the bound
   on any single point. A core point is a documented use at the sizes of its source, e.g. a vocabulary of 32,000 or
   128,256 entries for a batch of 64, a batch of about 42,000 collision events, a stencil of about `10^6` rows, or
-  524,288 tokens routed to 64 experts, because those are the sizes the application runs. The core set holds one or two
-  uses per family of lengths of the [table of families](#families-of-segment-lengths), so that no family outweighs the
-  others; the 16 twins are judged separately, as the reference inputs at their own sizes.
+  524,288 tokens routed to 64 experts, because those are the sizes the application runs. The core set holds one to four
+  uses of every family of lengths of the [table of families](#families-of-segment-lengths); the families have different
+  numbers of points, and the bound per family keeps a loss in one of them from being hidden by the others. The 16 twins
+  stand for the reference inputs at their own sizes and are bound only by the limit on the slowest point.
 - **Other documented uses give context.** They add more sizes and variants of the same kinds of data; a result on them
   explains a result on the core set but does not decide on its own.
 - **Sizes.** Sweeps over `n` from `2^16` to `2^26` by factors of 4 cover the three parts of the [time of a
@@ -612,14 +614,15 @@ its results are used in a decision.
 
 | Role | Meaning | Use in a decision |
 |---|---|---|
-| `core` | A documented use, chosen to judge the performance: one or two per kind of data, at the sizes of its source. | Decides. |
-| `use` | Another documented use. | Context. |
-| `twin` | A fitted copy of one of the 16 real inputs. | Stands for its file. |
-| `reference` | The average-length sweep of the ModernGPU benchmarks. | Places the results next to those of other libraries. |
+| `core` | A documented use, chosen to judge the performance, at the sizes of its source. | Its core points ([Table 16](#table-16)) decide. |
+| `use` | Another documented use. | Context; bound by the limit on the slowest point. |
+| `twin` | A fitted copy of one of the 16 real inputs. | Stands for its file; bound by the limit on the slowest point. |
+| `reference` | The average-length sweep of the ModernGPU benchmarks. | Places the results next to those of other libraries; not judged. |
 
 The file has 95 regions and 189 points: 17 `core`, 45 `use`, 16 `twin` and 17 `reference` regions. Decisions about
-performance are made on the core set and the twins; the other documented uses give context, and the sweep places the
-results next to those of other libraries. The core set covers each kind of data of [Table 6](#table-6) once or twice.
+performance are made on the core set; the twins and the other documented uses are bound by the limit on the slowest
+point and give context, and the sweep places the results next to those of other libraries. The core set covers every
+family of lengths of [Table 6](#table-6) by one to four uses and one to seven points ([Table 16](#table-16)).
 
 The core file `scripts/segment_regions_core.txt` holds the core set, the twins and two documented uses: 35 regions and
 39 points, i.e. the 21 core points at the sizes of their sources, the 16 twins and two documented uses at exact sizes
@@ -729,12 +732,16 @@ and their roles.
 
 - **Timer.** Every call is timed on the host and waits for its completion, so its time includes the fixed cost of the
   call.
-- **Repetitions.** After warm-up calls, the calls are repeated up to a maximum count or a target time, and the median is
-  reported.
-- **Cache state.** Warm by default: an input that fits into the cache stays there between the calls, as in an
-  application that calls the algorithm repeatedly on the same data. A cold variant flushes the last-level cache before
-  every call; it is measured only for the points whose input fits into the cache, because larger inputs are read from
-  memory in both states. The harness can also generate the input anew before every call; that state is not used here.
+- **Repetitions.** One run of a point is one process: after warm-up calls, the calls are repeated up to a maximum count
+  or a target time, and the median of the calls is the result of the run (the harness also reports the mean and the
+  spread).
+- **Cache state.** Warm by default, with the harness built with `CACHE_FLUSHING_LEVEL=0`: an input that fits into the
+  cache stays there between the calls, as in an application that calls the algorithm repeatedly on the same data. A cold
+  variant, `CACHE_FLUSHING_LEVEL=1` (the default of the harness build), flushes the last-level cache before every call;
+  it is measured only for the small points (`n <= 2^22`), whose input can fit into the cache, because larger inputs are
+  read mostly from memory in both states. The harness can also generate the input anew before every call
+  (`CACHE_FLUSHING_LEVEL=2`); that state is not used here. The rules of [How results are
+  judged](#how-results-are-judged) use the warm times.
 - **Included and excluded.** As described in [What the time of a call consists
   of](#what-the-time-of-a-call-consists-of): the compilation of the kernels and the transfers between the host and the
   device are excluded; the preparation on the host, the allocations, the launches and the reads back to the host are
@@ -772,7 +779,7 @@ T_norm = T - R(B) + R_ref(B)        E = R(B) / T
 The normalized time `T_norm` replaces what even an ideal call needs on our GPU by what it needs on the other GPU, so
 what is left is the extra work of our code: more kernels, waits, computations. The efficiency `E` needs no reference
 device: 1 means that the call is as fast as reading its bytes once, 0.5 that it takes twice as long. Both are estimates:
-the ideal read includes the caches of each GPU, and on a GPU reading and computing overlap.
+the ideal read includes the caches of each GPU, and on a GPU reading and computing overlap. Neither enters a rule.
 
 ### Metrics and reporting
 
@@ -791,25 +798,37 @@ and is excluded from the comparison there.
 Results are judged on the core set against the previous version of oneDPL on the same device at three levels, a point, a
 family and the set; the comparison with CUB by raw times, the twins and the other uses follow:
 
-- **A point.** A change is measured in several rounds, in an alternating order. The estimate of a point is the median of
-  its ratios new / old over the rounds. A point is significantly slower when the ratio exceeds `1 + δ` in all rounds, or
-  the lower quartile of its ratios over the rounds does, with `δ = max(3 %, 3σ)`, where `σ` is the noise of the run
-  measured on control points whose code did not change.
-- **A family.** The geometric mean over the core points of each family of lengths must not exceed 1.02, so that a loss
-  in one family is not hidden by gains in others.
-- **The set.** The geometric mean over the core set must not exceed 1.00, and no documented point (core, twin or other
-  use) may be more than 10 % slower than in the previous version; such a point is re-run 2 to 3 times, and the median of
-  the runs decides. The report lists the worst point, the 90th percentile of the ratios and the number of significantly
-  slower points.
-- **CUB.** The number of core points slower than CUB, by raw times, must not grow; points where oneDPL is 2 times slower
-  or more are critical and are addressed first.
-- **Twins and other uses.** The twins are judged separately, as a coarse check of the reference inputs; a doubtful
-  result is checked on the real file on demand. The other documented uses give context.
+- **Rounds and a point.** A change is measured in at least 5 rounds; a round runs every point once with the old and once
+  with the new version, in alternating order, each run in its own process. The estimate of a point is the median of its
+  ratios new / old over the rounds. A point is significantly slower when the lower quartile of its ratios (with 5
+  rounds, the second smallest) exceeds `1 + δ`, with `δ = max(3 %, 3σ)`; `σ` is the noise of a ratio, the standard
+  deviation of the ratios old / old of the core points over the rounds of an A/A run, the old version against itself on
+  the same device.
+- **A family.** The geometric mean of the estimates over the core points of each family of lengths ([Table
+  16](#table-16)) must not exceed 1.02 by more than its noise, `3σ / sqrt(p)` for `p` points, so that a loss in one
+  family is not hidden by gains in others.
+- **The set.** The geometric mean of the estimates over the core set must not exceed 1.00 by more than its noise, `3σ /
+  sqrt(21)`; the families weigh by their numbers of points, and the bound per family protects those with few. No
+  documented point (core, twin or other use) may be more than 10 % slower than in the previous version; a point beyond a
+  bound is measured in 5 more rounds, and the median over all its rounds decides. The report lists the worst point, the
+  90th percentile of the ratios and the number of significantly slower points.
+- **CUB.** A core point is slower than CUB when its time exceeds that of CUB on the paired device, an NVIDIA GPU of a
+  comparable class, by more than `δ`; a change must not make slower than CUB a core point that was not, so the number of
+  such points does not grow. The CUB times are those of the latest run of the same regions file on the paired device.
+  Points where oneDPL is 2 times slower or more are critical and are addressed first.
+- **Twins and other uses.** The twins and the other documented uses do not enter the means; they are bound only by the
+  10 % rule, and a doubtful twin result is checked on its real file on demand ([Appendix
+  C](#appendix-c-the-real-data-files)). The sweep is reported, not judged.
+- **Where the rules apply.** In the A/B run of a change of the algorithm, on every device of the run: a change that
+  breaks a bound on any device needs a reason that the reviewers accept. The weekly run compares its times with those of
+  the previous weekly run and reports the points more than 10 % slower; it finds regressions that come from other
+  changes, such as the compiler, the runtime or shared code, and does not judge a change.
 - The key-based `reduce_by_segment` is not compared on inputs with empty segments, which it cannot express.
 - **Why these bounds.** 3 % is about the noise of a point between runs on a quiet device, and `3σ` widens it on a
   noisier one; the bounds on the means, 1.02 for a family and 1.00 for the set, are tighter than for one point because a
-  mean of several points is less noisy; 10 % for one point is well above the noise, so a confirmed loss of that size is
-  real; and a gap of 2 times to CUB is too large for tuning and points to a structural problem.
+  mean of several points is less noisy, and their allowance of `3σ / sqrt(p)` keeps a change without effect from failing
+  by noise; 10 % for one point is well above the noise, so a confirmed loss of that size is real; and a gap of 2 times
+  to CUB is too large for tuning and points to a structural problem.
 
 ## What is added and what runs where
 
@@ -830,15 +849,16 @@ The full run of the benchmark suite measures N algorithms, currently 93. The mea
 to fit into 1/N of the measurement time of the full run, i.e. about the time of an average algorithm, the warm and the
 cold passes together. In this configuration the cost of a point is mostly fixed: the generation of the layout, the
 transfers, the verification and, in the cold state, the flush of the cache before every call cost more than the timed
-calls themselves, so the number of points, not their size, sets the time. Hence:
+calls themselves, so the number of points sets the time more than their sizes, except for the largest points. Hence:
 
 - **The full run** (weekly) measures the core file without its two largest points, `moe_256` at 503,316,480 and
-  `fixed_2^22_m96` at 402,653,184 elements, whose preparation costs most, in the warm state, and in the cold state only
-  its 21 points whose input fits into the cache (`n <= 2^22`, 16 MB of 4-byte values, a conservative bound for the
-  devices of the run): 37 warm and 21 cold measurements, expected to fit the budget.
+  `fixed_2^22_m96` at 402,653,184 elements, whose preparation costs most; it thus covers 20 of the 21 core points, and
+  `moe_256` at its full size is measured in A/B runs. It measures the warm state, and the cold state only for the 21
+  points of the core file with `n <= 2^22`, at most 16 MB of 4-byte values besides the offsets and the results: 37 warm
+  and 21 cold measurements, expected to fit the budget.
 - **An A/B run** of a change of the algorithm runs only these benchmarks and does not use the budget of the suite: all
-  189 points warm and the 95 points with `n <= 2^22` cold, for the old and the new version; the points that break the
-  bounds of [How results are judged](#how-results-are-judged) are re-run 2 to 3 times.
+  189 points warm and the 95 points with `n <= 2^22` cold, for the old and the new version in at least 5 rounds; the
+  points that break the bounds of [How results are judged](#how-results-are-judged) are measured in 5 more rounds.
 - **Local checks** use the core file.
 - The budget is checked by measuring the cost of every point in the configuration of the full run on every device of the
   run, and the selection is revised when the suite or the costs change.
@@ -860,6 +880,8 @@ of the CI workflow that passes the regions file, and the removal of the earlier 
 - Whether the file mode of [Appendix C](#appendix-c-the-real-data-files) should become part of the suite for runs on
   demand, with the review of the licenses of the SuiteSparse and SNAP data for their download on the benchmark machines.
 - Whether the weekly full run should also measure the full file (189 points), beyond the budget of one algorithm.
+- What to drop first if the measured cost on a device exceeds the budget, e.g. the cold pass or the twins.
+- The calibration of `δ` and of the allowances of the means on the first A/A runs of every device.
 - Whether to extend the reference inputs beyond the Williams / Bell–Garland matrices, e.g. to a sample of the whole
   SuiteSparse collection as in [[15]](#ref-15).
 - Value types (`float`, `double`, integer types) and offset types (32-bit and 64-bit) to measure.
@@ -958,28 +980,28 @@ whole file is in [Appendix D](#appendix-d-the-regions-files). The table lists th
 performance is judged; the column "Core points" names their 21 core points as `seggen --expand` prints them for the full
 file.
 
-<a id="table-16"></a>**Table 16. The core regions.** One row per core region: its sizes in the regions file, its core
-points, why it is there, and its sources.
+<a id="table-16"></a>**Table 16. The core regions.** One row per core region: its family of lengths, its sizes in the
+regions file, its core points, why it is there, and its sources.
 
-| Region | Sizes | Core points | Why this region | Sources |
-|---|---|---|---|---|
-| `fixed_1` | `2^16`, `2^20`, `2^24` | `fixed_1.n=2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. | [[48]](#ref-48), [[49]](#ref-49), [[50]](#ref-50) |
-| `fixed_2` | `2^16`, `2^20`, 2,000,000, `2^24` | `fixed_2.n=2^20`, `fixed_2.n=2000000` | Two elements per segment, a million segments: a sum over the last axis was measured 35 times slower than a manual add; columns of network-flow linear programs also have exactly 2 entries. | [[51]](#ref-51), [[52]](#ref-52) |
-| `narrow_md` | `2^20 – 2^26` | `narrow_md.n=2^24` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the cutoff, almost all lists of the same length (cv 0.03). | [[53]](#ref-53) |
-| `narrow_pf` | `2^20 – 2^26` | `narrow_pf.n=2^26` | Particle-flow candidates per collision event of CMS open data (mean 1606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). | [[54]](#ref-54), [[26]](#ref-26) |
-| `hep_muons` | `2^16 – 2^22` | `hep_muons.n=2^18` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. | [[55]](#ref-55) |
-| `hep_electrons` | `2^16 – 2^22` | `hep_electrons.n=2^18` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. | [[55]](#ref-55) |
-| `lognormal_degrees` | `2^20 – 2^26` | `lognormal_degrees.n=2^20` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[56]](#ref-56), [[18]](#ref-18), [[19]](#ref-19) |
-| `powerlaw_cap1e5` | `2^24` | `powerlaw_cap1e5.alpha=2.1`, `powerlaw_cap1e5.alpha=2.65` | A truncated power law capped at `10^5` times the average: the tails of circuit matrices (ASIC_680k: 69,712; Circuit5M: about `1.2 × 10^5`), beyond the 16 real sets. | [[59]](#ref-59), [[60]](#ref-60) |
-| `moe_64` | 524,288, `2^20 – 2^26` | `moe_64.n=2^19`, `moe_64.n=2^20` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. | [[23]](#ref-23), [[24]](#ref-24) |
-| `moe_256` | `2^20 – 2^26`, 503,316,480 | `moe_256.n=2^26`, `moe_256.n=503316480` | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. | [[25]](#ref-25) |
-| `giant_component` | 875,713 | `giant_component` | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[58]](#ref-58) |
-| `order_grouped` | 14,024,704 | `order_grouped` | The embedding bags of the MLPerf recommendation benchmark: 26 features of constant lengths 1 to 100, each in a run of 65,536 (one batch). | [[49]](#ref-49), [[50]](#ref-50) |
-| `small_molecules` | 816 | `small_molecules` | One pooling call of a molecule neural network: 32 molecules of 25.5 atoms. | [[61]](#ref-61), [[57]](#ref-57) |
-| `small_gnn_batch` | 6,574 | `small_gnn_batch` | One sampled batch of a graph neural network: 1,024 seeds with up to 10 sampled neighbours each, 6,574 neighbours in all. | [[18]](#ref-18), [[62]](#ref-62), [[63]](#ref-63) |
-| `fixed_7` | 458,752, 7,340,032, 29,360,128 | `fixed_7.n=7340032` | The 7-point 3D stencil; about `10^6` rows at the core point. | [[9]](#ref-9) |
-| `vocab_32000` | 32,000, 2,048,000, 16,384,000 | `vocab_32000.n=2048000` | Argmax over the vocabulary of Llama-2; 64 rows at the core point. | [[64]](#ref-64) |
-| `vocab_128256` | 128,256, 8,208,384, 65,667,072 | `vocab_128256.n=8208384` | Argmax over the vocabulary of Llama-3; 64 rows at the core point. | [[64]](#ref-64) |
+| Region | Family | Sizes | Core points | Why this region | Sources |
+|---|---|---|---|---|---|
+| `fixed_1` | fixed length | `2^16`, `2^20`, `2^24` | `fixed_1.n=2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. | [[48]](#ref-48), [[49]](#ref-49), [[50]](#ref-50) |
+| `fixed_2` | fixed length | `2^16`, `2^20`, 2,000,000, `2^24` | `fixed_2.n=2^20`, `fixed_2.n=2000000` | Two elements per segment, a million segments: a sum over the last axis was measured 35 times slower than a manual add; columns of network-flow linear programs also have exactly 2 entries. | [[51]](#ref-51), [[52]](#ref-52) |
+| `narrow_md` | narrow | `2^20 – 2^26` | `narrow_md.n=2^24` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the cutoff, almost all lists of the same length (cv 0.03). | [[53]](#ref-53) |
+| `narrow_pf` | narrow | `2^20 – 2^26` | `narrow_pf.n=2^26` | Particle-flow candidates per collision event of CMS open data (mean 1606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). | [[54]](#ref-54), [[26]](#ref-26) |
+| `hep_muons` | many empty | `2^16 – 2^22` | `hep_muons.n=2^18` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. | [[55]](#ref-55) |
+| `hep_electrons` | many empty | `2^16 – 2^22` | `hep_electrons.n=2^18` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. | [[55]](#ref-55) |
+| `lognormal_degrees` | lognormal | `2^20 – 2^26` | `lognormal_degrees.n=2^20` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[56]](#ref-56), [[18]](#ref-18), [[19]](#ref-19) |
+| `powerlaw_cap1e5` | heavy tail | `2^24` | `powerlaw_cap1e5.alpha=2.1`, `powerlaw_cap1e5.alpha=2.65` | A truncated power law capped at `10^5` times the average: the tails of circuit matrices (ASIC_680k: 69,712; Circuit5M: about `1.2 × 10^5`), beyond the 16 real sets. | [[59]](#ref-59), [[60]](#ref-60) |
+| `moe_64` | few giant | 524,288, `2^20 – 2^26` | `moe_64.n=2^19`, `moe_64.n=2^20` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. | [[23]](#ref-23), [[24]](#ref-24) |
+| `moe_256` | few giant | `2^20 – 2^26`, 503,316,480 | `moe_256.n=2^26`, `moe_256.n=503316480` | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. | [[25]](#ref-25) |
+| `giant_component` | few giant | 875,713 | `giant_component` | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[58]](#ref-58) |
+| `order_grouped` | fixed length | 14,024,704 | `order_grouped` | The embedding bags of the MLPerf recommendation benchmark: 26 features of constant lengths 1 to 100, each in a run of 65,536 (one batch). | [[49]](#ref-49), [[50]](#ref-50) |
+| `small_molecules` | small inputs | 816 | `small_molecules` | One pooling call of a molecule neural network: 32 molecules of 25.5 atoms. | [[61]](#ref-61), [[57]](#ref-57) |
+| `small_gnn_batch` | small inputs | 6,574 | `small_gnn_batch` | One sampled batch of a graph neural network: 1,024 seeds with up to 10 sampled neighbours each, 6,574 neighbours in all. | [[18]](#ref-18), [[62]](#ref-62), [[63]](#ref-63) |
+| `fixed_7` | fixed length | 458,752, 7,340,032, 29,360,128 | `fixed_7.n=7340032` | The 7-point 3D stencil; about `10^6` rows at the core point. | [[9]](#ref-9) |
+| `vocab_32000` | fixed length | 32,000, 2,048,000, 16,384,000 | `vocab_32000.n=2048000` | Argmax over the vocabulary of Llama-2; 64 rows at the core point. | [[64]](#ref-64) |
+| `vocab_128256` | fixed length | 128,256, 8,208,384, 65,667,072 | `vocab_128256.n=8208384` | Argmax over the vocabulary of Llama-3; 64 rows at the core point. | [[64]](#ref-64) |
 
 ## Appendix C: the real data files
 
