@@ -115,7 +115,7 @@ of the generator, the catalogue of regions, the real data files and the harnesse
 - **Where it runs.** The weekly full run measures the core file within 1/N of its time (N algorithms, now 93); an A/B
   run of a change measures all 189 points and re-runs the points that break a bound.
 - **Real files.** The SuiteSparse and SNAP files are not run in continuous integration; they serve to fit and check the
-  twins and for runs on demand.
+  twins and for runs on demand with the prototype of a file mode ([Appendix C](#appendix-c-the-real-data-files)).
 - **What is added.** The generator, the C++ tool `seggen` built with the benchmarks, the regions files and the benchmark
   of `reduce_by_segment` with offsets with its CUB counterpart.
 
@@ -773,11 +773,11 @@ the ideal read includes the caches of each GPU, and on a GPU reading and computi
 ### Metrics and reporting
 
 For every point and device the benchmark reports the median time, the effective bandwidth `(n * sizeof(value) + (m + 1)
-* sizeof(offset) + m * sizeof(result)) / time`, and the ratio to the key-based `reduce_by_segment` on the same segments.
-Comparisons with other libraries on other hardware, such as CUB, are described in [Normalization of the times across
-devices](#normalization-of-the-times-across-devices). A report shows, per device, the average length sweep as a line
-chart, and the twins of the reference inputs as charts of the ratio and of the bandwidth, sorted by the average row
-length, with the tables of all values.
+* sizeof(offset) + m * sizeof(result)) / time`, and the ratio to the key-based `reduce_by_segment` on the same segments
+(not run yet, see [Implementation status](#implementation-status)). Comparisons with other libraries on other hardware,
+such as CUB, are described in [Normalization of the times across devices](#normalization-of-the-times-across-devices). A
+report shows, per device, the average length sweep as a line chart, and the twins of the reference inputs as charts of
+the ratio and of the bandwidth, sorted by the average row length, with the tables of all values.
 
 The key-based `reduce_by_segment` cannot express empty segments, so on inputs with empty rows it produces fewer results
 and is excluded from the comparison there.
@@ -843,16 +843,18 @@ calls themselves, so the number of points, not their size, sets the time. Hence:
 
 Implemented in the benchmark sources: the generator, a C++ header shared by the oneDPL and the CUB benchmarks; the C++
 tool `seggen` (`--expand`, `--points`, `--check`), built with the benchmarks; the regions files
-`scripts/segment_regions.txt` and `scripts/segment_regions_core.txt` with the runner option `-g`; and the file mode of
-the `reduce_by_segment` and `reduce_by_segment_offsets` benchmarks with the conversion of the real data sets. Prototyped
-locally: the report of the results. Not done yet: the check of the reproducibility in the CUDA build (see
-[Reproducibility](#reproducibility)), an input of the CI workflow that passes the regions file, and the removal of the
-earlier synthetic regimes and of the file mode from the CI runs.
+`scripts/segment_regions.txt` and `scripts/segment_regions_core.txt` with the runner option `-g`; and the benchmark
+`reduce_by_segment_offsets` with its CUB counterpart on the generated layouts. Prototyped outside the proposed suite:
+the file mode of the `reduce_by_segment` and `reduce_by_segment_offsets` benchmarks with the conversion of the real data
+sets, on which the twins were fitted and checked, and the report of the results. Not done yet: the check of the
+reproducibility in the CUDA build (see [Reproducibility](#reproducibility)), the runs of the key-based
+`reduce_by_segment` on the generated layouts for the ratio of [Metrics and reporting](#metrics-and-reporting), an input
+of the CI workflow that passes the regions file, and the removal of the earlier synthetic regimes from the CI runs.
 
 ## Open Questions
 
-- Whether the real files are needed beyond fitting and checking the twins and runs on demand, and if so, where to host
-  them, with the licensing review of the SuiteSparse and SNAP data.
+- Whether the file mode of [Appendix C](#appendix-c-the-real-data-files) should become part of the suite for runs on
+  demand, with the review of the licenses of the SuiteSparse and SNAP data for their download on the benchmark machines.
 - Whether the weekly full run should also measure the full file (189 points), beyond the budget of one algorithm.
 - Whether to extend the reference inputs beyond the Williams / Bell–Garland matrices, e.g. to a sample of the whole
   SuiteSparse collection as in [[15]](#ref-15).
@@ -976,8 +978,10 @@ points, why it is there, and its sources.
 
 ## Appendix C: the real data files
 
-The real matrices and graphs are the reference of the generated layouts. This appendix describes the file format of
-their segments, how the data are prepared, and how they are delivered to the benchmarks.
+The real matrices and graphs are the reference of the generated layouts. The file mode described here is not part of the
+proposed suite: its prototype served to fit and check the twins, and runs on demand would use it. This appendix
+describes the file format of their segments, how the data are prepared, and how they would be delivered to the
+benchmarks.
 
 ### File format of the segments
 
@@ -989,10 +993,10 @@ rows. A manifest records the source URL, the checksum of the source archive and 
 reason the input is in the set, and the statistics of the rows: `m`, `nnz`, the number of empty rows, and the minimum,
 average, median, 99th percentile and maximum row length. The 16 segment files take about 65 MB together.
 
-The benchmark selects a file through an environment variable (e.g. `ONEDPLBENCH_SEGMENTS_FILE`); the input size is then
-taken from the file. The same mechanism serves the key-based `reduce_by_segment`, whose keys are derived from the
-offsets, and the CUB counterpart, so that all three run on identical segments (the key-based version only on the inputs
-without empty rows, see [Metrics and reporting](#metrics-and-reporting)).
+In the prototype, the benchmark selects a file through an environment variable (`ONEDPLBENCH_SEGMENTS_FILE`); the input
+size is then taken from the file. The same mechanism serves the key-based `reduce_by_segment`, whose keys are derived
+from the offsets, and the CUB counterpart, so that all three run on identical segments (the key-based version only on
+the inputs without empty rows, see [Metrics and reporting](#metrics-and-reporting)).
 
 ### Preparation of the data, step by step
 
