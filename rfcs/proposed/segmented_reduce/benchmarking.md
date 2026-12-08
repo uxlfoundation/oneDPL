@@ -600,18 +600,18 @@ A](#appendix-a-the-generator).
 
 - **Core points decide.** The decision on a change of the implementation rests on the core points: the bounds on the
   geometric means over the set and over each family and the count of points slower than CUB in [How results are
-  judged](#how-results-are-judged) are computed on them, while the other documented points enter only through the 10 %
-  rule. A core point is a documented use at the sizes of its source, or at a size of its scale where the source gives
-  none, e.g. a vocabulary of 32,000 or 128,256 entries for a batch of 64, a batch of about 42,000 collision events, a
-  stencil of about `10^6` rows, or 524,288 tokens routed to 64 experts, because those are the sizes the application
-  runs. The core set holds one to four uses of every family of lengths of the [table of
-  families](#families-of-segment-lengths); the families have different numbers of points, and the bound per family keeps
-  a loss in one of them from being hidden by the others. The 16 twins stand for the reference inputs at their own sizes
-  and are bound only by the 10 % rule.
+  judged](#how-results-are-judged) are computed on them, while the other documented points, including the other sizes of
+  the core regions, enter only through the 10 % rule. A core point is a documented use at the sizes of its source, or at
+  a size of its scale where the source gives none, e.g. a vocabulary of 32,000 or 128,256 entries for a batch of 64, a
+  batch of about 42,000 collision events, a stencil of about `10^6` rows, or 524,288 tokens routed to 64 experts,
+  because those are the sizes the application runs. The core set holds one to four uses of every family of lengths of
+  the [table of families](#families-of-segment-lengths); the families have different numbers of points, and the bound
+  per family keeps a loss in one of them from being hidden by the others. The 16 twins stand for the reference inputs at
+  their own sizes and are bound only by the 10 % rule.
 - **Other documented uses give context.** They add more sizes and variants of the same kinds of data; a result on them
   explains a result on the core set but does not decide on its own.
-- **Sizes.** Sweeps over `n` from `2^16` to `2^26` by factors of 4 (of 16 for most fixed lengths) cover the three parts
-  of the [time of a call](#what-the-time-of-a-call-consists-of): for small inputs a call costs mostly its fixed part; as
+- **Sizes.** Sweeps over `n` from `2^16` to `2^26` by factors of 4 (of 16 for most fixed lengths) cover three regimes of
+  the [time of a call](#what-the-time-of-a-call-consists-of): for small inputs a call costs mostly its fixed part; as
   long as the input fits into the last-level cache, warm runs read it from there; beyond the cache, the reading from
   memory dominates. The core points add the exact sizes of their sources, from 816 elements to about `5 × 10^8`.
 - **No synthetic shapes.** Shapes without a documented use are not run: tuning to shapes that no application has would
@@ -649,8 +649,8 @@ The core file `scripts/segment_regions_core.txt` holds the core set, the twins a
 ```
 
 A name without a directory is looked up next to the script; the default is `segment_regions.txt`. A single point can be
-run with the environment variable `ONEDPLBENCH_SEGMENTS_SPEC`, which takes the spec of a point as `seggen --points`
-prints it after the name and `n`.
+run with the environment variable `ONEDPLBENCH_SEGMENTS_SPEC`, which takes the third column of `seggen --points` (the
+name, a colon and the keys without `n`); `n` is the size argument of the benchmark.
 
 ##### Twins of the reference inputs
 
@@ -815,50 +815,55 @@ and is excluded from the comparison there.
 
 ### How results are judged
 
-Results are judged on the core set against the previous version of oneDPL on the same device, at three levels: a point,
-a family and the set. The items below define these levels, a bound on any single point, the handling of failures, the
-comparison with CUB, the twins and the other uses, and where the rules apply.
+Results are judged on the core set against the previous version of oneDPL on the same device: by the geometric means per
+family and over the set, and by a bound on any single point. The items below define the rounds and the estimate of a
+point, these bounds, the handling of failures, the comparison with CUB, the twins and the other uses, and where the
+rules apply.
 
 - **Rounds and a point.** A change is measured in at least 5 rounds. A round runs every point once with the old and once
   with the new version, each run in its own process: the points in a random order, the two versions of a point back to
   back, in an order that alternates from round to round. The old version is the merge base of the change, built with the
   same compiler and options. The estimate of a point is the median of its ratios new / old over the rounds. A point is
-  significantly slower when at least four fifths of its ratios (4 of 5) exceed `1 + δ`, with `δ = max(3 %, 3σ)`, where
-  `σ` is the standard deviation of the logarithm of the ratio old / old of that point over at least 10 rounds of an A/A
-  run, the old version against itself on the same device. The significantly slower points are reported; the bounds below
-  decide.
+  significantly slower when at least four fifths of its ratios (4 of 5 rounds) exceed `1 + δ`, with `δ = max(3 %, 3σ)`;
+  `σ` is the standard deviation of `ln(t_old / t_old')`, the logarithm of the ratio of two runs of the old version, over
+  at least 10 rounds of an A/A run of that point on the same device, which for small values equals the relative noise of
+  a ratio. The significantly slower points are reported; the bounds below decide.
 - **A family.** The geometric mean of the estimates over the core points of each family of lengths ([Table
   16](#table-16)) must not exceed 1.02 by more than its noise: with logarithms, `ln(mean) <= ln(1.02) + 3 *
-  sqrt(sum(σ_i^2) / r) / p` for its `p` points measured in `r` rounds. So a loss in one family is not hidden by gains in
-  others.
+  sqrt(sum(σ_i^2) / r) / p` for its `p` points measured in `r` rounds, `σ_i` being the `σ` of point `i`. So a loss in
+  one family is not hidden by gains in the others.
 - **The set.** The geometric mean of the estimates over the 21 core points must not exceed 1.00 by more than its noise,
-  computed in the same way. The families count in proportion to their numbers of points, and the bound per family
-  protects those with few.
+  computed in the same way with `p = 21`. The families count in proportion to their numbers of points, and the bound per
+  family protects the families with few points.
 - **Any single point (the 10 % rule).** No documented point (core, twin or other use) may be more than 10 % slower than
-  in the previous version. A point that breaks this or another bound is measured in 5 new rounds; the median of the new
-  rounds decides, without a further re-measurement, and the means are computed again. The report lists the worst point,
-  the 90th percentile of the ratios of the documented points and the number of significantly slower points.
+  in the previous version. When this rule fails for a point, that point is measured in 5 new rounds; when a family or
+  the set fails, all its points are; when the CUB rule fails, the points whose status changed are. The new rounds
+  replace the old ones of these points, the bounds are evaluated again with `r = 5` for them, and there is no further
+  re-measurement. The report lists the worst point, the 90th percentile of the ratios of the documented points and the
+  number of significantly slower points.
 - **Failures.** A crash, a timeout or a failed verification of the new version on any point fails the change. The same
-  in the old version is reported, and the point leaves the means; the report lists it. A run whose median covers fewer
-  than 10 calls is reported, and its point is not judged.
+  failure of the old version does not fail the change: the point leaves the means, and the report lists it. A run whose
+  median covers fewer than 10 calls is reported, and its point is not judged.
 - **CUB.** A core point is slower than CUB when its time exceeds that of CUB on the paired device, an NVIDIA GPU of a
-  comparable class, by more than `δ`. A change must not make a core point slower than CUB that was not slower before;
-  the number of such points therefore does not grow either. The CUB times are those of the latest run of the same
-  regions file on the paired device; they lack the allocation of the temporary memory (see [What the time of a call
-  consists of](#what-the-time-of-a-call-consists-of)). Points where the time of oneDPL is at least 2 times that of CUB
+  comparable class, by more than `δ`. A change must not make slower than CUB a core point that was not slower before;
+  the number of such points therefore does not grow either. The CUB times are those of the latest weekly full run of the
+  paired device ([Time budget and the plan of the measurements](#time-budget-and-the-plan-of-the-measurements)), and the
+  rule applies where a paired device exists; they lack the allocation of the temporary memory (see [What the time of a
+  call consists of](#what-the-time-of-a-call-consists-of)). Points where the time of oneDPL is at least 2× that of CUB
   are critical and are addressed first.
 - **Twins and other uses.** The twins and the other documented uses do not enter the means; they are bound only by the
   10 % rule, and a doubtful twin result is checked on its real file on demand ([Appendix
   C](#appendix-c-the-real-data-files)). The sweep is reported, not judged.
-- **Where the rules apply.** In the A/B run of a change of the algorithm, on every device of the run: a change that
-  breaks a bound on any device needs a reason that the reviewers accept. The weekly run compares its times with those of
-  the previous weekly run and reports the points more than 10 % slower; it finds regressions that come from other
-  changes, such as the compiler, the runtime or shared code, and does not judge a change.
+- **Where the rules apply.** The rules apply in the A/B run of a change of the algorithm, on every device of the run: a
+  change that breaks a bound on any device needs a reason that the reviewers accept. The weekly full run compares its
+  times with those of the previous weekly full run and reports the points more than 10 % slower; it finds regressions
+  that come from other changes, such as the compiler, the runtime or shared code, and does not judge a change.
 - **Why these bounds.** 3 % is about the noise of a point between runs on a quiet device, and `3σ` widens it on a
   noisier one. The bounds on the means, 1.02 for a family and 1.00 for the set, are tighter than for one point because a
-  mean of several points is less noisy, and their allowance for the noise of a mean keeps a change without effect from
-  failing by noise. 10 % for one point is well above the noise, so a confirmed loss of that size is real. A gap of 2
-  times to CUB is too large for tuning and points to a structural problem.
+  mean of several points is less noisy (a family of one point gets the allowance of one point), and their allowance for
+  the noise of a mean keeps a change without effect from failing by noise. 10 % for one point is well above the noise,
+  so a confirmed loss of that size is real. A gap of 2× to CUB is too large for tuning and points to a structural
+  problem.
 
 ## What is added and what runs where
 
