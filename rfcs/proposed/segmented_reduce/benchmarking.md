@@ -1239,7 +1239,7 @@ lognormal_molecules: n=2^16..2^22*4 avg=25.5 len=2..222 shape=lognormal sigma=0.
 
 # -- Heavy tails with hubs --
 # powerlaw_cap1e3: use: degrees of networks under power laws with fitted exponents, capped at 1e3 times the average
-# (web-Google max/mean 1085, B2)
+# (web-Google in-degrees: max/mean 1085, B2)
 powerlaw_cap1e3: n=2^24 avg=8 len=1..8000 shape=powerlaw alpha={2.1,2.3,2.65,3.2} seed=44
 # powerlaw_cap1e4: use: the same capped at 1e4 times the average (com-Youtube max/mean 5461, B3)
 powerlaw_cap1e4: n=2^24 avg=8 len=1..80000 shape=powerlaw alpha={2.1,2.3,2.65,3.2} seed=45
