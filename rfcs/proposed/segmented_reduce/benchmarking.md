@@ -709,9 +709,10 @@ correlation of neighbouring lengths. A single value stands for both.
 The histograms of the segments differ by at most 0.013, i.e. at most 1.3 % of the segments fall into another bucket; the
 histograms of the elements differ more, up to 0.074, because a twin reproduces a length only up to its bucket. A twin
 does not reproduce a block structure of the original (rows that repeat in blocks or related rows that lie together). The
-four inputs with such a structure, `rail4284`, `rma10`, `soc-LiveJournal1` and `webbase-1M`, are also the ones where, in
-checks on the real files, the twins differ most from the originals in time. A twin therefore stands for its real file
-only in a coarse check; the real files stay the reference.
+four inputs with such a structure, `rail4284`, `rma10`, `soc-LiveJournal1` and `webbase-1M`, are also the only ones
+whose twins, in a check of all 16 twins against their real files on one GPU, differ noticeably from the originals in
+time; the times of the other twelve twins are close to those of their originals. A twin therefore stands for its real
+file only in a coarse check; the real files stay the reference.
 
 #### Describing the points with the generator
 
