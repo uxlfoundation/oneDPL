@@ -178,11 +178,9 @@ The counts are those of the CSR form, with symmetric matrices expanded to both t
 [[16]](#ref-16) evaluate the merge-based SpMV of CUB on the whole collection, several thousand matrices, which removes
 the selection bias of a small set at the cost of benchmark time.
 
-For this proposal, the set matters as a collection of length distributions rather than of matrices. It has nearly
-uniform lengths, with the maximum close to the average (`dense2`, `conf5_4-8x8-05`, `mc2depi`, `consph`, `cant`), a
-moderate spread (`pdb1HYS`, `shipsec1`, `rma10`, `pwtk`), a wide spread of short or very long rows (`mac_econ_fwd500`,
-`rail4284`), heavy tails, with the maximum far above the average (`scircuit`, `webbase-1M`), and a long run of empty
-segments (`cop20k_A`).
+For this proposal, the set matters as a collection of length distributions rather than of matrices. Its matrices range
+from practically one length to wide spreads with very long rows; [Table 7](#table-7) groups them into families of
+lengths.
 
 ### Real graphs (SNAP)
 
@@ -260,17 +258,18 @@ bandwidth.
 
 | Harness | Timer | Calls per sample | Caches | Stop | Traffic counted |
 |---|---|---|---|---|---|
-| NVBench (CUB) | CUDA events, blocking kernel | 1 | cold (L2 flushed) | relative standard deviation below 0.5 %, or a timeout | values, offsets, results |
+| NVBench (CUB) | CUDA events, blocking kernel | 1 | cold (L2 flushed) | relative standard deviation below 0.5 % or stable, or a timeout | values, offsets, results |
 | primbench (rocPRIM now) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default | coefficient of variation below 1 %, or a timeout | values |
 | Google Benchmark (rocPRIM before the move) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
 | ModernGPU 1.1 | CUDA events | a loop of hundreds of calls | warm | a fixed number of calls | elements |
 | oneDPL | host steady clock | 1, synchronous | warm, flushed or regenerated | a target time after warm-up | time only (the report adds the effective bandwidth, see [Metrics and reporting](#metrics-and-reporting)) |
 
 Two differences matter most for a comparison with oneDPL. A batch or a loop of calls queued in one stream hides most of
-the fixed cost of a call, while oneDPL and the cold NVBench samples include it. And a cold cache gives longer times than
-a warm one for inputs that fit into the cache. The numbers of different harnesses are therefore comparable only on large
-inputs, unless the same harness runs both libraries, as it does for the CUB counterpart of the oneDPL benchmarks (see
-[File format of the segments](#file-format-of-the-segments)).
+the fixed cost of a call, because the launch of each call overlaps with the work of the previous one, while oneDPL and
+the cold NVBench samples include it. And a cold cache gives longer times than a warm one for inputs that fit into the
+cache. The numbers of different harnesses are therefore comparable only on large inputs, unless the same harness runs
+both libraries, as it does for the CUB counterpart of the oneDPL benchmarks (see [File format of the
+segments](#file-format-of-the-segments)).
 
 ### Summary
 
@@ -313,9 +312,8 @@ collections and can serve as examples of real irregular length distributions: in
 [[3]](#ref-3), [[30]](#ref-30), the row offsets are exactly the offsets of this algorithm, and a row sum or a vertex
 degree computation is a segmented reduction over them. They have nearly uniform rows (finite element meshes
 [[31]](#ref-31)), heavy-tailed rows (web and social graphs [[8]](#ref-8)), and empty rows: isolated vertices, which have
-no edges [[18]](#ref-18), and structurally singular matrices, which are singular whatever the values of their nonzeros,
-e.g. because a row has no nonzeros at all [[6]](#ref-6). The other uses of segmented reduction are covered by generated
-layouts of their documented shapes.
+no edges [[18]](#ref-18), and rows without nonzeros in structurally singular matrices [[6]](#ref-6). The other uses of
+segmented reduction are covered by generated layouts of their documented shapes.
 
 For example, the matrix
 
@@ -512,7 +510,7 @@ in `mc2depi`. A steep fall after a plateau means narrow lengths, as in the finit
 decline on these logarithmic axes is a power-law tail, as in `scircuit`, `web-Google` and `soc-LiveJournal1`; its slope
 is `-(α - 1)`, where `α` is the exponent of the power-law fit in the observations below. The height of a curve at a
 length is the share of the segments at least that long: in `soc-LiveJournal1`, 1.1 % of the non-empty segments have 142
-elements or more, and the longest has 20,293. `rail4284` lies far to the right, with few segments that are all long, and
+elements or more, and the longest has 20,293. `rail4284` lies far to the right: all its segments are long, and
 `webbase-1M` falls sharply at the shortest lengths but keeps a thin tail up to 4,700.
 
 Observations:
@@ -680,7 +678,7 @@ fitted shape, used in the runs instead of the files. A twin is fitted to:
 
 Table 12 shows how close each twin is to its original: the total variation distance [[57]](#ref-57) between the
 histograms of the segments and of the elements by powers of two, and the empty segments and the correlation of
-neighbouring lengths of the original and the twin.
+neighbouring lengths (the correlation coefficient of each length with the next one) of the original and the twin.
 
 <a id="table-12"></a>**Table 12. How close the twins are to their originals.** One row per reference input: the
 placement rule of its twin; the total variation distance between the histograms of the segments and of the elements by
@@ -1071,39 +1069,38 @@ Placements (`place=`, rules applied in order):
 A point is one concrete layout. A region becomes points like this:
 
 1. **Grid.** The keys `n`, `m` / `avg` and every explicit list `{x,y}` form a grid; every combination is a point. So
-   `fixed_2` above gives four points, and `n=2^16..2^22*4` gives one point per size. A range of these keys without a
-   step goes in steps of 2 times when a bound is written as `2^K`, else in 8 even points.
-2. **One Latin hypercube for the other ranges.** The remaining keys written as ranges (e.g. `alpha=1.5..3`,
+   `fixed_2` above gives four points, and `n=2^16..2^22*4` gives one point per size. A range of these keys without an
+   explicit step doubles from point to point when a bound is written as `2^K`, else takes 8 evenly spaced points. 2.
+   **One Latin hypercube for the other ranges.** The remaining keys written as ranges (e.g. `alpha=1.5..3`,
    `empty=0.1..0.6`, `at=0..1`) are covered by one Latin hypercube [[1]](#ref-1) of `k` samples: each range is cut into
    `k` equal strata (on a logarithmic scale if the range spans a factor of 8 or more), and each stratum is used exactly
-   once. This covers the ranges evenly with few points.
-3. **The same samples at every grid point.** The samples are drawn once per region, so a region gives a curve over `n`
-   for each sample.
-4. **Dropped points.** A point may be infeasible, e.g. an average length outside the bounds `len`. Such a point is
-   dropped, and the tool `seggen --expand` prints it with the reason.
+   once. This covers the ranges evenly with few points. 3. **The same samples at every grid point.** The samples are
+   drawn once per region, so a region gives a curve over `n` for each sample. 4. **Dropped points.** A point may be
+   infeasible, e.g. an average length outside the bounds `len`. Such a point is dropped, and the tool `seggen --expand`
+   prints it with the reason.
 
 The name of a point is the name of the region followed by `.key=value` for every key that varies, e.g.
-`avg_subgroup.avg=64.n=2^16`. The runner writes one csv per point without `n`, that is, one csv per region and its other
-parameters, `<benchmark>_gen_<point>.csv` with `=` written as `-` (e.g.
-`reduce_by_segment_offsets_gen_avg_subgroup.avg-64.csv`; the CUB benchmark writes `<benchmark>_gen_<point>-cub.csv`),
-with one row per size. `seggen --points` prints the points for the runner.
+`narrow_md.n=2^24` or `powerlaw_cap1e5.alpha=2.1`. The runner writes one csv per point without `n`, that is, one csv per
+region and its other parameters, `<benchmark>_gen_<point>.csv` with `=` written as `-` (e.g.
+`reduce_by_segment_offsets_gen_narrow_md.csv` and `reduce_by_segment_offsets_gen_powerlaw_cap1e5.alpha-2.1.csv`; the CUB
+benchmark writes `<benchmark>_gen_<point>-cub.csv`), with one row per size. `seggen --points` prints the points for the
+runner.
 
 ### Reproducibility
 
 The same seed must give the same segments with every compiler and floating-point mode the benchmarks are built with,
 because the oneDPL and the CUB benchmarks are built by different compilers.
 
-- The random numbers come from xoshiro256**, seeded by splitmix64 [[23]](#ref-23), [[56]](#ref-56).
-- A bounded integer is drawn by Lemire's method [[21]](#ref-21), without the bias of a remainder.
-- A probability becomes an integer threshold on 32 bits; the comparisons and the scaling of the lengths to `n` are done
-  in integers.
-- The few steps that need real numbers (the Latin hypercube, `linear`, `smooth`, `trend`, `powerlaw`, `lognormal`) keep
-  a fixed order of operations and use only `+`, `-`, `*`, `/`, the square root and exact scaling by powers of two. In
-  the shapes, the logarithm and the exponential are the generator's own functions, not those of the system library. The
-  logarithmic strata of the Latin hypercube still take them from the system library and round the values to 6 decimal
-  places; no region of the file uses such strata yet.
-- Where the compiler allows it, the generator switches off the reordering and the fusing of its floating-point
-  operations; the CUDA build relies on the default of its host compiler, which does not fuse them.
+- The random numbers come from xoshiro256**, seeded by splitmix64 [[23]](#ref-23), [[56]](#ref-56). - A bounded integer
+  is drawn by Lemire's method [[21]](#ref-21), without the bias of a remainder. - A probability becomes an integer
+  threshold on 32 bits; the comparisons and the scaling of the lengths to `n` are done in integers. - The few steps that
+  need real numbers (the Latin hypercube, `linear`, `smooth`, `trend`, `powerlaw`, `lognormal`) keep a fixed order of
+  operations and use only `+`, `-`, `*`, `/`, the square root and exact scaling by powers of two, which IEEE 754 rounds
+  correctly and therefore gives the same result with every compiler. In the shapes, the logarithm and the exponential
+  are the generator's own functions, not those of the system library. The logarithmic strata of the Latin hypercube
+  still take them from the system library and round the values to 6 decimal places; no region of the file uses such
+  strata yet. - Where the compiler allows it, the generator switches off the reordering and the fusing of its
+  floating-point operations; the CUDA build relies on the default of its host compiler, which does not fuse them.
 
 Two checks keep this true:
 
@@ -1166,8 +1163,8 @@ and its sources.
 
 | Region | Role | Sizes | Why this region | Sources |
 |---|---|---|---|---|
-| `fixed_1` | core | `2^16`, `2^20`, `2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. | [[58]](#ref-58), [[59]](#ref-59), [[60]](#ref-60) |
-| `fixed_2` | core | `2^16`, `2^20`, 2,000,000, `2^24` | Two elements per segment, a million segments: a sum over the last axis was measured 35 times slower than a manual add; columns of network-flow linear programs also have exactly 2 entries. | [[61]](#ref-61), [[62]](#ref-62) |
+| `fixed_1` | core | `2^16`, `2^20`, `2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. Core point at `2^24`. | [[58]](#ref-58), [[59]](#ref-59), [[60]](#ref-60) |
+| `fixed_2` | core | `2^16`, `2^20`, 2,000,000, `2^24` | Two elements per segment, a million segments: a sum over the last axis was measured 35 times slower than a manual add; columns of network-flow linear programs also have exactly 2 entries. Core points at `2^20` and 2,000,000. | [[61]](#ref-61), [[62]](#ref-62) |
 | `fixed_4` | use | `2^16`, `2^20`, `2^24` | Regridding maps of a climate model, where each target cell sums 4 source cells; also length 4 of the CuPy report. | [[63]](#ref-63), [[58]](#ref-58) |
 | `fixed_16` | use | `2^16`, `2^20`, `2^24` | Length 16 of the batched sums of the CuPy report. | [[58]](#ref-58) |
 | `fixed_2^22` | use | `2^22 – 2^26` | Columns of the execution trace of a zero-knowledge prover, `2^22` rows each, here 1 to 16 columns (the prover uses 12 to 192). | [[64]](#ref-64) |
@@ -1179,8 +1176,8 @@ and its sources.
 
 | Region | Role | Sizes | Why this region | Sources |
 |---|---|---|---|---|
-| `narrow_md` | core | `2^20 – 2^26` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the cutoff, almost all lists of the same length (cv 0.03). | [[65]](#ref-65) |
-| `narrow_pf` | core | `2^20 – 2^26` | Particle-flow candidates per collision event of CMS open data (mean 1606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). | [[66]](#ref-66), [[29]](#ref-29) |
+| `narrow_md` | core | `2^20 – 2^26` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the cutoff, almost all lists of the same length (cv 0.03). Core point at `2^24`. | [[65]](#ref-65) |
+| `narrow_pf` | core | `2^20 – 2^26` | Particle-flow candidates per collision event of CMS open data (mean 1606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). Core point at `2^26`. | [[66]](#ref-66), [[29]](#ref-29) |
 
 ### Short segments with many empty ones
 
@@ -1194,8 +1191,8 @@ sizes, why it is there and its sources.
 | Region | Role | Sizes | Why this region | Sources |
 |---|---|---|---|---|
 | `hep_jets` | use | `2^16 – 2^22` | Jets per event: mean 3.8, 0.2 % of the events without one. | [[68]](#ref-68) |
-| `hep_muons` | core | `2^16 – 2^22` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. | [[68]](#ref-68) |
-| `hep_electrons` | core | `2^16 – 2^22` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. | [[68]](#ref-68) |
+| `hep_muons` | core | `2^16 – 2^22` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. Core point at `2^18`. | [[68]](#ref-68) |
+| `hep_electrons` | core | `2^16 – 2^22` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. Core point at `2^18`. | [[68]](#ref-68) |
 | `hep_fatjets` | use | `2^16 – 2^22` | Fat jets per event: none in 92 %. | [[68]](#ref-68) |
 | `hep_rare` | use | `2^20` | Radiated photons per event: none in 96.7 % (mean 0.033), the extreme of empty segments. | [[68]](#ref-68) |
 
@@ -1206,7 +1203,7 @@ is there and its sources.
 
 | Region | Role | Sizes | Why this region | Sources |
 |---|---|---|---|---|
-| `lognormal_degrees` | core | `2^20 – 2^26` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[70]](#ref-70), [[19]](#ref-19), [[20]](#ref-20) |
+| `lognormal_degrees` | core | `2^20 – 2^26` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. Core point at `2^20`. | [[70]](#ref-70), [[19]](#ref-19), [[20]](#ref-20) |
 | `lognormal_molecules` | use | `2^16 – 2^22` | Atoms per molecule pooled by a molecule neural network (ogbg-molhiv: mean 25.5, median 23, at most 222). | [[71]](#ref-71), [[72]](#ref-72) |
 
 ### Heavy tails with hubs
@@ -1231,8 +1228,8 @@ there and its sources.
 
 | Region | Role | Sizes | Why this region | Sources |
 |---|---|---|---|---|
-| `moe_64` | core | 524,288, `2^20 – 2^26` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. | [[26]](#ref-26), [[27]](#ref-27) |
-| `moe_256` | core | `2^20 – 2^26`, 503,316,480 | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. | [[28]](#ref-28) |
+| `moe_64` | core | 524,288, `2^20 – 2^26` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. Core points at 524,288 and `2^20`. | [[26]](#ref-26), [[27]](#ref-27) |
+| `moe_256` | core | `2^20 – 2^26`, 503,316,480 | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. Core points at `2^26` and 503,316,480. | [[28]](#ref-28) |
 | `giant_component` | core | 875,713 | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[73]](#ref-73) |
 
 ### Orderings of the lengths along the index
@@ -1362,7 +1359,7 @@ nnz`. A conversion script produces it from the Matrix Market files of SuiteSpars
 there, and, optionally, from the edge lists of SNAP, expanding symmetric matrices to both triangles and keeping empty
 rows. A manifest records the source URL, the checksum of the source archive and of the result, the application and the
 reason the input is in the set, and the statistics of the rows: `m`, `nnz`, the number of empty rows, and the minimum,
-average, median, 99th percentile and maximum row length. The whole set above takes about 65 MB.
+average, median, 99th percentile and maximum row length. The 16 segment files take about 65 MB together.
 
 The benchmark selects a file through an environment variable (e.g. `ONEDPLBENCH_SEGMENTS_FILE`); the input size is then
 taken from the file. The same mechanism serves the key-based `reduce_by_segment`, whose keys are derived from the
