@@ -114,8 +114,9 @@ of the generator, the core regions, the real data files and the regions files.
 - **Decision.** A change is judged on the 21 points of the core set against the previous version, by rules per point,
   per family of lengths and over the set, with a bound on any single point (the 10 % rule), and against CUB by raw
   times; the twins and the other documented uses are bound only by the 10 % rule.
-- **Where it runs.** The weekly full run measures the core file within 1/N of the time of the full run (N algorithms,
-  now 93); an A/B run of a change measures all 189 points and re-runs the points that break a bound.
+- **Where it runs.** The weekly full run measures the core file without its two largest points, warm and cold, within
+  1/N of the time of the full run (N algorithms, now 93); an A/B run of a change measures all 189 points warm in rounds
+  and measures again the points that break a bound.
 - **Real files.** The SuiteSparse and SNAP files are not run in continuous integration; they serve to fit and check the
   twins and for runs on demand with the prototype of a file mode ([Appendix C](#appendix-c-the-real-data-files)).
 - **What is added.** The generator, the C++ tool `seggen` built with the benchmarks, the regions files and the benchmark
@@ -749,13 +750,13 @@ and their roles.
   (100, the option `-i` of the runner) or a target time (3 s, `TARGET_BENCHMARK_TIME`). The result of the run is the
   median of all its calls but the first, i.e. of the last four warm-up calls and the timed ones; the harness also
   reports the mean and the spread.
-- **Cache state.** Warm by default, i.e. the harness built with `CACHE_FLUSHING_LEVEL=0`, while its own build default is
-  1: an input that fits into the cache stays there between the calls, as in an application that calls the algorithm
-  repeatedly on the same data. A cold variant, `CACHE_FLUSHING_LEVEL=1`, flushes the last-level cache before every call;
-  it is measured only for the small points (`n <= 2^22`), whose input can fit into the cache, because larger inputs are
-  read mostly from memory in both states. The harness can also generate the input anew before every call
-  (`CACHE_FLUSHING_LEVEL=2`); that state is not used here. The rules of [How results are
-  judged](#how-results-are-judged) use the warm times; the cold times are only reported.
+- **Cache state.** Warm by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=0` (the build default of the
+  harness is 1, the cold state), so an input that fits into the cache stays there between the calls, as in an
+  application that calls the algorithm repeatedly on the same data. The cold state, a build with
+  `CACHE_FLUSHING_LEVEL=1`, flushes the last-level cache before every call; for an input larger than the cache both
+  states read from memory and give about the same times. A third build, `CACHE_FLUSHING_LEVEL=2`, generates the input
+  anew before every call; it is not used here. The rules of [How results are judged](#how-results-are-judged) use the
+  warm times; the cold times are only reported.
 - **Types.** The decisions use the default types of the harness build: `float` values and `std::size_t` offsets
   (`VALTYPE`, `SEGTYPE`).
 - **Included and excluded.** As described in [What the time of a call consists
@@ -881,16 +882,16 @@ layout, the transfers, the verification and, in the cold state, the flush of the
 the timed calls themselves, so the number of points sets the time more than their sizes, except for the largest points.
 Hence:
 
-- **The full run** (weekly) measures the core file without its two largest points, `moe_256` at 503,316,480 and
+- **The weekly full run** measures the core file without its two largest points, `moe_256` at 503,316,480 and
   `fixed_2^22_m96` at 402,653,184 elements, whose preparation costs most; it thus covers 20 of the 21 core points, and
-  `moe_256` at its full size is measured in A/B runs. It measures the warm state, and the cold state only for the 21
-  points of the core file with `n <= 2^22`, at most 16 MB of 4-byte values besides the offsets and the results: 37 warm
-  and 21 cold measurements, expected to fit the budget.
+  `moe_256` at its full size is measured in A/B runs. It measures the warm and the cold state: 37 warm and 37 cold
+  measurements, expected to fit the budget. The weekly full run of the paired device measures the CUB counterpart on the
+  same points, which gives the CUB times of [How results are judged](#how-results-are-judged).
 - **An A/B run** of a change of the algorithm runs only the benchmarks of this RFC and does not use the budget of the
-  suite: all 189 points warm and the 95 points with `n <= 2^22` cold, for the old and the new version in at least 5
-  rounds; the points that break the bounds of [How results are judged](#how-results-are-judged) are measured in 5 more
-  rounds.
-- **Local checks** use the core file.
+  suite: all 189 points in the warm state, for the old and the new version in at least 5 rounds, and the A/A run of the
+  old version that gives `σ`; the points that break the bounds of [How results are judged](#how-results-are-judged) are
+  measured in 5 new rounds.
+- **Local checks** use the core file with the same rules and the `σ` of the last A/A run of the device.
 - The budget is checked by measuring the cost of every point in the configuration of the full run on every device of the
   run, and the selection is revised when the suite or the costs change.
 
