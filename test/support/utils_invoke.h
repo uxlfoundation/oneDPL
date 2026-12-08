@@ -326,6 +326,51 @@ inline bool has_type_support<sycl::half>(const sycl::device& device)
     return device.has(sycl::aspect::fp16);
 }
 
+#if defined(SYCL_IMPLEMENTATION_INTEL)
+template <>
+inline bool
+has_type_support<sycl::ext::oneapi::bfloat16>(const sycl::device& device)
+{
+#if defined(SYCL_EXT_ONEAPI_DEVICE_ARCHITECTURE)
+    if (device.is_gpu())
+    {
+        namespace syclex = sycl::ext::oneapi::experimental;
+        try
+        {
+            const auto arch = device.get_info<syclex::info::device::architecture>();
+            switch (arch)
+            {
+                // Intel GPUs without native HW bfloat16 conversion (pre-XE_HPG and MTL/ARL-S/ARL-U).
+                // Expected to be fixed in drivers incorporating the following IGC commits:
+                //   - https://github.com/intel/intel-graphics-compiler/commit/dc3cdef0a96a1a32c2ffdc06c949eb6c6d824837
+                //     (Emulate bfloat16 conversions on platforms without native HW: pre-XE_HPG and MTL)
+                //   - https://github.com/intel/intel-graphics-compiler/commit/2078b7e012ce5c465ea9b2b707372d2b5b804d41
+                //     (Officially enable SPV_INTEL_bfloat16_conversion extension for all platforms)
+                //   - https://github.com/intel/intel-graphics-compiler/commit/e89c1fd0730f4219b3be2c0e29229936db9f34e2
+                //     (Emulate bfloat16 conversions on ARL-S and ARL-U)
+                case syclex::architecture::intel_gpu_tgllp:
+                case syclex::architecture::intel_gpu_rkl:
+                case syclex::architecture::intel_gpu_adl_s:
+                case syclex::architecture::intel_gpu_adl_p:
+                case syclex::architecture::intel_gpu_adl_n:
+                case syclex::architecture::intel_gpu_dg1:
+                case syclex::architecture::intel_gpu_mtl_u: // also aliases intel_gpu_mtl_s, intel_gpu_arl_u, intel_gpu_arl_s
+                case syclex::architecture::intel_gpu_mtl_h:
+                    return false;
+                default:
+                    break;
+            }
+        }
+        catch (const sycl::exception&)
+        {
+            // If the backend does not report architecture info, assume supported.
+        }
+    }
+#endif // defined(SYCL_EXT_ONEAPI_DEVICE_ARCHITECTURE)
+    return true;
+}
+#endif // defined(SYCL_IMPLEMENTATION_INTEL)
+
 template <typename T, typename = void>
 struct value_type
 {
@@ -351,7 +396,7 @@ inline void unsupported_types_notifier(const sycl::device& device)
     if(!is_notified)
     {
         ::std::cout << device.template get_info<sycl::info::device::name>()
-                    << " does not support fp64 (double) or fp16 (sycl::half) types,"
+                    << " does not support fp64 (double), fp16 (sycl::half) or bf16 (bfloat16) types,"
                     << " affected test cases have been skipped\n";
         is_notified = true;
     }
