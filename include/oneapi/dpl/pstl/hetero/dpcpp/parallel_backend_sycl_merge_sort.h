@@ -66,8 +66,7 @@ struct __group_merge_path_sorter
          std::uint32_t __sorted, std::uint32_t __data_per_workitem, std::uint32_t __workgroup_size) const
     {
         const std::uint32_t __sorted_final = __data_per_workitem * __workgroup_size;
-
-        const std::uint32_t __id = __item.get_local_linear_id() * __data_per_workitem;
+        const std::uint32_t __id = std::min<std::uint32_t>(__item.get_local_linear_id() * __data_per_workitem, __end);
 
         bool __data_in_temp = false;
         std::uint32_t __next_sorted = __sorted * 2;
@@ -78,7 +77,7 @@ struct __group_merge_path_sorter
         {
             const std::uint32_t __id_local = __id % __next_sorted;
             // Borders of the ranges to be merged
-            const std::uint32_t __start1 = std::min(__id - __id_local, __end);
+            const std::uint32_t __start1 = __id - __id_local;
             const std::uint32_t __end1 = std::min(__start1 + __sorted, __end);
             const std::uint32_t __start2 = __end1;
             const std::uint32_t __end2 = std::min(__start2 + __sorted, __end);

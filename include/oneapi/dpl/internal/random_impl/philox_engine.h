@@ -280,6 +280,21 @@ class philox_engine
         }
     }
 
+    /* Avoid dynamic indexing of state_.Y
+       It avoids an Intel OpenCL CPU vectorizer bug (as of now, happens with icpx 2026.3 and older). */
+    scalar_type
+    get_y_element(scalar_type __idx) const
+    {
+        if constexpr (word_count == 2)
+        {
+            return (__idx == 0) ? state_.Y[0] : state_.Y[1];
+        }
+        else // word_count == 4
+        {
+            return (__idx == 0) ? state_.Y[0] : (__idx == 1) ? state_.Y[1] : (__idx == 2) ? state_.Y[2] : state_.Y[3];
+        }
+    }
+
     /* generate_internal() specified for sycl_vec output
        and overload for result portion generation */
     template <unsigned int _N>
@@ -301,7 +316,7 @@ class philox_engine
                 increase_counter_internal();
                 state_.idx = 0;
             }
-            __loc_result[__elm_count] = state_.Y[state_.idx];
+            __loc_result[__elm_count] = get_y_element(state_.idx);
         }
 
         return __loc_result;
@@ -324,7 +339,7 @@ class philox_engine
                 increase_counter_internal();
                 state_.idx = 0;
             }
-            __loc_result[__elm_count] = state_.Y[state_.idx];
+            __loc_result[__elm_count] = get_y_element(state_.idx);
         }
 
         return __loc_result;
@@ -343,7 +358,7 @@ class philox_engine
             state_.idx = 0;
         }
 
-        return state_.Y[state_.idx];
+        return get_y_element(state_.idx);
     }
 
     void
