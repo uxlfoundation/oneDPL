@@ -15,6 +15,7 @@ Table of contents:
   - [Statistics of the real data sets](#statistics-of-the-real-data-sets)
   - [How the libraries measure segmented reduction](#how-the-libraries-measure-segmented-reduction)
 - [Proposal](#proposal)
+  - [The benchmark data in short](#the-benchmark-data-in-short)
   - [Input regimes](#input-regimes)
   - [File format of the segments](#file-format-of-the-segments)
   - [Preparation of the data, step by step](#preparation-of-the-data-step-by-step)
@@ -394,6 +395,95 @@ inputs, unless the same harness runs both libraries, as it does for the CUB coun
 [File format of the segments](#file-format-of-the-segments)).
 
 ## Proposal
+
+### The benchmark data in short
+
+This section sums up which data the benchmarks use and why; the sections below give the details.
+
+#### Segment lengths in the analysed data
+
+Two kinds of data were analysed: the sixteen real inputs described in
+[Statistics of the real data sets](#statistics-of-the-real-data-sets), and the documented uses of segmented reductions
+in applications, from the [usage study](usage_pattern_study.md) and the sources of
+[the regions](#the-regions-and-why-each-is-there). Their segment lengths fall into a few shapes:
+
+| Shape | Domains and examples | Real inputs | Generated as |
+|---|---|---|---|
+| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow LP), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model | `dense2`, `conf5_4-8x8-05`, `mc2depi` | a fixed `len`; embedding bags as a discrete histogram of lengths 1 to 100 with equal lengths grouped together |
+| Narrow | neighbour lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (cv 0.09 to 0.27) | uniform in narrow bounds or lognormal with a small sigma |
+| Moderate or lognormal spread | degrees of a protein interaction graph of graph learning (median 15, average 28.3, maximum 721) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (cv 0.55 to 0.72) | lognormal |
+| Heavy tail with hubs, maximum 60 to 1,500 times the average | web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | truncated power law, exponents 2.1 and 2.65 |
+| Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) | a discrete histogram with a share of empty segments |
+| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | lognormal or power law with the top segments holding a given share |
+| Small inputs, one call of a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | | lognormal or uniform at the size of the source |
+
+Each shape loads another part of the cost of a call: short and empty segments the work per segment, heavy tails and
+giant segments the balance of the work, long fixed segments the reading of the data, small inputs the fixed cost of the
+call. Hence every shape gets points of its own. The collections and the usage study show which shapes occur, but not
+how often, so the shapes are covered evenly and are not weighted. The average length does not follow the input size
+(the rank correlation is 0.45 over the real inputs), so the two are swept separately.
+
+#### The generator and how well it covers the real inputs
+
+The [generator](#generated-segment-layouts) makes every layout from a region of one line: the input size `n`, the number
+of segments `m` or the average length, the bounds of the lengths, a shape (fixed, uniform, a discrete histogram, a
+histogram by powers of two, lognormal or a truncated power law, optionally with the longest segments holding a given
+share), the share of empty segments, the placement along the index (shuffled, sorted, grouped by length, in runs, one
+run, a linear trend or correlated neighbours) and a seed. A region expands into points over a grid of `n` and `m` and a
+Latin hypercube over its other ranges, with the same samples at every `n`. The generator draws integers and does its few
+steps with real numbers in a fixed order with `+`, `-`, `*`, `/`, the square root and its own logarithm and exponential
+(see [Reproducibility](#reproducibility)), so a point gives the same segments with every compiler and on every device.
+No data files are needed, and every run measures exactly the same inputs.
+
+For each real input, a twin is fitted to the histogram of the lengths by powers of two, the share of the empty
+segments, their placement and the correlation of the lengths of neighbouring segments. The table shows how close each
+twin is to its original: the total variation distance [[57]](#ref-57) between the histograms of the segments and of the
+elements by powers of two, and the empty segments and the correlation of neighbouring lengths of the original and the
+twin.
+
+| Input | Placement of the twin | TV, segments | TV, elements | Empty, % | Longest empty run | Neighbour correlation |
+|---|---|---|---|---|---|---|
+| `cant` | correlated neighbours | 0.000 | 0.012 | 0 | 0 | 0.89 / 0.86 |
+| `conf5_4-8x8-05` | shuffled | 0.000 | 0.000 | 0 | 0 | one length |
+| `consph` | correlated neighbours | 0.001 | 0.011 | 0 | 0 | 0.72 / 0.57 |
+| `cop20k_A` | correlated neighbours, one run of empty segments | 0.001 | 0.013 | 17.6 / 17.6 | 21,349 / 21,349 | 0.93 / 0.93 |
+| `dense2` | shuffled | 0.000 | 0.000 | 0 | 0 | one length |
+| `mac_econ_fwd500` | shuffled | 0.001 | 0.074 | 0 | 0 | 0.04 / 0.00 |
+| `mc2depi` | shuffled | 0.000 | 0.000 | 0 | 0 | 0.16 / 0.00 |
+| `pdb1HYS` | correlated neighbours | 0.001 | 0.052 | 0 | 0 | 0.92 / 0.91 |
+| `pwtk` | correlated neighbours | 0.000 | 0.007 | 0 | 0 | 0.92 / 0.86 |
+| `rail4284` | correlated neighbours, a linear trend of the long segments | 0.013 | 0.026 | 0 | 0 | 0.55 / 0.20 |
+| `rma10` | correlated neighbours | 0.003 | 0.019 | 0 | 0 | 0.85 / 0.83 |
+| `scircuit` | shuffled | 0.001 | 0.034 | 0 | 0 | 0.23 / 0.00 |
+| `shipsec1` | correlated neighbours | 0.000 | 0.032 | 0 | 0 | 0.88 / 0.85 |
+| `soc-LiveJournal1` | correlated neighbours, empty segments in runs | 0.001 | 0.044 | 11.1 / 11.1 | 84 / 11 | 0.39 / 0.26 |
+| `web-Google` | empty segments in runs | 0.001 | 0.051 | 19.3 / 19.3 | 9 / 10 | 0.04 / 0.01 |
+| `webbase-1M` | correlated neighbours, long segments in runs | 0.001 | 0.019 | 0 | 0 | 0.50 / 0.29 |
+
+The histograms of the segments agree within 1.3 %. Those of the elements differ more, up to 7.4 %, because a twin
+reproduces a length only up to its bucket. A twin does not reproduce a block structure of the original, i.e. rows that
+repeat in blocks or related rows that lie together. The four inputs with such a structure, `rail4284`, `rma10`,
+`soc-LiveJournal1` and `webbase-1M`, are also the ones where the times of the twins differ most from those of the
+originals. A twin therefore stands for its file in a coarse check, and the files stay the reference.
+
+#### Choice of the points
+
+- **Core points decide.** Every documented use gives a `core` point at the sizes of its source, e.g. a vocabulary of
+  32,000 or 128,256 entries for a batch of 64, a batch of about 42,000 collision events, a stencil of about `10^6` rows,
+  or 524,288 tokens routed to 64 experts. The core set holds one or two uses per shape of the table above, so that no
+  shape outweighs the others, and the 16 twins, which stand for the real inputs at their own sizes.
+- **Sizes.** Sweeps over `n` from `2^16` to `2^26` by factors of 4, and `2^10` and `2^13` for small inputs, cover the
+  three parts of the [time of a call](#what-the-time-of-a-call-consists-of): up to a few hundred thousand elements a
+  call costs mostly its fixed part; up to about `2^22` elements (16 MB of 4-byte values) the input fits into the
+  last-level cache of current GPUs, which warm runs keep; `2^24` to `2^26` elements (64 to 256 MB) exceed the cache of
+  most GPUs, and the reading from memory dominates. The core points add the exact sizes of their sources, up to about `5
+  * 10^8` elements.
+- **Guardrails guard only.** Synthetic shapes without a documented use, e.g. a few heavy-tailed segments, a long run of
+  empty segments at any position, extreme hubs or sorted heavy tails, only check for a catastrophic loss. Nothing is
+  tuned to them: tuning to shapes that no application has would add special cases to the implementation without a
+  benefit to its users.
+- **Thresholds check regressions.** Points at the thresholds of the current implementation catch a change of its
+  dispatch.
 
 ### Input regimes
 
