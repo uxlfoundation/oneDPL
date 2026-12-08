@@ -49,6 +49,12 @@ void test_edges()
     {
         double r = real(testcases[i]);
         double theta = imag(testcases[i]);
+
+        // skip the cases where the preconditions are not met:
+        // [complex.value.ops] rho is non-negative and non-NaN, theta is not infinite.
+        if (r < 0 || std::isnan(r) || std::isinf(theta))
+            continue;
+
         dpl::complex<double> z = dpl::polar(r, theta);
         switch (classify(r))
         {
