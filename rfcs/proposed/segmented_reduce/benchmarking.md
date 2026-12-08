@@ -47,6 +47,7 @@ Table of contents:
   - [File format of the segments](#file-format-of-the-segments)
   - [Preparation of the data, step by step](#preparation-of-the-data-step-by-step)
   - [Delivery of the data](#delivery-of-the-data)
+- [Appendix D: the regions files](#appendix-d-the-regions-files)
 - [Tables](#tables)
 - [References](#references)
 
@@ -600,8 +601,8 @@ A](#appendix-a-the-generator).
 
 ##### Roles and the core set
 
-Every region is preceded by a comment with what it stands for, its source and its role. The role says how a result is
-used.
+Every region is preceded by a comment with what it stands for, its source and its role (both regions files are in
+[Appendix D](#appendix-d-the-regions-files)). The role says how a result is used.
 
 <a id="table-11"></a>**Table 11. Roles of the regions.** One row per role: what a region of the role stands for and how
 its results are used in a decision.
@@ -918,9 +919,9 @@ not checked yet.
 
 ## Appendix B: the core regions
 
-The regions file holds all 95 regions, each preceded by a comment with what it stands for, its source and its role. The
-table lists the 17 core regions, on which the performance is judged; the column "Core points" names their 21 core
-points.
+The regions file holds all 95 regions, each preceded by a comment with what it stands for, its source and its role; the
+whole file is in [Appendix D](#appendix-d-the-regions-files). The table lists the 17 core regions, on which the
+performance is judged; the column "Core points" names their 21 core points.
 
 <a id="table-15"></a>**Table 15. The core regions.** One row per core region: its sizes in the regions file, its core
 points, why it is there, and its sources.
@@ -990,6 +991,395 @@ Two options are considered:
 Downloading on every run is not proposed: the archives total about 0.5 GB (about 65 MB once converted), and an
 unavailable server would break the runs. Since continuous integration runs only generated layouts, the files are needed
 only to fit and check the twins and for runs on demand, so the second option suffices and no data repository is needed.
+
+## Appendix D: the regions files
+
+The two regions files of the benchmark suite as proposed. The full file `scripts/segment_regions.txt` holds all 95
+regions and 189 points; every region is preceded by a comment `# name: role: why (source)`, and the syntax of a region
+is in [A region](#a-region). The core file `scripts/segment_regions_core.txt` holds 35 regions and 39 points: the core
+regions, the twins and two documented uses, each line that of the full file with only `n` (and the values of `alpha` of
+`powerlaw_cap1e5`) narrowed, so its points are those of the full file (see [Roles and the core
+set](#roles-and-the-core-set)).
+
+<details>
+<summary><code>scripts/segment_regions.txt</code> (269 lines)</summary>
+
+```yaml
+# Regions of segment layouts of the benchmarks of reduce_by_segment with offsets: one line "name: key=value ..." per
+# region, every value may be a range (include/onedplbench/segment_generator.hpp; tools/seggen --expand lists the
+# points). run_compiled_benchmarks.sh runs every point and writes one csv per region and its non-n parameters.
+#
+# Comments: '#' starts a comment up to the end of the line, also after a region; tools/seggen drops the comments and the
+# blank lines, so they never change the points.
+#
+# Before every region: what it stands for, its source and its role.
+#   core       a documented use chosen to judge the performance, one or two per kind of data, at the sizes of its
+#              source ("core at" names those sizes);
+#   use        a documented use outside the core set;
+#   twin       a fitted copy of one of the 16 real matrices and graphs, for runs without the files;
+#   reference  the average-length sweep of the ModernGPU benchmarks, kept as the common reference of the industry.
+# Synthetic shapes without a documented use are not part of the benchmarks.
+# Sources: the rows (A1 ... I6) and sections of the study of segment lengths across fields (2026-12-01), and issues.
+
+# == The average-length sweep, the reference of the industry ==
+# Lengths uniform in [1, 2 * avg - 1] at 2^24 elements, as in the average sweep of the ModernGPU benchmarks; the
+# averages span those of the 16 real matrices and graphs (3 to about 2,600) and beyond.
+# sweep_avg_2: reference: average 2
+sweep_avg_2:      n=2^24 avg=2 len=1..3 seed=101
+# sweep_avg_5: reference: average 5
+sweep_avg_5:      n=2^24 avg=5 len=1..9 seed=102
+# sweep_avg_10: reference: average 10
+sweep_avg_10:     n=2^24 avg=10 len=1..19 seed=103
+# sweep_avg_20: reference: average 20
+sweep_avg_20:     n=2^24 avg=20 len=1..39 seed=104
+# sweep_avg_50: reference: average 50
+sweep_avg_50:     n=2^24 avg=50 len=1..99 seed=105
+# sweep_avg_100: reference: average 100
+sweep_avg_100:    n=2^24 avg=100 len=1..199 seed=106
+# sweep_avg_200: reference: average 200
+sweep_avg_200:    n=2^24 avg=200 len=1..399 seed=107
+# sweep_avg_500: reference: average 500
+sweep_avg_500:    n=2^24 avg=500 len=1..999 seed=108
+# sweep_avg_1000: reference: average 1000
+sweep_avg_1000:   n=2^24 avg=1000 len=1..1999 seed=109
+# sweep_avg_2000: reference: average 2000
+sweep_avg_2000:   n=2^24 avg=2000 len=1..3999 seed=110
+# sweep_avg_5000: reference: average 5000
+sweep_avg_5000:   n=2^24 avg=5000 len=1..9999 seed=111
+# sweep_avg_10000: reference: average 10000
+sweep_avg_10000:  n=2^24 avg=10000 len=1..19999 seed=112
+# sweep_avg_20000: reference: average 20000
+sweep_avg_20000:  n=2^24 avg=20000 len=1..39999 seed=113
+# sweep_avg_50000: reference: average 50000
+sweep_avg_50000:  n=2^24 avg=50000 len=1..99999 seed=114
+# sweep_avg_100000: reference: average 100000
+sweep_avg_100000: n=2^24 avg=100000 len=1..199999 seed=115
+# sweep_avg_200000: reference: average 200000
+sweep_avg_200000: n=2^24 avg=200000 len=1..399999 seed=116
+# sweep_avg_500000: reference: average 500000
+sweep_avg_500000: n=2^24 avg=500000 len=1..999999 seed=117
+
+# == Twins of the 16 real sets of RFC #2901 ==
+# twin: CSR rows of the SpMV matrices of Williams 2007 and Bell-Garland 2008 and two SNAP graphs; each is
+# fitted to the length histogram, the empty share, the placement of the empty or long segments and the
+# correlation of neighbours, at its own size. The real files are the core data; a twin stands for its file.
+# twin_cant: twin: FEM, cantilever
+twin_cant: n=4007383 m=62451 len=1..78 shape=log2hist:1=0.00389105,5=0.0045956,6=0.393637,7=0.597877 empty=0 corr=0.8869 place=smooth seed=1
+# twin_conf5_4-8x8-05: twin: lattice QCD
+twin_conf5_4-8x8-05: n=1916928 m=49152 len=1..39 shape=log2hist:6=1 empty=0 place=shuffle seed=1
+# twin_consph: twin: FEM, concentric spheres
+twin_consph: n=6010480 m=83334 len=1..81 shape=log2hist:1=0.0438596,5=0.00529196,6=0.125879,7=0.824969 empty=0 corr=0.7173 place=smooth seed=1
+# twin_cop20k_A: twin: FEM, accelerator cavity (17.6 % empty rows)
+twin_cop20k_A: n=2624331 m=121192 len=1..81 shape=log2hist:4=0.047154,5=0.746712,6=0.201046,7=0.00508799 empty=0.176158 corr=0.9271 place=smooth,run class=empty at=0.176158 seed=1
+# twin_dense2: twin: a dense 2000 x 2000 matrix
+twin_dense2: n=4000000 m=2000 len=1..2000 shape=log2hist:11=1 empty=0 place=shuffle seed=1
+# twin_mac_econ_fwd500: twin: a macroeconomic model
+twin_mac_econ_fwd500: n=1273389 m=206500 len=1..44 shape=log2hist:1=5.32688e-05,2=0.300872,3=0.420736,4=0.227492,5=0.0484262,6=0.00242131 empty=0 place=shuffle seed=1
+# twin_mc2depi: twin: a 2D Markov model of an epidemic
+twin_mc2depi: n=2100225 m=525825 len=1..4 shape=log2hist:2=0.00584225,3=0.994158 empty=0 place=shuffle seed=1
+# twin_pdb1HYS: twin: a protein (Protein Data Bank)
+twin_pdb1HYS: n=4344765 m=36417 len=1..204 shape=log2hist:5=0.00431117,6=0.0573359,7=0.486366,8=0.451987 empty=0 corr=0.9159 place=smooth seed=1
+# twin_pwtk: twin: a pressurized wind tunnel
+twin_pwtk: n=11634424 m=217918 len=1..180 shape=log2hist:2=0.000169789,3=0.000757166,4=0.000504777,5=0.00414376,6=0.981915,7=0.0124818,8=2.75333e-05 empty=0 corr=0.9165 place=smooth seed=1
+# twin_rail4284: twin: LP of railway crew scheduling (few long rows)
+twin_rail4284: n=11284032 m=4284 len=1..56182 shape=log2hist:2=0.0070028,3=0.00816993,4=0.0137722,5=0.0242764,6=0.0242764,7=0.0511204,8=0.0679272,9=0.118581,10=0.15803,11=0.179272,12=0.163632,13=0.106676,14=0.059057,15=0.0156396,16=0.00256769 empty=0 corr=0.5489 place=smooth,linear class=long f0=0.884277 f1=0.48556 seed=1
+# twin_rma10: twin: 3D CFD of a harbour
+twin_rma10: n=2374001 m=46835 len=1..145 shape=log2hist:3=0.00478275,4=0.0163766,5=0.258055,6=0.457094,7=0.262048,8=0.00164407 empty=0 corr=0.8476 place=smooth seed=1
+# twin_scircuit: twin: circuit simulation
+twin_scircuit: n=958936 m=170998 len=1..353 shape=log2hist:1=0.000251465,2=0.106551,3=0.751728,4=0.120177,5=0.0177312,6=0.003117,7=0.000374273,8=3.50881e-05,9=3.50881e-05 empty=0 place=shuffle seed=1
+# twin_shipsec1: twin: FEM, ship section
+twin_shipsec1: n=7813404 m=140874 len=1..102 shape=log2hist:5=0.00123515,6=0.816517,7=0.182248 empty=0 corr=0.8778 place=smooth seed=1
+# twin_soc-LiveJournal1: twin: a social network (SNAP)
+twin_soc-LiveJournal1: n=68993773 m=4847571 len=1..20293 shape=log2hist:1=0.212637,2=0.190482,3=0.175115,4=0.158596,5=0.131919,6=0.0829238,7=0.0344644,8=0.0105291,9=0.00274553,10=0.000575845,11=1.02125e-05,12=1.62471e-06,13=1.16051e-06,14=6.96306e-07,15=2.32102e-07 empty=0.111214 corr=0.3935 place=smooth,runs class=empty mean=1.34819 seed=1
+# twin_web-Google: twin: the web graph of Google (SNAP), 19 % empty rows
+twin_web-Google: n=5105039 m=916428 len=1..456 shape=log2hist:1=0.173015,2=0.218038,3=0.243173,4=0.268385,5=0.0925169,6=0.00409086,7=0.000676175,8=9.19597e-05,9=1.35235e-05 empty=0.193113 place=runs class=empty mean=1.25636 seed=1
+# twin_webbase-1M: twin: a web crawl
+twin_webbase-1M: n=3105536 m=1000005 len=1..4700 shape=log2hist:1=0.00587597,2=0.909625,3=0.0615617,4=0.0120879,5=0.00501897,6=0.00301798,7=0.00205799,8=0.000485998,9=0.000164999,10=4.99998e-05,11=1.09999e-05,12=4.09998e-05,13=9.99995e-07 empty=0 corr=0.4988 place=smooth,runs class=long mean=1.90741 seed=1
+
+# == Kinds of real data (the study of segment lengths, 2026-12-01) ==
+# -- Fixed lengths --
+# fixed_1: core at n = 2^24: L = 1 with 16.8M segments, the batched sum of CuPy reported slow (cupy#8092); also 11 of
+# the 26 embedding features of MLPerf DLRM-DCNv2 (C1)
+fixed_1:      n={2^16,2^20,2^24} avg=1 len=1 seed=21
+# fixed_2: core at n = 2^20 and 2000000: L = 2 with 1M segments, a sum over the last axis 35x slower than a manual add
+# (cccl#921); columns of network-flow LP models, exactly 2 arcs (cuOpt scaling set, G2a)
+fixed_2:      n={2^16,2^20,2000000,2^24} avg=2 len=2 seed=22
+# fixed_4: use: rows of E3SM bilinear regridding maps, 4 source cells a target cell (A16); L = 4 of cupy#8092
+fixed_4:      n={2^16,2^20,2^24} avg=4 len=4 seed=23
+# fixed_16: use: L = 16 of the batched sums of cupy#8092 at 2^24 elements
+fixed_16:     n={2^16,2^20,2^24} avg=16 len=16 seed=24
+# fixed_2^22: use: trace columns of Airbender, 2^22 rows each; the region gives 1, 4 or 16 columns,
+# the prover uses 12 to 192 columns per proof tree (H1)
+fixed_2^22:   n=2^22..2^26*4 avg=4194304 len=4194304 seed=28
+
+# -- Narrow lengths --
+# narrow_md: core at n = 2^24: the full neighbour list of molecular dynamics, the atoms within the cutoff sphere (LAMMPS
+# rhodopsin, 32000 atoms: mean 752, cv 0.03, D2)
+narrow_md:    n=2^20..2^26*4 avg=752 len=700..804 seed=31
+# narrow_pf: core at n = 2^26, a batch of about 42,000 events: particle-flow candidates per collision event (CMS PFNano
+# 2016G: mean 1606, cv 0.18, D9; the source file holds 395,138 events), summed per event as ragged arrays
+narrow_pf:    n=2^20..2^26*4 avg=1606 len=500..4000 shape=lognormal sigma=0.18 seed=32
+
+# -- Short with many empty segments, more segments than elements possible --
+# Objects per collision event of CMS open data (SingleMuon 2016H NanoAOD, D8): most events hold none of a
+# rare object; ragged per-event sums like these run as CCCL segmented reductions in Awkward Array. The source file has
+# 14,113 events; the sizes are our choice (2^18 elements = a batch of 0.07 to 1.3 million events).
+# hep_jets: use: jets per event (mean 3.8, 0.2 % empty)
+hep_jets:     n=2^16..2^22*4 shape=discrete:1=0.1003,2=0.1952,3=0.2149,4=0.1778,5=0.12,6=0.08229,7=0.04892,8=0.02897,9=0.01562,10=0.008591,11=0.003479,12=0.00213,13=0.000852,14=0.000568,15=0.000213,16=0.000284 empty=0.0021 seed=33
+# hep_muons: core at n = 2^18: muons per event (mean 1.27, 0.7 % empty)
+hep_muons:    n=2^16..2^22*4 shape=discrete:1=0.7668,2=0.1936,3=0.03203,4=0.006136,5=0.001142,6=0.0002854,8=7.135e-05 empty=0.0069 seed=34
+# hep_electrons: core at n = 2^18: electrons per event, none in 83 % of the events (mean 0.21: more segments than
+# elements)
+hep_electrons: n=2^16..2^22*4 shape=discrete:1=0.8215,2=0.1489,3=0.02288,4=0.005408,5=0.001248 empty=0.8297 seed=35
+# hep_fatjets: use: fat jets per event, none in 92 %
+hep_fatjets:  n=2^16..2^22*4 shape=discrete:1=0.4477,2=0.5205,3=0.02912,4=0.00273 empty=0.9221 seed=36
+# hep_rare: use: FSR photons per event, none in 96.7 % (mean 0.033)
+hep_rare:     n=2^20 shape=discrete:1=0.95,2=0.05 empty=0.967 seed=37
+
+# -- Lognormal-like lengths --
+# lognormal_degrees: core at n = 2^20: degrees of the protein interaction graph of GaAN / GraphSAGE, a project of RFC
+# #2848 (mean 28.3, median 15, max 721; the graph has 1,612,348 edge ends, about 1.5 x 2^20; G1a)
+lognormal_degrees:   n=2^20..2^26*4 avg=28.3 len=1..721 shape=lognormal sigma=1.127 seed=42
+# lognormal_molecules: use: atoms per molecule pooled by a molecule GNN (ogbg-molhiv: mean 25.5, median 23, max 222, B9)
+lognormal_molecules: n=2^16..2^22*4 avg=25.5 len=2..222 shape=lognormal sigma=0.454 seed=43
+
+# -- Heavy tails with hubs --
+# powerlaw_cap1e3: use: degrees of networks under power laws with fitted exponents, capped at 1e3 times the average
+# (web-Google max/mean 1085, B2)
+powerlaw_cap1e3: n=2^24 avg=8 len=1..8000 shape=powerlaw alpha={2.1,2.3,2.65,3.2} seed=44
+# powerlaw_cap1e4: use: the same capped at 1e4 times the average (com-Youtube max/mean 5461, B3)
+powerlaw_cap1e4: n=2^24 avg=8 len=1..80000 shape=powerlaw alpha={2.1,2.3,2.65,3.2} seed=45
+# powerlaw_cap1e5: core at alpha = 2.1 and 2.65: the same capped at 1e5 times the average, the tails of circuit matrices
+# (ASIC_680k max/mean 69712, A4; Circuit5M about 1.2e5, A20), beyond the 16 real sets
+powerlaw_cap1e5: n=2^24 avg=8 len=1..800000 shape=powerlaw alpha={2.1,2.3,2.65,3.2} seed=46
+# hubs_circuit: use: Circuit5M, 20 rows of length 1e5 or more hold at least 12.9 % of the nonzeros (mean 10.7, A20)
+hubs_circuit: n=2^26 avg=10.7 len=1..10000 shape=powerlaw alpha=2.3 top=20 top_share=0.13 seed=47
+# hubs_top1pct: use: the chip design ASIC_680k, the top 1 % of the rows hold 24.3 % of the nonzeros (mean 5.67, A4)
+hubs_top1pct: n=2^22 avg=5.7 len=1..1000 shape=powerlaw alpha=2.5 top=7358 top_share=0.243 seed=48
+# hubs_placed: use: hubs clustered at the start (com-Youtube: 85 % of the top 0.1 % rows in the first decile of ids, max
+# 28754, B3) or at the end (lp_osa_60: 81 % of its top 1 % rows in the last decile, A6)
+hubs_placed:  n=2^24 avg=5.3 len=1..28754 shape=powerlaw alpha=2.4 place=run class=long at={0,1} seed=49
+# zipf_words: use: word counts under Zipf (tiny Shakespeare: mean 16.5, median 2, max 6287, E8)
+zipf_words:   n=2^20..2^24*4 avg=16.5 len=1..10000 shape=powerlaw alpha=2 seed=50
+
+# -- Few giant segments --
+# moe_64: core at n = 524288: tokens per expert of a mixture of 64 experts, one with about 11 times the mean load (an
+# assumption at the upper end of the capacity factors MoE systems plan for); 524288 routed tokens as in the MegaBlocks
+# study (C7)
+moe_64:       n={524288,2^20,2^22,2^24,2^26} m=64 shape=lognormal sigma=0.3 top=1 top_share=0.17 seed=51
+# moe_256: core at n = 503316480: 256 experts, the DeepSeek-V3 pretraining batch of 15360 sequences of an assumed 4096
+# tokens x top 8 (C7); top=4 with 17 % is an assumption as in moe_64; the smaller sizes scale it down
+moe_256:      n={2^20,2^22,2^24,2^26,503316480} m=256 shape=lognormal sigma=0.3 top=4 top_share=0.17 seed=52
+# giant_component: core: connected components of web-Google, one of 97.73 % of the vertices among 2745 small ones (B12)
+giant_component: n=875713 m=2746 len=1..1000 shape=powerlaw alpha=2.5 top=1 top_share=0.9773 seed=53
+
+# -- Orderings of the lengths along the index --
+# order_trend: use: a model of a half neighbour list (each pair once, at the lower atom id) of the rhodopsin system, the
+# lengths falling along the index (mean 376, decile means 560 down to 72, D3); the slopes are our choice
+order_trend:  n=2^24 avg=376 len=1..751 place=trend slope={-0.8,-0.4} seed=54
+# order_grouped: core: the embedding bags of MLPerf DLRM-DCNv2, 26 features of constant lengths 1 to 100 in runs of
+# 65536, a batch (C1)
+order_grouped: n=14024704 shape=discrete:1=11,2=2,3=3,5=1,6=2,7=1,8=1,9=1,10=1,12=1,27=1,100=1 place=grouped seed=56
+
+# -- Small inputs, where a call costs mostly its fixed part --
+# small_molecules: core: one pooling call of a molecule GNN, 32 molecules of 25.5 atoms (B10)
+small_molecules: n=816 avg=25.5 len=2..222 shape=lognormal sigma=0.454 seed=57
+# small_gnn_batch: core: one sampled GNN batch, fan-out 10: 1024 seeds, 6574 neighbours (B8)
+small_gnn_batch: n=6574 avg=6.2 len=1..10 seed=58
+
+# -- More fixed lengths: batched sums, embedding features --
+# fixed_8: use: L = 8 of cupy#8092 and an embedding feature of DLRM-DCNv2 (C1)
+fixed_8:      n={2^16,2^20,2^24} avg=8 len=8 seed=64
+# fixed_25: use: the cuDF example length (G1c) at larger sizes
+fixed_25:     n={102400,1638400,26214400} avg=25 len=25 seed=65
+
+# -- Large fixed lengths of HPC reductions --
+# fixed_lattice: use: Wilson-line correlators of SIMULATeQCD, 96 stacks of 442368 sites (H2)
+fixed_lattice:  n=42467328 avg=442368 len=442368 seed=69
+# fixed_2^22_m96: use: 96 Airbender trace columns of 2^22 rows, 402653184 elements (H1)
+fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
+
+# -- Directed graphs with many empty in-degrees --
+# graph_empty: use: in-degrees under a power law with 20 to 50 % empty segments: 36.6 % of the vertices of
+# ogbn-arxiv have in-degree 0 (mean in-degree 6.89); the average 13.7 is the mean degree of the symmetrised graph, so
+# the combination is a model (B5); Graph500 R-MAT 38.4 % isolated (B14)
+graph_empty:  n=2^24 avg=13.7 len=1..13700 shape=powerlaw alpha=2.3 empty={0.2,0.366,0.5} seed=71
+
+# -- Runs of equal keys, mostly singletons --
+# kmer_human: use: runs of equal 22-mers of the human genome, mean 1.22 (Jellyfish, E6); the share of singletons beyond
+# the mean is assumed
+kmer_human:   n=2^20..2^24*4 shape=discrete:1=0.86,2=0.1,3=0.025,4=0.01,8=0.005 seed=72
+# kmer_maize: use: runs of the maize genome, mean 3.72 from Jellyfish (E6); the 27 % single elements are assumed, in
+# line with a lower bound of 23 % derived from FastKmer counts of another data set (E7)
+kmer_maize:   n=2^20..2^24*4 shape=discrete:1=0.27,2=0.22,3=0.16,4=0.12,6=0.11,10=0.09,16=0.03 seed=73
+
+# -- Known lengths of real uses --
+# fixed_3: use: interior rows of the 3-point stencil, about 10^6 rows (Bell-Garland, A10); the sizes, 2^16, 2^20 and
+# 2^22 rows, are our choice around that
+fixed_3:        n={196608,3145728,12582912} avg=3 len=3 seed=74
+# fixed_5: use: the 5-point stencil (A10)
+fixed_5:        n={327680,5242880,20971520} avg=5 len=5 seed=75
+# fixed_7: core at n = 7340032: the 7-point 3D stencil, about 10^6 rows (A10)
+fixed_7:        n={458752,7340032,29360128} avg=7 len=7 seed=76
+# fixed_9: use: the 9-point stencil (A10)
+fixed_9:        n={589824,9437184,37748736} avg=9 len=9 seed=77
+# fixed_6: use: an embedding feature of length 6 of DLRM-DCNv2 (C1)
+fixed_6:        n={393216,6291456} avg=6 len=6 seed=78
+# fixed_10: use: an embedding feature of length 10 (C1)
+fixed_10:       n={655360,10485760} avg=10 len=10 seed=79
+# fixed_12: use: an embedding feature of length 12 (C1)
+fixed_12:       n={786432,12582912} avg=12 len=12 seed=80
+# fixed_27: use: the 27-point 3D stencil (A10); an embedding feature of length 27 (C1)
+fixed_27:       n={1769472,28311552} avg=27 len=27 seed=81
+# fixed_100: use: the longest embedding feature of DLRM-DCNv2, 46.7 % of its lookups (C1)
+fixed_100:      n={6553600,104857600} avg=100 len=100 seed=82
+# fixed_25_cudf: use: the cuDF billion-rows example, about 400 segments of 25 (G1c)
+fixed_25_cudf: n=10000 avg=25 len=25 seed=83
+# fixed_slices_48: use: sliceSum of Grid on the ensemble 48^3 x 96, slices of 110592 sites (H3)
+fixed_slices_48: n=10616832 avg=110592 len=110592 seed=84
+# fixed_slices_64: use: sliceSum of Grid on 64^3 x 128, slices of 262144 sites (H3)
+fixed_slices_64: n=33554432 avg=262144 len=262144 seed=85
+# fixed_image: use: all pixels of one DiffDVR image, 256 x 512 (H6)
+fixed_image:     n=131072 m=1 len=131072 seed=86
+# fixed_table: use: one table of 196608 buckets of the recsys-examples dynamic embedding benchmark (G1d)
+fixed_table:     n=196608 m=1 len=196608 seed=87
+# fixed_2^22_m12: use: 12 Airbender trace columns (H1)
+fixed_2^22_m12:  n=50331648 avg=4194304 len=4194304 seed=88
+
+# -- Argmax over the vocabulary of a model (the reduction is max there, the layout is the same; H5) --
+# The number of rows is not published: 1 (a decode step), 64 (a batch), 512 (a prefill chunk).
+# vocab_1000: use: an ImageNet head
+vocab_1000:   n={1000,64000,512000} avg=1000 len=1000 seed=89
+# vocab_30522: use: BERT
+vocab_30522:  n={30522,1953408,15627264} avg=30522 len=30522 seed=90
+# vocab_32000: core at m = 64: Llama-2
+vocab_32000:  n={32000,2048000,16384000} avg=32000 len=32000 seed=91
+# vocab_50257: use: GPT-2
+vocab_50257:  n={50257,3216448,25731584} avg=50257 len=50257 seed=92
+# vocab_128256: core at m = 64: Llama-3
+vocab_128256: n={128256,8208384,65667072} avg=128256 len=128256 seed=93
+# vocab_151936: use: Qwen2.5
+vocab_151936: n={151936,9723904,77791232} avg=151936 len=151936 seed=94
+# vocab_256000: use: Gemma-2
+vocab_256000: n={256000,16384000,131072000} avg=256000 len=256000 seed=95
+
+# -- Fixed sizes of two scientific codes --
+# fixed_jidt_500: use: trials of the JIDT demo benchmark, 150 surrogates + 1 = 151 segments of N = 500 (study 5.3)
+fixed_jidt_500:   n=75500 avg=500 len=500 seed=96
+# fixed_jidt_1000: use: the same at N = 1000
+fixed_jidt_1000:  n=151000 avg=1000 len=1000 seed=97
+# fixed_jidt_2000: use: the same at N = 2000
+fixed_jidt_2000:  n=302000 avg=2000 len=2000 seed=98
+# fixed_jidt_4000: use: the same at N = 4000
+fixed_jidt_4000:  n=604000 avg=4000 len=4000 seed=99
+# fixed_512: use: the default 512-wide tiles of AIHWKit; the batch is not published: 64 and 1024 (study 5.3)
+fixed_512:      n={32768,524288} avg=512 len=512 seed=100
+```
+
+</details>
+
+<details>
+<summary><code>scripts/segment_regions_core.txt</code> (95 lines)</summary>
+
+```yaml
+# The core set of the segment layouts of the benchmarks of reduce_by_segment with offsets: the regions of
+# segment_regions.txt the performance is judged on, at the sizes of their sources (run_compiled_benchmarks.sh
+# -g segment_regions_core.txt). Every region line is the one of segment_regions.txt with only n (and the values of
+# powerlaw_cap1e5.alpha) narrowed, so its points are the same; the comments are those of segment_regions.txt.
+#
+# Contents: one or two documented uses per kind of data (role core); the twins of the 16 real sets of RFC #2901, which
+# stand for the files where those are not available; and two documented uses at exact sizes (fixed_table,
+# fixed_2^22_m96). The rest of segment_regions.txt are further documented uses and the average-length sweep.
+
+# == Core uses ==
+# fixed_1: core at n = 2^24: L = 1 with 16.8M segments, the batched sum of CuPy reported slow (cupy#8092); also 11 of
+# the 26 embedding features of MLPerf DLRM-DCNv2 (C1)
+fixed_1:      n=2^24 avg=1 len=1 seed=21
+# fixed_2: core at n = 2^20 and 2000000: L = 2 with 1M segments, a sum over the last axis 35x slower than a manual add
+# (cccl#921); columns of network-flow LP models, exactly 2 arcs (cuOpt scaling set, G2a)
+fixed_2:      n={2^20,2000000} avg=2 len=2 seed=22
+# order_grouped: core: the embedding bags of MLPerf DLRM-DCNv2, 26 features of constant lengths 1 to 100 in runs of
+# 65536, a batch (C1)
+order_grouped: n=14024704 shape=discrete:1=11,2=2,3=3,5=1,6=2,7=1,8=1,9=1,10=1,12=1,27=1,100=1 place=grouped seed=56
+# fixed_7: core at n = 7340032: the 7-point 3D stencil, about 10^6 rows (A10)
+fixed_7:        n=7340032 avg=7 len=7 seed=76
+# vocab_32000: core at m = 64: Llama-2
+vocab_32000:  n=2048000 avg=32000 len=32000 seed=91
+# vocab_128256: core at m = 64: Llama-3
+vocab_128256: n=8208384 avg=128256 len=128256 seed=93
+# narrow_md: core at n = 2^24: the full neighbour list of molecular dynamics, the atoms within the cutoff sphere (LAMMPS
+# rhodopsin, 32000 atoms: mean 752, cv 0.03, D2)
+narrow_md:    n=2^24 avg=752 len=700..804 seed=31
+# narrow_pf: core at n = 2^26, a batch of about 42,000 events: particle-flow candidates per collision event (CMS PFNano
+# 2016G: mean 1606, cv 0.18, D9; the source file holds 395,138 events), summed per event as ragged arrays
+narrow_pf:    n=2^26 avg=1606 len=500..4000 shape=lognormal sigma=0.18 seed=32
+# hep_muons: core at n = 2^18: muons per event (mean 1.27, 0.7 % empty)
+hep_muons:    n=2^18 shape=discrete:1=0.7668,2=0.1936,3=0.03203,4=0.006136,5=0.001142,6=0.0002854,8=7.135e-05 empty=0.0069 seed=34
+# hep_electrons: core at n = 2^18: electrons per event, none in 83 % of the events (mean 0.21: more segments than
+# elements)
+hep_electrons: n=2^18 shape=discrete:1=0.8215,2=0.1489,3=0.02288,4=0.005408,5=0.001248 empty=0.8297 seed=35
+# lognormal_degrees: core at n = 2^20: degrees of the protein interaction graph of GaAN / GraphSAGE, a project of RFC
+# #2848 (mean 28.3, median 15, max 721; the graph has 1,612,348 edge ends, about 1.5 x 2^20; G1a)
+lognormal_degrees:   n=2^20 avg=28.3 len=1..721 shape=lognormal sigma=1.127 seed=42
+# powerlaw_cap1e5: core at alpha = 2.1 and 2.65: the same capped at 1e5 times the average, the tails of circuit matrices
+# (ASIC_680k max/mean 69712, A4; Circuit5M about 1.2e5, A20), beyond the 16 real sets
+powerlaw_cap1e5: n=2^24 avg=8 len=1..800000 shape=powerlaw alpha={2.1,2.65} seed=46
+# moe_64: core at n = 524288: tokens per expert of a mixture of 64 experts, one with about 11 times the mean load (an
+# assumption at the upper end of the capacity factors MoE systems plan for); 524288 routed tokens as in the MegaBlocks
+# study (C7)
+moe_64:       n={524288,2^20} m=64 shape=lognormal sigma=0.3 top=1 top_share=0.17 seed=51
+# moe_256: core at n = 503316480: 256 experts, the DeepSeek-V3 pretraining batch of 15360 sequences of an assumed 4096
+# tokens x top 8 (C7); top=4 with 17 % is an assumption as in moe_64; the smaller sizes scale it down
+moe_256:      n={2^26,503316480} m=256 shape=lognormal sigma=0.3 top=4 top_share=0.17 seed=52
+# giant_component: core: connected components of web-Google, one of 97.73 % of the vertices among 2745 small ones (B12)
+giant_component: n=875713 m=2746 len=1..1000 shape=powerlaw alpha=2.5 top=1 top_share=0.9773 seed=53
+# small_molecules: core: one pooling call of a molecule GNN, 32 molecules of 25.5 atoms (B10)
+small_molecules: n=816 avg=25.5 len=2..222 shape=lognormal sigma=0.454 seed=57
+# small_gnn_batch: core: one sampled GNN batch, fan-out 10: 1024 seeds, 6574 neighbours (B8)
+small_gnn_batch: n=6574 avg=6.2 len=1..10 seed=58
+
+# == Twins of the 16 real sets of RFC #2901 ==
+# twin_cant: twin: FEM, cantilever
+twin_cant: n=4007383 m=62451 len=1..78 shape=log2hist:1=0.00389105,5=0.0045956,6=0.393637,7=0.597877 empty=0 corr=0.8869 place=smooth seed=1
+# twin_conf5_4-8x8-05: twin: lattice QCD
+twin_conf5_4-8x8-05: n=1916928 m=49152 len=1..39 shape=log2hist:6=1 empty=0 place=shuffle seed=1
+# twin_consph: twin: FEM, concentric spheres
+twin_consph: n=6010480 m=83334 len=1..81 shape=log2hist:1=0.0438596,5=0.00529196,6=0.125879,7=0.824969 empty=0 corr=0.7173 place=smooth seed=1
+# twin_cop20k_A: twin: FEM, accelerator cavity (17.6 % empty rows)
+twin_cop20k_A: n=2624331 m=121192 len=1..81 shape=log2hist:4=0.047154,5=0.746712,6=0.201046,7=0.00508799 empty=0.176158 corr=0.9271 place=smooth,run class=empty at=0.176158 seed=1
+# twin_dense2: twin: a dense 2000 x 2000 matrix
+twin_dense2: n=4000000 m=2000 len=1..2000 shape=log2hist:11=1 empty=0 place=shuffle seed=1
+# twin_mac_econ_fwd500: twin: a macroeconomic model
+twin_mac_econ_fwd500: n=1273389 m=206500 len=1..44 shape=log2hist:1=5.32688e-05,2=0.300872,3=0.420736,4=0.227492,5=0.0484262,6=0.00242131 empty=0 place=shuffle seed=1
+# twin_mc2depi: twin: a 2D Markov model of an epidemic
+twin_mc2depi: n=2100225 m=525825 len=1..4 shape=log2hist:2=0.00584225,3=0.994158 empty=0 place=shuffle seed=1
+# twin_pdb1HYS: twin: a protein (Protein Data Bank)
+twin_pdb1HYS: n=4344765 m=36417 len=1..204 shape=log2hist:5=0.00431117,6=0.0573359,7=0.486366,8=0.451987 empty=0 corr=0.9159 place=smooth seed=1
+# twin_pwtk: twin: a pressurized wind tunnel
+twin_pwtk: n=11634424 m=217918 len=1..180 shape=log2hist:2=0.000169789,3=0.000757166,4=0.000504777,5=0.00414376,6=0.981915,7=0.0124818,8=2.75333e-05 empty=0 corr=0.9165 place=smooth seed=1
+# twin_rail4284: twin: LP of railway crew scheduling (few long rows)
+twin_rail4284: n=11284032 m=4284 len=1..56182 shape=log2hist:2=0.0070028,3=0.00816993,4=0.0137722,5=0.0242764,6=0.0242764,7=0.0511204,8=0.0679272,9=0.118581,10=0.15803,11=0.179272,12=0.163632,13=0.106676,14=0.059057,15=0.0156396,16=0.00256769 empty=0 corr=0.5489 place=smooth,linear class=long f0=0.884277 f1=0.48556 seed=1
+# twin_rma10: twin: 3D CFD of a harbour
+twin_rma10: n=2374001 m=46835 len=1..145 shape=log2hist:3=0.00478275,4=0.0163766,5=0.258055,6=0.457094,7=0.262048,8=0.00164407 empty=0 corr=0.8476 place=smooth seed=1
+# twin_scircuit: twin: circuit simulation
+twin_scircuit: n=958936 m=170998 len=1..353 shape=log2hist:1=0.000251465,2=0.106551,3=0.751728,4=0.120177,5=0.0177312,6=0.003117,7=0.000374273,8=3.50881e-05,9=3.50881e-05 empty=0 place=shuffle seed=1
+# twin_shipsec1: twin: FEM, ship section
+twin_shipsec1: n=7813404 m=140874 len=1..102 shape=log2hist:5=0.00123515,6=0.816517,7=0.182248 empty=0 corr=0.8778 place=smooth seed=1
+# twin_soc-LiveJournal1: twin: a social network (SNAP)
+twin_soc-LiveJournal1: n=68993773 m=4847571 len=1..20293 shape=log2hist:1=0.212637,2=0.190482,3=0.175115,4=0.158596,5=0.131919,6=0.0829238,7=0.0344644,8=0.0105291,9=0.00274553,10=0.000575845,11=1.02125e-05,12=1.62471e-06,13=1.16051e-06,14=6.96306e-07,15=2.32102e-07 empty=0.111214 corr=0.3935 place=smooth,runs class=empty mean=1.34819 seed=1
+# twin_web-Google: twin: the web graph of Google (SNAP), 19 % empty rows
+twin_web-Google: n=5105039 m=916428 len=1..456 shape=log2hist:1=0.173015,2=0.218038,3=0.243173,4=0.268385,5=0.0925169,6=0.00409086,7=0.000676175,8=9.19597e-05,9=1.35235e-05 empty=0.193113 place=runs class=empty mean=1.25636 seed=1
+# twin_webbase-1M: twin: a web crawl
+twin_webbase-1M: n=3105536 m=1000005 len=1..4700 shape=log2hist:1=0.00587597,2=0.909625,3=0.0615617,4=0.0120879,5=0.00501897,6=0.00301798,7=0.00205799,8=0.000485998,9=0.000164999,10=4.99998e-05,11=1.09999e-05,12=4.09998e-05,13=9.99995e-07 empty=0 corr=0.4988 place=smooth,runs class=long mean=1.90741 seed=1
+
+# == Documented uses at exact sizes ==
+# fixed_table: use: one table of 196608 buckets of the recsys-examples dynamic embedding benchmark (G1d)
+fixed_table:     n=196608 m=1 len=196608 seed=87
+# fixed_2^22_m96: use: 96 Airbender trace columns of 2^22 rows, 402653184 elements (H1)
+fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
+```
+
+</details>
 
 ## Tables
 
