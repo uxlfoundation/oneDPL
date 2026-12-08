@@ -40,6 +40,7 @@ Table of contents:
 - [Open Questions](#open-questions)
 - [Appendix A: the generator](#appendix-a-the-generator)
   - [A region](#a-region)
+  - [Shapes and placements](#shapes-and-placements)
   - [From regions to points](#from-regions-to-points)
   - [Reproducibility](#reproducibility)
 - [Appendix B: the core regions](#appendix-b-the-core-regions)
@@ -886,14 +887,39 @@ they never change the points. Every value may be one value or a range (see "From
 | `n` | Input size, the number of elements. |
 | `m` or `avg` | The number of segments or the average length; one of them. With `shape=discrete` both may be left out, then the number of segments follows from `n` and the mean of the listed lengths. |
 | `len=LO..HI` | Hard bounds of the lengths. One value, e.g. `len=2`, means that every length is that value. |
-| `shape=` | The distribution of the lengths (next subsection). |
+| `shape=` | The distribution of the lengths ([Shapes and placements](#shapes-and-placements)). |
 | `empty=` | The share of empty segments. |
 | `top=`, `top_share=` | Exactly `top` segments of equal length hold the share `top_share` of all elements. |
-| `place=` | Rules that set the order of the lengths along the index, applied in the given order. |
+| `place=` | Rules that set the order of the lengths along the index, applied in the given order ([Shapes and placements](#shapes-and-placements)). |
 | `class=` | The segments that the `run`, `runs` and `linear` rules act on: `empty` (length 0, the default), `short` (1 to 511), `long` (512 or more) or a range `LO-HI`. |
 | `type=` | The value type; only recorded. |
 | `seed=` | The seed of the random numbers; required. |
+| `alpha=`, `sigma=`, `median=`, `slope=`, `at=`, `mean=`, `f0=`, `f1=`, `corr=` | The parameters of a shape or a placement ([Table 15](#table-15)). |
 | `k=` | The number of Latin hypercube samples (see below); 4 by default. |
+
+### Shapes and placements
+
+A shape says how the lengths are drawn, a placement in which order they lie along the index; `empty=` and `top=` act
+besides the shape ([Table 14](#table-14)).
+
+<a id="table-15"></a>**Table 15. Shapes and placements.** One row per rule of `shape=` or `place=`: its parameters and
+what it does.
+
+| Rule | Kind | Parameters | What it does |
+|---|---|---|---|
+| `uniform` | shape (the default) | | Every length in `[LO, HI]` is equally likely. |
+| `log2hist:K=W,...` | shape | | The length falls into the bucket `[2^(K-1), 2^K - 1]`, cut to the bounds of `len`, with the weight `W`, and is uniform inside it; the histogram of the twins. |
+| `powerlaw` | shape | `alpha` | A truncated Pareto tail [[8]](#ref-8): the share of the lengths of at least `x` falls like `x^(1 - alpha)`; the lower end gives the average length. |
+| `lognormal` | shape | `sigma`, `median` | The logarithm of the length is normal; by default the median gives the average length; draws outside the bounds are drawn again. |
+| `discrete:L=W,...` | shape | | Exact lengths `L` with the weights `W`; whole segments move to the neighbouring values so that the lengths sum to `n`. |
+| `shuffle` | placement | | Random order. |
+| `sorted_asc`, `sorted_desc` | placement | | Ordered by length. |
+| `grouped` | placement | | Equal lengths lie next to each other; the groups follow the order of their first appearance. |
+| `trend` | placement | `slope` | The lengths rise (`slope > 0`) or fall (`slope < 0`) along the index; a slope of 1 or -1 gives a sorted order, smaller values a noisier one. |
+| `run` | placement | `at`, `class` | The segments of the class form one run, starting at the position `at` (0 to 1) along the index. |
+| `runs` | placement | `mean`, `class` | The segments of the class form runs of the mean length `mean` at random positions. |
+| `linear` | placement | `f0`, `f1`, `class` | The density of the class changes linearly along the index, in the ratio `f0` : `f1` from the start to the end. |
+| `smooth` | placement | `corr` | The lengths follow the ranks of a slowly varying noise, each value `corr` times the previous one plus a random part, so neighbouring lengths are similar. |
 
 ### From regions to points
 
@@ -904,7 +930,9 @@ explicit step doubles from point to point when a bound is written as `2^K`, else
 that cannot be built, e.g. with fewer elements than the non-empty segments need, are dropped with the reason. A point is
 named after its region, followed by `.key=value` for every key that varies, e.g. `narrow_md.n=2^24` or
 `powerlaw_cap1e5.alpha=2.1`; the runner writes one CSV file per point without `n`, `<benchmark>_gen_<point>.csv` with
-`=` written as `-`.
+`=` written as `-`. `seggen --expand` prints these names, and `seggen --points` prints for every point its name without
+`n`, its `n` and its spec, the value of `ONEDPLBENCH_SEGMENTS_SPEC`. A malformed value, a range that its step cannot
+walk (e.g. `*1`) and more than 4096 values of one key are errors.
 
 ### Reproducibility
 
@@ -923,7 +951,7 @@ The regions file holds all 95 regions, each preceded by a comment with what it s
 whole file is in [Appendix D](#appendix-d-the-regions-files). The table lists the 17 core regions, on which the
 performance is judged; the column "Core points" names their 21 core points.
 
-<a id="table-15"></a>**Table 15. The core regions.** One row per core region: its sizes in the regions file, its core
+<a id="table-16"></a>**Table 16. The core regions.** One row per core region: its sizes in the regions file, its core
 points, why it is there, and its sources.
 
 | Region | Sizes | Core points | Why this region | Sources |
@@ -1397,7 +1425,8 @@ fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
 - [Table 12. How close the twins are to their originals](#table-12)
 - [Table 13. Groups of regions](#table-13)
 - [Table 14. The keys of a region](#table-14)
-- [Table 15. The core regions](#table-15)
+- [Table 15. Shapes and placements](#table-15)
+- [Table 16. The core regions](#table-16)
 
 ## References
 
