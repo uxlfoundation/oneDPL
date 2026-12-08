@@ -1,5 +1,5 @@
 
-# Benchmarking Offset-Based Segmented Reduction on Real and Synthetic Segment Distributions
+# Benchmarking Offset-Based Segmented Reduction on Generated Segment Layouts
 
 Table of contents:
 
@@ -77,11 +77,12 @@ Terms used below:
 - **Layout.** The lengths of all segments of an input, i.e. its offsets.
 - **Family of lengths.** A kind of distribution of the segment lengths, e.g. fixed, narrow or heavy-tailed.
 - **Region, point.** A region is one line of the regions file of the generator and describes a set of layouts; a point
-  is one layout of a region at one size.
+  is one layout of a region, with one value of every key, e.g. one size `n`.
 - **Reference input, twin.** A reference input is one of sixteen matrices and graphs of the SpMV literature, fifteen
   real ones and the generated `dense2`; its twin is a region fitted to it.
 - **Regions file, role.** `scripts/segment_regions.txt` holds all regions; the role of a region (`core`, `use`, `twin`
-  or `reference`, [Table 11](#table-11)) says how its results are used.
+  or `reference`, [Table 11](#table-11)) says how its results are used; the role `reference` of the average-length sweep
+  is unrelated to the reference inputs.
 - **Core set, core file.** The core set is the 21 points of the 17 `core` regions, on which the performance is judged
   (see [Choice of the important points](#choice-of-the-important-points)); the core file
   `scripts/segment_regions_core.txt` holds them with the 16 twins and two documented uses at exact sizes, 39 points.
@@ -102,7 +103,7 @@ how they measure. It then describes the uses of the algorithm that the benchmark
 lengths of their data. The proposal compares the ways to provide such data and chooses the generator, with its design,
 the choice of the points and how the points are written down; it then describes the measurement and how the results are
 judged, and what is added and run where within the time budget. Open questions follow; the appendices hold the details
-of the generator, the catalogue of regions, the real data files and the harnesses of other libraries.
+of the generator, the core regions, the real data files and the regions files.
 
 ## Proposal in brief
 
@@ -247,8 +248,8 @@ Two differences matter most for a comparison with oneDPL. A batch or a loop of c
 the fixed cost of a call, because the launch of each call overlaps with the work of the previous one, while oneDPL and
 the cold NVBench samples include it. And a cold cache gives longer times than a warm one for inputs that fit into the
 cache. The numbers of different harnesses are therefore comparable only on large inputs, unless the same harness runs
-both libraries, as it does for the CUB counterpart of the oneDPL benchmarks (see [File format of the
-segments](#file-format-of-the-segments)).
+both libraries, as it does for the CUB counterpart of the oneDPL benchmarks (see [Why generate instead of shipping
+files](#why-generate-instead-of-shipping-files)).
 
 ### Summary
 
@@ -282,17 +283,17 @@ For oneDPL this means:
 
 ## Important uses and their data
 
-The oneDPL benchmarks used so far generate the segments synthetically: the lengths are drawn uniformly from one or two
-ranges (e.g. 1..1024, 1..16, 2K..128K, 64K..256K, and a mixture of 95 % short and 5 % very long segments). Such regimes
-are easy to reason about, but they miss irregular shapes of real data. Offset-defined segments describe any ragged
-structure: ragged tensors, groups and clusters, rows of sparse matrices and neighborhoods of graph vertices, among the
-uses found in the [usage study](usage_pattern_study.md). Sparse matrices and graphs are well represented in real data
-collections and can serve as examples of real irregular length distributions: in their Compressed Sparse Row (CSR) form
-[[3]](#ref-3), [[27]](#ref-27), the row offsets are exactly the offsets of this algorithm, and a row sum or a vertex
-degree computation is a segmented reduction over them. They have nearly uniform rows (finite element meshes
-[[28]](#ref-28)), heavy-tailed rows (web and social graphs [[8]](#ref-8)), and empty rows: isolated vertices, which have
-no edges [[17]](#ref-17), and rows without nonzeros in structurally singular matrices [[6]](#ref-6). The other uses of
-segmented reduction are covered by generated layouts of their documented shapes.
+The oneDPL benchmarks used so far generate the segments synthetically, with the lengths drawn uniformly from one or two
+ranges ([Synthetic regimes](#synthetic-regimes)). Such regimes are easy to reason about, but they miss irregular shapes
+of real data. Offset-defined segments describe any ragged structure: ragged tensors, groups and clusters, rows of sparse
+matrices and neighborhoods of graph vertices, among the uses found in the [usage study](usage_pattern_study.md). Sparse
+matrices and graphs are well represented in real data collections and can serve as examples of real irregular length
+distributions: in their Compressed Sparse Row (CSR) form [[3]](#ref-3), [[27]](#ref-27), the row offsets are exactly the
+offsets of this algorithm, and a row sum or a vertex degree computation is a segmented reduction over them. They have
+nearly uniform rows (finite element meshes [[28]](#ref-28)), heavy-tailed rows (web and social graphs [[8]](#ref-8)),
+and empty rows: isolated vertices, which have no edges [[17]](#ref-17), and rows without nonzeros in structurally
+singular matrices [[6]](#ref-6). The other uses of segmented reduction are covered by generated layouts of their
+documented shapes.
 
 For example, the matrix
 
@@ -560,8 +561,8 @@ stay the reference wherever they exist.
 - **Any size.** The same description works for `2^16` and for `2^28` elements. A data file has one size.
 - **No data delivery.** Nothing has to be downloaded, converted or stored. The generator is a header of the benchmark
   sources plus a small tool.
-- **The same segments for oneDPL and CUB.** The CUB counterpart of the benchmark includes the same generator, so both
-  libraries are given identical segments.
+- **The same segments for oneDPL and CUB.** The CUB counterpart of the benchmark is built on the same harness and the
+  same generator, so both libraries are timed alike on identical segments.
 - **Real files remain the reference.** A generated layout only imitates a real one. For the 16 real matrices and graphs
   the generator also produces fitted copies (twins, see below) for runs without the files.
 
@@ -602,8 +603,9 @@ A](#appendix-a-the-generator).
 
 ##### Roles and the core set
 
-Every region is preceded by a comment with what it stands for, its source and its role (both regions files are in
-[Appendix D](#appendix-d-the-regions-files)). The role says how a result is used.
+Every region is preceded by a comment with what it stands for, its role and its source, the latter for the twins and the
+sweep in the header of their group (both regions files are in [Appendix D](#appendix-d-the-regions-files)). The role
+says how a result is used.
 
 <a id="table-11"></a>**Table 11. Roles of the regions.** One row per role: what a region of the role stands for and how
 its results are used in a decision.
@@ -629,7 +631,8 @@ The core file `scripts/segment_regions_core.txt` holds the core set, the twins a
 ```
 
 A name without a directory is looked up next to the script; the default is `segment_regions.txt`. A single point can be
-run with the environment variable `ONEDPLBENCH_SEGMENTS_SPEC`, which takes a point as printed by `seggen --points`.
+run with the environment variable `ONEDPLBENCH_SEGMENTS_SPEC`, which takes the spec of a point, the third column printed
+by `seggen --points` after the name and `n`.
 
 ##### Twins of the reference inputs
 
@@ -679,7 +682,7 @@ check; the real files stay the reference.
 #### Describing the points with the generator
 
 Every point of the benchmarks is written down as a region of the file `scripts/segment_regions.txt`, preceded by a
-comment with what it stands for, its source and its role (see [A region](#a-region) for the syntax). Table 13 sums up
+comment with what it stands for, its role and its source (see [A region](#a-region) for the syntax). Table 13 sums up
 the groups of regions, and Table 7 says how each family of lengths is generated; the core regions, with the reason and
 the sources of each, are in [Appendix B](#appendix-b-the-core-regions), and the last subsection shows how to add a
 region.
@@ -714,10 +717,11 @@ and their roles.
 2. Write the line `name: key=value ...` into `scripts/segment_regions.txt`, preceded by a comment with these three
    things, and give it a `seed`.
 3. Run `seggen --expand scripts/segment_regions.txt` and read the points and the dropped ones with their reasons.
-4. Run the benchmark on one point and check that the segments are as intended.
-5. For a `core` region, copy its line into `segment_regions_core.txt`, narrowing only `n` (or the values of a list), so
-   that every point stays the same.
-6. A new shape or placement rule goes into the generator together with a new reference layout for `seggen --check`.
+4. Run the benchmark on one point, with `ONEDPLBENCH_SEGMENTS_SPEC` set to its spec from `seggen --points`, and check
+   that the segments are as intended.
+5. For a `core` region, copy its line with its comment into `segment_regions_core.txt`, narrowing only `n` (or the
+   values of a list), so that every point stays the same.
+6. A new shape or placement rule goes into the generator together with a new test vector of `seggen --check`.
 
 ## Proposal: measurement and reporting
 
@@ -863,8 +867,8 @@ of the CI workflow that passes the regions file, and the removal of the earlier 
 - Whether to take the values of the real inputs from the matrices instead of generating them: for a sum of
   floating-point values it does not change the performance, but for operations whose work depends on the values (e.g.
   the minimum with its position) it may.
-- Whether to accept the parameters that the catalogue of regions marks as assumptions, e.g. the load imbalance of a
-  mixture of experts.
+- Whether to accept the parameters that the regions file marks as assumptions, e.g. the load imbalance of a mixture of
+  experts.
 
 ## Appendix A: the generator
 
@@ -938,20 +942,21 @@ walk (e.g. `*1`) and more than 4096 values of one key are errors.
 
 ### Reproducibility
 
-The same seed gives the same segments with every compiler and floating-point mode the benchmarks are built with, because
-the oneDPL and the CUB benchmarks are built by different compilers. The random numbers come from xoshiro256**, seeded by
-splitmix64 [[21]](#ref-21), [[46]](#ref-46); a bounded integer is drawn by Lemire's method [[20]](#ref-20); the few
-steps with real numbers keep a fixed order of operations and use only operations that IEEE 754 rounds correctly, with
-the generator's own logarithm and exponential. `seggen --check` compares the SHA-256 of a few reference layouts with
-values built into the tool before every run, and the runner skips the generated layouts if they differ. An independent
-Python implementation of the generator and builds with several compilers gave byte-identical layouts; the CUDA build is
-not checked yet.
+The same seed must give the same segments with every compiler and floating-point mode the benchmarks are built with,
+because the oneDPL and the CUB benchmarks are built by different compilers. The random numbers come from xoshiro256**,
+seeded by splitmix64 [[21]](#ref-21), [[46]](#ref-46); a bounded integer is drawn by Lemire's method [[20]](#ref-20);
+the few steps with real numbers keep a fixed order of operations and use only operations that IEEE 754 rounds correctly,
+with the generator's own logarithm and exponential. `seggen --check` compares the SHA-256 of the layouts of a few test
+vectors with values built into the tool before every run, and the runner skips the generated layouts if they differ. An
+independent Python implementation of the generator and builds with several compilers gave byte-identical layouts; the
+CUDA build is not checked yet.
 
 ## Appendix B: the core regions
 
-The regions file holds all 95 regions, each preceded by a comment with what it stands for, its source and its role; the
+The regions file holds all 95 regions, each preceded by a comment with what it stands for, its role and its source; the
 whole file is in [Appendix D](#appendix-d-the-regions-files). The table lists the 17 core regions, on which the
-performance is judged; the column "Core points" names their 21 core points.
+performance is judged; the column "Core points" names their 21 core points as `seggen --expand` prints them for the full
+file.
 
 <a id="table-16"></a>**Table 16. The core regions.** One row per core region: its sizes in the regions file, its core
 points, why it is there, and its sources.
@@ -965,7 +970,7 @@ points, why it is there, and its sources.
 | `hep_muons` | `2^16 – 2^22` | `hep_muons.n=2^18` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. | [[55]](#ref-55) |
 | `hep_electrons` | `2^16 – 2^22` | `hep_electrons.n=2^18` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. | [[55]](#ref-55) |
 | `lognormal_degrees` | `2^20 – 2^26` | `lognormal_degrees.n=2^20` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[56]](#ref-56), [[18]](#ref-18), [[19]](#ref-19) |
-| `powerlaw_cap1e5` | `2^24` | `powerlaw_cap1e5.alpha=2.1`, `powerlaw_cap1e5.alpha=2.65` | The same, capped at `10^5` times the average: the tails of circuit matrices (ASIC_680k: 69,712; Circuit5M: about `1.2 × 10^5`), beyond the 16 real sets. | [[59]](#ref-59), [[60]](#ref-60) |
+| `powerlaw_cap1e5` | `2^24` | `powerlaw_cap1e5.alpha=2.1`, `powerlaw_cap1e5.alpha=2.65` | A truncated power law capped at `10^5` times the average: the tails of circuit matrices (ASIC_680k: 69,712; Circuit5M: about `1.2 × 10^5`), beyond the 16 real sets. | [[59]](#ref-59), [[60]](#ref-60) |
 | `moe_64` | 524,288, `2^20 – 2^26` | `moe_64.n=2^19`, `moe_64.n=2^20` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. | [[23]](#ref-23), [[24]](#ref-24) |
 | `moe_256` | `2^20 – 2^26`, 503,316,480 | `moe_256.n=2^26`, `moe_256.n=503316480` | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. | [[25]](#ref-25) |
 | `giant_component` | 875,713 | `giant_component` | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[58]](#ref-58) |
