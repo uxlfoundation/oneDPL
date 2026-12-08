@@ -884,40 +884,53 @@ and is excluded from the comparison there.
 
 Results are judged on the core set against the previous version of oneDPL on the same device: by the geometric means per
 family and over the set, and by a bound on any single point. The items below define the rounds and the estimate of a
-point, these bounds, the handling of failures, the comparison with CUB, the twins and the other uses, and where the
-rules apply.
+point, these bounds, the re-measurement, the handling of failures, the comparison with CUB, the twins and the other
+uses, and where the rules apply.
 
-- **Rounds and a point.** A change is measured in at least 5 rounds. A round runs every point once with the old and once
-  with the new version, each run in its own process: the points in a random order, the two versions of a point back to
-  back, in an order that alternates from round to round. The old version is the merge base of the change, built with the
-  same compiler and options. The estimate of a point is the median of its ratios new / old over the rounds. A point is
-  significantly slower when at least four fifths of its ratios (4 of 5 rounds) exceed `1 + δ`, with `δ = max(3 %, 3σ)`;
-  `σ` is the standard deviation of `ln(t_old / t_old')`, the logarithm of the ratio of two runs of the old version, over
-  at least 10 rounds of an A/A run of that point on the same device, which for small values equals the relative noise of
-  a ratio. The significantly slower points are reported; the bounds below decide.
+- **Rounds and a point.** A change is measured in at least 6 rounds, in pairs. A round runs every point once with the
+  old and once with the new version, each run in its own process: the points in a random order drawn from a fixed seed,
+  which the report prints, and the two versions of a point back to back, the old one first in one round of a pair and
+  the new one first in the other. The old version is the merge base of the change, built with the same compiler and
+  options. The estimate of a point `i` is the median of its ratios new / old over its `r_i` rounds. The point is
+  significantly slower when at least `ceil(0.8 * r_i)` of its ratios (5 of 6 rounds) exceed `1 + δ_i`, with `δ_i = max(3
+  %, 3σ_i)`. `σ_i` is the sample standard deviation of `ln(t_old / t_old')`, the logarithm of the ratio of two runs of
+  the old version, over at least 10 rounds of an A/A run of the point by the same scheme; for small values it equals the
+  relative noise of a ratio. Every A/B run includes the A/A run of the 21 core points; the other points, which have
+  none, take `δ_i = 3 %`. When `σ_i` of a core point exceeds 5 %, the device is too noisy for the rules: the run is
+  invalid and is repeated, and it never counts as passed. The significantly slower points are reported; the bounds below
+  decide.
 - **A family.** The geometric mean of the estimates over the core points of each family of lengths ([Table
   16](#table-16)) must not exceed 1.02 by more than its noise: with logarithms, `ln(mean) <= ln(1.02) + 3 *
-  sqrt(sum(σ_i^2) / r) / p` for its `p` points measured in `r` rounds, `σ_i` being the `σ` of point `i`. So a loss in
-  one family is not hidden by gains in the others.
+  sqrt(sum(π/2 * σ_i^2 / r_i)) / p` for its `p` points, `π/2 * σ_i^2 / r_i` being the variance of the median of the
+  `r_i` ratios of point `i`. So a loss in one family is not hidden by gains in the others.
 - **The set.** The geometric mean of the estimates over the 21 core points must not exceed 1.00 by more than its noise,
   computed in the same way with `p = 21`. The families count in proportion to their numbers of points, and the bound per
   family protects the families with few points.
 - **Any single point (the 10 % rule).** No documented point (core, twin or other use) may be more than 10 % slower than
-  in the previous version. When this rule fails for a point, that point is measured in 5 new rounds; when a family or
-  the set fails, all its points are; when the CUB rule fails, the points whose status changed are. The new rounds
-  replace the old ones of these points, the bounds are evaluated again with `r = 5` for them, and there is no further
-  re-measurement. The report lists the worst point, the 90th percentile of the ratios of the documented points and the
-  number of significantly slower points.
-- **Failures.** A crash, a timeout or a failed verification of the new version on any point fails the change. The same
-  failure of the old version does not fail the change: the point leaves the means, and the report lists it. A run whose
-  median covers fewer than 10 calls is reported, and its point is not judged.
+  in the previous version: a point breaks the rule when its estimate exceeds 1.10 and at least `ceil(0.8 * r_i)` of its
+  ratios do. The report lists the worst point, the 90th percentile of the ratios of the documented points and the number
+  of significantly slower points.
+- **Re-measurement.** All rules are first evaluated on the rounds measured. The points named by the failed rules
+  together, i.e. a point that breaks the 10 % rule, all points of a family or of the set that fails and the points whose
+  CUB status changed, are measured once more in 6 new rounds, which are added to their earlier ones (`r_i = 12`); then
+  all rules are evaluated again, and this verdict is final.
+- **Failures.** A crash, a timeout or a failed verification of the new version on any point fails the change. A timeout
+  is a process that runs longer than 600 s (the option `-t` of the runner); the verification of
+  `reduce_by_segment_offsets` compares every sum with a reference summed in `long double` within a relative 10⁻³ and
+  fails on a NaN. The same failure of the old version does not fail the change: the point leaves the means, and the
+  report lists it. A run whose median covers fewer than 10 calls is reported, and its point is not judged. The A/B run
+  calls the runner with `-e`, so that a failed or skipped run shows in its exit status.
 - **CUB.** A core point is slower than CUB when its time exceeds that of CUB on the paired device, an NVIDIA GPU of a
-  comparable class, by more than `δ`. A change must not make slower than CUB a core point that was not slower before;
-  the number of such points therefore does not grow either. The CUB times are those of the latest weekly full run of the
-  paired device ([Time budget and the plan of the measurements](#time-budget-and-the-plan-of-the-measurements)), and the
-  rule applies where a paired device exists; they lack the allocation of the temporary memory (see [What the time of a
-  call consists of](#what-the-time-of-a-call-consists-of)). Points where the time of oneDPL is at least 2× that of CUB
-  are critical and are addressed first.
+  comparable class, by more than `δ_i`. A change must not make slower than CUB a core point that was not slower before:
+  the status of a point changes when `t_new > (1 + δ_i) * t_CUB` and `t_old <= (1 + δ_i) * t_CUB` and the point is
+  significantly slower; the number of such points therefore does not grow either. The CUB times are those of the latest
+  weekly full run of the paired device ([Time budget and the plan of the
+  measurements](#time-budget-and-the-plan-of-the-measurements)) and lack the allocation of the temporary memory (see
+  [What the time of a call consists of](#what-the-time-of-a-call-consists-of)); a point without a CUB time (not
+  measured, a failure of CUB or no paired device) is not judged by this rule, and the report lists it. Points where the
+  time of oneDPL is at least 2× that of CUB are critical and are addressed first; this mark does not enter the verdict,
+  and the points with `n < 2^16` are exempt from it, because their time in oneDPL includes the allocation of the
+  temporary memory, which that of CUB does not.
 - **Twins and other uses.** The twins and the other documented uses do not enter the means; they are bound only by the
   10 % rule, and a doubtful twin result is checked on its real file on demand ([Appendix
   C](#appendix-c-the-real-data-files)). The sweep is reported, not judged.
@@ -930,7 +943,8 @@ rules apply.
   mean of several points is less noisy (a family of one point gets the allowance of one point), and their allowance for
   the noise of a mean keeps a change without effect from failing by noise. 10 % for one point is well above the noise,
   so a confirmed loss of that size is real. A gap of 2× to CUB is too large for tuning and points to a structural
-  problem.
+  problem. These thresholds are provisional until they are validated (see [Implementation
+  status](#implementation-status)).
 
 ## What is added and what runs where
 
@@ -960,9 +974,9 @@ Hence:
   measurements, expected to fit the budget. The weekly full run of the paired device measures the CUB counterpart on the
   same points, which gives the CUB times of [How results are judged](#how-results-are-judged).
 - **An A/B run** of a change of the algorithm runs only the benchmarks of this RFC and does not use the budget of the
-  suite: all 189 points in the warm state, for the old and the new version in at least 5 rounds, and the A/A run of the
-  old version that gives `σ`; the points that break the bounds of [How results are judged](#how-results-are-judged) are
-  measured in 5 new rounds.
+  suite: all 189 points in the warm state, for the old and the new version in at least 6 rounds in pairs, and the A/A
+  run of the 21 core points that gives `σ_i`; the points named by the failed rules of [How results are
+  judged](#how-results-are-judged) are measured once more in 6 new rounds.
 - **Local checks** use the core file with the same rules and the `σ` of the last A/A run of the device.
 - The budget is checked by measuring the cost of every point in the configuration of the full run on every device of the
   run, and the selection is revised when the suite or the costs change.
@@ -991,8 +1005,12 @@ Not done yet:
 - the runs of the key-based `reduce_by_segment` on the generated layouts for the ratio of [Metrics and
   reporting](#metrics-and-reporting);
 - an input of the CI workflow that passes the regions file; until then the weekly full run measures the full file;
-- a driver of the A/B run: the rounds, the A/A run that gives `σ` and the 5 new rounds;
+- a driver of the A/B run: the rounds in pairs with the seed of the order, the A/A run of the core points that gives
+  `σ_i` and the 6 new rounds;
 - the evaluation of the rules of [How results are judged](#how-results-are-judged) in the report;
+- the validation of the thresholds, provisional until then: the distribution of `σ_i` from A/A runs on every device, 20
+  runs of a change without effect (at most 5 % of them failing) and runs with an artificial slowdown of 2, 5 and 10 %
+  (the share detected);
 - the removal of the earlier synthetic regimes from the CI runs;
 - the benchmarks of the fixed-length overloads, once these are implemented, with their CUB counterpart and the selection
   of the points with equal segments by `seggen` ([Layouts for the fixed-length
