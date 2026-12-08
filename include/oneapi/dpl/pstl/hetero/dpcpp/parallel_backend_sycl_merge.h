@@ -48,6 +48,9 @@ using _split_point_t = std::pair<_Index, _Index>;
 // 2 | 0   0  0  0 | 1
 //   |             ---->
 // 3 | 0   0  0  0   0 |
+//
+// Preconditions:
+// - The diagonal crosses the search matrix: __rng1_from + __rng2_from <= __i_elem <= __rng1_to + __rng2_to
 template <typename _Rng1, typename _Rng2, typename _Index, typename _Compare, typename _Proj1 = oneapi::dpl::identity,
           typename _Proj2 = oneapi::dpl::identity>
 _split_point_t<_Index>
