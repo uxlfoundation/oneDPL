@@ -639,10 +639,11 @@ Decisions about performance are made on the core set; the twins and the other do
 and give context, and the sweep places the results next to those of other libraries. The core set covers every family of
 lengths of [Table 6](#table-6) by one to four uses and one to seven points ([Table 16](#table-16)).
 
-The core file `scripts/segment_regions_core.txt` holds the core set, the twins and two documented uses: 35 regions and
-39 points, i.e. the 21 core points at the sizes of their sources, the 16 twins and two documented uses at exact sizes
-(`fixed_table`, `fixed_2^22_m96`). Its lines are those of the full file with only `n` (and the values of `alpha` of
-`powerlaw_cap1e5`) narrowed, so every point is the same as in the full file. The runner takes a regions file by `-g`:
+The core file `scripts/segment_regions_core.txt` holds the `core` regions at their core sizes, the twins and two `use`
+regions at exact sizes, the smallest and the largest fixed lengths of the documented uses (`fixed_table`,
+`fixed_2^22_m96`): 35 regions and 39 points, i.e. the 21 core points, the 16 twins and these two points. Its lines are
+those of the full file with only `n` (and the values of `alpha` of `powerlaw_cap1e5`) narrowed, so every point is the
+same as in the full file. The runner takes a regions file by `-g`:
 
 ```
 ./run_compiled_benchmarks.sh -d <onedpl bin dir> -c <cuda bin dir> -a <device> -g segment_regions_core.txt
@@ -873,8 +874,8 @@ The benchmark suite gets, next to its existing benchmarks:
 
 - the generator of segment layouts, a C++ header shared by the oneDPL and the CUB benchmarks, and `seggen`, a C++ tool
   built with the benchmarks (a CMake target next to them), that lists the points and checks the reproducibility;
-- the regions files `scripts/segment_regions.txt` (all 189 points) and `scripts/segment_regions_core.txt` (the core set,
-  39 points), selected by the option `-g` of the runner;
+- the regions files `scripts/segment_regions.txt` (all 189 points) and `scripts/segment_regions_core.txt` (the core
+  points, the twins and two other uses, 39 points), selected by the option `-g` of the runner;
 - the benchmark `reduce_by_segment_offsets` and its CUB counterpart on the generated layouts;
 - the report of the results described in [Metrics and reporting](#metrics-and-reporting).
 
@@ -902,17 +903,31 @@ Hence:
 
 ### Implementation status
 
-Implemented in the benchmark sources: the generator, a C++ header shared by the oneDPL and the CUB benchmarks; the C++
-tool `seggen` (`--expand`, `--points`, `--check`), built with the benchmarks; the regions files
-`scripts/segment_regions.txt` and `scripts/segment_regions_core.txt` with the runner option `-g`; and the benchmark
-`reduce_by_segment_offsets` with its CUB counterpart on the generated layouts. Prototyped outside the proposed suite:
-the file mode of the `reduce_by_segment` and `reduce_by_segment_offsets` benchmarks with the conversion of the real data
-sets, on which the twins were fitted and checked, and the report of the results with the effective bandwidth and the
-normalized times. Not done yet: the check of the reproducibility in the CUDA build (see
-[Reproducibility](#reproducibility)), the read kernel `R(B)` of the
-[normalization](#normalization-of-the-times-across-devices), the runs of the key-based `reduce_by_segment` on the
-generated layouts for the ratio of [Metrics and reporting](#metrics-and-reporting), an input of the CI workflow that
-passes the regions file, and the removal of the earlier synthetic regimes from the CI runs.
+Implemented in the benchmark sources:
+
+- the generator, a C++ header shared by the oneDPL and the CUB benchmarks, and the C++ tool `seggen` (`--expand`,
+  `--points`, `--check`, `--vectors`), built with the benchmarks;
+- the regions files `scripts/segment_regions.txt` and `scripts/segment_regions_core.txt` with the runner option `-g`;
+- the benchmark `reduce_by_segment_offsets` and its CUB counterpart on the generated layouts, in the warm and the cold
+  builds of the suite.
+
+Prototyped outside the proposed suite:
+
+- the file mode of the `reduce_by_segment` and `reduce_by_segment_offsets` benchmarks with the conversion of the real
+  data sets, on which the twins were fitted and checked;
+- the report of the results with the effective bandwidth.
+
+Not done yet:
+
+- the check of the reproducibility in the CUDA build (see [Reproducibility](#reproducibility));
+- the read kernel `R(B)` of the [normalization](#normalization-of-the-times-across-devices), without which the report
+  gives no normalized times;
+- the runs of the key-based `reduce_by_segment` on the generated layouts for the ratio of [Metrics and
+  reporting](#metrics-and-reporting);
+- an input of the CI workflow that passes the regions file; until then the weekly full run measures the full file;
+- a driver of the A/B run: the rounds, the A/A run that gives `σ` and the 5 new rounds;
+- the evaluation of the rules of [How results are judged](#how-results-are-judged) in the report;
+- the removal of the earlier synthetic regimes from the CI runs.
 
 ## Open Questions
 
@@ -998,9 +1013,10 @@ of `n`, `m` or `avg` takes 8 evenly spaced values; points that cannot be built, 
 non-empty segments need, are dropped with the reason. A point is named after its region, followed by `.key=value` for
 every key that varies, e.g. `narrow_md.n=2^24` or `powerlaw_cap1e5.alpha=2.1`; the runner writes one CSV file per point
 name without `n`, `<benchmark>_gen_<point>.csv` with `=` written as `-` and `-cub` appended for the CUB counterpart, so
-all sizes of a point share a file. `seggen --expand` prints these names, and `seggen --points` prints for every point
-its name without `n`, its `n` and its spec, the value of `ONEDPLBENCH_SEGMENTS_SPEC`. A malformed value, a range whose
-step cannot reach its end (e.g. `*1`) and more than 4,096 values of one key are errors.
+all sizes of a point share a file; the files lie in the subdirectory `generated/` of the data, out of the reports of the
+suite. `seggen --expand` prints these names, and `seggen --points` prints for every point its name without `n`, its `n`
+and its spec, the value of `ONEDPLBENCH_SEGMENTS_SPEC`. A malformed value, a range whose step cannot reach its end (e.g.
+`*1`) and more than 4,096 values of one key are errors.
 
 ### Reproducibility
 
@@ -1096,9 +1112,9 @@ only to fit and check the twins and for runs on demand, so the second option suf
 This appendix gives the two regions files of the proposed benchmark suite. The full file `scripts/segment_regions.txt`
 holds all 95 regions and 189 points; every region is preceded by a comment `# name: role: why (source)`, and the syntax
 of a region is in [A region](#a-region). The core file `scripts/segment_regions_core.txt` holds 35 regions and 39
-points: the core regions, the twins and two documented uses, each line that of the full file with only `n` (and the
-values of `alpha` of `powerlaw_cap1e5`) narrowed, so its points are those of the full file (see [Roles and the core
-set](#roles-and-the-core-set)).
+points: the 17 `core` regions, the 16 twins and two `use` regions, each region line that of the full file with only `n`
+(and the values of `alpha` of `powerlaw_cap1e5`) narrowed, so every point of the core file is the same point of the full
+file (see [Roles and the core set](#roles-and-the-core-set)).
 
 <details>
 <summary><code>scripts/segment_regions.txt</code> (270 lines)</summary>
