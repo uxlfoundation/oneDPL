@@ -14,6 +14,8 @@
 #include <cstdint> // std::uint16_t
 #include <utility> // std::forward
 
+#include "../../utils.h" // __lazy_ctor_storage
+
 namespace oneapi
 {
 namespace dpl
