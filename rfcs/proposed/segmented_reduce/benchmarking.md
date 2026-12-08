@@ -790,7 +790,11 @@ next section apply to them as they are:
   bits; CUB takes a 64-bit count and an `int` length [[31]](#ref-31).
 - **Judging.** The rules of [How results are judged](#how-results-are-judged) apply with these 6 core points as the core
   set; all of them are of one family, fixed length, so the stricter bound on the set decides. The other points with
-  equal segments are bound by the 10 % rule.
+  equal segments are bound by the 10 % rule. The first version of the overloads has no old version: it is accepted when
+  it is significantly slower than the offsets overload on the same layout on none of the 6 core points (the test of
+  [Rounds and a point](#how-results-are-judged), with the offsets overload in place of the old version and the `σ_i` of
+  an A/A run of the fixed-length benchmark) and more than 10 % slower on no other point with equal segments; the later
+  versions are judged against their old version.
 - **Runs.** As another algorithm of the suite, the benchmark has its own share of the time budget: the weekly full run
   measures the 9 points of the core file with equal segments other than `fixed_2^22_m96`, warm and cold, and an A/B run
   all 81 points.
@@ -926,9 +930,11 @@ the comparison with CUB, the twins and the other uses, where the rules apply, an
   logarithm of the ratio of the two runs of the old version (`t_old` and `t_old'`) of a round, over at least 10 rounds
   of an A/A run of the point by the same scheme, in which the old version is run against itself; for small `σ_i` it
   equals the relative noise of a ratio. Every A/B run includes the A/A run of the 21 core points; the other points,
-  which have none, take `δ_i = 3 %`. When `σ_i` of a core point exceeds 5 %, the device is too noisy for the rules: the
-  run is invalid and is repeated, and it never counts as passed. The significantly slower points are reported; the
-  bounds below decide.
+  which have none, take `δ_i = 3 %`. When `σ_i` of a core point exceeds 5 %, the run is invalid and is repeated, and it
+  never counts as passed. If the point is still above 5 % after two repetitions, or if its old version fails in the A/A
+  run, so that `σ_i` is undefined, the point is not judged on this device: it leaves the means and the CUB rule, stays
+  bound by the 10 % rule, and the report lists it as a candidate for a review of the core set. The significantly slower
+  points are reported; the bounds below decide.
 - **A family.** The geometric mean `G` of the estimates over the core points of each family of lengths ([Table
   16](#table-16)) must not exceed 1.02 by more than its noise: with logarithms, `ln(G) <= ln(1.02) + 3 * sqrt(sum(π/2 *
   σ_i^2 / r_i)) / p` for its `p` points that are still in the means, `π/2 * σ_i^2 / r_i` being the variance of the
@@ -946,14 +952,17 @@ the comparison with CUB, the twins and the other uses, where the rules apply, an
   every point that breaks the 10 % rule, every core point of a family or of the set that fails, and every point whose
   CUB status changed, are measured once more in 6 new rounds, which are added to their earlier ones (`r_i = 12`); then
   all rules are evaluated again, and this verdict is final.
-- **Failures.** A crash, a timeout or a failed verification of the new version on any point fails the change. A timeout
+- **Failures.** A crash or a timeout of the new version on any point is run once more and fails the change if it recurs;
+  a failed verification fails the change at once. The report lists every failure, also one that did not recur. A timeout
   is a process that runs longer than 600 s (the option `-t` of the runner); the verification of
   `reduce_by_segment_offsets` compares every sum with a reference summed in `long double` within a relative 10⁻³ (the
   input values are not negative, so a sum has no cancellation, and an empty segment must give exactly the initial value)
   and fails on a NaN or an infinity. The same failure of the old version does not fail the change: the point leaves the
   means, and the report lists it. A run whose median is taken over fewer than 10 calls (the four warm-up calls included)
-  is reported, and its point is not judged by any rule and leaves the means, like a point whose old version failed. The
-  A/B run calls the runner with `-e`, so that a failed or skipped run shows in its exit status.
+  is reported, and its point is not judged by any rule and leaves the means, like a point whose old version failed; but
+  if the old version of the point has at least 10 calls and the new one fewer, the point fails the change, because a
+  call that slow is a loss far beyond every bound. The A/B run calls the runner with `-e`, so that a failed or skipped
+  run shows in its exit status.
 - **CUB.** A core point is slower than CUB when its time exceeds that of CUB on the paired device, an NVIDIA GPU of a
   comparable class, by more than `δ_i`. A change must not make slower than CUB a core point that was not slower before:
   the status of a point changes when `t_new > (1 + δ_i) * t_CUB` and `t_old <= (1 + δ_i) * t_CUB` and the point is
@@ -1052,7 +1061,7 @@ Not done yet:
   file in the weekly full run (a third regions file or a size limit); until then the weekly full run measures the full
   file;
 - a driver of the A/B run: the rounds in pairs with the seed of the order, the A/A run of the core points that gives
-  `σ_i` and the 6 new rounds;
+  `σ_i`, the 6 new rounds, and the repetitions of an invalid run and of a crash or a timeout;
 - the evaluation of the rules of [How results are judged](#how-results-are-judged) in the report, with the ratio to CUB
   and the cold times;
 - the validation of the thresholds, provisional until then: the distribution of `σ_i` from A/A runs on every device, 20
