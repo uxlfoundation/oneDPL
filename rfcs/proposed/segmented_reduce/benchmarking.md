@@ -1304,7 +1304,7 @@ order_grouped: n=14024704 shape=discrete:1=11,2=2,3=3,5=1,6=2,7=1,8=1,9=1,10=1,1
 # small_molecules: core: one pooling call of a molecule GNN, 32 molecules of 25.5 atoms (B10)
 small_molecules: n=816 avg=25.5 len=2..222 shape=lognormal sigma=0.454 seed=57
 # small_gnn_batch: core: one sampled GNN batch, fan-out 10: 1024 seeds, 6574 neighbours (B8)
-small_gnn_batch: n=6574 avg=6.2 len=1..10 seed=58
+small_gnn_batch: n=6574 m=1024 len=1..10 seed=58
 
 # -- More fixed lengths: batched sums, embedding features --
 # fixed_8: use: L = 8 of cupy#8092 and an embedding feature of DLRM-DCNv2 (C1)
@@ -1455,7 +1455,7 @@ giant_component: n=875713 m=2746 len=1..1000 shape=powerlaw alpha=2.5 top=1 top_
 # small_molecules: core: one pooling call of a molecule GNN, 32 molecules of 25.5 atoms (B10)
 small_molecules: n=816 avg=25.5 len=2..222 shape=lognormal sigma=0.454 seed=57
 # small_gnn_batch: core: one sampled GNN batch, fan-out 10: 1024 seeds, 6574 neighbours (B8)
-small_gnn_batch: n=6574 avg=6.2 len=1..10 seed=58
+small_gnn_batch: n=6574 m=1024 len=1..10 seed=58
 
 # == Twins of the 16 real sets of RFC #2901 ==
 # twin_cant: twin: FEM, cantilever
