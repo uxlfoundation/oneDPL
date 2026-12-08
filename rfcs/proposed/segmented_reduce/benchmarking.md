@@ -178,11 +178,13 @@ lengths.
 ### Real graphs (SNAP)
 
 The Stanford Large Network Dataset Collection [[33]](#ref-33) provides social, web, communication and road networks
-whose degree distributions [[17]](#ref-17) follow power laws [[8]](#ref-8): most rows are short, some are empty, and a
-few rows have hundreds to tens of thousands of entries. Several SNAP graphs are also part of SuiteSparse (group `SNAP`),
-for example:
+whose degree distributions [[17]](#ref-17) are heavy-tailed and often modelled by power laws [[8]](#ref-8): most rows
+are short, some are empty, and a few rows have hundreds to tens of thousands of entries. Several SNAP graphs are also
+part of SuiteSparse (group `SNAP`), for example:
 
-<a id="table-2"></a>**Table 2. The SNAP graphs.** One row per graph, as in Table 1, with the number of empty rows.
+<a id="table-2"></a>**Table 2. The SNAP graphs.** One row per graph, as in Table 1, with the number of empty rows. The
+rows follow the numbering of SuiteSparse, in which 40,715 of the empty rows of web-Google are unused ids; SNAP lists
+875,713 nodes.
 
 | Graph | Rows | Nonzeros | Row length: avg / max | Empty rows |
 |---|---|---|---|---|
@@ -192,13 +194,14 @@ for example:
 ### Real workloads in the CUB benchmarks
 
 In 2026 the CUB team studied the same question for `DeviceSegmentedReduce` and `DeviceSegmentedSort` [[34]](#ref-34),
-[[35]](#ref-35): it converted SuiteSparse matrices to stored segment offsets, analyzed 261 of them [[36]](#ref-36),
-chose a small set with the team of cuSPARSE [[37]](#ref-37) and a few customer workloads [[38]](#ref-38), characterized
-the segment sizes [[39]](#ref-39) (the shares of empty and single-entry rows, the Gini coefficient [[40]](#ref-40), the
-entropy [[41]](#ref-41)) and compared the performance on inputs generated from fitted parametric distributions with that
-on the real ones. Such distributions reproduced the times on the real data only with large deviations, so the team
-stores the actual segment sizes [[35]](#ref-35), [[42]](#ref-42). Its data, harness and results are internal; only the
-plans and the conclusions are public.
+[[35]](#ref-35): it converted SuiteSparse matrices to stored segment offsets, analyzed 261 of them [[36]](#ref-36), took
+for segmented reduction the SuiteSparse matrices of its segmented sort benchmarks and five customer workloads of libcudf
+[[37]](#ref-37), characterized the segment sizes [[38]](#ref-38) (the shares of empty and single-entry rows, the Gini
+coefficient [[39]](#ref-39), the entropy [[40]](#ref-40)) and compared the performance on inputs generated from fitted
+parametric distributions with that on the real ones. The team judged the difference from the times on the real data too
+large, most of all for segmented sort (for segmented reduction the distributions were acceptable only with a high
+tolerance), and stores the actual segment sizes [[35]](#ref-35), [[41]](#ref-41). Its data, harness and results are
+internal; only the plans and the conclusions are public.
 
 ### Synthetic power-law graphs (R-MAT, Graph500)
 
@@ -238,10 +241,10 @@ bandwidth.
 
 | Harness | Timer | Calls per sample | Caches | Stop | Traffic counted |
 |---|---|---|---|---|---|
-| NVBench (CUB) | CUDA events, blocking kernel | 1 | cold (L2 flushed) | relative standard deviation below 0.5 % or stable, or a timeout | values, offsets, results |
+| NVBench (CUB) | CUDA events, blocking kernel | 1 | cold (L2 flushed) | relative standard deviation below 0.5 % or stable, or a timeout | values and results, and the offsets for variable sizes |
 | primbench (rocPRIM now) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default | coefficient of variation below 1 %, or a timeout | values |
 | Google Benchmark (rocPRIM before the move) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
-| ModernGPU 1.1 | CUDA events | a loop of hundreds of calls | warm | a fixed number of calls | elements |
+| ModernGPU 1.1 | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
 | oneDPL | host steady clock | 1, synchronous | warm, flushed or regenerated | a target time after warm-up | time only (the report adds the effective bandwidth, see [Metrics and reporting](#metrics-and-reporting)) |
 
 Two differences matter most for a comparison with oneDPL. A batch or a loop of calls queued in one stream hides most of
@@ -270,13 +273,14 @@ lengths and empty segments, whether it needs external data, and who uses it.
 
 For oneDPL this means:
 
-- No reviewed benchmark covers short, empty and skewed segments together: the libraries use fixed or uniform lengths,
-  the SpMV literature real matrices and the graph literature real graphs.
+- No reviewed benchmark of a library covers skewed lengths: the libraries use fixed or uniform lengths; skewed lengths
+  and empty segments come with the real matrices and graphs of the SpMV and graph literature or with graph generators
+  such as Graph500.
 - Real data are the common practice for irregular segments, but they come in a few fixed sizes and have to be
   downloaded.
-- Inputs drawn from distributions fitted to real data reproduce the times on the real data only with large deviations
-  from the times on the real data [[35]](#ref-35), [[42]](#ref-42): a benchmark needs more than the distribution of the
-  lengths.
+- The CUB team judged the times of inputs drawn from distributions fitted to real data too far from those of the real
+  data, most of all for segmented sort [[35]](#ref-35), [[41]](#ref-41): a benchmark needs more than the distribution of
+  the lengths.
 - The harnesses differ in what they count: a batch or a loop of calls hides the fixed cost of a call, and a cold cache
   lengthens the times of the inputs that fit into the cache; numbers of different harnesses are comparable only on large
   inputs or when one harness runs both libraries.
@@ -334,20 +338,21 @@ uses in machine learning, high-energy physics, molecular simulation, numerical s
 uses of each kind of data make up the core set, on which the performance is judged:
 
 <a id="table-6"></a>**Table 6. The documented uses of the core set.** One row per domain: the use, its family of
-lengths, what a segment is, the sizes given by the source, and the sources.
+lengths, what a segment is, the sizes of its core points (those of the source where it gives them, else chosen at its
+scale) and the sources.
 
-| Domain | Use | Family of lengths | A segment is | Sizes of the source | Sources |
+| Domain | Use | Family of lengths | A segment is | Sizes | Sources |
 |---|---|---|---|---|---|
-| Array libraries, linear programming | batched sums over a short last axis; columns of network-flow linear programs | fixed length | 1 or 2 elements | `2^24` elements of length 1; `2^20` and 2,000,000 of length 2 | [[48]](#ref-48), [[51]](#ref-51), [[52]](#ref-52) |
-| Recommender systems | embedding bags of the MLPerf recommendation benchmark | fixed length | the lookups of one feature, constant lengths 1 to 100 | one batch of 65,536: 14,024,704 elements | [[49]](#ref-49), [[50]](#ref-50) |
+| Array libraries, linear programming | batched sums over a short last axis; columns of network-flow linear programs | fixed length | 1 or 2 elements | `2^24` elements of length 1; `2^20` and 2,000,000 of length 2 | [[47]](#ref-47), [[50]](#ref-50), [[51]](#ref-51) |
+| Recommender systems | embedding bags of the MLPerf recommendation benchmark | fixed length | the lookups of one feature, constant lengths 1 to 100 | one batch of 65,536: 14,024,704 elements | [[48]](#ref-48), [[49]](#ref-49) |
 | PDE solvers | a 7-point 3D stencil | fixed length | a row of 7 elements | about `10^6` rows | [[9]](#ref-9) |
-| Language models | argmax over the vocabulary | fixed length | a row of the output, 32,000 or 128,256 elements | 64 rows | [[64]](#ref-64) |
-| Molecular dynamics | neighbour lists | narrow | the atoms within the cutoff of an atom: mean 752, cv 0.03 | `2^24` elements | [[53]](#ref-53) |
-| High-energy physics | particle-flow candidates, muons and electrons per collision event | narrow; many empty | the objects of an event: mean 1606, cv 0.18; mean 1.27; mean 0.21, none in 83 % of the events | about 42,000 events; `2^18` elements | [[54]](#ref-54), [[55]](#ref-55) |
-| Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | lognormal; small inputs | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | `2^20`; 816; 6,574 | [[56]](#ref-56), [[61]](#ref-61), [[18]](#ref-18) |
-| Circuit simulation | rows of circuit matrices | heavy tail | a row, a heavy tail up to `10^5` times the average | `2^24` | [[59]](#ref-59), [[60]](#ref-60) |
-| Mixture of experts | tokens per expert | few giant | the tokens routed to an expert, one expert about 11 times the mean | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | [[23]](#ref-23), [[25]](#ref-25) |
-| Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | [[58]](#ref-58) |
+| Language models | argmax over the vocabulary | fixed length | a row of the output, 32,000 or 128,256 elements | 64 rows | [[63]](#ref-63) |
+| Molecular dynamics | neighbour lists | narrow | the atoms within the neighbour-list distance of an atom (cutoff plus skin): mean 752, cv 0.03 | `2^24` elements | [[52]](#ref-52) |
+| High-energy physics | particle-flow candidates, muons and electrons per collision event | narrow; many empty | the objects of an event: mean 1606, cv 0.18; mean 1.27; mean 0.21, none in 83 % of the events | about 42,000 events; `2^18` elements | [[53]](#ref-53), [[54]](#ref-54) |
+| Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | lognormal; small inputs | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | `2^20`; 816; 6,574 | [[55]](#ref-55), [[60]](#ref-60), [[18]](#ref-18) |
+| Circuit simulation | rows of circuit matrices | heavy tail | a row, a heavy tail up to `10^5` times the average | `2^24` | [[58]](#ref-58), [[59]](#ref-59) |
+| Mixture of experts | tokens per expert | few giant | the tokens routed to an expert, one expert about 11 times the mean (assumed) | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | [[23]](#ref-23), [[25]](#ref-25) |
+| Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | [[57]](#ref-57) |
 
 The sixteen reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other
 kind of important data: finite element models, fluid dynamics, lattice quantum chromodynamics, a protein, an epidemic
@@ -396,9 +401,9 @@ elements by segment length, and the observations after them set the ranges of th
 
 The columns of Table 8:
 
-- The percentiles [[43]](#ref-43) are over the segments.
-- cv is the coefficient of variation [[44]](#ref-44) of the length: the standard deviation divided by the average.
-- Gini is the Gini coefficient [[40]](#ref-40) of the lengths: 0 when all segments have the same length, close to 1
+- The percentiles [[42]](#ref-42) are over the segments.
+- cv is the coefficient of variation [[43]](#ref-43) of the length: the standard deviation divided by the average.
+- Gini is the Gini coefficient [[39]](#ref-39) of the lengths: 0 when all segments have the same length, close to 1
   when a few segments hold most of the elements.
 - "Length 1" is the share of the segments of one element.
 - "Longest empty run" is the largest number of consecutive empty segments.
@@ -497,7 +502,7 @@ elements or more, and the longest has 20,293. `rail4284` lies far to the right: 
 Observations:
 
 - **Averages and sizes.** The averages range from 3 to about 2,600, five of them below 10, and the input sizes from
-  about 1 to 69 million elements; the rank correlation [[45]](#ref-45) between the two is moderate (0.45), so the length
+  about 1 to 69 million elements; the rank correlation [[44]](#ref-44) between the two is moderate (0.45), so the length
   and the size are swept separately.
 - **Spread and empty segments.** Half of the inputs are much narrower than the uniform distribution `[1, 2 * avg]`,
   whose cv is about 0.58: eight have a cv of at most 0.27, three practically a single length. Thirteen inputs have no
@@ -507,9 +512,10 @@ Observations:
   exponents from about 2 to 3.4, a rough estimate. The Gini coefficient tells how much of the elements the long segments
   hold: `webbase-1M` has an extreme maximum but a moderate Gini (0.35), `soc-LiveJournal1` a high one (0.72).
 - **What the statistics set.** They set the ranges of the generated layouts and the targets of the twins, but not
-  weights by frequency of use, which the collections do not give. Inputs generated from fitted distributions reproduce
-  the times on the real data only with large deviations [[35]](#ref-35), [[42]](#ref-42), so the twins also keep the
-  placement of the lengths and the correlation of neighbouring lengths.
+  weights by frequency of use, which the collections do not give. The times of inputs generated from fitted
+  distributions alone were judged too far from the real ones [[35]](#ref-35), [[41]](#ref-41), so the twins also keep
+  the placement of the lengths and, as far as the generator can, the correlation of neighbouring lengths ([Table
+  12](#table-12)).
 
 ## Proposal: benchmark data
 
@@ -527,7 +533,7 @@ against the criteria above, and the verdict.
 
 | Option | Strengths | Weaknesses | Verdict |
 |---|---|---|---|
-| Synthetic regimes: lengths drawn from a few distributions, as in ModernGPU and CUB | cheap, any size, easy to reason about | miss the irregular shapes of real data; inputs drawn from fitted distributions reproduce the times of the real ones only with large deviations from the times on the real data [[35]](#ref-35), [[42]](#ref-42) | not run, except the average-length sweep as the reference curve |
+| Synthetic regimes: lengths drawn from a few distributions, as in ModernGPU and CUB | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions were judged too far from those of the real ones [[35]](#ref-35), [[41]](#ref-41) | not run, except the average-length sweep as the reference curve |
 | Real files: the row offsets of matrices and graphs from public collections | real shapes, the common practice of the SpMV literature | one size per file, hundreds of MB to download and convert, few kinds of applications | not run in CI; used to fit and check the twins and on demand |
 | Recorded workloads of applications, as planned for the CUB benchmarks | the exact data of the users | not public | not available |
 | A generator of segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen |
@@ -544,9 +550,10 @@ The benchmarks used so far, and those of the other libraries, draw the lengths f
 or two ranges (1..1024, 1..16, 2K..128K, 64K..256K and a mixture of 95 % short and 5 % very long segments), fixed or
 bounded-uniform lengths, or a power law. These are synthetic shapes without a documented use, and the proposal does not
 run them. One of them stays: the average-length sweep of ModernGPU [[30]](#ref-30), lengths uniform in `[1, 2 * avg -
-1]`, so that the average is exactly `avg`, for `avg = 2, 5, 10, 20, 50, ..., 500K` at `2^24` elements. It is the common
-reference curve of the industry, its averages span those of the reference inputs (3 to about 2,600) and beyond, and the
-generator expresses it by the regions `sweep_avg_2` to `sweep_avg_500000` (role `reference`).
+1]` (ModernGPU draws `[1, 2 * avg]`), so that the average is exactly `avg`, for `avg = 2, 5, 10, 20, 50, ..., 500K` at
+`2^24` elements. It is the common reference curve of the industry, its averages span those of the reference inputs (3 to
+about 2,600) and beyond, and the generator expresses it by the regions `sweep_avg_2` to `sweep_avg_500000` (role
+`reference`).
 
 ### Generated segment layouts
 
@@ -587,12 +594,13 @@ A](#appendix-a-the-generator).
 - **Core points decide.** The decision on a change of the implementation rests on the core points: the bounds on the
   geometric means over the set and over each family and the count of points slower than CUB in [How results are
   judged](#how-results-are-judged) are computed on them, while the other documented points enter only through the bound
-  on any single point. A core point is a documented use at the sizes of its source, e.g. a vocabulary of 32,000 or
-  128,256 entries for a batch of 64, a batch of about 42,000 collision events, a stencil of about `10^6` rows, or
-  524,288 tokens routed to 64 experts, because those are the sizes the application runs. The core set holds one to four
-  uses of every family of lengths of the [table of families](#families-of-segment-lengths); the families have different
-  numbers of points, and the bound per family keeps a loss in one of them from being hidden by the others. The 16 twins
-  stand for the reference inputs at their own sizes and are bound only by the limit on the slowest point.
+  on any single point. A core point is a documented use at the sizes of its source, or at a size of its scale where the
+  source gives none, e.g. a vocabulary of 32,000 or 128,256 entries for a batch of 64, a batch of about 42,000 collision
+  events, a stencil of about `10^6` rows, or 524,288 tokens routed to 64 experts, because those are the sizes the
+  application runs. The core set holds one to four uses of every family of lengths of the [table of
+  families](#families-of-segment-lengths); the families have different numbers of points, and the bound per family keeps
+  a loss in one of them from being hidden by the others. The 16 twins stand for the reference inputs at their own sizes
+  and are bound only by the limit on the slowest point.
 - **Other documented uses give context.** They add more sizes and variants of the same kinds of data; a result on them
   explains a result on the core set but does not decide on its own.
 - **Sizes.** Sweeps over `n` from `2^16` to `2^26` by factors of 4 cover the three parts of the [time of a
@@ -647,7 +655,7 @@ fitted shape, used in the runs instead of the files. A twin is fitted to:
 - the placement of the empty or long rows (`place=run`, `runs` or `linear` with `class=`);
 - the correlation of the lengths of neighbouring rows (`place=smooth`, `corr=`).
 
-Table 12 shows how close each twin is to its original: the total variation distance [[47]](#ref-47) between the
+Table 12 shows how close each twin is to its original: the total variation distance [[46]](#ref-46) between the
 histograms of the segments and of the elements by powers of two, and the empty segments and the correlation of
 neighbouring lengths (the correlation coefficient of each length with the next one) of the original and the twin.
 
@@ -966,7 +974,7 @@ walk (e.g. `*1`) and more than 4096 values of one key are errors.
 
 The same seed must give the same segments with every compiler and floating-point mode the benchmarks are built with,
 because the oneDPL and the CUB benchmarks are built by different compilers. The random numbers come from xoshiro256**,
-seeded by splitmix64 [[21]](#ref-21), [[46]](#ref-46); a bounded integer is drawn by Lemire's method [[20]](#ref-20);
+seeded by splitmix64 [[21]](#ref-21), [[45]](#ref-45); a bounded integer is drawn by Lemire's method [[20]](#ref-20);
 the few steps with real numbers keep a fixed order of operations and use only operations that IEEE 754 rounds correctly,
 with the generator's own logarithm and exponential. `seggen --check` compares the SHA-256 of the layouts of a few test
 vectors with values built into the tool before every run, and the runner skips the generated layouts if they differ. An
@@ -985,23 +993,23 @@ regions file, its core points, why it is there, and its sources.
 
 | Region | Family | Sizes | Core points | Why this region | Sources |
 |---|---|---|---|---|---|
-| `fixed_1` | fixed length | `2^16`, `2^20`, `2^24` | `fixed_1.n=2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. | [[48]](#ref-48), [[49]](#ref-49), [[50]](#ref-50) |
-| `fixed_2` | fixed length | `2^16`, `2^20`, 2,000,000, `2^24` | `fixed_2.n=2^20`, `fixed_2.n=2000000` | Two elements per segment, a million segments: a sum over the last axis was measured 35 times slower than a manual add; columns of network-flow linear programs also have exactly 2 entries. | [[51]](#ref-51), [[52]](#ref-52) |
-| `narrow_md` | narrow | `2^20 – 2^26` | `narrow_md.n=2^24` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the cutoff, almost all lists of the same length (cv 0.03). | [[53]](#ref-53) |
-| `narrow_pf` | narrow | `2^20 – 2^26` | `narrow_pf.n=2^26` | Particle-flow candidates per collision event of CMS open data (mean 1606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). | [[54]](#ref-54), [[26]](#ref-26) |
-| `hep_muons` | many empty | `2^16 – 2^22` | `hep_muons.n=2^18` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. | [[55]](#ref-55) |
-| `hep_electrons` | many empty | `2^16 – 2^22` | `hep_electrons.n=2^18` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. | [[55]](#ref-55) |
-| `lognormal_degrees` | lognormal | `2^20 – 2^26` | `lognormal_degrees.n=2^20` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[56]](#ref-56), [[18]](#ref-18), [[19]](#ref-19) |
-| `powerlaw_cap1e5` | heavy tail | `2^24` | `powerlaw_cap1e5.alpha=2.1`, `powerlaw_cap1e5.alpha=2.65` | A truncated power law capped at `10^5` times the average: the tails of circuit matrices (ASIC_680k: 69,712; Circuit5M: about `1.2 × 10^5`), beyond the 16 real sets. | [[59]](#ref-59), [[60]](#ref-60) |
+| `fixed_1` | fixed length | `2^16`, `2^20`, `2^24` | `fixed_1.n=2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. | [[47]](#ref-47), [[48]](#ref-48), [[49]](#ref-49) |
+| `fixed_2` | fixed length | `2^16`, `2^20`, 2,000,000, `2^24` | `fixed_2.n=2^20`, `fixed_2.n=2000000` | Two elements per segment, a million segments: a sum over the last axis was measured 35 times slower than a manual add; the columns of the node-arc incidence matrices of network-flow linear programs also have exactly 2 entries. | [[50]](#ref-50), [[51]](#ref-51) |
+| `narrow_md` | narrow | `2^20 – 2^26` | `narrow_md.n=2^24` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the neighbour-list distance (cutoff plus skin), almost all lists of the same length (cv 0.03). | [[52]](#ref-52) |
+| `narrow_pf` | narrow | `2^20 – 2^26` | `narrow_pf.n=2^26` | Particle-flow candidates per collision event of CMS open data (mean 1606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). | [[53]](#ref-53), [[26]](#ref-26) |
+| `hep_muons` | many empty | `2^16 – 2^22` | `hep_muons.n=2^18` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. | [[54]](#ref-54) |
+| `hep_electrons` | many empty | `2^16 – 2^22` | `hep_electrons.n=2^18` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. | [[54]](#ref-54) |
+| `lognormal_degrees` | lognormal | `2^20 – 2^26` | `lognormal_degrees.n=2^20` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[55]](#ref-55), [[18]](#ref-18), [[19]](#ref-19) |
+| `powerlaw_cap1e5` | heavy tail | `2^24` | `powerlaw_cap1e5.alpha=2.1`, `powerlaw_cap1e5.alpha=2.65` | A truncated power law capped at `10^5` times the average: the tails of circuit matrices (maximum over average: ASIC_680k 69,712, Circuit5M about `1.2 × 10^5`), beyond the 16 real sets. | [[58]](#ref-58), [[59]](#ref-59) |
 | `moe_64` | few giant | 524,288, `2^20 – 2^26` | `moe_64.n=2^19`, `moe_64.n=2^20` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. | [[23]](#ref-23), [[24]](#ref-24) |
 | `moe_256` | few giant | `2^20 – 2^26`, 503,316,480 | `moe_256.n=2^26`, `moe_256.n=503316480` | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. | [[25]](#ref-25) |
-| `giant_component` | few giant | 875,713 | `giant_component` | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[58]](#ref-58) |
-| `order_grouped` | fixed length | 14,024,704 | `order_grouped` | The embedding bags of the MLPerf recommendation benchmark: 26 features of constant lengths 1 to 100, each in a run of 65,536 (one batch). | [[49]](#ref-49), [[50]](#ref-50) |
-| `small_molecules` | small inputs | 816 | `small_molecules` | One pooling call of a molecule neural network: 32 molecules of 25.5 atoms. | [[61]](#ref-61), [[57]](#ref-57) |
-| `small_gnn_batch` | small inputs | 6,574 | `small_gnn_batch` | One sampled batch of a graph neural network: 1,024 seeds with up to 10 sampled neighbours each, 6,574 neighbours in all. | [[18]](#ref-18), [[62]](#ref-62), [[63]](#ref-63) |
+| `giant_component` | few giant | 875,713 | `giant_component` | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[57]](#ref-57) |
+| `order_grouped` | fixed length | 14,024,704 | `order_grouped` | The embedding bags of the MLPerf recommendation benchmark: 26 features of constant lengths 1 to 100, each in a run of 65,536 (one batch). | [[48]](#ref-48), [[49]](#ref-49) |
+| `small_molecules` | small inputs | 816 | `small_molecules` | One pooling call of a molecule neural network: 32 molecules of 25.5 atoms. | [[60]](#ref-60), [[56]](#ref-56) |
+| `small_gnn_batch` | small inputs | 6,574 | `small_gnn_batch` | One sampled batch of a graph neural network: 1,024 seeds with up to 10 sampled neighbours each, 6,574 neighbours in all. | [[18]](#ref-18), [[61]](#ref-61), [[62]](#ref-62) |
 | `fixed_7` | fixed length | 458,752, 7,340,032, 29,360,128 | `fixed_7.n=7340032` | The 7-point 3D stencil; about `10^6` rows at the core point. | [[9]](#ref-9) |
-| `vocab_32000` | fixed length | 32,000, 2,048,000, 16,384,000 | `vocab_32000.n=2048000` | Argmax over the vocabulary of Llama-2; 64 rows at the core point. | [[64]](#ref-64) |
-| `vocab_128256` | fixed length | 128,256, 8,208,384, 65,667,072 | `vocab_128256.n=8208384` | Argmax over the vocabulary of Llama-3; 64 rows at the core point. | [[64]](#ref-64) |
+| `vocab_32000` | fixed length | 32,000, 2,048,000, 16,384,000 | `vocab_32000.n=2048000` | Argmax over the vocabulary of Llama-2; 64 rows at the core point. | [[63]](#ref-63) |
+| `vocab_128256` | fixed length | 128,256, 8,208,384, 65,667,072 | `vocab_128256.n=8208384` | Argmax over the vocabulary of Llama-3; 64 rows at the core point. | [[63]](#ref-63) |
 
 ## Appendix C: the real data files
 
@@ -1549,58 +1557,57 @@ fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
     algorithm benchmarks.* 2026. https://github.com/NVIDIA/cccl/issues/11251
 36. <a id="ref-36"></a>NVIDIA CCCL issue #11024. *[FEA]: Add SuiteSparse Matrix Market workloads for segmented reduce.*
     2026. https://github.com/NVIDIA/cccl/issues/11024
-37. <a id="ref-37"></a>NVIDIA. *cuSPARSE.* https://docs.nvidia.com/cuda/cusparse/
-38. <a id="ref-38"></a>NVIDIA CCCL issue #11313. *[FEA]: Collect representative DeviceSegmentedReduce workloads.* 2026.
+37. <a id="ref-37"></a>NVIDIA CCCL issue #11313. *[FEA]: Collect representative DeviceSegmentedReduce workloads.* 2026.
     https://github.com/NVIDIA/cccl/issues/11313
-39. <a id="ref-39"></a>NVIDIA CCCL issue #11315. *[SPIKE]: Characterize real segmented-workload distributions.* 2026.
+38. <a id="ref-38"></a>NVIDIA CCCL issue #11315. *[SPIKE]: Characterize real segmented-workload distributions.* 2026.
     https://github.com/NVIDIA/cccl/issues/11315
-40. <a id="ref-40"></a>*Gini coefficient.* Wikipedia. https://en.wikipedia.org/wiki/Gini_coefficient
-41. <a id="ref-41"></a>*Entropy (information theory).* Wikipedia.
+39. <a id="ref-39"></a>*Gini coefficient.* Wikipedia. https://en.wikipedia.org/wiki/Gini_coefficient
+40. <a id="ref-40"></a>*Entropy (information theory).* Wikipedia.
     https://en.wikipedia.org/wiki/Entropy_(information_theory)
-42. <a id="ref-42"></a>NVIDIA CCCL issue #11317. *[SPIKE]: Compare real and modeled segmented-algorithm performance.*
+41. <a id="ref-41"></a>NVIDIA CCCL issue #11317. *[SPIKE]: Compare real and modeled segmented-algorithm performance.*
     2026. https://github.com/NVIDIA/cccl/issues/11317
-43. <a id="ref-43"></a>*Percentile.* Wikipedia. https://en.wikipedia.org/wiki/Percentile
-44. <a id="ref-44"></a>*Coefficient of variation.* Wikipedia. https://en.wikipedia.org/wiki/Coefficient_of_variation
-45. <a id="ref-45"></a>*Spearman's rank correlation coefficient.* Wikipedia.
+42. <a id="ref-42"></a>*Percentile.* Wikipedia. https://en.wikipedia.org/wiki/Percentile
+43. <a id="ref-43"></a>*Coefficient of variation.* Wikipedia. https://en.wikipedia.org/wiki/Coefficient_of_variation
+44. <a id="ref-44"></a>*Spearman's rank correlation coefficient.* Wikipedia.
     https://en.wikipedia.org/wiki/Spearman%27s_rank_correlation_coefficient
-46. <a id="ref-46"></a>S. Vigna. *xoshiro / xoroshiro generators and the PRNG shootout* (reference code of xoshiro256**
+45. <a id="ref-45"></a>S. Vigna. *xoshiro / xoroshiro generators and the PRNG shootout* (reference code of xoshiro256**
     and splitmix64). https://prng.di.unimi.it/
-47. <a id="ref-47"></a>*Total variation distance of probability measures.* Wikipedia.
+46. <a id="ref-46"></a>*Total variation distance of probability measures.* Wikipedia.
     https://en.wikipedia.org/wiki/Total_variation_distance_of_probability_measures
-48. <a id="ref-48"></a>CuPy issue #8092. *Batched cupy.sum on short reduction axes are slow.* 2024.
+47. <a id="ref-47"></a>CuPy issue #8092. *Batched cupy.sum on short reduction axes are slow.* 2024.
     https://github.com/cupy/cupy/issues/8092
-49. <a id="ref-49"></a>MLCommons. *DLRM-DCNv2 benchmark (retired), README.*
+48. <a id="ref-48"></a>MLCommons. *DLRM-DCNv2 benchmark (retired), README.*
    https://github.com/mlcommons/training/blob/e309244f7f81ecb00da434cae98355a73fc50ff0/retired_benchmarks/recommendation_v2/torchrec_dlrm/README.MD
-50. <a id="ref-50"></a>MLCommons. *multi_hot.py of the DLRM-DCNv2 benchmark (retired).*
+49. <a id="ref-49"></a>MLCommons. *multi_hot.py of the DLRM-DCNv2 benchmark (retired).*
    https://github.com/mlcommons/training/blob/e309244f7f81ecb00da434cae98355a73fc50ff0/retired_benchmarks/recommendation_v2/torchrec_dlrm/multi_hot.py
-51. <a id="ref-51"></a>NVIDIA CCCL issue #921. *Performance of small sums could be improved.* 2023.
+50. <a id="ref-50"></a>NVIDIA CCCL issue #921. *Performance of small sums could be improved.* 2023.
     https://github.com/NVIDIA/cccl/issues/921
-52. <a id="ref-52"></a>NVIDIA. *cuOpt: benchmarks/linear_programming/utils/get_datasets.py* (instances from
+51. <a id="ref-51"></a>NVIDIA. *cuOpt: benchmarks/linear_programming/utils/get_datasets.py* (instances from
    https://plato.asu.edu/ftp/lptestset/).
    https://github.com/NVIDIA/cuopt/blob/4fdae250cb6727434da3855816f5be15cbb112ce/benchmarks/linear_programming/utils/get_datasets.py
-53. <a id="ref-53"></a>LAMMPS. *Benchmark log and data of the rhodopsin problem.*
+52. <a id="ref-52"></a>LAMMPS. *Benchmark log and data of the rhodopsin problem.*
    https://raw.githubusercontent.com/lammps/lammps/298d74992c38296279a7d13cf96c0a706dd4eca6/bench/log.15Jul25.rhodo.fixed.g++.1,
    https://github.com/lammps/lammps/blob/298d74992c38296279a7d13cf96c0a706dd4eca6/bench/data.rhodo
-54. <a id="ref-54"></a>CERN Open Data Portal. *CMS Open Data record 31313: SingleMuon PFNano Run2016G.*
+53. <a id="ref-53"></a>CERN Open Data Portal. *CMS Open Data record 31313: SingleMuon PFNano Run2016G.*
     https://opendata.cern.ch/record/31313
-55. <a id="ref-55"></a>CERN Open Data Portal. *CMS Open Data record 30563: SingleMuon Run2016H NanoAODv9.*
+54. <a id="ref-54"></a>CERN Open Data Portal. *CMS Open Data record 30563: SingleMuon Run2016H NanoAODv9.*
     https://opendata.cern.ch/record/30563 (DOI 10.7483/OPENDATA.CMS.4BUS.64MV)
-56. <a id="ref-56"></a>GraphSAGE project. *Protein-protein interaction graph (ppi.zip).*
+55. <a id="ref-55"></a>GraphSAGE project. *Protein-protein interaction graph (ppi.zip).*
     http://snap.stanford.edu/graphsage/ppi.zip
-57. <a id="ref-57"></a>Open Graph Benchmark. *Graph property prediction* (ogbg-molhiv).
+56. <a id="ref-56"></a>Open Graph Benchmark. *Graph property prediction* (ogbg-molhiv).
     https://ogb.stanford.edu/docs/graphprop/
-58. <a id="ref-58"></a>SNAP. *web-Google: Google web graph.* https://snap.stanford.edu/data/web-Google.html
-59. <a id="ref-59"></a>University of Florida mirror of the SuiteSparse Matrix Collection: matrices ASIC_680k and
+57. <a id="ref-57"></a>SNAP. *web-Google: Google web graph.* https://snap.stanford.edu/data/web-Google.html
+58. <a id="ref-58"></a>University of Florida mirror of the SuiteSparse Matrix Collection: matrices ASIC_680k and
     lp_osa_60 (`MM/<group>/<name>.tar.gz`). https://www.cise.ufl.edu/research/sparse/MM/
-60. <a id="ref-60"></a>D. Merrill. *merge-spmv README* (statistics of Circuit5M).
+59. <a id="ref-59"></a>D. Merrill. *merge-spmv README* (statistics of Circuit5M).
     https://github.com/dumerrill/merge-spmv/blob/18895571ce9af960ee207dae541b0ffc701ea4bb/README.md
-61. <a id="ref-61"></a>Open Graph Benchmark. *Molecule example main_pyg.py.*
+60. <a id="ref-60"></a>Open Graph Benchmark. *Molecule example main_pyg.py.*
    https://github.com/snap-stanford/ogb/blob/61e9784ca76edeaa6e259ba0f836099608ff0586/examples/graphproppred/mol/main_pyg.py#L76
-62. <a id="ref-62"></a>PyTorch Geometric. *examples/reddit.py.*
+61. <a id="ref-61"></a>PyTorch Geometric. *examples/reddit.py.*
    https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/reddit.py#L21-L26
-63. <a id="ref-63"></a>PyTorch Geometric. *examples/ogbn_train.py.*
+62. <a id="ref-62"></a>PyTorch Geometric. *examples/ogbn_train.py.*
    https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/ogbn_train.py#L47-L53
-64. <a id="ref-64"></a>Hugging Face. *Model configurations (vocabulary sizes)*: Llama-2
+63. <a id="ref-63"></a>Hugging Face. *Model configurations (vocabulary sizes)*: Llama-2
     https://huggingface.co/NousResearch/Llama-2-7b-hf/raw/8efe6c9b93655b934e27bd9981e3ec13e55aee9d/config.json, Llama-3
     https://huggingface.co/NousResearch/Meta-Llama-3-8B/raw/315b20096dc791d381d514deb5f8bd9c8d6d3061/config.json, BERT
     https://huggingface.co/google-bert/bert-base-uncased/raw/86b5e0934494bd15c9632b12f734a8a67f723594/config.json, GPT-2
