@@ -1,3 +1,4 @@
+
 # Benchmarking Offset-Based Segmented Reduction on Real and Synthetic Segment Distributions
 
 Table of contents:
@@ -113,8 +114,8 @@ of the generator, the catalogue of regions, the real data files and the harnesse
   run of a change measures all 189 points and re-runs the points that break a bound.
 - **Real files.** The SuiteSparse and SNAP files are not run in continuous integration; they serve to fit and check the
   twins and for runs on demand.
-- **What is added.** The generator, the tool `seggen`, the regions files and the benchmark of `reduce_by_segment` with
-  offsets with its CUB counterpart.
+- **What is added.** The generator, the C++ tool `seggen` built with the benchmarks, the regions files and the benchmark
+  of `reduce_by_segment` with offsets with its CUB counterpart.
 
 ## Benchmarks of segmented reduction in the industry
 
@@ -123,18 +124,15 @@ these data come from, and how the libraries measure the time.
 
 ### Uniform lengths with a swept average (ModernGPU)
 
-ModernGPU [[29]](#ref-29) benchmarks its segmented reduction on segments whose lengths are drawn uniformly from
-`[1, 2 * avg]`, so that the average length is `avg`. The code also supports lengths in `[0, 2 * avg]`, i.e. empty
-segments, but the benchmark program runs only the variant without them [[30]](#ref-30). One series fixes the average at
-500 and varies the input size; the other fixes the input size at 20M elements and sweeps the average over 10, 20, 50,
-..., 500K. The sweep compares implementations over the whole range of lengths rather than at a few points.
+ModernGPU [[29]](#ref-29) draws the lengths uniformly from `[1, 2 * avg]`; one series fixes the average at 500 and
+varies the input size, the other fixes the input size at 20M elements and sweeps the average over 10, 20, 50, ..., 500K
+[[30]](#ref-30). Its code also supports empty segments, but the benchmark program does not run them.
 
 ### Fixed and bounded-uniform lengths (CUB)
 
-The CUB benchmarks of CCCL [[31]](#ref-31) (`cub/benchmarks/bench/segmented_reduce`) measure
-`cub::DeviceSegmentedReduce` with fixed-size segments of `2^0..2^16` elements and with variable-size segments uniformly
-distributed in `[1, MaxSegmentSize]` for `MaxSegmentSize = 2^1..2^16`, on inputs of `2^16..2^28` elements. Like
-ModernGPU, they cover a wide range of lengths but no skewed distributions and no empty segments.
+The CUB benchmarks of CCCL [[31]](#ref-31) measure `cub::DeviceSegmentedReduce` with fixed segments of `2^0..2^16`
+elements and with lengths uniform in `[1, MaxSegmentSize]` for `MaxSegmentSize = 2^1..2^16`, on `2^16..2^28` elements: a
+wide range of lengths, but no skew and no empty segments.
 
 ### Real sparse matrices (SpMV literature)
 
@@ -167,9 +165,8 @@ size.
 
 FEM stands for the finite element method [[28]](#ref-28), QCD for quantum chromodynamics [[32]](#ref-32).
 
-The counts are those of the CSR form, with symmetric matrices expanded to both triangles. Merrill and Garland
-[[15]](#ref-15) evaluate the merge-based SpMV of CUB on the whole collection, several thousand matrices, which removes
-the selection bias of a small set at the cost of benchmark time.
+The counts are those of the CSR form, with symmetric matrices expanded to both triangles; Merrill and Garland
+[[15]](#ref-15) use the whole collection instead, several thousand matrices, at the cost of benchmark time.
 
 For this proposal, the set matters as a collection of length distributions rather than of matrices. Its matrices range
 from practically one length to wide spreads with very long rows; [Table 7](#table-7) groups them into families of
@@ -202,26 +199,17 @@ plans and the conclusions are public.
 
 ### Synthetic power-law graphs (R-MAT, Graph500)
 
-R-MAT [[4]](#ref-4) and the Kronecker generator of Graph500 [[11]](#ref-11) produce graphs with power-law degree
-distributions from a few parameters, at any scale and without external data. A simpler alternative for segment lengths
-alone is to draw them from a Zipf or Pareto distribution [[8]](#ref-8) with an exponent and a cap. Both reproduce the
-skew of real graphs, but not their exact structure.
+R-MAT [[4]](#ref-4) and the Kronecker generator of Graph500 [[11]](#ref-11) produce power-law graphs from a few
+parameters, at any scale and without external data; a Zipf or Pareto distribution [[8]](#ref-8) with an exponent and a
+cap does the same for segment lengths alone. Both reproduce the skew of real graphs, but not their exact structure.
 
 ### Data sources and their users
 
-The subsections above take their real inputs from two collections only: SuiteSparse for the matrices and SNAP for the
-graphs. Sparse and graph libraries use a few more collections for their benchmarks, and this section lists them, so
-that the choice made here can be compared with common practice and the set can be extended later (see
-[Open Questions](#open-questions)).
-
-For each collection, the table gives where to get it, what it contains, and who uses it, with references to the
-publications or the code. The last column shows which inputs are common in the literature. Using the same inputs lets us
-relate our results to what is known about them, e.g. which of them are hard to balance, and run other libraries, such as
-CUB or ModernGPU, on exactly the same segments. The published numbers themselves are not directly comparable: they are
-mostly for SpMV or graph algorithms, on other hardware. Many of the graphs of these collections are also available in
-SuiteSparse in the Matrix Market format, and SNAP provides plain edge lists, so the conversion described in [Preparation
-of the data, step by step](#preparation-of-the-data-step-by-step) can read them. The Graph500 generator is different: it
-produces graphs instead of storing them.
+Sparse and graph libraries take their real inputs from a few collections, listed below with their users; the subsections
+above use only SuiteSparse and SNAP, and the other collections are possible extensions (see [Open
+Questions](#open-questions)). Inputs common in the literature let our results be related to what is known about them and
+let other libraries, such as CUB or ModernGPU, run on exactly the same segments; the published numbers themselves are
+mostly for SpMV or graph algorithms on other hardware and are not directly comparable.
 
 <a id="table-3"></a>**Table 3. Collections of real matrices and graphs.** One row per collection: where to get it, what
 it contains and who uses it.
@@ -377,17 +365,17 @@ sets](#statistics-of-the-real-data-sets), and the documented uses of segmented r
 segment lengths fall into a few families:
 
 <a id="table-7"></a>**Table 7. Families of segment lengths.** One row per family: the domains and examples where it
-occurs and the reference inputs that have it.
+occurs, the reference inputs that have it, and how the generator of the proposal produces it.
 
-| Family | Domains and examples | Reference inputs |
-|---|---|---|
-| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow LP), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model | `dense2`, `conf5_4-8x8-05`, `mc2depi` |
-| Narrow | neighbour lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (cv 0.09 to 0.27) |
-| Moderate or lognormal spread | degrees of a protein interaction graph of graph learning (median 15, average 28.3, maximum 721) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (cv 0.55 to 0.72) |
-| Heavy tail with hubs, maximum 60 to 1,500 times the average | web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` |
-| Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) |
-| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` |
-| Small inputs, one call of a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none |
+| Family | Domains and examples | Reference inputs | Generated as |
+|---|---|---|---|
+| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow LP), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model | `dense2`, `conf5_4-8x8-05`, `mc2depi` | a fixed `len`; embedding bags as a discrete histogram of lengths 1 to 100 with equal lengths grouped together |
+| Narrow | neighbour lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (cv 0.09 to 0.27) | uniform in narrow bounds or lognormal with a small sigma |
+| Moderate or lognormal spread | degrees of a protein interaction graph of graph learning (median 15, average 28.3, maximum 721) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (cv 0.55 to 0.72) | lognormal |
+| Heavy tail with hubs, maximum 60 to 1,500 times the average | web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | truncated power law, exponents 2.1 to 3.2 (core: 2.1 and 2.65) |
+| Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) | a discrete histogram with a share of empty segments |
+| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | lognormal or power law with the top segments holding a given share |
+| Small inputs, one call of a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none | lognormal or uniform at the size of the source |
 
 Each family loads another part of the cost of a call: short and empty segments the work per segment, heavy tails and
 giant segments the balance of the work, long fixed segments the reading of the data, small inputs the fixed cost of the
@@ -690,7 +678,7 @@ check; the real files stay the reference.
 
 Every point of the benchmarks is written down as a region of the file `scripts/segment_regions.txt`, preceded by a
 comment with what it stands for, its source and its role (see [A region](#a-region) for the syntax). Table 13 sums up
-the groups of regions, and Table 14 says how each family of lengths is generated; the core regions, with the reason and
+the groups of regions, and Table 7 says how each family of lengths is generated; the core regions, with the reason and
 the sources of each, are in [Appendix B](#appendix-b-the-core-regions), and the last subsection shows how to add a
 region.
 
@@ -716,19 +704,6 @@ and their roles.
 | Known lengths of real uses | 15 | `use`, `core` |
 | Argmax over the vocabulary of a model | 7 | `use`, `core` |
 | Fixed sizes of two scientific codes | 5 | `use` |
-
-<a id="table-14"></a>**Table 14. How each family of lengths is generated.** One row per family of Table 7: the shape and
-the keys of the regions that produce it.
-
-| Family | Generated as |
-|---|---|
-| Fixed length | a fixed `len`; embedding bags as a discrete histogram of lengths 1 to 100 with equal lengths grouped together |
-| Narrow | uniform in narrow bounds or lognormal with a small sigma |
-| Moderate or lognormal spread | lognormal |
-| Heavy tail with hubs, maximum 60 to 1,500 times the average | truncated power law, exponents 2.1 to 3.2 (core: 2.1 and 2.65) |
-| Many empty segments | a discrete histogram with a share of empty segments |
-| A few long or giant segments | lognormal or power law with the top segments holding a given share |
-| Small inputs, one call of a few thousand elements | lognormal or uniform at the size of the source |
 
 ##### How to add a region
 
@@ -836,8 +811,8 @@ family and the set; the comparison with CUB by raw times, the twins and the othe
 
 The benchmark suite gets, next to its existing benchmarks:
 
-- the generator of segment layouts, a header shared by the oneDPL and the CUB benchmarks, and the tool `seggen` that
-  lists the points and checks the reproducibility;
+- the generator of segment layouts, a C++ header shared by the oneDPL and the CUB benchmarks, and `seggen`, a C++ tool
+  built with the benchmarks (a CMake target next to them), that lists the points and checks the reproducibility;
 - the regions files `scripts/segment_regions.txt` (all 189 points) and `scripts/segment_regions_core.txt` (the core set,
   39 points), selected by the option `-g` of the runner;
 - the benchmark `reduce_by_segment_offsets` and its CUB counterpart on the generated layouts;
@@ -864,13 +839,13 @@ calls themselves, so the number of points, not their size, sets the time. Hence:
 
 ### Implementation status
 
-Implemented in the benchmark sources: the generator, a header shared by the oneDPL and the CUB benchmarks; the tool
-`seggen` (`--expand`, `--points`, `--check`); the regions files `scripts/segment_regions.txt` and
-`scripts/segment_regions_core.txt` with the runner option `-g`; and the file mode of the `reduce_by_segment` and
-`reduce_by_segment_offsets` benchmarks with the conversion of the real data sets. Prototyped locally: the report of the
-results. Not done yet: the check of the reproducibility in the CUDA build (see [Reproducibility](#reproducibility)), an
-input of the CI workflow that passes the regions file, and the removal of the earlier synthetic regimes and of the file
-mode from the CI runs.
+Implemented in the benchmark sources: the generator, a C++ header shared by the oneDPL and the CUB benchmarks; the C++
+tool `seggen` (`--expand`, `--points`, `--check`), built with the benchmarks; the regions files
+`scripts/segment_regions.txt` and `scripts/segment_regions_core.txt` with the runner option `-g`; and the file mode of
+the `reduce_by_segment` and `reduce_by_segment_offsets` benchmarks with the conversion of the real data sets. Prototyped
+locally: the report of the results. Not done yet: the check of the reproducibility in the CUDA build (see
+[Reproducibility](#reproducibility)), an input of the CI workflow that passes the regions file, and the removal of the
+earlier synthetic regimes and of the file mode from the CI runs.
 
 ## Open Questions
 
@@ -903,7 +878,7 @@ name: key=value key=value ...
 `#` starts a comment up to the end of the line. Comments and blank lines are dropped before the regions are read, so
 they never change the points. Every value may be one value or a range (see "From regions to points" below).
 
-<a id="table-15"></a>**Table 15. The keys of a region.** One row per key: what it sets.
+<a id="table-14"></a>**Table 14. The keys of a region.** One row per key: what it sets.
 
 | Key | Meaning |
 |---|---|
@@ -947,7 +922,7 @@ The regions file holds all 95 regions, each preceded by a comment with what it s
 table lists the 17 core regions, on which the performance is judged; the sizes of their core points are given in the
 reasons.
 
-<a id="table-16"></a>**Table 16. The core regions.** One row per core region: its sizes in the regions file, why it is
+<a id="table-15"></a>**Table 15. The core regions.** One row per core region: its sizes in the regions file, why it is
 there, including the sizes of its core points, and its sources.
 
 | Region | Sizes | Why this region | Sources |
@@ -1031,9 +1006,8 @@ only to fit and check the twins and for runs on demand, so the second option suf
 - [Table 11. Roles of the regions](#table-11)
 - [Table 12. How close the twins are to their originals](#table-12)
 - [Table 13. Groups of regions](#table-13)
-- [Table 14. How each family of lengths is generated](#table-14)
-- [Table 15. The keys of a region](#table-15)
-- [Table 16. The core regions](#table-16)
+- [Table 14. The keys of a region](#table-14)
+- [Table 15. The core regions](#table-15)
 
 ## References
 
