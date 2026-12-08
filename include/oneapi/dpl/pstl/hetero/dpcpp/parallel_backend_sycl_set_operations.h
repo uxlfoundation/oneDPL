@@ -10,10 +10,10 @@
 #ifndef _ONEDPL_PARALLEL_BACKEND_SYCL_SET_OPERATIONS_H
 #define _ONEDPL_PARALLEL_BACKEND_SYCL_SET_OPERATIONS_H
 
-#include <algorithm>   // std::min/max
-#include <cstddef>     // std::size_t
-#include <cmath>       // std::abs
-#include <functional>  // std::invoke
+#include <algorithm>  // std::min/max
+#include <cstddef>    // std::size_t
+#include <cmath>      // std::abs
+#include <functional> // std::invoke
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -741,8 +741,7 @@ sycl::event
 __parallel_set_balanced_path_partition(sycl::queue& __q, _InInOutRng&& __in_in_out_rng, std::size_t __num_diagonals,
                                        _GenReduceInput __gen_reduce_input)
 {
-    using _PartitionKernel = oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<
-        __set_op_partition_kernel<_CustomName>>;
+    using _PartitionKernel = __internal::__kernel_name_provider<__set_op_partition_kernel<_CustomName>>;
     using _PartitionSubmitter = __partition_set_balanced_path_submitter<_GenReduceInput, _PartitionKernel>;
 
     _PartitionSubmitter __partition_submitter{__gen_reduce_input};
