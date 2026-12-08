@@ -869,10 +869,11 @@ overlap. Neither enters a rule.
 
 ### Metrics and reporting
 
-For every point and device the benchmark reports the median time and the width of the offsets. The report adds the
-effective bandwidth `(n * sizeof(value) + (m + 1) * sizeof(offset) + m * sizeof(result)) / time` and the ratio to the
-key-based `reduce_by_segment` on the same segments (not run yet, see [Implementation status](#implementation-status)).
-Comparisons with other libraries on other hardware, such as CUB, are described in [Normalization of the times across
+For every point and device the benchmark reports the median time, the width of the offsets, the version of the generator
+and the layout hash ([Reproducibility](#reproducibility)). The report adds the effective bandwidth `(n * sizeof(value) +
+(m + 1) * sizeof(offset) + m * sizeof(result)) / time` and the ratio to the key-based `reduce_by_segment` on the same
+segments (not run yet, see [Implementation status](#implementation-status)). Comparisons with other libraries on other
+hardware, such as CUB, are described in [Normalization of the times across
 devices](#normalization-of-the-times-across-devices). A report shows, per device, the average-length sweep as a line
 chart, and the twins of the reference inputs as charts of the ratio and of the bandwidth, sorted by the average row
 length, with the tables of all values.
@@ -986,10 +987,13 @@ Hence:
 Implemented in the benchmark sources:
 
 - the generator, a C++ header shared by the oneDPL and the CUB benchmarks, and the C++ tool `seggen` (`--expand`,
-  `--points`, `--check`, `--vectors`), built with the benchmarks;
+  `--points`, `--check`, `--vectors`, `--hash`), built with the benchmarks;
 - the regions files `scripts/segment_regions.txt` and `scripts/segment_regions_core.txt` with the runner option `-g`;
 - the benchmark `reduce_by_segment_offsets` and its CUB counterpart on the generated layouts, in the warm and the cold
-  builds of the suite, with 32-bit offsets where they fit.
+  builds of the suite, with 32-bit offsets where they fit;
+- the runner options `-t` (the limit of the time of a process) and `-e` (a failed or skipped run sets the exit status);
+- the report `scripts/segments_report.py`: one table of the generated points with the ratios oneDPL / CUB, target / base
+  and to another algorithm on the same points, computed only on equal layouts, and their geometric means per role.
 
 Prototyped outside the proposed suite:
 
@@ -1111,10 +1115,16 @@ The same seed must give the same segments with every compiler and floating-point
 because the oneDPL and the CUB benchmarks are built by different compilers. The random numbers come from `xoshiro256**`,
 seeded by splitmix64 [[21]](#ref-21), [[45]](#ref-45); a bounded integer is drawn by Lemire's method [[20]](#ref-20);
 the few steps with real numbers keep a fixed order of operations and use only operations that IEEE 754 rounds correctly
-and the exact `frexp` and `ldexp`, with the generator's own logarithm and exponential. Before the generated layouts of a
-benchmark are run, `seggen --check` compares the SHA-256 of the layouts of a few test vectors with values built into the
-tool, and the runner skips the generated layouts if they differ. An independent Python implementation of the generator
-and builds with several compilers gave byte-identical layouts; the CUDA build is not checked yet.
+and the exact `frexp` and `ldexp`, with the generator's own logarithm and exponential. The drawn lengths are scaled to
+the sum `n` in exact integer arithmetic: by rounding their running sum, so that every length is the floor or the ceiling
+of its exact share, then clamped to the bounds of `len`, the difference being spread over the segments that can still
+move. Before the generated layouts of a benchmark are run, `seggen --check` compares the SHA-256 of the layouts of a few
+test vectors with values built into the tool, and the runner skips the generated layouts if they differ. An independent
+Python implementation of the generator and builds with several compilers gave byte-identical layouts; the CUDA build is
+not checked yet. The pragmas of the generator do not stop the fast floating-point models of clang-based compilers from
+contracting a multiply and an add into one fused operation, so every result records the version of the generator (now 2)
+and the layout hash, a 64-bit FNV-1a hash of the offsets, which `seggen --hash` also lists for a regions file; the
+report compares only results with equal hashes.
 
 ## Appendix B: the core regions
 
@@ -1139,7 +1149,7 @@ regions file, its core points, why it is there, and its sources.
 | `moe_64` | few giant | 524,288, `2^20 – 2^26` | `moe_64.n=2^19`, `moe_64.n=2^20` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. | [[23]](#ref-23), [[24]](#ref-24) |
 | `moe_256` | few giant | `2^20 – 2^26`, 503,316,480 | `moe_256.n=2^26`, `moe_256.n=503316480` | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. | [[25]](#ref-25) |
 | `giant_component` | few giant | 875,713 | `giant_component` | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[57]](#ref-57) |
-| `order_grouped` | fixed length | 14,024,704 | `order_grouped` | The embedding bags of the MLPerf recommendation benchmark: 26 features of constant lengths 1 to 100, each in a run of 65,536 (one batch). | [[48]](#ref-48), [[49]](#ref-49) |
+| `order_grouped` | fixed length | 14,024,704 | `order_grouped` | The embedding bags of the MLPerf recommendation benchmark: 26 features of constant lengths 1 to 100 over a batch of 65,536; the segments of one length form one run, about 65,536 segments per feature. | [[48]](#ref-48), [[49]](#ref-49) |
 | `small_molecules` | small inputs | 816 | `small_molecules` | One pooling call of a molecule neural network: 32 molecules of 25.5 atoms. | [[60]](#ref-60), [[56]](#ref-56) |
 | `small_gnn_batch` | small inputs | 6,574 | `small_gnn_batch` | One sampled batch of a graph neural network: 1,024 seeds with up to 10 sampled neighbours each, 6,574 neighbours in all. | [[18]](#ref-18), [[61]](#ref-61), [[62]](#ref-62) |
 | `fixed_7` | fixed length | 458,752, 7,340,032, 29,360,128 | `fixed_7.n=7340032` | The 7-point 3D stencil; about `10^6` rows at the core point. | [[9]](#ref-9) |
@@ -1205,7 +1215,7 @@ points: the 17 `core` regions, the 16 twins and two `use` regions, each region l
 file (see [Roles and the core set](#roles-and-the-core-set)).
 
 <details>
-<summary><code>scripts/segment_regions.txt</code> (270 lines)</summary>
+<summary><code>scripts/segment_regions.txt</code> (277 lines)</summary>
 
 ```yaml
 # Regions of segment layouts of the benchmarks of reduce_by_segment with offsets: one line "name: key=value ..." per
@@ -1319,7 +1329,7 @@ fixed_2^22:   n=2^22..2^26*4 avg=4194304 len=4194304 seed=28
 # -- Narrow lengths --
 # narrow_md: core at n = 2^24: the full neighbour list of molecular dynamics, the atoms within the neighbour-list
 # distance (cutoff + skin) (LAMMPS rhodopsin, 32000 atoms: mean 752, cv 0.03, D2)
-narrow_md:    n=2^20..2^26*4 avg=752 len=700..804 seed=31
+narrow_md:    n=2^20..2^26*4 avg=752 len=713..791 seed=31
 # narrow_pf: core at n = 2^26, a batch of about 42,000 events: particle-flow candidates per collision event (CMS PFNano
 # 2016G: mean 1606, cv 0.18, D9; the source file holds 395,138 events), summed per event as ragged arrays
 narrow_pf:    n=2^20..2^26*4 avg=1606 len=500..4000 shape=lognormal sigma=0.18 seed=32
@@ -1337,7 +1347,8 @@ hep_muons:    n=2^16..2^22*4 shape=discrete:1=0.7668,2=0.1936,3=0.03203,4=0.0061
 hep_electrons: n=2^16..2^22*4 shape=discrete:1=0.8215,2=0.1489,3=0.02288,4=0.005408,5=0.001248 empty=0.8297 seed=35
 # hep_fatjets: use: fat jets per event, none in 92 %
 hep_fatjets:  n=2^16..2^22*4 shape=discrete:1=0.4477,2=0.5205,3=0.02912,4=0.00273 empty=0.9221 seed=36
-# hep_rare: use: FSR photons per event, none in 96.7 % (mean 0.033)
+# hep_rare: use: FSR photons per event, none in 96.7 % (mean 0.033); two photons in 5 % of the other events give a
+# mean of 0.035 here
 hep_rare:     n=2^20 shape=discrete:1=0.95,2=0.05 empty=0.967 seed=37
 
 # -- Lognormal-like lengths --
@@ -1358,12 +1369,16 @@ powerlaw_cap1e4: n=2^24 avg=8 len=1..80000 shape=powerlaw alpha={2.1,2.3,2.65,3.
 powerlaw_cap1e5: n=2^24 avg=8 len=1..800000 shape=powerlaw alpha={2.1,2.3,2.65,3.2} seed=46
 # hubs_circuit: use: Circuit5M, 20 rows of length 1e5 or more hold at least 12.9 % of the nonzeros (mean 10.7, A20)
 hubs_circuit: n=2^26 avg=10.7 len=1..10000 shape=powerlaw alpha=2.3 top=20 top_share=0.13 seed=47
-# hubs_top1pct: use: the chip design ASIC_680k, the top 1 % of the rows hold 24.3 % of the nonzeros (mean 5.67, A4)
-hubs_top1pct: n=2^22 avg=5.7 len=1..1000 shape=powerlaw alpha=2.5 top=7358 top_share=0.243 seed=48
+# hubs_top1pct: use: the chip design ASIC_680k, the top 1 % of the rows hold 24.3 % of the nonzeros (mean 5.67, A4);
+# the bound 138 keeps the other segments shorter than the top ones, which have about 138.5 elements
+hubs_top1pct: n=2^22 avg=5.7 len=1..138 shape=powerlaw alpha=2.5 top=7358 top_share=0.243 seed=48
 # hubs_placed: use: hubs clustered at the start (com-Youtube: 85 % of the top 0.1 % rows in the first decile of ids, max
-# 28754, B3) or at the end (lp_osa_60: 81 % of its top 1 % rows in the last decile, A6)
+# 28754, B3) or at the end (lp_osa_60: 81 % of its top 1 % rows in the last decile, A6); here the segments of 512 or
+# more elements (0.035 % of them) form one run at the start or at the end, which puts 42 % of the top 0.1 % into that
+# decile, and the longest has 22452 elements
 hubs_placed:  n=2^24 avg=5.3 len=1..28754 shape=powerlaw alpha=2.4 place=run class=long at={0,1} seed=49
-# zipf_words: use: word counts under Zipf (tiny Shakespeare: mean 16.5, median 2, max 6287, E8)
+# zipf_words: use: word counts under Zipf (tiny Shakespeare: mean 16.5, median 2, max 6287, E8); the truncated power
+# law gives a median of 3 or 4 and a maximum up to its bound 10000
 zipf_words:   n=2^20..2^24*4 avg=16.5 len=1..10000 shape=powerlaw alpha=2 seed=50
 
 # -- Few giant segments --
@@ -1379,10 +1394,12 @@ giant_component: n=875713 m=2746 len=1..1000 shape=powerlaw alpha=2.5 top=1 top_
 
 # -- Orderings of the lengths along the index --
 # order_trend: use: a model of a half neighbour list (each pair once, at the lower atom id) of the rhodopsin system, the
-# lengths falling along the index (mean 376, decile means 560 down to 72, D3); the slopes are our choice
+# lengths falling along the index (mean 376, decile means 560 down to 72, D3); the slopes are our choice: -0.8 gives
+# decile means 698 down to 56, -0.4 gives 556 down to 202
 order_trend:  n=2^24 avg=376 len=1..751 place=trend slope={-0.8,-0.4} seed=54
-# order_grouped: core: the embedding bags of MLPerf DLRM-DCNv2, 26 features of constant lengths 1 to 100 in runs of
-# 65536, a batch (C1)
+# order_grouped: core: the embedding bags of MLPerf DLRM-DCNv2, 26 features of constant lengths 1 to 100 over a batch
+# of 65536 (C1); the lengths are drawn with the numbers of the features as weights, about 65536 segments per feature,
+# and the segments of one length form one run (12 runs)
 order_grouped: n=14024704 shape=discrete:1=11,2=2,3=3,5=1,6=2,7=1,8=1,9=1,10=1,12=1,27=1,100=1 place=grouped seed=56
 
 # -- Small inputs, where a call costs mostly its fixed part --
@@ -1483,7 +1500,7 @@ fixed_512:      n={32768,524288} avg=512 len=512 seed=100
 </details>
 
 <details>
-<summary><code>scripts/segment_regions_core.txt</code> (95 lines)</summary>
+<summary><code>scripts/segment_regions_core.txt</code> (96 lines)</summary>
 
 ```yaml
 # The core set of the segment layouts of the benchmarks of reduce_by_segment with offsets: the regions of
@@ -1502,8 +1519,9 @@ fixed_1:      n=2^24 avg=1 len=1 seed=21
 # fixed_2: core at n = 2^20 and 2000000: L = 2 with 1M segments, a sum over the last axis 35x slower than a manual add
 # (cccl#921); columns of network-flow LP models, exactly 2 entries, the two ends of an arc (cuOpt scaling set, G2a)
 fixed_2:      n={2^20,2000000} avg=2 len=2 seed=22
-# order_grouped: core: the embedding bags of MLPerf DLRM-DCNv2, 26 features of constant lengths 1 to 100 in runs of
-# 65536, a batch (C1)
+# order_grouped: core: the embedding bags of MLPerf DLRM-DCNv2, 26 features of constant lengths 1 to 100 over a batch
+# of 65536 (C1); the lengths are drawn with the numbers of the features as weights, about 65536 segments per feature,
+# and the segments of one length form one run (12 runs)
 order_grouped: n=14024704 shape=discrete:1=11,2=2,3=3,5=1,6=2,7=1,8=1,9=1,10=1,12=1,27=1,100=1 place=grouped seed=56
 # fixed_7: core at n = 7340032: the 7-point 3D stencil, about 10^6 rows (A10)
 fixed_7:        n=7340032 avg=7 len=7 seed=76
@@ -1513,7 +1531,7 @@ vocab_32000:  n=2048000 avg=32000 len=32000 seed=91
 vocab_128256: n=8208384 avg=128256 len=128256 seed=93
 # narrow_md: core at n = 2^24: the full neighbour list of molecular dynamics, the atoms within the neighbour-list
 # distance (cutoff + skin) (LAMMPS rhodopsin, 32000 atoms: mean 752, cv 0.03, D2)
-narrow_md:    n=2^24 avg=752 len=700..804 seed=31
+narrow_md:    n=2^24 avg=752 len=713..791 seed=31
 # narrow_pf: core at n = 2^26, a batch of about 42,000 events: particle-flow candidates per collision event (CMS PFNano
 # 2016G: mean 1606, cv 0.18, D9; the source file holds 395,138 events), summed per event as ragged arrays
 narrow_pf:    n=2^26 avg=1606 len=500..4000 shape=lognormal sigma=0.18 seed=32
