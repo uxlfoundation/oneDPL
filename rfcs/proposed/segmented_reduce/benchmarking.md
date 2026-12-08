@@ -79,8 +79,8 @@ Terms used below:
 - **Family of lengths.** A kind of distribution of the segment lengths, e.g. fixed, narrow or heavy-tailed.
 - **Region, point.** A region is one line of the regions file of the generator and describes a set of layouts; a point
   is one layout of a region, with one value of every key, e.g. one size `n`.
-- **Reference input, twin.** A reference input is one of 16 matrices and graphs of the SpMV literature, fifteen
-  real ones and the generated `dense2`; its twin is a region fitted to it.
+- **Reference input, twin.** A reference input is one of 16 matrices and graphs of the literature on sparse
+  matrix-vector multiplication (SpMV), fifteen real ones and the generated `dense2`; its twin is a region fitted to it.
 - **Regions file, role.** `scripts/segment_regions.txt` holds all regions; the role of a region (`core`, `use`, `twin`
   or `reference`, [Table 11](#table-11)) says how its results are used; the role `reference` of the average-length sweep
   is unrelated to the reference inputs.
@@ -142,10 +142,11 @@ wide range of lengths, but no skew and no empty segments.
 ### Real sparse matrices (SpMV literature)
 
 Williams et al. [[7]](#ref-7) selected 14 matrices with diverse row structures for SpMV on multicore platforms; Bell and
-Garland [[9]](#ref-9) adopted the same set for GPUs, and ModernGPU [[29]](#ref-29) uses it in its CSR SpMV benchmark.
-All of them (except a generated dense 2,000 × 2,000 matrix) come from the University of Florida, now SuiteSparse, Matrix
-Collection [[12]](#ref-12). In terms of this algorithm, a row is a segment: "Rows" is the number of segments, "Nonzeros"
-is the input size, and "Row length" is the segment length, whose average is Nonzeros / Rows.
+Garland [[9]](#ref-9) adopted the same set for GPUs, and ModernGPU [[29]](#ref-29) uses it in its SpMV benchmark of the
+Compressed Sparse Row (CSR) format. All of them (except a generated dense 2,000 × 2,000 matrix) come from the University
+of Florida, now SuiteSparse, Matrix Collection [[12]](#ref-12). In terms of this algorithm, a row is a segment: "Rows"
+is the number of segments, "Nonzeros" is the input size, and "Row length" is the segment length, whose average is
+Nonzeros / Rows.
 
 <a id="table-1"></a>**Table 1. The matrices of the Williams and Bell–Garland set.** One row per matrix: its domain, its
 numbers of rows and nonzeros, and the average and the longest row; a row is a segment, and the nonzeros are the input
@@ -179,10 +180,10 @@ lengths.
 
 ### Real graphs (SNAP)
 
-The Stanford Large Network Dataset Collection [[33]](#ref-33) provides social, web, communication and road networks
-whose degree distributions [[17]](#ref-17) are heavy-tailed and often modelled by power laws [[8]](#ref-8): most rows
-are short, some are empty, and a few rows have hundreds to tens of thousands of entries. Several SNAP graphs are also
-part of SuiteSparse (group `SNAP`), for example:
+The Stanford Large Network Dataset Collection (SNAP) [[33]](#ref-33) provides social, web, communication and road
+networks whose degree distributions [[17]](#ref-17) are heavy-tailed and often modelled by power laws [[8]](#ref-8):
+most rows are short, some are empty, and a few rows have hundreds to tens of thousands of entries. Several SNAP graphs
+are also part of SuiteSparse (group `SNAP`), for example:
 
 <a id="table-2"></a>**Table 2. The SNAP graphs.** One row per graph, as in Table 1, with the number of empty rows. The
 rows follow the numbering of SuiteSparse, in which 40,715 of the empty rows of web-Google are unused ids; SNAP lists
@@ -276,7 +277,7 @@ lengths and empty segments, whether it needs external data, and who uses it.
 
 For oneDPL this means:
 
-- No reviewed segmented-reduction benchmark of a library covers skewed lengths: the libraries use fixed or uniform
+- No published segmented-reduction benchmark of a library covers skewed lengths yet: the libraries use fixed or uniform
   lengths; skewed lengths and empty segments come with the real matrices and graphs of the SpMV and graph literature or
   with graph generators such as Graph500.
 - Real data are the common practice for irregular segments, but they come in a few fixed sizes and have to be
@@ -295,12 +296,11 @@ ranges ([Synthetic regimes](#synthetic-regimes)). Such regimes are easy to reaso
 of real data. Offset-defined segments describe any ragged structure: ragged tensors, groups and clusters, rows of sparse
 matrices and neighbourhoods of graph vertices, among the uses found in the [usage study](usage_pattern_study.md). Sparse
 matrices and graphs are well represented in real data collections and can serve as examples of real irregular length
-distributions: in their Compressed Sparse Row (CSR) form [[3]](#ref-3), [[27]](#ref-27), the row offsets are exactly the
-offsets of this algorithm, and a row sum or a vertex degree computation is a segmented reduction over them. They have
-nearly uniform rows (finite element meshes [[28]](#ref-28)), heavy-tailed rows (web and social graphs [[8]](#ref-8)),
-and empty rows: isolated vertices, which have no edges [[17]](#ref-17), and rows without nonzeros in structurally
-singular matrices [[6]](#ref-6). The other uses of segmented reduction are covered by generated layouts of their
-documented shapes.
+distributions: in their CSR form [[3]](#ref-3), [[27]](#ref-27), the row offsets are exactly the offsets of this
+algorithm, and a row sum or a vertex degree computation is a segmented reduction over them. They have nearly uniform
+rows (finite element meshes [[28]](#ref-28)), heavy-tailed rows (web and social graphs [[8]](#ref-8)), and empty rows:
+isolated vertices, which have no edges [[17]](#ref-17), and rows without nonzeros in structurally singular matrices
+[[6]](#ref-6). The other uses of segmented reduction are covered by generated layouts of their documented shapes.
 
 For example, the matrix
 
@@ -337,8 +337,8 @@ The benchmarks should represent what applications run. A use counts as important
 application, a library or a benchmark that calls a segmented reduction, or the same computation, on data of a known
 kind, so that both the shape of its segments and its sizes can be taken from the source. The [usage
 study](usage_pattern_study.md) and the sources of the [regions](#describing-the-points-with-the-generator) give such
-uses in machine learning, high-energy physics, molecular simulation, numerical solvers and graph analytics. One or two
-uses of each kind of data make up the core set, on which the performance is judged:
+uses in machine learning, high-energy physics, molecular simulation, numerical solvers and graph analytics. One to four
+uses of each family of lengths make up the core set, on which the performance is judged:
 
 <a id="table-6"></a>**Table 6. The documented uses of the core set.** One row per domain: the use, its family of
 lengths, what a segment is, the sizes of its core points (those of the source where it gives them, else chosen at its
@@ -348,10 +348,10 @@ scale) and the sources.
 |---|---|---|---|---|---|
 | Array libraries, linear programming | batched sums over a short last axis; columns of network-flow linear programs | fixed length | 1 or 2 elements | `2^24` elements of length 1; `2^20` and 2,000,000 of length 2 | [[47]](#ref-47), [[50]](#ref-50), [[51]](#ref-51) |
 | Recommender systems | embedding bags of the MLPerf recommendation benchmark | fixed length | the lookups of one feature, constant lengths 1 to 100 | one batch of 65,536: 14,024,704 elements | [[48]](#ref-48), [[49]](#ref-49) |
-| PDE solvers | a 7-point 3D stencil | fixed length | a row of 7 elements | about `10^6` rows | [[9]](#ref-9) |
+| Solvers of partial differential equations (PDE) | a 7-point 3D stencil | fixed length | a row of 7 elements | about `10^6` rows | [[9]](#ref-9) |
 | Language models | argmax over the vocabulary | fixed length | a row of the output, 32,000 or 128,256 elements | 64 rows | [[63]](#ref-63) |
 | Molecular dynamics | neighbour lists | narrow | the atoms within the neighbour-list distance of an atom (cutoff plus skin): mean 752 (the full list, twice the half list of the log), cv 0.03 | `2^24` elements | [[52]](#ref-52) |
-| High-energy physics | particle-flow candidates, muons and electrons per collision event | narrow; many empty | the objects of an event: mean 1606, cv 0.18; mean 1.27; mean 0.21, none in 83 % of the events | about 42,000 events; `2^18` elements | [[53]](#ref-53), [[54]](#ref-54) |
+| High-energy physics | particle-flow candidates, muons and electrons per collision event | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, cv 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | about 42,000 events; `2^18` elements | [[53]](#ref-53), [[54]](#ref-54) |
 | Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | lognormal; small inputs | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | `2^20`; 816; 6,574 | [[55]](#ref-55), [[60]](#ref-60), [[18]](#ref-18) |
 | Circuit simulation | rows of circuit matrices | heavy tail | a row, a heavy tail up to `10^5` times the average | `2^24` | [[58]](#ref-58), [[59]](#ref-59) |
 | Mixture of experts | tokens per expert | few giant | the tokens routed to an expert, one expert about 11 times the mean (assumed) | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | [[23]](#ref-23), [[25]](#ref-25) |
@@ -380,7 +380,7 @@ occurs, the reference inputs that have it, and how the generator of the proposal
 
 | Family | Domains and examples | Reference inputs | Generated as |
 |---|---|---|---|
-| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow LP), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model | `dense2`, `conf5_4-8x8-05`, `mc2depi` | a fixed `len`; embedding bags as a discrete histogram of lengths 1 to 100 with equal lengths grouped together |
+| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow linear programs), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model | `dense2`, `conf5_4-8x8-05`, `mc2depi` | a fixed `len`; embedding bags as a discrete histogram of lengths 1 to 100 with equal lengths grouped together |
 | Narrow | neighbour lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (cv 0.09 to 0.27) | uniform in narrow bounds or lognormal with a small sigma |
 | Moderate or lognormal spread | degrees of a protein interaction graph of graph learning (median 15, average 28.3, maximum 721) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (cv 0.55 to 0.72) | lognormal |
 | Heavy tail with hubs, maximum 60 to 1,500 times the average | web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | truncated power law, exponents 2.1 to 3.2 (core: 2.1 and 2.65) |
@@ -637,7 +637,7 @@ its results are used in a decision.
 The full regions file has 95 regions and 189 points: 17 `core`, 45 `use`, 16 `twin` and 17 `reference` regions.
 Decisions about performance are made on the core set; the twins and the other documented uses are bound by the 10 % rule
 and give context, and the sweep places the results next to those of other libraries. The core set covers every family of
-lengths of [Table 6](#table-6) by one to four uses and one to seven points ([Table 16](#table-16)).
+lengths of [Table 7](#table-7) by one to four uses and one to seven points ([Table 16](#table-16)).
 
 The core file `scripts/segment_regions_core.txt` holds the `core` regions at their core sizes, the twins and two `use`
 regions at exact sizes, the smallest and the largest fixed lengths of the documented uses (`fixed_table`,
@@ -664,8 +664,9 @@ shape, used in the runs instead of the files. A twin is fitted to:
 - the correlation of the lengths of neighbouring rows (`place=smooth`, `corr=`).
 
 Table 12 shows how close each twin is to its original: the total variation distance [[46]](#ref-46) between the
-histograms of the segments and of the elements by powers of two, and the empty segments and the correlation of
-neighbouring lengths (the correlation coefficient of each length with the next one) of the original and the twin.
+histograms of the segments and of the elements by powers of two, and the share of empty segments, the longest run of
+empty segments and the correlation of neighbouring lengths (the correlation coefficient of each length with the next
+one) of the original and the twin.
 
 <a id="table-12"></a>**Table 12. How close the twins are to their originals.** One row per reference input: the
 placement rule of its twin; the total variation distance between the histograms of the segments and of the elements by
@@ -694,9 +695,9 @@ correlation of neighbouring lengths.
 The histograms of the segments differ by at most 0.013, i.e. at most 1.3 % of the segments fall into another bucket;
 those of the elements differ more, up to 0.074, because a twin reproduces a length only up to its bucket. A twin does
 not reproduce a block structure of the original (rows that repeat in blocks or related rows that lie together). The four
-sets with such a structure, `rail4284`, `rma10`, `soc-LiveJournal1` and `webbase-1M`, are also the ones where, in checks
-on the real files, the twins differ most from the originals in time. A twin therefore stands for its file in a coarse
-check; the real files stay the reference.
+inputs with such a structure, `rail4284`, `rma10`, `soc-LiveJournal1` and `webbase-1M`, are also the ones where, in
+checks on the real files, the twins differ most from the originals in time. A twin therefore stands for its file in a
+coarse check; the real files stay the reference.
 
 #### Describing the points with the generator
 
@@ -792,14 +793,15 @@ T_norm = T - R(B) + R_ref(B)        E = R(B) / T
 - `T` is the measured time of our call.
 - `B` is the number of bytes the call reads and writes, as in the effective bandwidth of [Metrics and
   reporting](#metrics-and-reporting).
-- `R(B)` is the time of an ideal call on our GPU that only reads `B` bytes: one kernel that does nothing but read,
-  measured in the same run.
-- `R_ref(B)` is the same on the other GPU.
+- `R(B)` is the time of an ideal call on the GPU of oneDPL that only moves `B` bytes: one kernel that does nothing but
+  read and write them, measured in the same run.
+- `R_ref(B)` is the same on the paired device.
 
-The normalized time `T_norm` replaces what even an ideal call needs on our GPU with what it needs on the other GPU, so
-what is left is the extra work of our code: more kernels, waits, computations. The efficiency `E` needs no reference
-device: 1 means that the call is as fast as reading its bytes once, 0.5 that it takes twice as long. Both are estimates:
-the ideal read includes the caches of each GPU, and on a GPU reading and computing overlap. Neither enters a rule.
+The normalized time `T_norm` replaces what even an ideal call needs on the GPU of oneDPL with what it needs on the
+paired device, so what is left is the extra work of the code of oneDPL: more kernels, waits, computations. The
+efficiency `E` needs no reference device: 1 means that the call is as fast as reading its bytes once, 0.5 that it takes
+twice as long. Both are estimates: the ideal read includes the caches of each GPU, and on a GPU reading and computing
+overlap. Neither enters a rule.
 
 ### Metrics and reporting
 
@@ -972,8 +974,8 @@ they never change the points. Every value may be one value or a range (see "From
 | `shape=` | The distribution of the lengths ([Shapes and placements](#shapes-and-placements)). |
 | `empty=` | The share of empty segments. |
 | `top=`, `top_share=` | Exactly `top` segments of equal length hold the share `top_share` of all elements. |
-| `place=` | Rules that set the order of the lengths along the index, applied in the given order ([Shapes and placements](#shapes-and-placements)). |
-| `class=` | The segments that the `run`, `runs` and `linear` rules act on: `empty` (length 0, the default), `short` (1 to 511), `long` (512 or more) or a range `LO-HI`. |
+| `place=` | Rules that set the order of the lengths along the index, written as a comma-separated list and applied in the given order ([Shapes and placements](#shapes-and-placements)). |
+| `class=` | The segments that the `run`, `runs` and `linear` rules act on: `empty` (length 0, the default), `short` (1 to 511), `long` (512 or more) or a range `LO-HI` (with a hyphen). |
 | `type=` | The value type; only recorded. |
 | `seed=` | The seed of the random numbers; required. |
 | `alpha=`, `sigma=`, `median=`, `slope=`, `at=`, `mean=`, `f0=`, `f1=`, `corr=` | The parameters of a shape or a placement ([Table 15](#table-15)). |
@@ -981,8 +983,8 @@ they never change the points. Every value may be one value or a range (see "From
 
 ### Shapes and placements
 
-A shape says how the lengths are drawn, a placement in which order they lie along the index; `empty=` and `top=` act in
-addition to the shape ([Table 14](#table-14)).
+A shape says how the lengths are drawn, a placement says in which order they lie along the index; `empty=` and `top=`
+act in addition to the shape ([Table 14](#table-14)).
 
 <a id="table-15"></a>**Table 15. Shapes and placements.** One row per rule of `shape=` or `place=`: its parameters and
 what it does.
@@ -990,18 +992,18 @@ what it does.
 | Rule | Kind | Parameters | What it does |
 |---|---|---|---|
 | `uniform` | shape (the default) | | Every length in `[LO, HI]` is equally likely. |
-| `log2hist:K=W,...` | shape | | The length falls into the bucket `[2^(K-1), 2^K - 1]`, cut to the bounds of `len`, with the weight `W`, and is uniform inside it; the histogram of the twins. |
+| `log2hist:K=W,...` | shape | | The length falls into the bucket `[2^(K-1), 2^K - 1]` with the relative weight `W`; the bucket is cut to the bounds of `len`, and the length is uniform inside it. The twins use this shape. |
 | `powerlaw` | shape | `alpha` | A truncated Pareto tail [[8]](#ref-8): the share of the lengths of at least `x` falls like `x^(1 - alpha)`; the lower end gives the average length. |
-| `lognormal` | shape | `sigma`, `median` | The logarithm of the length is normal; by default the median is `avg / exp(sigma^2 / 2)`, so that the mean is the average length; draws outside the bounds are redrawn. |
-| `discrete:L=W,...` | shape | | Exact lengths `L` with the weights `W`; whole segments move to the neighbouring values so that the lengths sum to `n`. |
+| `lognormal` | shape | `sigma`, `median` | The logarithm of the length is normally distributed; by default the median is `avg / exp(sigma^2 / 2)`, so that the mean is the average length; draws outside the bounds are redrawn. |
+| `discrete:L=W,...` | shape | | Exact lengths `L` with the weights `W`; if the lengths do not sum to `n`, whole segments move to the neighbouring listed lengths until they do. |
 | `shuffle` | placement | | Random order. |
 | `sorted_asc`, `sorted_desc` | placement | | Ordered by length. |
-| `grouped` | placement | | Equal lengths lie next to each other; the groups follow the order of their first appearance. |
+| `grouped` | placement | | Equal lengths lie next to each other; the groups follow the order in which their lengths first occur in the shuffled draw. |
 | `trend` | placement | `slope` | The lengths rise (`slope > 0`) or fall (`slope < 0`) along the index; a slope of 1 or -1 gives a sorted order, smaller values a noisier one. |
 | `run` | placement | `at`, `class` | The segments of the class form one run, starting at the position `at` (0 to 1) along the index. |
 | `runs` | placement | `mean`, `class` | The segments of the class form runs of the mean length `mean` at random positions. |
 | `linear` | placement | `f0`, `f1`, `class` | The density of the class changes linearly along the index, in the ratio `f0` : `f1` from the start to the end. |
-| `smooth` | placement | `corr` | The lengths follow the ranks of a slowly varying noise, each value `corr` times the previous one plus a random part, so neighbouring lengths are similar. |
+| `smooth` | placement | `corr` | The lengths follow the ranks of an autoregressive noise, each value `corr` times the previous one plus a random part, so neighbouring lengths are similar; `corr` sets the correlation of the ranks of neighbours, not that of the lengths. |
 
 ### From regions to points
 
@@ -1023,11 +1025,11 @@ and its spec, the value of `ONEDPLBENCH_SEGMENTS_SPEC`. A malformed value, a ran
 The same seed must give the same segments with every compiler and floating-point mode the benchmarks are built with,
 because the oneDPL and the CUB benchmarks are built by different compilers. The random numbers come from `xoshiro256**`,
 seeded by splitmix64 [[21]](#ref-21), [[45]](#ref-45); a bounded integer is drawn by Lemire's method [[20]](#ref-20);
-the few steps with real numbers keep a fixed order of operations and use only operations that IEEE 754 rounds correctly,
-with the generator's own logarithm and exponential. Before every run, `seggen --check` compares the SHA-256 of the
-layouts of a few test vectors with values built into the tool, and the runner skips the generated layouts if they
-differ. An independent Python implementation of the generator and builds with several compilers gave byte-identical
-layouts; the CUDA build is not checked yet.
+the few steps with real numbers keep a fixed order of operations and use only operations that IEEE 754 rounds correctly
+and the exact `frexp` and `ldexp`, with the generator's own logarithm and exponential. Before the generated layouts of a
+benchmark are run, `seggen --check` compares the SHA-256 of the layouts of a few test vectors with values built into the
+tool, and the runner skips the generated layouts if they differ. An independent Python implementation of the generator
+and builds with several compilers gave byte-identical layouts; the CUDA build is not checked yet.
 
 ## Appendix B: the core regions
 
@@ -1042,9 +1044,9 @@ regions file, its core points, why it is there, and its sources.
 | Region | Family | Sizes | Core points | Why this region | Sources |
 |---|---|---|---|---|---|
 | `fixed_1` | fixed length | `2^16`, `2^20`, `2^24` | `fixed_1.n=2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. | [[47]](#ref-47), [[48]](#ref-48), [[49]](#ref-49) |
-| `fixed_2` | fixed length | `2^16`, `2^20`, 2,000,000, `2^24` | `fixed_2.n=2^20`, `fixed_2.n=2000000` | Two elements per segment, a million segments at 2,000,000 elements: a sum over the last axis was measured 35 times slower than a manual add; the columns of the node-arc incidence matrices of network-flow linear programs also have exactly 2 entries. | [[50]](#ref-50), [[51]](#ref-51) |
+| `fixed_2` | fixed length | `2^16`, `2^20`, 2,000,000, `2^24` | `fixed_2.n=2^20`, `fixed_2.n=2000000` | Two elements per segment, a million segments at 2,000,000 elements: a sum over the last axis was reported much slower than a manual add; the columns of the node-arc incidence matrices of network-flow linear programs also have exactly 2 entries. | [[50]](#ref-50), [[51]](#ref-51) |
 | `narrow_md` | narrow | `2^20 – 2^26` | `narrow_md.n=2^24` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the neighbour-list distance (cutoff plus skin), almost all lists of the same length (cv 0.03). | [[52]](#ref-52) |
-| `narrow_pf` | narrow | `2^20 – 2^26` | `narrow_pf.n=2^26` | Particle-flow candidates per collision event of CMS open data (mean 1606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). | [[53]](#ref-53), [[26]](#ref-26) |
+| `narrow_pf` | narrow | `2^20 – 2^26` | `narrow_pf.n=2^26` | Particle-flow candidates per collision event of CMS open data (mean 1,606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). | [[53]](#ref-53), [[26]](#ref-26) |
 | `hep_muons` | many empty | `2^16 – 2^22` | `hep_muons.n=2^18` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. | [[54]](#ref-54) |
 | `hep_electrons` | many empty | `2^16 – 2^22` | `hep_electrons.n=2^18` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. | [[54]](#ref-54) |
 | `lognormal_degrees` | lognormal | `2^20 – 2^26` | `lognormal_degrees.n=2^20` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[55]](#ref-55), [[18]](#ref-18), [[19]](#ref-19) |
@@ -1078,13 +1080,14 @@ average, median, 99th percentile and maximum row length. The 16 segment files ta
 
 In the prototype, the benchmark selects a file through an environment variable (`ONEDPLBENCH_SEGMENTS_FILE`); the input
 size is then taken from the file. The same mechanism serves the key-based `reduce_by_segment`, whose keys are derived
-from the offsets, and the CUB counterpart, so that all three run on identical segments (the key-based version only on
-the inputs without empty rows, see [Metrics and reporting](#metrics-and-reporting)).
+from the offsets, and the CUB counterpart, so that the offset-based, the key-based and the CUB benchmarks run on
+identical segments (the key-based version only on the inputs without empty rows, see [Metrics and
+reporting](#metrics-and-reporting)).
 
 ### Preparation of the data, step by step
 
-A script prepares the data once. It downloads the 15 archives of the Williams / Bell–Garland matrices and of the two
-SNAP graphs from the SuiteSparse collection, through its University of Florida mirror
+A script prepares the data once. It downloads the 15 archives, of the 13 real matrices of the Williams and Bell–Garland
+set and of the two SNAP graphs, from the SuiteSparse collection, through its University of Florida mirror
 (`https://www.cise.ufl.edu/research/sparse/MM/<group>/<name>.tar.gz`; behind a proxy, `http_proxy` and `https_proxy`
 must be set), into a cache; verifies their checksums; converts every Matrix Market file into a segments file as above,
 with symmetric matrices expanded to both triangles and rows without entries giving empty segments; generates `dense2`,
