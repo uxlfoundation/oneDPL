@@ -1069,7 +1069,7 @@ regions, the twins and two documented uses, each line that of the full file with
 set](#roles-and-the-core-set)).
 
 <details>
-<summary><code>scripts/segment_regions.txt</code> (269 lines)</summary>
+<summary><code>scripts/segment_regions.txt</code> (270 lines)</summary>
 
 ```yaml
 # Regions of segment layouts of the benchmarks of reduce_by_segment with offsets: one line "name: key=value ..." per
@@ -1089,8 +1089,9 @@ set](#roles-and-the-core-set)).
 # Sources: the rows (A1 ... I6) and sections of the study of segment lengths across fields (2026-12-01), and issues.
 
 # == The average-length sweep, the reference of the industry ==
-# Lengths uniform in [1, 2 * avg - 1] at 2^24 elements, as in the average sweep of the ModernGPU benchmarks; the
-# averages span those of the 16 real matrices and graphs (3 to about 2,600) and beyond.
+# Lengths uniform in [1, 2 * avg - 1] at 2^24 elements, like the average sweep of the ModernGPU benchmarks, which draws
+# [1, 2 * avg], but with the mean exactly avg; the averages span those of the 16 real matrices and graphs (3 to about
+# 2,600) and beyond.
 # sweep_avg_2: reference: average 2
 sweep_avg_2:      n=2^24 avg=2 len=1..3 seed=101
 # sweep_avg_5: reference: average 5
@@ -1169,7 +1170,7 @@ twin_webbase-1M: n=3105536 m=1000005 len=1..4700 shape=log2hist:1=0.00587597,2=0
 # the 26 embedding features of MLPerf DLRM-DCNv2 (C1)
 fixed_1:      n={2^16,2^20,2^24} avg=1 len=1 seed=21
 # fixed_2: core at n = 2^20 and 2000000: L = 2 with 1M segments, a sum over the last axis 35x slower than a manual add
-# (cccl#921); columns of network-flow LP models, exactly 2 arcs (cuOpt scaling set, G2a)
+# (cccl#921); columns of network-flow LP models, exactly 2 entries, the two ends of an arc (cuOpt scaling set, G2a)
 fixed_2:      n={2^16,2^20,2000000,2^24} avg=2 len=2 seed=22
 # fixed_4: use: rows of E3SM bilinear regridding maps, 4 source cells a target cell (A16); L = 4 of cupy#8092
 fixed_4:      n={2^16,2^20,2^24} avg=4 len=4 seed=23
@@ -1180,8 +1181,8 @@ fixed_16:     n={2^16,2^20,2^24} avg=16 len=16 seed=24
 fixed_2^22:   n=2^22..2^26*4 avg=4194304 len=4194304 seed=28
 
 # -- Narrow lengths --
-# narrow_md: core at n = 2^24: the full neighbour list of molecular dynamics, the atoms within the cutoff sphere (LAMMPS
-# rhodopsin, 32000 atoms: mean 752, cv 0.03, D2)
+# narrow_md: core at n = 2^24: the full neighbour list of molecular dynamics, the atoms within the neighbour-list
+# distance (cutoff + skin) (LAMMPS rhodopsin, 32000 atoms: mean 752, cv 0.03, D2)
 narrow_md:    n=2^20..2^26*4 avg=752 len=700..804 seed=31
 # narrow_pf: core at n = 2^26, a batch of about 42,000 events: particle-flow candidates per collision event (CMS PFNano
 # 2016G: mean 1606, cv 0.18, D9; the source file holds 395,138 events), summed per event as ragged arrays
@@ -1230,12 +1231,12 @@ hubs_placed:  n=2^24 avg=5.3 len=1..28754 shape=powerlaw alpha=2.4 place=run cla
 zipf_words:   n=2^20..2^24*4 avg=16.5 len=1..10000 shape=powerlaw alpha=2 seed=50
 
 # -- Few giant segments --
-# moe_64: core at n = 524288: tokens per expert of a mixture of 64 experts, one with about 11 times the mean load (an
-# assumption at the upper end of the capacity factors MoE systems plan for); 524288 routed tokens as in the MegaBlocks
-# study (C7)
+# moe_64: core at n = 524288 and 2^20: tokens per expert of a mixture of 64 experts, one with about 11 times the mean
+# load (an assumption at the upper end of the capacity factors MoE systems plan for); 524288 routed tokens as in the
+# MegaBlocks study (C7)
 moe_64:       n={524288,2^20,2^22,2^24,2^26} m=64 shape=lognormal sigma=0.3 top=1 top_share=0.17 seed=51
-# moe_256: core at n = 503316480: 256 experts, the DeepSeek-V3 pretraining batch of 15360 sequences of an assumed 4096
-# tokens x top 8 (C7); top=4 with 17 % is an assumption as in moe_64; the smaller sizes scale it down
+# moe_256: core at n = 2^26 and 503316480: 256 experts, the DeepSeek-V3 pretraining batch of 15360 sequences of an
+# assumed 4096 tokens x top 8 (C7); top=4 with 17 % is an assumption as in moe_64; the smaller sizes scale it down
 moe_256:      n={2^20,2^22,2^24,2^26,503316480} m=256 shape=lognormal sigma=0.3 top=4 top_share=0.17 seed=52
 # giant_component: core: connected components of web-Google, one of 97.73 % of the vertices among 2745 small ones (B12)
 giant_component: n=875713 m=2746 len=1..1000 shape=powerlaw alpha=2.5 top=1 top_share=0.9773 seed=53
@@ -1363,7 +1364,7 @@ fixed_512:      n={32768,524288} avg=512 len=512 seed=100
 # the 26 embedding features of MLPerf DLRM-DCNv2 (C1)
 fixed_1:      n=2^24 avg=1 len=1 seed=21
 # fixed_2: core at n = 2^20 and 2000000: L = 2 with 1M segments, a sum over the last axis 35x slower than a manual add
-# (cccl#921); columns of network-flow LP models, exactly 2 arcs (cuOpt scaling set, G2a)
+# (cccl#921); columns of network-flow LP models, exactly 2 entries, the two ends of an arc (cuOpt scaling set, G2a)
 fixed_2:      n={2^20,2000000} avg=2 len=2 seed=22
 # order_grouped: core: the embedding bags of MLPerf DLRM-DCNv2, 26 features of constant lengths 1 to 100 in runs of
 # 65536, a batch (C1)
@@ -1374,8 +1375,8 @@ fixed_7:        n=7340032 avg=7 len=7 seed=76
 vocab_32000:  n=2048000 avg=32000 len=32000 seed=91
 # vocab_128256: core at m = 64: Llama-3
 vocab_128256: n=8208384 avg=128256 len=128256 seed=93
-# narrow_md: core at n = 2^24: the full neighbour list of molecular dynamics, the atoms within the cutoff sphere (LAMMPS
-# rhodopsin, 32000 atoms: mean 752, cv 0.03, D2)
+# narrow_md: core at n = 2^24: the full neighbour list of molecular dynamics, the atoms within the neighbour-list
+# distance (cutoff + skin) (LAMMPS rhodopsin, 32000 atoms: mean 752, cv 0.03, D2)
 narrow_md:    n=2^24 avg=752 len=700..804 seed=31
 # narrow_pf: core at n = 2^26, a batch of about 42,000 events: particle-flow candidates per collision event (CMS PFNano
 # 2016G: mean 1606, cv 0.18, D9; the source file holds 395,138 events), summed per event as ragged arrays
@@ -1391,12 +1392,12 @@ lognormal_degrees:   n=2^20 avg=28.3 len=1..721 shape=lognormal sigma=1.127 seed
 # powerlaw_cap1e5: core at alpha = 2.1 and 2.65: the same capped at 1e5 times the average, the tails of circuit matrices
 # (ASIC_680k max/mean 69712, A4; Circuit5M about 1.2e5, A20), beyond the 16 real sets
 powerlaw_cap1e5: n=2^24 avg=8 len=1..800000 shape=powerlaw alpha={2.1,2.65} seed=46
-# moe_64: core at n = 524288: tokens per expert of a mixture of 64 experts, one with about 11 times the mean load (an
-# assumption at the upper end of the capacity factors MoE systems plan for); 524288 routed tokens as in the MegaBlocks
-# study (C7)
+# moe_64: core at n = 524288 and 2^20: tokens per expert of a mixture of 64 experts, one with about 11 times the mean
+# load (an assumption at the upper end of the capacity factors MoE systems plan for); 524288 routed tokens as in the
+# MegaBlocks study (C7)
 moe_64:       n={524288,2^20} m=64 shape=lognormal sigma=0.3 top=1 top_share=0.17 seed=51
-# moe_256: core at n = 503316480: 256 experts, the DeepSeek-V3 pretraining batch of 15360 sequences of an assumed 4096
-# tokens x top 8 (C7); top=4 with 17 % is an assumption as in moe_64; the smaller sizes scale it down
+# moe_256: core at n = 2^26 and 503316480: 256 experts, the DeepSeek-V3 pretraining batch of 15360 sequences of an
+# assumed 4096 tokens x top 8 (C7); top=4 with 17 % is an assumption as in moe_64; the smaller sizes scale it down
 moe_256:      n={2^26,503316480} m=256 shape=lognormal sigma=0.3 top=4 top_share=0.17 seed=52
 # giant_component: core: connected components of web-Google, one of 97.73 % of the vertices among 2745 small ones (B12)
 giant_component: n=875713 m=2746 len=1..1000 shape=powerlaw alpha=2.5 top=1 top_share=0.9773 seed=53
