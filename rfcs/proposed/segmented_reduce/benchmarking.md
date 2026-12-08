@@ -919,31 +919,31 @@ not checked yet.
 ## Appendix B: the core regions
 
 The regions file holds all 95 regions, each preceded by a comment with what it stands for, its source and its role. The
-table lists the 17 core regions, on which the performance is judged; the sizes of their core points are given in the
-reasons.
+table lists the 17 core regions, on which the performance is judged; the column "Core points" names their 21 core
+points.
 
-<a id="table-15"></a>**Table 15. The core regions.** One row per core region: its sizes in the regions file, why it is
-there, including the sizes of its core points, and its sources.
+<a id="table-15"></a>**Table 15. The core regions.** One row per core region: its sizes in the regions file, its core
+points, why it is there, and its sources.
 
-| Region | Sizes | Why this region | Sources |
-|---|---|---|---|
-| `fixed_1` | `2^16`, `2^20`, `2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. Core point at `2^24`. | [[48]](#ref-48), [[49]](#ref-49), [[50]](#ref-50) |
-| `fixed_2` | `2^16`, `2^20`, 2,000,000, `2^24` | Two elements per segment, a million segments: a sum over the last axis was measured 35 times slower than a manual add; columns of network-flow linear programs also have exactly 2 entries. Core points at `2^20` and 2,000,000. | [[51]](#ref-51), [[52]](#ref-52) |
-| `narrow_md` | `2^20 – 2^26` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the cutoff, almost all lists of the same length (cv 0.03). Core point at `2^24`. | [[53]](#ref-53) |
-| `narrow_pf` | `2^20 – 2^26` | Particle-flow candidates per collision event of CMS open data (mean 1606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). Core point at `2^26`. | [[54]](#ref-54), [[26]](#ref-26) |
-| `hep_muons` | `2^16 – 2^22` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. Core point at `2^18`. | [[55]](#ref-55) |
-| `hep_electrons` | `2^16 – 2^22` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. Core point at `2^18`. | [[55]](#ref-55) |
-| `lognormal_degrees` | `2^20 – 2^26` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. Core point at `2^20`. | [[56]](#ref-56), [[18]](#ref-18), [[19]](#ref-19) |
-| `powerlaw_cap1e5` | `2^24` | The same, capped at `10^5` times the average: the tails of circuit matrices (ASIC_680k: 69,712; Circuit5M: about `1.2 × 10^5`), beyond the 16 real sets; core at the exponents 2.1 and 2.65. | [[59]](#ref-59), [[60]](#ref-60) |
-| `moe_64` | 524,288, `2^20 – 2^26` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. Core points at 524,288 and `2^20`. | [[23]](#ref-23), [[24]](#ref-24) |
-| `moe_256` | `2^20 – 2^26`, 503,316,480 | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. Core points at `2^26` and 503,316,480. | [[25]](#ref-25) |
-| `giant_component` | 875,713 | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[58]](#ref-58) |
-| `order_grouped` | 14,024,704 | The embedding bags of the MLPerf recommendation benchmark: 26 features of constant lengths 1 to 100, each in a run of 65,536 (one batch). | [[49]](#ref-49), [[50]](#ref-50) |
-| `small_molecules` | 816 | One pooling call of a molecule neural network: 32 molecules of 25.5 atoms. | [[61]](#ref-61), [[57]](#ref-57) |
-| `small_gnn_batch` | 6,574 | One sampled batch of a graph neural network: 1,024 seeds with up to 10 sampled neighbours each, 6,574 neighbours in all. | [[18]](#ref-18), [[62]](#ref-62), [[63]](#ref-63) |
-| `fixed_7` | 458,752, 7,340,032, 29,360,128 | The 7-point 3D stencil; core at about `10^6` rows (7,340,032). | [[9]](#ref-9) |
-| `vocab_32000` | 32,000, 2,048,000, 16,384,000 | Argmax over the vocabulary of Llama-2; core at 64 rows | [[64]](#ref-64) |
-| `vocab_128256` | 128,256, 8,208,384, 65,667,072 | Argmax over the vocabulary of Llama-3; core at 64 rows | [[64]](#ref-64) |
+| Region | Sizes | Core points | Why this region | Sources |
+|---|---|---|---|---|
+| `fixed_1` | `2^16`, `2^20`, `2^24` | `fixed_1.n=2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. | [[48]](#ref-48), [[49]](#ref-49), [[50]](#ref-50) |
+| `fixed_2` | `2^16`, `2^20`, 2,000,000, `2^24` | `fixed_2.n=2^20`, `fixed_2.n=2000000` | Two elements per segment, a million segments: a sum over the last axis was measured 35 times slower than a manual add; columns of network-flow linear programs also have exactly 2 entries. | [[51]](#ref-51), [[52]](#ref-52) |
+| `narrow_md` | `2^20 – 2^26` | `narrow_md.n=2^24` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the cutoff, almost all lists of the same length (cv 0.03). | [[53]](#ref-53) |
+| `narrow_pf` | `2^20 – 2^26` | `narrow_pf.n=2^26` | Particle-flow candidates per collision event of CMS open data (mean 1606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). | [[54]](#ref-54), [[26]](#ref-26) |
+| `hep_muons` | `2^16 – 2^22` | `hep_muons.n=2^18` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. | [[55]](#ref-55) |
+| `hep_electrons` | `2^16 – 2^22` | `hep_electrons.n=2^18` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. | [[55]](#ref-55) |
+| `lognormal_degrees` | `2^20 – 2^26` | `lognormal_degrees.n=2^20` | Degrees of the protein-interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[56]](#ref-56), [[18]](#ref-18), [[19]](#ref-19) |
+| `powerlaw_cap1e5` | `2^24` | `powerlaw_cap1e5.alpha=2.1`, `powerlaw_cap1e5.alpha=2.65` | The same, capped at `10^5` times the average: the tails of circuit matrices (ASIC_680k: 69,712; Circuit5M: about `1.2 × 10^5`), beyond the 16 real sets. | [[59]](#ref-59), [[60]](#ref-60) |
+| `moe_64` | 524,288, `2^20 – 2^26` | `moe_64.n=2^19`, `moe_64.n=2^20` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. | [[23]](#ref-23), [[24]](#ref-24) |
+| `moe_256` | `2^20 – 2^26`, 503,316,480 | `moe_256.n=2^26`, `moe_256.n=503316480` | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. | [[25]](#ref-25) |
+| `giant_component` | 875,713 | `giant_component` | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[58]](#ref-58) |
+| `order_grouped` | 14,024,704 | `order_grouped` | The embedding bags of the MLPerf recommendation benchmark: 26 features of constant lengths 1 to 100, each in a run of 65,536 (one batch). | [[49]](#ref-49), [[50]](#ref-50) |
+| `small_molecules` | 816 | `small_molecules` | One pooling call of a molecule neural network: 32 molecules of 25.5 atoms. | [[61]](#ref-61), [[57]](#ref-57) |
+| `small_gnn_batch` | 6,574 | `small_gnn_batch` | One sampled batch of a graph neural network: 1,024 seeds with up to 10 sampled neighbours each, 6,574 neighbours in all. | [[18]](#ref-18), [[62]](#ref-62), [[63]](#ref-63) |
+| `fixed_7` | 458,752, 7,340,032, 29,360,128 | `fixed_7.n=7340032` | The 7-point 3D stencil; about `10^6` rows at the core point. | [[9]](#ref-9) |
+| `vocab_32000` | 32,000, 2,048,000, 16,384,000 | `vocab_32000.n=2048000` | Argmax over the vocabulary of Llama-2; 64 rows at the core point. | [[64]](#ref-64) |
+| `vocab_128256` | 128,256, 8,208,384, 65,667,072 | `vocab_128256.n=8208384` | Argmax over the vocabulary of Llama-3; 64 rows at the core point. | [[64]](#ref-64) |
 
 ## Appendix C: the real data files
 
