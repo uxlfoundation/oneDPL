@@ -39,7 +39,7 @@ __parallel_merge_body(std::size_t __size_x, std::size_t __size_y, _RandomAccessI
         return;
     }
 
-    _RandomAccessIterator1 __xm = __xs; // to avoid default initialization
+    _RandomAccessIterator1 __xm = __xs;
     _RandomAccessIterator2 __ym = __ys;
 
     if (__size_x < __size_y)

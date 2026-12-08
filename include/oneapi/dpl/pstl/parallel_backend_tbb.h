@@ -1214,7 +1214,7 @@ operator()(__task* __self)
         return nullptr;
     }
 
-    _RandomAccessIterator1 __xm = _M_xs; // to avoid default initialization
+    _RandomAccessIterator1 __xm = _M_xs;
     _RandomAccessIterator2 __ym = _M_ys;
     if (_M_xe - _M_xs < _M_ye - _M_ys)
     {
