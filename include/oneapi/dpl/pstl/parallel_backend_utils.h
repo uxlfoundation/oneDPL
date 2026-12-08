@@ -18,6 +18,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <functional> // for std::invoke
 #include <iterator>
 #include <optional>
 #include <tuple>
@@ -26,7 +27,6 @@
 #include <cassert>
 #include "utils.h"
 #include "memory_fwd.h"
-#include "functional_impl.h" // for oneapi::dpl::identity, std::invoke
 
 namespace oneapi
 {
