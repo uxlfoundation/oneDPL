@@ -1170,7 +1170,8 @@ struct __segmented_reduce_work_group_tuning
     static constexpr std::size_t __max_fitted_input_size = std::size_t(1) << 12;
 
     // Few long segments (up to this many per GPU core, of at least this average length): a larger work-group
-    // keeps the device busy; with more segments the larger work-groups are slower
+    // keeps the device busy; with more segments the larger work-groups are slower. Also the bound of the work-group
+    // size of small inputs: longer work-items of a smaller work-group cost more than the idle ones of a larger one
     static constexpr std::size_t __large_work_group_size = 1024;
     static constexpr std::size_t __min_large_average_length = 1024;
     static constexpr std::size_t __max_large_segments_per_core = 2;
@@ -1234,30 +1235,36 @@ struct __segmented_reduce_work_group_tuning
                __num_segments <= __max_segments_per_core * __compute_units.__num_xe_cores;
     }
 
-    // Small inputs: a power of two about the average segment length, within the bounds. Beyond them: the largest
-    // size, or __large_work_group_size for few long segments
+    // __large_work_group_size within the device maximum, a multiple of the largest supported sub-group size
+    static std::size_t
+    __compute_large_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
+    {
+        const std::size_t __max_sub_group_size = __sub_group_sizes.second;
+        return std::max(__max_sub_group_size,
+                        oneapi::dpl::__internal::__max_work_group_size(__q, __large_work_group_size) /
+                            __max_sub_group_size * __max_sub_group_size);
+    }
+
+    // Small inputs: a power of two about the average segment length, up to the large size. Beyond them: the largest
+    // size of the flat path, or the large size for few long segments
     static std::size_t
     __work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes,
                       const std::size_t __input_size, const std::size_t __num_segments)
     {
         // A work-group size is a multiple of the largest supported sub-group size
         const std::size_t __max_sub_group_size = __sub_group_sizes.second;
-        const std::size_t __largest_work_group_size =
-            __segmented_reduce_flat_tuning::__compute_max_work_group_size(__q, __sub_group_sizes);
         if (__input_size > __max_fitted_input_size && __input_size >= __min_large_average_length * __num_segments)
         {
             const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
             if (__num_segments <= __max_large_segments_per_core * __compute_units.__num_xe_cores)
-                return std::max(__max_sub_group_size,
-                                oneapi::dpl::__internal::__max_work_group_size(__q, __large_work_group_size) /
-                                    __max_sub_group_size * __max_sub_group_size);
+                return __compute_large_work_group_size(__q, __sub_group_sizes);
         }
         if (__input_size > __max_fitted_input_size)
-            return __largest_work_group_size;
+            return __segmented_reduce_flat_tuning::__compute_max_work_group_size(__q, __sub_group_sizes);
 
         const std::size_t __average = oneapi::dpl::__internal::__dpl_ceiling_div(__input_size, __num_segments);
-        // Rounded up to a multiple of the largest sub-group size, as is the largest work-group
-        return std::min(__largest_work_group_size,
+        // Rounded up to a multiple of the largest sub-group size, as is the large size
+        return std::min(__compute_large_work_group_size(__q, __sub_group_sizes),
                         oneapi::dpl::__internal::__dpl_ceiling_div(
                             std::max(__max_sub_group_size, oneapi::dpl::__internal::__dpl_bit_ceil(__average)),
                             __max_sub_group_size) *
