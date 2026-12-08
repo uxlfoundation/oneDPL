@@ -17,7 +17,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
+#include <exception>
 #include <functional>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -82,12 +85,20 @@ main()
 {
     bool executed = false;
 #if TEST_DPCPP_BACKEND_PRESENT && defined(SYCL_IMPLEMENTATION_INTEL)
-    auto q = TestUtils::get_test_queue();
-    if (TestUtils::has_type_support<sycl::ext::oneapi::bfloat16>(q.get_device()))
+    try
     {
-        test_with_bfloat16(q, 1000);
-        test_with_bfloat16(q, 35000);
-        executed = true;
+        auto q = TestUtils::get_test_queue();
+        if (TestUtils::has_type_support<sycl::ext::oneapi::bfloat16>(q.get_device()))
+        {
+            test_with_bfloat16(q, 1000);
+            test_with_bfloat16(q, 35000);
+            executed = true;
+        }
+    }
+    catch (const sycl::exception& exc)
+    {
+        std::cerr << "Exception: " << exc.what() << " (error code: " << exc.code().value() << ")" << std::endl;
+        return EXIT_FAILURE;
     }
 #endif // TEST_DPCPP_BACKEND_PRESENT && defined(SYCL_IMPLEMENTATION_INTEL)
 
