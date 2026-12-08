@@ -67,7 +67,7 @@ before its begin reduces nothing and gets the initial value, like an empty segme
 regime of their own.
 
 This RFC proposes the data and the measurement of the benchmarks of this algorithm: a generator of segment layouts that
-describes the documented uses of the algorithm, fitted copies (twins) of sixteen reference inputs and the average-length
+describes the documented uses of the algorithm, fitted copies (twins) of 16 reference inputs and the average-length
 sweep that other libraries use; the rules by which the results are measured and judged; and which measurements run where
 within the time budget of the benchmark suite.
 
@@ -79,7 +79,7 @@ Terms used below:
 - **Family of lengths.** A kind of distribution of the segment lengths, e.g. fixed, narrow or heavy-tailed.
 - **Region, point.** A region is one line of the regions file of the generator and describes a set of layouts; a point
   is one layout of a region, with one value of every key, e.g. one size `n`.
-- **Reference input, twin.** A reference input is one of sixteen matrices and graphs of the SpMV literature, fifteen
+- **Reference input, twin.** A reference input is one of 16 matrices and graphs of the SpMV literature, fifteen
   real ones and the generated `dense2`; its twin is a region fitted to it.
 - **Regions file, role.** `scripts/segment_regions.txt` holds all regions; the role of a region (`core`, `use`, `twin`
   or `reference`, [Table 11](#table-11)) says how its results are used; the role `reference` of the average-length sweep
@@ -111,11 +111,11 @@ of the generator, the core regions, the real data files and the regions files.
 - **Data.** The benchmarks run only generated segment layouts: 17 core regions and 45 other regions of documented uses,
   16 twins of the reference inputs, and the average-length sweep of ModernGPU as the reference of the industry;
   synthetic shapes without a documented use are not run.
-- **Decision.** A change is judged on the 21 points of the core set against the previous version, by a robust rule per
-  point, per family of lengths and over the set, with a bound on the slowest point, and against CUB by raw times; the
-  twins and the other documented uses are bound only by the limit on the slowest point.
-- **Where it runs.** The weekly full run measures the core file within 1/N of its time (N algorithms, now 93); an A/B
-  run of a change measures all 189 points and re-runs the points that break a bound.
+- **Decision.** A change is judged on the 21 points of the core set against the previous version, by rules per point,
+  per family of lengths and over the set, with a bound on any single point (the 10 % rule), and against CUB by raw
+  times; the twins and the other documented uses are bound only by the 10 % rule.
+- **Where it runs.** The weekly full run measures the core file within 1/N of the time of the full run (N algorithms,
+  now 93); an A/B run of a change measures all 189 points and re-runs the points that break a bound.
 - **Real files.** The SuiteSparse and SNAP files are not run in continuous integration; they serve to fit and check the
   twins and for runs on demand with the prototype of a file mode ([Appendix C](#appendix-c-the-real-data-files)).
 - **What is added.** The generator, the C++ tool `seggen` built with the benchmarks, the regions files and the benchmark
@@ -143,8 +143,8 @@ wide range of lengths, but no skew and no empty segments.
 Williams et al. [[7]](#ref-7) selected 14 matrices with diverse row structures for SpMV on multicore platforms; Bell and
 Garland [[9]](#ref-9) adopted the same set for GPUs, and ModernGPU [[29]](#ref-29) uses it in its CSR SpMV benchmark.
 All of them (except a generated dense 2,000 × 2,000 matrix) come from the University of Florida, now SuiteSparse, Matrix
-Collection [[12]](#ref-12). In the terms of this algorithm, a row is a segment: "Rows" is the number of segments,
-"Nonzeros" is the input size, and "Row length" is the segment length, whose average is Nonzeros / Rows.
+Collection [[12]](#ref-12). In terms of this algorithm, a row is a segment: "Rows" is the number of segments, "Nonzeros"
+is the input size, and "Row length" is the segment length, whose average is Nonzeros / Rows.
 
 <a id="table-1"></a>**Table 1. The matrices of the Williams and Bell–Garland set.** One row per matrix: its domain, its
 numbers of rows and nonzeros, and the average and the longest row; a row is a segment, and the nonzeros are the input
@@ -194,21 +194,22 @@ rows follow the numbering of SuiteSparse, in which 40,715 of the empty rows of w
 
 ### Real workloads in the CUB benchmarks
 
-In 2026 the CUB team studied the same question for `DeviceSegmentedReduce` and `DeviceSegmentedSort` [[34]](#ref-34),
-[[35]](#ref-35): it converted SuiteSparse matrices to stored segment offsets, analyzed 261 of them [[36]](#ref-36), took
-for segmented reduction the SuiteSparse matrices of its segmented sort benchmarks and five customer workloads of libcudf
-[[37]](#ref-37), characterized the segment sizes [[38]](#ref-38) (the shares of empty and single-entry rows, the Gini
-coefficient [[39]](#ref-39), the entropy [[40]](#ref-40)) and compared the performance on inputs generated from fitted
-parametric distributions with that on the real ones. The team judged the difference from the times on the real data too
-large, most of all for segmented sort (for segmented reduction the distributions were acceptable only with a high
-tolerance), and stores the actual segment sizes [[35]](#ref-35), [[41]](#ref-41). Its data, harness and results are
-internal; only the plans and the conclusions are public.
+In 2026 the CUB team studied the data of the benchmarks of `DeviceSegmentedReduce` and `DeviceSegmentedSort`
+[[34]](#ref-34), [[35]](#ref-35): it converted SuiteSparse matrices to stored segment offsets, analysed 261 of them
+[[36]](#ref-36), took for segmented reduction the SuiteSparse matrices of its segmented sort benchmarks and five
+customer workloads of libcudf [[37]](#ref-37), characterised the segment sizes [[38]](#ref-38) (the shares of empty and
+single-entry rows, the Gini coefficient [[39]](#ref-39), the entropy [[40]](#ref-40)) and compared the performance on
+inputs generated from fitted parametric distributions with that on the real ones. The team judged the difference from
+the times on the real data too large, most of all for segmented sort (for segmented reduction the distributions were
+acceptable only with a high tolerance), and stores the actual segment sizes [[35]](#ref-35), [[41]](#ref-41). Its data,
+harness and results are internal; only the plans and the conclusions are public.
 
 ### Synthetic power-law graphs (R-MAT, Graph500)
 
 R-MAT [[4]](#ref-4) and the Kronecker generator of Graph500 [[11]](#ref-11) produce power-law graphs from a few
 parameters, at any scale and without external data; a Zipf or Pareto distribution [[8]](#ref-8) with an exponent and a
-cap does the same for segment lengths alone. Both reproduce the skew of real graphs, but not their exact structure.
+cap does the same for segment lengths alone. All of them reproduce the skew of real graphs, but not their exact
+structure.
 
 ### Data sources and their users
 
@@ -244,7 +245,7 @@ bandwidth.
 |---|---|---|---|---|---|
 | NVBench (CUB) | CUDA events, blocking kernel | 1 | cold (L2 flushed) | relative standard deviation below 0.5 % or stable, or a timeout | values and results, and the offsets for variable sizes |
 | primbench (rocPRIM now) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default | coefficient of variation below 1 %, or a timeout | values |
-| Google Benchmark (rocPRIM before the move) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
+| Google Benchmark (rocPRIM before the move to primbench) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
 | ModernGPU 1.1 | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
 | oneDPL | host steady clock | 1, synchronous | warm, flushed or regenerated | a target time after warm-up | time only (the report adds the effective bandwidth, see [Metrics and reporting](#metrics-and-reporting)) |
 
@@ -291,7 +292,7 @@ For oneDPL this means:
 The oneDPL benchmarks used so far generate the segments synthetically, with the lengths drawn uniformly from one or two
 ranges ([Synthetic regimes](#synthetic-regimes)). Such regimes are easy to reason about, but they miss irregular shapes
 of real data. Offset-defined segments describe any ragged structure: ragged tensors, groups and clusters, rows of sparse
-matrices and neighborhoods of graph vertices, among the uses found in the [usage study](usage_pattern_study.md). Sparse
+matrices and neighbourhoods of graph vertices, among the uses found in the [usage study](usage_pattern_study.md). Sparse
 matrices and graphs are well represented in real data collections and can serve as examples of real irregular length
 distributions: in their Compressed Sparse Row (CSR) form [[3]](#ref-3), [[27]](#ref-27), the row offsets are exactly the
 offsets of this algorithm, and a row sum or a vertex degree computation is a segmented reduction over them. They have
@@ -326,10 +327,10 @@ oneapi::dpl::reduce_by_segment(policy, values, values + 5, sums, 3, row_offsets,
 // sums = [1 + 2, 0, 3 + 4 + 5] = [3, 0, 12]
 ```
 
-A sparse matrix-vector product `y = A * x` reduces the products `values[k] * x[columns[k]]` over the same segments,
-and in a graph stored in this form a row is the neighborhood of a vertex. A benchmark needs only the row offsets: they
-define the segments, while the values can be generated. The data collections store the matrices as lists of entries
-(the Matrix Market coordinate format [[2]](#ref-2)); the conversion described below builds the row offsets from them.
+A sparse matrix-vector product `y = A * x` reduces the products `values[k] * x[columns[k]]` over the same segments, and
+in a graph stored in this form a row is the neighbourhood of a vertex. A benchmark needs only the row offsets: they
+define the segments, while the values can be generated. The data collections store the matrices as lists of entries (the
+Matrix Market coordinate format [[2]](#ref-2)); the conversion described below builds the row offsets from them.
 
 The benchmarks should represent what applications run. A use counts as important when a source documents it: an
 application, a library or a benchmark that calls a segmented reduction, or the same computation, on data of a known
@@ -355,7 +356,7 @@ scale) and the sources.
 | Mixture of experts | tokens per expert | few giant | the tokens routed to an expert, one expert about 11 times the mean (assumed) | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | [[23]](#ref-23), [[25]](#ref-25) |
 | Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | [[57]](#ref-57) |
 
-The sixteen reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other
+The 16 reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other
 kind of important data: finite element models, fluid dynamics, lattice quantum chromodynamics, a protein, an epidemic
 model, economics, a linear program, a circuit, and web and social graphs. They are not tied to one application, but they
 show the irregular shapes of real data and are the reference for the generated layouts; the domains of the matrices are
@@ -396,7 +397,7 @@ separately.
 ### Statistics of the real data sets
 
 To choose the parameters of the generated layouts and to fit the twins, this section describes the segment lengths of
-the sixteen reference inputs: the matrices and the two SNAP graphs above. All values are computed from the row lengths
+the 16 reference inputs: the matrices and the two SNAP graphs above. All values are computed from the row lengths
 that the benchmarks read. Table 8 gives the distribution of the lengths over the segments, Table 9 the share of the
 elements by segment length, and the observations after them set the ranges of the generated layouts.
 
@@ -586,10 +587,10 @@ lognormal or a truncated power law, optionally with the longest segments holding
 segments, the placement along the index (shuffled, sorted, grouped by length, in runs, one run, a linear trend or
 correlated neighbours) and a seed. A region expands into points over a grid of `n`, `m`, the lists and the stepped
 ranges and a Latin hypercube over its other ranges (see [From regions to points](#from-regions-to-points)), with the
-same samples at every `n`. The generator draws integers and does its few steps with real numbers in a fixed order with
-`+`, `-`, `*`, `/`, the square root and its own logarithm and exponential (see [Reproducibility](#reproducibility)), so
-a point gives the same segments with every compiler and device that these checks cover (the CUDA build is not checked
-yet). No data files are needed.
+same samples at every `n`. The generator draws integers and does its few steps with real numbers in a fixed order, using
+only `+`, `-`, `*`, `/`, the square root and its own logarithm and exponential (see
+[Reproducibility](#reproducibility)), so a point gives the same segments with every compiler and device that the check
+of `seggen` covers (the CUDA build is not checked yet). No data files are needed.
 
 The keys, the shapes and placements, the expansion into points and the reproducibility are described in [Appendix
 A](#appendix-a-the-generator).
@@ -598,14 +599,14 @@ A](#appendix-a-the-generator).
 
 - **Core points decide.** The decision on a change of the implementation rests on the core points: the bounds on the
   geometric means over the set and over each family and the count of points slower than CUB in [How results are
-  judged](#how-results-are-judged) are computed on them, while the other documented points enter only through the bound
-  on any single point. A core point is a documented use at the sizes of its source, or at a size of its scale where the
-  source gives none, e.g. a vocabulary of 32,000 or 128,256 entries for a batch of 64, a batch of about 42,000 collision
-  events, a stencil of about `10^6` rows, or 524,288 tokens routed to 64 experts, because those are the sizes the
-  application runs. The core set holds one to four uses of every family of lengths of the [table of
+  judged](#how-results-are-judged) are computed on them, while the other documented points enter only through the 10 %
+  rule. A core point is a documented use at the sizes of its source, or at a size of its scale where the source gives
+  none, e.g. a vocabulary of 32,000 or 128,256 entries for a batch of 64, a batch of about 42,000 collision events, a
+  stencil of about `10^6` rows, or 524,288 tokens routed to 64 experts, because those are the sizes the application
+  runs. The core set holds one to four uses of every family of lengths of the [table of
   families](#families-of-segment-lengths); the families have different numbers of points, and the bound per family keeps
   a loss in one of them from being hidden by the others. The 16 twins stand for the reference inputs at their own sizes
-  and are bound only by the limit on the slowest point.
+  and are bound only by the 10 % rule.
 - **Other documented uses give context.** They add more sizes and variants of the same kinds of data; a result on them
   explains a result on the core set but does not decide on its own.
 - **Sizes.** Sweeps over `n` from `2^16` to `2^26` by factors of 4 (of 16 for most fixed lengths) cover the three parts
@@ -618,9 +619,9 @@ A](#appendix-a-the-generator).
 
 ##### Roles and the core set
 
-Every region is preceded by a comment with what it stands for, its role and its source, the latter for the twins and the
-sweep in the header of their group (both regions files are in [Appendix D](#appendix-d-the-regions-files)). The role
-says how a result is used.
+Every region is preceded by a comment with what it stands for, its role and its source (for the twins and the sweep, the
+source is in the header of their group) (both regions files are in [Appendix D](#appendix-d-the-regions-files)). The
+role says how a result is used.
 
 <a id="table-11"></a>**Table 11. Roles of the regions.** One row per role: what a region of the role stands for and how
 its results are used in a decision.
@@ -628,14 +629,14 @@ its results are used in a decision.
 | Role | Meaning | Use in a decision |
 |---|---|---|
 | `core` | A documented use, chosen to judge the performance, at the sizes of its source. | Its core points ([Table 16](#table-16)) decide. |
-| `use` | Another documented use. | Context; bound by the limit on the slowest point. |
-| `twin` | A fitted copy of one of the 16 reference inputs. | Stands for its file; bound by the limit on the slowest point. |
+| `use` | Another documented use. | Context; bound by the 10 % rule. |
+| `twin` | A fitted copy of one of the 16 reference inputs. | Stands for its file; bound by the 10 % rule. |
 | `reference` | The average-length sweep of the ModernGPU benchmarks. | Places the results next to those of other libraries; not judged. |
 
-The file has 95 regions and 189 points: 17 `core`, 45 `use`, 16 `twin` and 17 `reference` regions. Decisions about
-performance are made on the core set; the twins and the other documented uses are bound by the limit on the slowest
-point and give context, and the sweep places the results next to those of other libraries. The core set covers every
-family of lengths of [Table 6](#table-6) by one to four uses and one to seven points ([Table 16](#table-16)).
+The full regions file has 95 regions and 189 points: 17 `core`, 45 `use`, 16 `twin` and 17 `reference` regions.
+Decisions about performance are made on the core set; the twins and the other documented uses are bound by the 10 % rule
+and give context, and the sweep places the results next to those of other libraries. The core set covers every family of
+lengths of [Table 6](#table-6) by one to four uses and one to seven points ([Table 16](#table-16)).
 
 The core file `scripts/segment_regions_core.txt` holds the core set, the twins and two documented uses: 35 regions and
 39 points, i.e. the 21 core points at the sizes of their sources, the 16 twins and two documented uses at exact sizes
@@ -647,8 +648,8 @@ The core file `scripts/segment_regions_core.txt` holds the core set, the twins a
 ```
 
 A name without a directory is looked up next to the script; the default is `segment_regions.txt`. A single point can be
-run with the environment variable `ONEDPLBENCH_SEGMENTS_SPEC`, which takes the spec of a point, the third column printed
-by `seggen --points` after the name and `n`.
+run with the environment variable `ONEDPLBENCH_SEGMENTS_SPEC`, which takes the spec of a point as `seggen --points`
+prints it after the name and `n`.
 
 ##### Twins of the reference inputs
 
@@ -697,11 +698,10 @@ check; the real files stay the reference.
 
 #### Describing the points with the generator
 
-Every point of the benchmarks is written down as a region of the file `scripts/segment_regions.txt`, preceded by a
-comment with what it stands for, its role and its source (see [A region](#a-region) for the syntax). Table 13 sums up
-the groups of regions, and Table 7 says how each family of lengths is generated; the core regions, with the reason and
-the sources of each, are in [Appendix B](#appendix-b-the-core-regions), and the last subsection shows how to add a
-region.
+Every point of the benchmarks comes from a region of the file `scripts/segment_regions.txt`, preceded by a comment with
+what it stands for, its role and its source (see [A region](#a-region) for the syntax). Table 13 sums up the groups of
+regions, and Table 7 says how each family of lengths is generated; the core regions, with the reason and the sources of
+each, are in [Appendix B](#appendix-b-the-core-regions), and the last subsection shows how to add a region.
 
 <a id="table-13"></a>**Table 13. Groups of regions.** One row per group of the regions file: the number of its regions
 and their roles.
@@ -794,7 +794,7 @@ T_norm = T - R(B) + R_ref(B)        E = R(B) / T
   measured in the same run.
 - `R_ref(B)` is the same on the other GPU.
 
-The normalized time `T_norm` replaces what even an ideal call needs on our GPU by what it needs on the other GPU, so
+The normalized time `T_norm` replaces what even an ideal call needs on our GPU with what it needs on the other GPU, so
 what is left is the extra work of our code: more kernels, waits, computations. The efficiency `E` needs no reference
 device: 1 means that the call is as fast as reading its bytes once, 0.5 that it takes twice as long. Both are estimates:
 the ideal read includes the caches of each GPU, and on a GPU reading and computing overlap. Neither enters a rule.
@@ -805,7 +805,7 @@ For every point and device the benchmark reports the median time. The report add
 sizeof(value) + (m + 1) * sizeof(offset) + m * sizeof(result)) / time` and the ratio to the key-based
 `reduce_by_segment` on the same segments (not run yet, see [Implementation status](#implementation-status)). Comparisons
 with other libraries on other hardware, such as CUB, are described in [Normalization of the times across
-devices](#normalization-of-the-times-across-devices). A report shows, per device, the average length sweep as a line
+devices](#normalization-of-the-times-across-devices). A report shows, per device, the average-length sweep as a line
 chart, and the twins of the reference inputs as charts of the ratio and of the bandwidth, sorted by the average row
 length, with the tables of all values.
 
@@ -876,18 +876,20 @@ The benchmark suite gets, next to its existing benchmarks:
 
 The full run of the benchmark suite measures N algorithms, currently 93. The measurements of one algorithm are planned
 to fit into 1/N of the measurement time of the full run, i.e. about the time of an average algorithm, the warm and the
-cold passes together. In this configuration the cost of a point is mostly fixed: the generation of the layout, the
-transfers, the verification and, in the cold state, the flush of the cache before every call cost more than the timed
-calls themselves, so the number of points sets the time more than their sizes, except for the largest points. Hence:
+cold passes together. In the configuration of the full run, the cost of a point is mostly fixed: the generation of the
+layout, the transfers, the verification and, in the cold state, the flush of the cache before every call cost more than
+the timed calls themselves, so the number of points sets the time more than their sizes, except for the largest points.
+Hence:
 
 - **The full run** (weekly) measures the core file without its two largest points, `moe_256` at 503,316,480 and
   `fixed_2^22_m96` at 402,653,184 elements, whose preparation costs most; it thus covers 20 of the 21 core points, and
   `moe_256` at its full size is measured in A/B runs. It measures the warm state, and the cold state only for the 21
   points of the core file with `n <= 2^22`, at most 16 MB of 4-byte values besides the offsets and the results: 37 warm
   and 21 cold measurements, expected to fit the budget.
-- **An A/B run** of a change of the algorithm runs only these benchmarks and does not use the budget of the suite: all
-  189 points warm and the 95 points with `n <= 2^22` cold, for the old and the new version in at least 5 rounds; the
-  points that break the bounds of [How results are judged](#how-results-are-judged) are measured in 5 more rounds.
+- **An A/B run** of a change of the algorithm runs only the benchmarks of this RFC and does not use the budget of the
+  suite: all 189 points warm and the 95 points with `n <= 2^22` cold, for the old and the new version in at least 5
+  rounds; the points that break the bounds of [How results are judged](#how-results-are-judged) are measured in 5 more
+  rounds.
 - **Local checks** use the core file.
 - The budget is checked by measuring the cost of every point in the configuration of the full run on every device of the
   run, and the selection is revised when the suite or the costs change.
@@ -909,7 +911,7 @@ passes the regions file, and the removal of the earlier synthetic regimes from t
 ## Open Questions
 
 - Whether the file mode of [Appendix C](#appendix-c-the-real-data-files) should become part of the suite for runs on
-  demand, with the review of the licenses of the SuiteSparse and SNAP data for their download on the benchmark machines.
+  demand, with the review of the licences of the SuiteSparse and SNAP data for their download on the benchmark machines.
 - Whether the weekly full run should also measure the full file (189 points), beyond the budget of one algorithm.
 - What to drop first if the measured cost on a device exceeds the budget, e.g. the cold pass or the twins.
 - How often to repeat the A/A runs that give `σ`, e.g. after a change of the driver, the runtime or the compiler.
@@ -958,8 +960,8 @@ they never change the points. Every value may be one value or a range (see "From
 
 ### Shapes and placements
 
-A shape says how the lengths are drawn, a placement in which order they lie along the index; `empty=` and `top=` act
-besides the shape ([Table 14](#table-14)).
+A shape says how the lengths are drawn, a placement in which order they lie along the index; `empty=` and `top=` act in
+addition to the shape ([Table 14](#table-14)).
 
 <a id="table-15"></a>**Table 15. Shapes and placements.** One row per rule of `shape=` or `place=`: its parameters and
 what it does.
@@ -1000,10 +1002,10 @@ The same seed must give the same segments with every compiler and floating-point
 because the oneDPL and the CUB benchmarks are built by different compilers. The random numbers come from `xoshiro256**`,
 seeded by splitmix64 [[21]](#ref-21), [[45]](#ref-45); a bounded integer is drawn by Lemire's method [[20]](#ref-20);
 the few steps with real numbers keep a fixed order of operations and use only operations that IEEE 754 rounds correctly,
-with the generator's own logarithm and exponential. `seggen --check` compares the SHA-256 of the layouts of a few test
-vectors with values built into the tool before every run, and the runner skips the generated layouts if they differ. An
-independent Python implementation of the generator and builds with several compilers gave byte-identical layouts; the
-CUDA build is not checked yet.
+with the generator's own logarithm and exponential. Before every run, `seggen --check` compares the SHA-256 of the
+layouts of a few test vectors with values built into the tool, and the runner skips the generated layouts if they
+differ. An independent Python implementation of the generator and builds with several compilers gave byte-identical
+layouts; the CUDA build is not checked yet.
 
 ## Appendix B: the core regions
 
@@ -1062,7 +1064,7 @@ the inputs without empty rows, see [Metrics and reporting](#metrics-and-reportin
 A script prepares the data once. It downloads the 15 archives of the Williams / Bell–Garland matrices and of the two
 SNAP graphs from the SuiteSparse collection, through its University of Florida mirror
 (`https://www.cise.ufl.edu/research/sparse/MM/<group>/<name>.tar.gz`; behind a proxy, `http_proxy` and `https_proxy`
-must be set), into a cache; checks their checksums; converts every Matrix Market file into a segments file as above,
+must be set), into a cache; verifies their checksums; converts every Matrix Market file into a segments file as above,
 with symmetric matrices expanded to both triangles and rows without entries giving empty segments; generates `dense2`,
 2,000 segments of 2,000 elements; and writes the manifest.
 
@@ -1072,7 +1074,7 @@ Two options are considered:
 
 - **A separate data repository included as a git submodule.** It holds the converted offsets files, the conversion
   script and the manifest, pinned by the submodule commit, so every run uses the same data. It requires hosting a new
-  repository and a review of the licenses of the third-party data (the SuiteSparse Matrix Collection is distributed
+  repository and a review of the licences of the third-party data (the SuiteSparse Matrix Collection is distributed
   under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and asks for a citation of [[12]](#ref-12); the terms
   of the SNAP datasets must be checked).
 - **Download on the benchmark machine with a persistent cache.** The runner downloads the archives once per machine,
@@ -1085,11 +1087,11 @@ only to fit and check the twins and for runs on demand, so the second option suf
 
 ## Appendix D: the regions files
 
-The two regions files of the benchmark suite as proposed. The full file `scripts/segment_regions.txt` holds all 95
-regions and 189 points; every region is preceded by a comment `# name: role: why (source)`, and the syntax of a region
-is in [A region](#a-region). The core file `scripts/segment_regions_core.txt` holds 35 regions and 39 points: the core
-regions, the twins and two documented uses, each line that of the full file with only `n` (and the values of `alpha` of
-`powerlaw_cap1e5`) narrowed, so its points are those of the full file (see [Roles and the core
+This appendix gives the two regions files of the proposed benchmark suite. The full file `scripts/segment_regions.txt`
+holds all 95 regions and 189 points; every region is preceded by a comment `# name: role: why (source)`, and the syntax
+of a region is in [A region](#a-region). The core file `scripts/segment_regions_core.txt` holds 35 regions and 39
+points: the core regions, the twins and two documented uses, each line that of the full file with only `n` (and the
+values of `alpha` of `powerlaw_cap1e5`) narrowed, so its points are those of the full file (see [Roles and the core
 set](#roles-and-the-core-set)).
 
 <details>
