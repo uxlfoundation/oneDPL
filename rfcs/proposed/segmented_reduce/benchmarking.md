@@ -759,8 +759,10 @@ and their roles.
   states read from memory and give about the same times. A third build, `CACHE_FLUSHING_LEVEL=2`, generates the input
   anew before every call; it is not used here. The rules of [How results are judged](#how-results-are-judged) use the
   warm times; the cold times are only reported.
-- **Types.** The decisions use the default types of the harness build: `float` values and `std::size_t` offsets
-  (`VALTYPE`, `SEGTYPE`).
+- **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets have the smallest type
+  that holds them, as in most CSR data: `std::uint32_t` when the input size and the number of offsets fit into 32 bits,
+  which holds for all points of the regions files, else `std::size_t` (`SEGTYPE`); the CSV records the width
+  (`offset_bits`).
 - **Included and excluded.** As described in [What the time of a call consists
   of](#what-the-time-of-a-call-consists-of): the compilation of the kernels and the transfers between the host and the
   device are excluded; the preparation on the host, the allocations (for the CUB counterpart, see there), the launches
@@ -805,10 +807,10 @@ overlap. Neither enters a rule.
 
 ### Metrics and reporting
 
-For every point and device the benchmark reports the median time. The report adds the effective bandwidth `(n *
-sizeof(value) + (m + 1) * sizeof(offset) + m * sizeof(result)) / time` and the ratio to the key-based
-`reduce_by_segment` on the same segments (not run yet, see [Implementation status](#implementation-status)). Comparisons
-with other libraries on other hardware, such as CUB, are described in [Normalization of the times across
+For every point and device the benchmark reports the median time and the width of the offsets. The report adds the
+effective bandwidth `(n * sizeof(value) + (m + 1) * sizeof(offset) + m * sizeof(result)) / time` and the ratio to the
+key-based `reduce_by_segment` on the same segments (not run yet, see [Implementation status](#implementation-status)).
+Comparisons with other libraries on other hardware, such as CUB, are described in [Normalization of the times across
 devices](#normalization-of-the-times-across-devices). A report shows, per device, the average-length sweep as a line
 chart, and the twins of the reference inputs as charts of the ratio and of the bandwidth, sorted by the average row
 length, with the tables of all values.
@@ -911,7 +913,7 @@ Implemented in the benchmark sources:
   `--points`, `--check`, `--vectors`), built with the benchmarks;
 - the regions files `scripts/segment_regions.txt` and `scripts/segment_regions_core.txt` with the runner option `-g`;
 - the benchmark `reduce_by_segment_offsets` and its CUB counterpart on the generated layouts, in the warm and the cold
-  builds of the suite.
+  builds of the suite, with 32-bit offsets where they fit.
 
 Prototyped outside the proposed suite:
 
@@ -940,7 +942,7 @@ Not done yet:
 - How often to repeat the A/A runs that give `σ`, e.g. after a change of the driver, the runtime or the compiler.
 - Whether to extend the reference inputs beyond the Williams / Bell–Garland matrices, e.g. to a sample of the whole
   SuiteSparse collection as in [[15]](#ref-15).
-- Which value types (`double`, integer types) and offset types (32-bit) to measure besides those of the decisions.
+- Which value types (`double`, integer types) to measure besides `float`.
 - Whether the same layouts should also drive the benchmarks of the host policies.
 - Whether to take the values of the real inputs from the matrices instead of generating them: for a sum of
   floating-point values it does not change the performance, but for operations whose work depends on the values (e.g.
