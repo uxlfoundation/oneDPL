@@ -20,7 +20,6 @@
 #include "../parallel_backend.h"
 #include "../utils_ranges.h"
 #include "utils_hetero.h"
-#include "../functional_impl.h"      // for oneapi::dpl::identity
 #include "../set_algorithms_utils.h" // for __set_difference_return_t, __create_set_difference_result()
 
 #if _ONEDPL_BACKEND_SYCL
