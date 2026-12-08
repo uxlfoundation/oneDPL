@@ -755,7 +755,9 @@ and their roles.
   it is measured only for the small points (`n <= 2^22`), whose input can fit into the cache, because larger inputs are
   read mostly from memory in both states. The harness can also generate the input anew before every call
   (`CACHE_FLUSHING_LEVEL=2`); that state is not used here. The rules of [How results are
-  judged](#how-results-are-judged) use the warm times.
+  judged](#how-results-are-judged) use the warm times; the cold times are only reported.
+- **Types.** The decisions use the default types of the harness build: `float` values and `std::size_t` offsets
+  (`VALTYPE`, `SEGTYPE`).
 - **Included and excluded.** As described in [What the time of a call consists
   of](#what-the-time-of-a-call-consists-of): the compilation of the kernels and the transfers between the host and the
   device are excluded; the preparation on the host, the allocations (for the CUB counterpart, see there), the launches
@@ -812,27 +814,38 @@ and is excluded from the comparison there.
 
 ### How results are judged
 
-Results are judged on the core set against the previous version of oneDPL on the same device at three levels, a point, a
-family and the set; the comparison with CUB by raw times, the twins and the other uses follow:
+Results are judged on the core set against the previous version of oneDPL on the same device, at three levels: a point,
+a family and the set. The items below define these levels, a bound on any single point, the handling of failures, the
+comparison with CUB, the twins and the other uses, and where the rules apply.
 
-- **Rounds and a point.** A change is measured in at least 5 rounds; a round runs every point once with the old and once
-  with the new version, in alternating order, each run in its own process. The estimate of a point is the median of its
-  ratios new / old over the rounds. A point is significantly slower when the lower quartile of its ratios (with 5
-  rounds, the second smallest) exceeds `1 + δ`, with `δ = max(3 %, 3σ)`; `σ` is the noise of a ratio, the standard
-  deviation of the ratios old / old of the core points over the rounds of an A/A run, the old version against itself on
-  the same device.
+- **Rounds and a point.** A change is measured in at least 5 rounds. A round runs every point once with the old and once
+  with the new version, each run in its own process: the points in a random order, the two versions of a point back to
+  back, in an order that alternates from round to round. The old version is the merge base of the change, built with the
+  same compiler and options. The estimate of a point is the median of its ratios new / old over the rounds. A point is
+  significantly slower when at least four fifths of its ratios (4 of 5) exceed `1 + δ`, with `δ = max(3 %, 3σ)`, where
+  `σ` is the standard deviation of the logarithm of the ratio old / old of that point over at least 10 rounds of an A/A
+  run, the old version against itself on the same device. The significantly slower points are reported; the bounds below
+  decide.
 - **A family.** The geometric mean of the estimates over the core points of each family of lengths ([Table
-  16](#table-16)) must not exceed 1.02 by more than its noise, `3σ / sqrt(p)` for `p` points, so that a loss in one
-  family is not hidden by gains in others.
-- **The set.** The geometric mean of the estimates over the core set must not exceed 1.00 by more than its noise, `3σ /
-  sqrt(21)`; the families weigh by their numbers of points, and the bound per family protects those with few. No
-  documented point (core, twin or other use) may be more than 10 % slower than in the previous version; a point beyond a
-  bound is measured in 5 more rounds, and the median over all its rounds decides. The report lists the worst point, the
-  90th percentile of the ratios and the number of significantly slower points.
+  16](#table-16)) must not exceed 1.02 by more than its noise: with logarithms, `ln(mean) <= ln(1.02) + 3 *
+  sqrt(sum(σ_i^2) / r) / p` for its `p` points measured in `r` rounds. So a loss in one family is not hidden by gains in
+  others.
+- **The set.** The geometric mean of the estimates over the 21 core points must not exceed 1.00 by more than its noise,
+  computed in the same way. The families count in proportion to their numbers of points, and the bound per family
+  protects those with few.
+- **Any single point (the 10 % rule).** No documented point (core, twin or other use) may be more than 10 % slower than
+  in the previous version. A point that breaks this or another bound is measured in 5 new rounds; the median of the new
+  rounds decides, without a further re-measurement, and the means are computed again. The report lists the worst point,
+  the 90th percentile of the ratios of the documented points and the number of significantly slower points.
+- **Failures.** A crash, a timeout or a failed verification of the new version on any point fails the change. The same
+  in the old version is reported, and the point leaves the means; the report lists it. A run whose median covers fewer
+  than 10 calls is reported, and its point is not judged.
 - **CUB.** A core point is slower than CUB when its time exceeds that of CUB on the paired device, an NVIDIA GPU of a
-  comparable class, by more than `δ`; a change must not make slower than CUB a core point that was not, so the number of
-  such points does not grow. The CUB times are those of the latest run of the same regions file on the paired device.
-  Points where oneDPL is 2 times slower or more are critical and are addressed first.
+  comparable class, by more than `δ`. A change must not make a core point slower than CUB that was not slower before;
+  the number of such points therefore does not grow either. The CUB times are those of the latest run of the same
+  regions file on the paired device; they lack the allocation of the temporary memory (see [What the time of a call
+  consists of](#what-the-time-of-a-call-consists-of)). Points where the time of oneDPL is at least 2 times that of CUB
+  are critical and are addressed first.
 - **Twins and other uses.** The twins and the other documented uses do not enter the means; they are bound only by the
   10 % rule, and a doubtful twin result is checked on its real file on demand ([Appendix
   C](#appendix-c-the-real-data-files)). The sweep is reported, not judged.
@@ -840,12 +853,11 @@ family and the set; the comparison with CUB by raw times, the twins and the othe
   breaks a bound on any device needs a reason that the reviewers accept. The weekly run compares its times with those of
   the previous weekly run and reports the points more than 10 % slower; it finds regressions that come from other
   changes, such as the compiler, the runtime or shared code, and does not judge a change.
-- The key-based `reduce_by_segment` is not compared on inputs with empty segments, which it cannot express.
 - **Why these bounds.** 3 % is about the noise of a point between runs on a quiet device, and `3σ` widens it on a
-  noisier one; the bounds on the means, 1.02 for a family and 1.00 for the set, are tighter than for one point because a
-  mean of several points is less noisy, and their allowance of `3σ / sqrt(p)` keeps a change without effect from failing
-  by noise; 10 % for one point is well above the noise, so a confirmed loss of that size is real; and a gap of 2 times
-  to CUB is too large for tuning and points to a structural problem.
+  noisier one. The bounds on the means, 1.02 for a family and 1.00 for the set, are tighter than for one point because a
+  mean of several points is less noisy, and their allowance for the noise of a mean keeps a change without effect from
+  failing by noise. 10 % for one point is well above the noise, so a confirmed loss of that size is real. A gap of 2
+  times to CUB is too large for tuning and points to a structural problem.
 
 ## What is added and what runs where
 
@@ -900,10 +912,10 @@ passes the regions file, and the removal of the earlier synthetic regimes from t
   demand, with the review of the licenses of the SuiteSparse and SNAP data for their download on the benchmark machines.
 - Whether the weekly full run should also measure the full file (189 points), beyond the budget of one algorithm.
 - What to drop first if the measured cost on a device exceeds the budget, e.g. the cold pass or the twins.
-- The calibration of `δ` and of the allowances of the means on the first A/A runs of every device.
+- How often to repeat the A/A runs that give `σ`, e.g. after a change of the driver, the runtime or the compiler.
 - Whether to extend the reference inputs beyond the Williams / Bell–Garland matrices, e.g. to a sample of the whole
   SuiteSparse collection as in [[15]](#ref-15).
-- Value types (`float`, `double`, integer types) and offset types (32-bit and 64-bit) to measure.
+- Which value types (`double`, integer types) and offset types (32-bit) to measure besides those of the decisions.
 - Whether the same layouts should also drive the benchmarks of the host policies.
 - Whether to take the values of the real inputs from the matrices instead of generating them: for a sum of
   floating-point values it does not change the performance, but for operations whose work depends on the values (e.g.
