@@ -13,7 +13,6 @@
 #include "oneapi/dpl/numeric"
 
 #include "support/utils.h"
-#include "scan_bfloat16_common.h"
 
 #include <algorithm>
 #include <cmath>
@@ -89,7 +88,7 @@ main()
     try
     {
         auto q = TestUtils::get_test_queue();
-        if (has_bfloat16_conversion_support(q.get_device()))
+        if (!TestUtils::is_bfloat16_conversion_broken(q.get_device()))
         {
             test_with_bfloat16(q, 1000);
             test_with_bfloat16(q, 35000);

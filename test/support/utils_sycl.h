@@ -173,6 +173,55 @@ sycl::queue get_test_queue()
     }
 }
 
+#if defined(SYCL_IMPLEMENTATION_INTEL)
+// Some Intel GPUs without native HW bfloat16 conversion (pre-XE_HPG and MTL/ARL-S/ARL-U)
+// do not support bloat16 properly due to driver issues.
+// Even basic arithmetic such as std::plus<bfloat16> involves conversions to/from float.
+//
+// Expected to be fixed in drivers incorporating the following IGC commits:
+//   - https://github.com/intel/intel-graphics-compiler/commit/dc3cdef0a96a1a32c2ffdc06c949eb6c6d824837
+//     (Emulate bfloat16 conversions on platforms without native HW: pre-XE_HPG and MTL)
+//   - https://github.com/intel/intel-graphics-compiler/commit/2078b7e012ce5c465ea9b2b707372d2b5b804d41
+//     (Officially enable SPV_INTEL_bfloat16_conversion extension for all platforms)
+//   - https://github.com/intel/intel-graphics-compiler/commit/e89c1fd0730f4219b3be2c0e29229936db9f34e2
+//     (Emulate bfloat16 conversions on ARL-S and ARL-U)
+//
+// Returns true for known affected Intel GPUs, or
+// conservatively any Intel GPU when with older compilers,
+// when either the extension is not supported or some architectures are not listed
+inline bool
+is_bfloat16_conversion_broken(const sycl::device& device)
+{
+    if (device.is_gpu() && device.get_info<sycl::info::device::vendor_id>() == 0x8086)
+    {
+#if defined(SYCL_EXT_ONEAPI_DEVICE_ARCHITECTURE) && TEST_LIBSYCL_VERSION >= 80000
+        namespace syclex = sycl::ext::oneapi::experimental;
+        const auto arch = device.get_info<syclex::info::device::architecture>();
+        switch (arch)
+        {
+            case syclex::architecture::intel_gpu_tgllp:
+            case syclex::architecture::intel_gpu_rkl:
+            case syclex::architecture::intel_gpu_adl_s:
+            case syclex::architecture::intel_gpu_adl_p:
+            case syclex::architecture::intel_gpu_adl_n:
+            case syclex::architecture::intel_gpu_dg1:
+            case syclex::architecture::intel_gpu_mtl_u:
+            case syclex::architecture::intel_gpu_mtl_s:
+            case syclex::architecture::intel_gpu_arl_u:
+            case syclex::architecture::intel_gpu_arl_s:
+            case syclex::architecture::intel_gpu_mtl_h:
+                return true;
+            default:
+                break;
+        }
+#else
+        return true;
+#endif // defined(SYCL_EXT_ONEAPI_DEVICE_ARCHITECTURE) && TEST_LIBSYCL_VERSION >= 80000
+    }
+    return false;
+}
+#endif // defined(SYCL_IMPLEMENTATION_INTEL)
+
 template <sycl::usm::alloc alloc_type>
 constexpr bool
 required_test_sycl_buffer()
