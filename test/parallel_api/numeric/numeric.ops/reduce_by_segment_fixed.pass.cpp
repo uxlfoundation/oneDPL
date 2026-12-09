@@ -30,7 +30,7 @@
 #include <iterator>    // std::distance, std::iterator_traits, std::random_access_iterator_tag
 #include <limits>      // std::numeric_limits
 #include <string>      // std::string, std::to_string
-#include <type_traits> // std::decay_t, std::enable_if_t, std::invoke_result_t, std::is_signed_v
+#include <type_traits> // std::decay_t, std::enable_if_t, std::invoke_result_t, std::is_same_v, std::is_signed_v
 #include <utility>     // std::forward, std::move, std::pair
 #include <vector>      // std::vector
 
@@ -75,6 +75,12 @@ reduce_by_segment_fixed_serial(InputIt first, InputIt last, SegmentNum num_segme
     }
 }
 
+// The operation of the overload without a binary operation: the test calls that overload for it, and the reference
+// takes it as std::plus<>, the default of the RFC
+struct default_operation : std::plus<>
+{
+};
+
 // The algorithm requires random access iterators: the forward and bidirectional iterators that the test framework
 // makes for the host policies are skipped
 struct test_reduce_by_segment_fixed
@@ -97,8 +103,14 @@ struct test_reduce_by_segment_fixed
         reduce_by_segment_fixed_serial(input.begin(), input.end(), num_segments, segment_length, init, op,
                                        expected.begin());
 
-        auto res = oneapi::dpl::experimental::reduce_by_segment(std::forward<Policy>(exec), first, last, out_first,
-                                                                num_segments, segment_length, init, op);
+        auto res = [&] {
+            if constexpr (std::is_same_v<BinaryOp, default_operation>)
+                return oneapi::dpl::experimental::reduce_by_segment(std::forward<Policy>(exec), first, last, out_first,
+                                                                    num_segments, segment_length, init);
+            else
+                return oneapi::dpl::experimental::reduce_by_segment(std::forward<Policy>(exec), first, last, out_first,
+                                                                    num_segments, segment_length, init, op);
+        }();
         const std::string where = " (n = " + std::to_string(input.size()) + ", num_segments = " +
                                   std::to_string(std::int64_t(num_segments)) + ", segment_length = " +
                                   std::to_string(std::int64_t(segment_length)) + ")";
@@ -319,9 +331,10 @@ main()
     // Sum; the initial value is not the identity
     test_segments<0, int, int, int, int>(5, std::plus<int>{}, [](std::size_t i) { return int(i % 101) - 50; }, -1);
 
-    // Sum of 32-bit values with the 64-bit accumulator deduced from the initial value
+    // Sum of 32-bit values by the overload without a binary operation: its std::plus<> deduces the 64-bit accumulator
+    // from the initial value, where std::plus<std::uint32_t> would wrap around
     test_segments<1, std::uint32_t, std::uint64_t, std::size_t, std::int64_t>(
-        std::uint64_t{1}, std::plus<>{}, [](std::size_t i) { return std::uint32_t(2'000'000'000u + i % 1000); },
+        std::uint64_t{1}, default_operation{}, [](std::size_t i) { return std::uint32_t(2'000'000'000u + i % 1000); },
         std::uint64_t{0});
 
     // An accumulator which cannot be made from an input element
@@ -355,16 +368,21 @@ main()
     test_segments<7, std::uint64_t, std::uint64_t, std::uint32_t, std::size_t>(
         std::uint64_t{0}, std::bit_xor<std::uint64_t>{},
         [](std::size_t i) { return std::uint64_t(i) * 0x9E3779B97F4A7C15ull; }, std::uint64_t{1});
+
+    // Sum of float values with an int initial value, by the overload without a binary operation: its std::plus<> adds
+    // in float, where std::plus<int> would drop the fractions. The sums are exact in any order
+    test_segments<8, float, float, int, int>(
+        1, default_operation{}, [](std::size_t i) { return float(i % 7) * 0.25f; }, -1.f);
 #endif // !PSTL_USE_DEBUG
 
     test_paths<0>();
-    test_argument_types<8>();
+    test_argument_types<9>();
 
 #if TEST_DPCPP_BACKEND_PRESENT
     // Shared and device USM give the same pointer types: one call number lets them share the kernels
-    test_usm<sycl::usm::alloc::shared, 9>();
-    test_usm<sycl::usm::alloc::device, 9>();
-    test_buffer<10>();
+    test_usm<sycl::usm::alloc::shared, 10>();
+    test_usm<sycl::usm::alloc::device, 10>();
+    test_buffer<11>();
 #endif
 
     return done();
