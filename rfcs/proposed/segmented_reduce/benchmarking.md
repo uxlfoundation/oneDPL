@@ -1064,8 +1064,8 @@ mapping it suggests, the uses with their lengths, the range of the number of seg
 
 The uses of the earlier regions are those of [Table 6](#table-6) and of the comments of the regions file ([Appendix
 D](#appendix-d-the-regions-files)). The regions added for these benchmarks fill the cases that they missed, long rows in
-many segments (`rmsnorm_*`) and lengths of 33 to 1,024 (`column_*`, `reads_*`, `quad_*`), with sources for the number of
-segments or with sizes at the scale of the application:
+many segments (`rmsnorm_1536` to `rmsnorm_8192`) and lengths of 33 to 1,024 (`rmsnorm_512`, `rmsnorm_768`, `column_*`,
+`reads_*`, `quad_*`), with sources for the number of segments or with sizes at the scale of the application:
 
 - **Normalization layers of language models.** The RMSNorm of the Llama models reduces every token over the hidden size,
   `hidden_states.pow(2).mean(-1)`, and DeepSeek-V3 also normalizes its latent queries and keys and values over 1,536 and
@@ -1106,11 +1106,11 @@ do not, and the 16th, `dense2`, is generated.
   offsets overload does not change. It holds the 6 core points of the offsets overload whose segments have one length
   and two documented uses for the classes and shapes those miss: `reads_150` for the class 33 to 1,024, and
   `rmsnorm_4096` for long rows in many segments. `reads_150` is one of the four read lengths of the sequencer (50, 100,
-  150 and 300 bases), of a use that the offsets set does not have. Every class has at least one core point. The core
-  file `scripts/segment_regions_fixed_core.txt` holds the 8 core points and two documented uses at exact sizes,
-  `fixed_table` (one segment) and `fixed_2^22_m96` (the largest input): 9 regions, 10 points. `fixed_2^22_m96` is there
-  for the local checks and the runs on demand (it is also one of the 100 points of an A/B run); the weekly full run
-  leaves it out ([Time budget and the plan of the measurements](#time-budget-and-the-plan-of-the-measurements)).
+  150 and 300 bases), a use that the offsets set does not have. Every class has at least one core point. The core file
+  `scripts/segment_regions_fixed_core.txt` holds the 8 core points and two documented uses at exact sizes, `fixed_table`
+  (one segment) and `fixed_2^22_m96` (the largest input): 9 regions, 10 points. `fixed_2^22_m96` is there for the local
+  checks and the runs on demand (it is also one of the 100 points of an A/B run); the weekly full run leaves it out
+  ([Time budget and the plan of the measurements](#time-budget-and-the-plan-of-the-measurements)).
 
 <a id="table-15"></a>**Table 15. The core set of the fixed-length benchmarks.** One row per point: its length, number of
 segments and input size, the class of the length and the use. The names are those of `segment_regions_fixed.txt`; in the
