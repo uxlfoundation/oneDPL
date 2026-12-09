@@ -74,8 +74,9 @@ Offsets that decrease are erroneous: the results are unspecified, but the input 
 Overlapping, Negatively Sized, and Unordered
 Segments](README.md#empty-overlapping-negatively-sized-and-unordered-segments) in the RFC). The implementation of the
 offsets overload in oneDPL ([#2863](https://github.com/uxlfoundation/oneDPL/pull/2863)) clamps every offset, including
-one outside the input, to `[0, input size]`, so a segment outside the input or with its end before its begin reduces
-nothing and gets the initial value, like an empty segment; such segments therefore need no regime of their own.
+one outside the input, to `[0, input size]`, so a segment entirely beyond the input or with its end before its begin
+reduces nothing and gets the initial value, like an empty segment (a segment that crosses the end of the input reduces
+its part inside it); such segments therefore need no regime of their own.
 
 This RFC proposes the data and the measurement of the benchmarks of this algorithm: a generator of segment layouts that
 describes the documented uses of the algorithm, fitted copies (twins) of the 16 reference inputs and the average-length
@@ -179,8 +180,8 @@ a row is a segment: "Rows" is the number of segments, "Nonzeros" is the input si
 length, whose average is Nonzeros / Rows.
 
 <a id="table-1"></a>**Table 1. The matrices of the Williams and Bell–Garland set.** One row per matrix: its domain (FEM
-is the finite element method, QCD quantum chromodynamics), its numbers of rows and nonzeros, and the average and the
-maximum row length; a row is a segment, and the nonzeros are the input size.
+is the finite element method [[28]](#ref-28), QCD quantum chromodynamics [[32]](#ref-32)), its numbers of rows and
+nonzeros, and the average and the maximum row length; a row is a segment, and the nonzeros are the input size.
 
 | Matrix | Domain | Rows | Nonzeros | Row length: avg / max |
 |---|---|---|---|---|
@@ -198,8 +199,6 @@ maximum row length; a row is a segment, and the nonzeros are the input size.
 | scircuit | circuit | 170,998 | 958,936 | 6 / 353 |
 | webbase-1M | web graph | 1,000,005 | 3,105,536 | 3 / 4,700 |
 | rail4284 | linear programming | 4,284 | 11,284,032 | 2,634 / 56,182 |
-
-FEM stands for the finite element method [[28]](#ref-28), QCD for quantum chromodynamics [[32]](#ref-32).
 
 The counts are those of the CSR form: the stored entries including explicit zeros (the "Pattern Entries" of the
 collection page; its "Nonzeros" is smaller for `pwtk`, `rma10` and `shipsec1`), with symmetric matrices expanded to both
@@ -311,10 +310,11 @@ lengths and empty segments, whether it needs external data, and who uses it.
 
 For oneDPL this means:
 
-- No published benchmark of a library's segmented reduction covers skewed lengths yet (ModernGPU runs the real matrices
-  only in its SpMV benchmark): the segmented-reduction benchmarks use fixed or uniform lengths. Skewed lengths and empty
-  segments come with the real matrices and graphs of the SpMV and graph literature or with graph generators such as
-  Graph500.
+- None of the benchmarks of segmented reduction reviewed in [Benchmarks of segmented reduction in the
+  industry](#benchmarks-of-segmented-reduction-in-the-industry) covers skewed lengths yet (ModernGPU runs the real
+  matrices only in its SpMV benchmark, and the real workloads of CUB are planned): the segmented-reduction benchmarks
+  use fixed or uniform lengths. Skewed lengths and empty segments come with the real matrices and graphs of the SpMV and
+  graph literature or with graph generators such as Graph500.
 - Real data are common practice for irregular segments, but they come in a few fixed sizes and have to be downloaded.
 - The CUB team found the times of inputs drawn from fitted distributions too far from those of real data, most of all
   for segmented sort, and for segmented reduction acceptable only with a high tolerance (see [Real workloads in the CUB
@@ -440,9 +440,10 @@ points and is judged on its own, without weights by frequency. The average lengt
 ### Statistics of the real data sets
 
 To choose the parameters of the generated layouts and to fit the twins, this section describes the segment lengths of
-the 16 reference inputs: the matrices and the two SNAP graphs above. All values are computed from the row lengths that
-the benchmarks read. [Table 8](#table-8) gives the distribution of the lengths over the segments, [Table 9](#table-9)
-the share of the elements by segment length, and the observations after them set the ranges of the generated layouts.
+the 16 reference inputs: the matrices and the two SNAP graphs above. All values are computed from the row lengths of the
+real files, as converted in [Appendix C](#appendix-c-the-real-data-files). [Table 8](#table-8) gives the distribution of
+the lengths over the segments, [Table 9](#table-9) the share of the elements by segment length, and the observations
+after them set the ranges of the generated layouts.
 
 The columns of [Table 8](#table-8) that need an explanation:
 
@@ -657,10 +658,10 @@ A](#appendix-a-the-generator).
 Four rules choose the points that the benchmarks run.
 
 - **Core points decide.** The decision on a change of the implementation rests on the core points. The bounds of [How
-  results are judged](#how-results-are-judged) (the geometric means over the set and over each family, and the number of
-  points slower than CUB) are computed on them. A core point is one size of a documented use: the size given by its
-  source or, where the source gives none, a size chosen at the scale of the application, e.g. a vocabulary of 32,000 or
-  128,256 entries for a batch of 64 rows, a batch of about 42,000 collision events or a stencil of about `10^6` rows.
+  results are judged](#how-results-are-judged) (the geometric means over the set and over each family, and the status of
+  every core point against CUB) are computed on them. A core point is one size of a documented use: the size given by
+  its source or, where the source gives none, a size chosen at the scale of the application, e.g. a vocabulary of 32,000
+  or 128,256 entries for a batch of 64 rows, a batch of about 42,000 collision events or a stencil of about `10^6` rows.
 - **Twins and other documented uses give context.** The 16 twins stand for the reference inputs at their own sizes; the
   other documented uses add more sizes and variants of the same kinds of data. They and the other sizes of the core
   regions are bound by the 10 % rule ([How results are judged](#how-results-are-judged)): a result on them explains a
@@ -813,9 +814,9 @@ core set](#points-and-the-core-set)).
    `alpha` of `powerlaw_cap1e5`, the values of a list), so that every point stays the same; compare the triples `m`, `n`
    and layout hash that `seggen --hash` lists for the two files (the names differ where the core file narrows `n` to one
    value, e.g. `fixed_1` and `fixed_1.n=2^24`).
-7. A region of one length (`len=L`) also goes into `segment_regions_fixed.txt`, with the same line and the same seed, so
-   that its layouts are the same; a core point of the fixed-length benchmarks ([Table 15](#table-15)) also goes into
-   `segment_regions_fixed_core.txt`.
+7. A region of one length (`len=L`), and a twin of an input of one length (as `twin_dense2` and `twin_conf5_4-8x8-05`),
+   also goes into `segment_regions_fixed.txt`, with the same line and the same seed, so that its layouts are the same; a
+   core point of the fixed-length benchmarks ([Table 15](#table-15)) also goes into `segment_regions_fixed_core.txt`.
 8. For a `core` region, add its row to [Table 18](#table-18), and measure the noise of its points in an A/A run ([How
    results are judged](#how-results-are-judged)).
 9. Update the counts of regions, points and test vectors, [Table 13](#table-13) and the copy of the files in [Appendix
@@ -1063,8 +1064,8 @@ mapping it suggests, the uses with their lengths, the range of the number of seg
 
 The uses of the earlier regions are those of [Table 6](#table-6) and of the comments of the regions file ([Appendix
 D](#appendix-d-the-regions-files)). The regions added for these benchmarks fill the cases that they missed, long rows in
-many segments and the middle class, with sources for the number of segments or with sizes at the scale of the
-application:
+many segments (`rmsnorm_*`) and lengths of 33 to 1,024 (`column_*`, `reads_*`, `quad_*`), with sources for the number of
+segments or with sizes at the scale of the application:
 
 - **Normalization layers of language models.** The RMSNorm of the Llama models reduces every token over the hidden size,
   `hidden_states.pow(2).mean(-1)`, and DeepSeek-V3 also normalizes its latent queries and keys and values over 1,536 and
@@ -1104,12 +1105,12 @@ do not, and the 16th, `dense2`, is generated.
 - **The core set.** These benchmarks have their own core set of 8 points ([Table 15](#table-15)); the core set of the
   offsets overload does not change. It holds the 6 core points of the offsets overload whose segments have one length
   and two documented uses for the classes and shapes those miss: `reads_150` for the class 33 to 1,024, and
-  `rmsnorm_4096` for long rows in many segments. `reads_150` is the middle of the read lengths of a sequencer (50 to
-  300), a use apart from the uses of one length that the offsets set already has. Every class has at least one core
-  point. The core file `scripts/segment_regions_fixed_core.txt` holds the 8 core points and two documented uses at exact
-  sizes, `fixed_table` (one segment) and `fixed_2^22_m96` (the largest input): 9 regions, 10 points. `fixed_2^22_m96` is
-  there for the local checks and the runs on demand; the weekly full run leaves it out ([Judging the fixed-length
-  overloads](#judging-the-fixed-length-overloads)).
+  `rmsnorm_4096` for long rows in many segments. `reads_150` is one of the four read lengths of the sequencer (50, 100,
+  150 and 300 bases), of a use that the offsets set does not have. Every class has at least one core point. The core
+  file `scripts/segment_regions_fixed_core.txt` holds the 8 core points and two documented uses at exact sizes,
+  `fixed_table` (one segment) and `fixed_2^22_m96` (the largest input): 9 regions, 10 points. `fixed_2^22_m96` is there
+  for the local checks and the runs on demand (it is also one of the 100 points of an A/B run); the weekly full run
+  leaves it out ([Time budget and the plan of the measurements](#time-budget-and-the-plan-of-the-measurements)).
 
 <a id="table-15"></a>**Table 15. The core set of the fixed-length benchmarks.** One row per point: its length, number of
 segments and input size, the class of the length and the use. The names are those of `segment_regions_fixed.txt`; in the
@@ -1132,18 +1133,18 @@ core file a region with one value of `n` has no `.n=` suffix (e.g. `fixed_1`).
   and cold in the weekly full run, the same harness, generator and values, so that the fixed-length overloads, the
   offsets overload and CUB read identical inputs. As for the offsets, `num_segments` and `segment_length` are passed in
   32 bits when the input size fits into 32 bits, else in 64 bits (all 100 points fit into 32 bits); the CSV records the
-  width. The benchmark verifies every result as `reduce_by_segment_offsets` does (the same reference, tolerance and NaN
+  width. The benchmark verifies its result as `reduce_by_segment_offsets` does (the same reference, tolerance and NaN
   rule; the reference sums the segments of the layout).
 - **Comparisons.** The fixed-length overload is compared with the offsets overload on the same layout, by running the
-  benchmark of the offsets overload on the same regions file (`-g segment_regions_fixed.txt`) in the runs named under
-  Runs of [Judging the fixed-length overloads](#judging-the-fixed-length-overloads); this shows what the known length
-  gains and how much the offsets overload loses on segments of one length. On the 9 points of the weekly run it is also
-  compared with the fixed-size `cub::DeviceSegmentedReduce::Reduce(..., num_segments, segment_size, ...)` on the paired
-  device. CUB has this overload since CCCL 3.1, so the CUB counterpart needs CCCL 3.1 or later; CUB takes a 64-bit count
-  and an `int` length [[76]](#ref-76). The own benchmark of this overload in CUB runs the lengths `2^0` to `2^16` at
-  `2^16` to `2^28` elements, one call per sample, and counts the same bytes, the input and the results [[76]](#ref-76);
-  its numbers are comparable with ours only through the same caveats as in [How the libraries measure segmented
-  reduction](#how-the-libraries-measure-segmented-reduction).
+  benchmark of the offsets overload on the same regions file (`-g segment_regions_fixed.txt`) in the runs of [Time
+  budget and the plan of the measurements](#time-budget-and-the-plan-of-the-measurements); this shows what the known
+  length gains and how much the offsets overload loses on segments of one length. On the 9 points of the weekly run it
+  is also compared with the fixed-size `cub::DeviceSegmentedReduce::Reduce(..., num_segments, segment_size, ...)` on the
+  paired device. CUB has this overload since CCCL 3.1, so the CUB counterpart needs CCCL 3.1 or later; CUB takes a
+  64-bit count and an `int` length [[76]](#ref-76). The own benchmark of this overload in CUB runs the lengths `2^0` to
+  `2^16` at `2^16` to `2^28` elements, one call per sample, and counts the same bytes, the input and the results
+  [[76]](#ref-76); its numbers are comparable with ours only through the same caveats as in [How the libraries measure
+  segmented reduction](#how-the-libraries-measure-segmented-reduction).
 - **One segment.** On the points with `m = 1` (`fixed_image`, `fixed_table`, one row of every `vocab_*` and `fixed_2^22`
   at `2^22`) the call is also compared with `oneapi::dpl::reduce` over the whole input, the `reduce` benchmark of the
   suite on the same size: a call with one segment is a full reduction and should not be slower than it. The ratio is
@@ -1170,23 +1171,20 @@ core file a region with one value of `n` has no `.n=` suffix (e.g. `fixed_1`).
   place of the old version in every rule that needs one: the rounds, the call count, the failures, the re-measurement,
   the 10 % rule and the CUB rule (`t_old` is the median time of the offsets overload on the same regions file). `σ_i`
   comes from the A/A run of the offsets overload, the old version, on the 8 core points; the rules of the A/A run apply
-  unchanged, including an old version that fails in it. The first version is accepted when it is significantly slower
-  than the offsets overload on none of the 8 core points (the test of [Rounds and a point](#how-results-are-judged)) and
-  breaks the 10 % rule on no point, a core point included; this covers the CUB rule, whose change of status needs a
-  significant slowdown. A core point that is significantly slower than the offsets overload, and every point that breaks
-  the 10 % rule, is measured once more in 6 new rounds, the tests are applied again to the 12 rounds, and this verdict
-  is final. A core point that is not judged on this device is bound by the 10 % rule only. The 2× mark against CUB is
-  reported as for the later versions, on the 8 core points; `fixed_table`, which also has a CUB time, is not marked. The
-  mean bounds do not apply to the first version. The later versions are judged against their old version, by all the
-  rules.
-- **Runs.** As another algorithm of the suite, the benchmark has its own share of the time budget: the weekly full run
-  measures the core file without `fixed_2^22_m96`, 9 points (the 8 core points and `fixed_table`), warm and cold, the
-  offsets overload warm on the same 9 points, and the CUB fixed-size counterpart on the same 9 points on the paired
-  device, which gives the CUB times of the CUB rule. An A/B run of a change of these overloads measures all 100 points
-  warm, the A/A run of the old version on the 8 core points and the comparison with `reduce` on the points with one
-  segment; it uses no budget, as in [Time budget and the plan of the
-  measurements](#time-budget-and-the-plan-of-the-measurements). For the first version the old version is the offsets
-  overload, so its A/B run measures that overload on the 100 points; the A/B run of a later version does not measure it.
+  unchanged, including an old version that fails in it. The first version is accepted when no rule of Failures fails it
+  (a crash or a timeout that recurs, a failed verification, or fewer than 10 calls where the offsets overload has at
+  least 10), it is significantly slower than the offsets overload on none of the 8 core points (the test of [Rounds and
+  a point](#how-results-are-judged)), and it breaks the 10 % rule on no point, a core point included; this covers the
+  CUB rule, whose change of status needs a significant slowdown. A core point that is significantly slower than the
+  offsets overload, and every point that breaks the 10 % rule, is measured once more in 6 new rounds, the tests are
+  applied again to the 12 rounds, and this verdict is final. A core point that is not judged on this device is bound by
+  the 10 % rule only. The 2× mark against CUB is reported as for the later versions, on the 8 core points;
+  `fixed_table`, which also has a CUB time, is not marked. The mean bounds do not apply to the first version. The later
+  versions are judged against their old version, by all the rules.
+- **Runs.** As another algorithm of the suite, the benchmark has its own share of the time budget; its weekly full run
+  and its A/B run are planned in [Time budget and the plan of the
+  measurements](#time-budget-and-the-plan-of-the-measurements). The A/B run of the first version also measures the
+  offsets overload on the 100 points, as its old version; that of a later version does not measure it.
 - **Results.** They have the form of those of the offsets benchmark, with the widths of `num_segments` and
   `segment_length` in place of that of the offsets; the report gives, on every point where both were measured, the ratio
   of the time of the fixed-length overload to that of the offsets overload (the same direction as new / old).
@@ -1227,16 +1225,19 @@ largest points. The plan is:
 - **The benchmarks of the fixed-length overloads** ([Benchmarks of the fixed-length
   overloads](#proposal-benchmarks-of-the-fixed-length-overloads)) are measured weekly on their core file without
   `fixed_2^22_m96`, the largest input: 9 points (the 8 core points and `fixed_table`), warm and cold, with the CUB
-  fixed-size counterpart on the same 9 points on the paired device, and the offsets overload on the same 9 points, warm.
-- **An A/B run** of a change of the algorithm runs only the benchmark of the overload that the change touches, on its
-  own data set, and does not use the budget of the suite: for the offsets overload all 189 points in the warm state,
-  with the A/A run of its 21 core points; for the fixed-length overloads all 100 points in the warm state, with the A/A
-  run of the old version on their 8 core points and the comparison with `reduce` on the points with one segment; for
-  their first version the old version is the offsets overload, which is therefore measured on the 100 points; in both,
-  the old and the new version in at least 6 rounds in pairs; the points named by the failed rules of [How results are
-  judged](#how-results-are-judged) are measured once more in 6 new rounds.
+  fixed-size counterpart on the same 9 points on the paired device, which gives the CUB times of [Judging the
+  fixed-length overloads](#judging-the-fixed-length-overloads), and the offsets overload on the same 9 points, warm.
+- **An A/B run** of a change of the algorithm runs the benchmark of every overload that the change touches (both, for a
+  change of code they share), each on its own data set, and does not use the budget of the suite: for the offsets
+  overload all 189 points in the warm state, with the A/A run of its 21 core points; for the fixed-length overloads all
+  100 points in the warm state, with the A/A run of the old version on their 8 core points and the comparison with
+  `reduce` on the points with one segment (for their first version the old version is the offsets overload, which is
+  therefore measured on the 100 points). In every benchmark the old and the new version are measured in at least 6
+  rounds in pairs, and the points named by the failed rules of [How results are judged](#how-results-are-judged) are
+  measured once more in 6 new rounds.
 - **Local checks** use the core file of the overload that the change touches with the same rules and the `σ` of the last
-  A/A run of the device.
+  A/A run of the device; for the first version of the fixed-length overloads the old version is the offsets overload,
+  run on the same core file.
 - The budget is checked by measuring the cost of every point in the configuration of the full run on every device of the
   full run, and the selection is revised when the suite or the costs change.
 
@@ -1269,9 +1270,10 @@ Not done yet:
   gives no normalized times and no efficiency;
 - the runs of the key-based `reduce_by_segment` on the generated layouts for the ratio of [Metrics and
   reporting](#metrics-and-reporting);
-- an input of the CI workflow that passes the regions file, and a way to leave out the largest point of each core file
-  in the weekly full run (another regions file or a size limit); until then the weekly full run measures the full file
-  of the offsets overload (189 points);
+- an input of the CI workflow that passes the regions file, with one data directory for every regions file (the runner
+  erases the earlier files of the benchmark in its data directory), and a way to leave out the largest point of each
+  core file in the weekly full run (another regions file or a size limit); until then the weekly full run measures the
+  full file of the offsets overload (189 points);
 - a driver of the A/B run: the rounds in pairs with the seed of the order, the A/A run of the core points that gives
   `σ_i`, the 6 new rounds, the repetitions of the A/A run of a noisy core point and of a crash or a timeout, and telling
   a failed verification from a crash by the message `FAILED`;
@@ -1287,7 +1289,7 @@ Not done yet:
 - the local-check mode that uses the stored `σ`;
 - the check of the budget: the measured cost of every point in the configuration of the full run on every device, and
   the estimate of the time of an A/B run;
-- the removal of the earlier synthetic regimes from the CI runs;
+- the removal of the earlier synthetic regimes from the runner (`run_compiled_benchmarks.sh`);
 - the benchmarks of the fixed-length overloads ([Benchmarks of the fixed-length
   overloads](#proposal-benchmarks-of-the-fixed-length-overloads)): the benchmark with its CUB counterpart (CCCL 3.1 or
   later in the CUDA build) and the comparison with `reduce` on the points with one segment.
@@ -1307,8 +1309,8 @@ Not done yet:
 - Whether the weekly full run should also compare with a fixed reference version, so that changes accepted one by one
   with a small loss in a family do not add up unseen, and how it treats a point that is absent in the previous weekly
   full run or whose parameters changed.
-- Whether to extend the reference inputs beyond the Williams / Bell–Garland matrices, e.g. to a sample of the whole
-  SuiteSparse collection as in [[15]](#ref-15).
+- Whether to extend the reference inputs beyond the Williams / Bell–Garland matrices, e.g. to a sample of the
+  SuiteSparse collection, or to the whole collection as in [[15]](#ref-15).
 - Which value types (`double`, integer types) to measure besides `float`.
 - Whether the same layouts should also drive the benchmarks of the host policies.
 - Whether to take the values of the real inputs from the matrices instead of generating them: for a sum of
@@ -1363,13 +1365,13 @@ the default of a parameter in parentheses, and what it does.
 | Rule | Kind | Parameters | What it does |
 |---|---|---|---|
 | `uniform` | shape (the default) | | Every length in `[LO, HI]` is equally likely. |
-| `log2hist:K=W,...` | shape | | A length falls into bucket K, `[2^(K-1), 2^K - 1]`, with the relative weight `W`; the bucket is cut to the bounds of `len`, and the length is uniform inside it. The twins use this shape. |
+| `log2hist:K=W,...` | shape | | A length falls into bucket K, `[2^(K-1), 2^K - 1]`, with the relative weight `W`; the bucket is cut to the bounds of `len`, and the length is uniform inside it. K is from 1 to 62; a weight for K = 0 is accepted and ignored (empty segments come from `empty=`). The twins use this shape. |
 | `powerlaw` | shape | `alpha` (2) | A truncated Pareto tail [[8]](#ref-8): the share of the lengths of at least `x` falls like `x^(1 - alpha)` on `[a, HI + 1)`, where the lower end `a` is chosen so that the mean of the segments that are neither empty nor `top=` segments is about their average length (without `empty=` and `top=`, the average length). |
 | `lognormal` | shape | `sigma` (required), `median` | The logarithm of the length is normally distributed; by default the median is `mu / exp(sigma^2 / 2)`, where `mu` is the mean length of the segments that are neither empty nor `top=` segments (without `empty=` and `top=`, the average length), so that the mean of these segments is about `mu`; draws outside the bounds are redrawn. |
 | `discrete:L=W,...` | shape | | Lengths `L` with the weights `W`; if the lengths do not sum to `n`, whole segments move to the neighbouring listed lengths until they do; a remainder smaller than every such move goes to one segment. |
 | `shuffle` | placement | | Random order. |
 | `sorted_asc`, `sorted_desc` | placement | | Ordered by length. |
-| `grouped` | placement | | Equal lengths lie next to each other; the groups follow the order in which their lengths first occur in the shuffled draw. |
+| `grouped` | placement | | Equal lengths lie next to each other; the groups follow the order in which their lengths first occur in the sequence before this rule (the shuffled draw if it is the first rule). |
 | `trend` | placement | `slope` (1) | The lengths rise (`slope > 0`) or fall (`slope < 0`) along the index; a slope of 1 or -1 gives a sorted order, smaller absolute values a noisier one. |
 | `run` | placement | `at` (0.5), `class` | The segments of the class form one run, starting at the position `at` (0 to 1) along the index. |
 | `runs` | placement | `mean` (8), `class` | The segments of the class form runs whose mean length is `mean`, at random positions. |
