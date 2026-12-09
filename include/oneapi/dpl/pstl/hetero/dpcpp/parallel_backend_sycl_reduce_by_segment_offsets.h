@@ -10,19 +10,9 @@
 #ifndef _ONEDPL_PARALLEL_BACKEND_SYCL_REDUCE_BY_SEGMENT_OFFSETS_H
 #define _ONEDPL_PARALLEL_BACKEND_SYCL_REDUCE_BY_SEGMENT_OFFSETS_H
 
-#include <cassert>     // assert
-#include <cstddef>     // std::size_t
-#include <cstdint>     // std::int32_t, std::uint8_t, std::uint32_t
-#include <limits>      // std::numeric_limits
-#include <type_traits> // std::decay_t, std::is_arithmetic_v, std::is_signed_v
+#include <cassert> // assert
 
-#include "sycl_defs.h"
-#include "parallel_backend_sycl.h"
 #include "parallel_backend_sycl_reduce_by_segment_common.h"
-#include "parallel_backend_sycl_utils.h"
-#include "utils_ranges_sycl.h"
-
-#include "../../utils.h"
 
 namespace oneapi
 {
