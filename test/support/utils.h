@@ -777,6 +777,36 @@ template <typename T>
 template <typename T>
 ::std::atomic<size_t> Wrapper<T>::move_count = {0};
 
+// A trivially copyable value type of a given size, e.g. to test the algorithms with large value types.
+// It is made from an index and compared with "==".
+template <std::size_t Bytes>
+struct SizedValue
+{
+    static_assert(Bytes > 0);
+
+    std::uint8_t v[Bytes] = {};
+
+    SizedValue() = default;
+    explicit SizedValue(std::size_t x)
+    {
+        static_assert(std::is_trivially_copyable_v<SizedValue>);
+
+        for (std::size_t k = 0; k < Bytes; ++k)
+            v[k] = static_cast<std::uint8_t>(x + k);
+    }
+
+    friend bool
+    operator==(const SizedValue& a, const SizedValue& b)
+    {
+        for (std::size_t k = 0; k < Bytes; ++k)
+        {
+            if (a.v[k] != b.v[k])
+                return false;
+        }
+        return true;
+    }
+};
+
 template <typename InputIterator, typename T, typename BinaryOperation, typename UnaryOperation>
 T
 transform_reduce_serial(InputIterator first, InputIterator last, T init, BinaryOperation binary_op,
