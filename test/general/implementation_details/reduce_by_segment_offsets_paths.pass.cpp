@@ -489,9 +489,10 @@ test_work_group_path()
     forced_work_group_tuning::cap = 0;
 }
 
-// On a GPU with arithmetic types, the elements are converted to the accumulator type before the operation, also where
-// two elements are reduced first: a 64-bit sum of 32-bit values near the maximum does not wrap, and a double sum of
-// float values does not round. Other implementations may reduce two elements in the input type, as std::reduce may.
+// The operation of the accumulator type controls the accumulation, as in the examples of the RFC (std::plus<int64_t> for
+// no overflow, std::plus<double> for accuracy): every result of the operation is kept in the accumulator type, also
+// where two elements are reduced first, so a 64-bit sum of 32-bit values near the maximum does not wrap, and a double
+// sum of float values does not round. With std::plus<> two elements may be added in their own type, as std::reduce may.
 // Covers a work-group per segment and the flat path, both forced, for one segment, ten segments and segments of 7
 // elements; they take the call numbers CallNumber and CallNumber + 1
 template <std::size_t CallNumber, typename T, typename Acc>
@@ -513,9 +514,9 @@ test_accumulator_type_first(Acc init, T big, T small)
             while (offsets.back() < int(n))
                 offsets.push_back(std::min(offsets.back() + length, int(n)));
             check_reduce<CallNumber, forced_work_group_tuning, no_sub_group_tuning>(
-                in, offsets, init, std::plus<>{}, "a work-group per segment with a wider accumulator");
+                in, offsets, init, std::plus<Acc>{}, "a work-group per segment with a wider accumulator");
             check_reduce<CallNumber + 1, no_work_group_tuning, no_sub_group_tuning>(
-                in, offsets, init, std::plus<>{}, "the flat path with a wider accumulator");
+                in, offsets, init, std::plus<Acc>{}, "the flat path with a wider accumulator");
         }
     }
 }

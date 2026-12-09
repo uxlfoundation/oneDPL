@@ -235,8 +235,8 @@ struct __segmented_reduce_chunk_brick
             __is_first_chunk ? __segment_begin + __first_chunk_length : __chunk_begin + __chunk_size;
 
         // Chunks other than the first start from op(first two elements), as std::reduce does: an accumulator made from
-        // a lone element may mean something else to the op. The elements are not converted to the accumulator type,
-        // unlike in __reduce_pair: this path takes any types, whose accumulator may not be made from an element
+        // a lone element may mean something else to the op. The elements are passed to the op as they are, as in the
+        // GPU paths
         _Acc __start = __init;
         if (!__is_first_chunk)
             __start = std::invoke(__binary_op, __input[__chunk_begin], __input[__chunk_begin + 1]);
@@ -413,20 +413,23 @@ struct __segmented_reduce_flat_piece
     __segmented_reduce_head_state __head_state = __segmented_reduce_head_state::__none;
 };
 
-// Op on two values converted to the accumulator type, so that it does not run in a narrower input type
+// Op on two values as they are, each an input value or an accumulator; the result becomes an accumulator, converted
+// to the accumulator type as every result of the operation is
 template <typename _Acc, typename _T1, typename _T2, typename _BinaryOperation>
 _Acc
-__reduce_pair(_T1 __a, _T2 __b, _BinaryOperation __binary_op)
+__reduce_pair(_T1&& __a, _T2&& __b, _BinaryOperation __binary_op)
 {
-    return _Acc(std::invoke(__binary_op, _Acc(__a), _Acc(__b)));
+    return std::invoke(__binary_op, std::forward<_T1>(__a), std::forward<_T2>(__b));
 }
 
-// Op on four values as two accumulator pairs; by value so all four load before the op waits on any
-template <typename _Acc, typename _T, typename _BinaryOperation>
+// Op on four values as they are, as two pairs whose results are accumulators; as the arguments of the call, all four
+// load before the op waits on any
+template <typename _Acc, typename _T1, typename _T2, typename _T3, typename _T4, typename _BinaryOperation>
 _Acc
-__reduce_four(_T __a, _T __b, _T __c, _T __d, _BinaryOperation __binary_op)
+__reduce_four(_T1&& __a, _T2&& __b, _T3&& __c, _T4&& __d, _BinaryOperation __binary_op)
 {
-    return __reduce_pair<_Acc>(__reduce_pair<_Acc>(__a, __b, __binary_op), __reduce_pair<_Acc>(__c, __d, __binary_op),
+    return __reduce_pair<_Acc>(__reduce_pair<_Acc>(std::forward<_T1>(__a), std::forward<_T2>(__b), __binary_op),
+                               __reduce_pair<_Acc>(std::forward<_T3>(__c), std::forward<_T4>(__d), __binary_op),
                                __binary_op);
 }
 
@@ -453,9 +456,9 @@ __reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __
         {
             if (__shift < __active)
             {
-                const _Acc __other = sycl::shift_group_left(__sg, __acc, __shift);
+                _Acc __other = sycl::shift_group_left(__sg, __acc, __shift);
                 if (__lane + __shift < __active)
-                    __acc = __reduce_pair<_Acc>(__acc, __other, __binary_op);
+                    __acc = __reduce_pair<_Acc>(std::move(__acc), std::move(__other), __binary_op);
             }
         }
 
@@ -475,24 +478,26 @@ __fold_strided(_Acc __acc, std::uint32_t __index, const std::uint32_t __end, con
     };
 
     for (; __index + 7 * __stride < __end; __index += 8 * __stride)
-        __acc = __reduce_pair<_Acc>(
-            __acc, __reduce_pair<_Acc>(__four(__index), __four(__index + 4 * __stride), __binary_op), __binary_op);
+        __acc = __reduce_pair<_Acc>(std::move(__acc),
+                                    __reduce_pair<_Acc>(__four(__index), __four(__index + 4 * __stride), __binary_op),
+                                    __binary_op);
 
     if (__index + 3 * __stride < __end)
     {
-        __acc = __reduce_pair<_Acc>(__acc, __four(__index), __binary_op);
+        __acc = __reduce_pair<_Acc>(std::move(__acc), __four(__index), __binary_op);
         __index += 4 * __stride;
     }
 
     if (__index + __stride < __end)
     {
-        __acc = __reduce_pair<_Acc>(
-            __acc, __reduce_pair<_Acc>(__load(__index), __load(__index + __stride), __binary_op), __binary_op);
+        __acc = __reduce_pair<_Acc>(std::move(__acc),
+                                    __reduce_pair<_Acc>(__load(__index), __load(__index + __stride), __binary_op),
+                                    __binary_op);
         __index += 2 * __stride;
     }
 
     if (__index < __end)
-        __acc = __reduce_pair<_Acc>(__acc, __load(__index), __binary_op);
+        __acc = __reduce_pair<_Acc>(std::move(__acc), __load(__index), __binary_op);
 
     return __acc;
 }
@@ -764,10 +769,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                     if (__lane == 0)
                     {
                         for (std::uint32_t __i = __first_in_piece; __i < __aligned_first; ++__i)
-                            __acc.__v = __reduce_pair<_Acc>(__acc.__v, __piece_data[__i], __binary_op);
+                            __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
                         for (std::uint32_t __i = __aligned_first + __vector_width * __num_vectors;
                              __i < __last_in_piece; ++__i)
-                            __acc.__v = __reduce_pair<_Acc>(__acc.__v, __piece_data[__i], __binary_op);
+                            __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
                     }
                 }
             }
@@ -1029,7 +1034,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             {
                 __state = __loc_pieces_acc[__piece].__head_state;
                 if (__state != __segmented_reduce_head_state::__none)
-                    __acc = __reduce_pair<_Acc>(__acc, __loc_pieces_acc[__piece].__head, __binary_op);
+                    __acc = __reduce_pair<_Acc>(std::move(__acc), __loc_pieces_acc[__piece].__head, __binary_op);
             }
             return __state;
         };
@@ -1371,7 +1376,8 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
                 __acc, __local_id + __work_group_size, __length, __work_group_size,
                 [&](const std::uint32_t __i) { return __input[__begin + __i]; }, __binary_op);
         else if (__local_id + __work_group_size < __length)
-            __acc = __reduce_pair<_Acc>(__acc, __input[__begin + __local_id + __work_group_size], __binary_op);
+            __acc =
+                __reduce_pair<_Acc>(std::move(__acc), __input[__begin + __local_id + __work_group_size], __binary_op);
 
         const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
         const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
