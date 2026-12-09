@@ -265,7 +265,9 @@ reduce_by_segment_fixed_impl(_Tag, _Policy&&, _RandomAccessInputIt __first, _Ran
 
     _RandomAccessOutputIt __this_segment = __result;
     _Size __begin = 0;
-    for (_SegmentNum __segment = 0; __segment < __num_segments; ++__segment)
+    // A counter of the promoted type: with an unsigned counter narrower than int, icx and icpx at -O2 run this loop a
+    // wrong number of times for more segments than half its range (from 129 for 8 bits, from 32769 for 16 bits)
+    for (decltype(+__num_segments) __segment = 0; __segment < __num_segments; ++__segment)
     {
         const _Size __end = __begin + std::min(__length, __n - __begin);
         *__this_segment = __serial_accumulate<_Acc>(__first, __begin, __end, __init, __binary_op);
