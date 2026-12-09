@@ -1,7 +1,7 @@
 // -*- C++ -*-
 //===-- reduce_by_segment_fixed.pass.cpp ----------------------------------===//
 //
-// Copyright (C) Intel Corporation
+// Copyright (C) UXL Foundation Contributors
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
