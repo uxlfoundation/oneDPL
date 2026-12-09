@@ -60,6 +60,8 @@ Table of contents:
 - [Appendix D: the regions files](#appendix-d-the-regions-files)
 - [Tables](#tables)
 - [References](#references)
+  - [Books and articles](#books-and-articles)
+  - [Libraries, repositories and other resources](#libraries-repositories-and-other-resources)
 
 ## Introduction
 
@@ -70,10 +72,10 @@ the whole input, which makes the work difficult to share evenly. The hard cases 
 of which adds work of its own, and skewed distributions, where a few very long segments coexist with many short ones.
 Offsets that decrease are erroneous: the results are unspecified, but the input is never read out of bounds (see [Empty,
 Overlapping, Negatively Sized, and Unordered
-Segments](README.md#empty-overlapping-negatively-sized-and-unordered-segments) in the RFC). The current implementation
-clamps every offset, including one outside the input, to `[0, input size]`, so a segment outside the input or with its
-end before its begin reduces nothing and gets the initial value, like an empty segment; such segments therefore need no
-regime of their own.
+Segments](README.md#empty-overlapping-negatively-sized-and-unordered-segments) in the RFC). The implementation of the
+offsets overload in oneDPL ([#2863](https://github.com/uxlfoundation/oneDPL/pull/2863)) clamps every offset, including
+one outside the input, to `[0, input size]`, so a segment outside the input or with its end before its begin reduces
+nothing and gets the initial value, like an empty segment; such segments therefore need no regime of their own.
 
 This RFC proposes the data and the measurement of the benchmarks of this algorithm: a generator of segment layouts that
 describes the documented uses of the algorithm, fitted copies (twins) of the 16 reference inputs and the average-length
@@ -176,9 +178,9 @@ of Florida Sparse Matrix Collection, now the SuiteSparse Matrix Collection [[12]
 a row is a segment: "Rows" is the number of segments, "Nonzeros" is the input size, and "Row length" is the segment
 length, whose average is Nonzeros / Rows.
 
-<a id="table-1"></a>**Table 1. The matrices of the Williams and Bell–Garland set.** One row per matrix: its domain, its
-numbers of rows and nonzeros, and the average and the maximum row length; a row is a segment, and the nonzeros are the
-input size.
+<a id="table-1"></a>**Table 1. The matrices of the Williams and Bell–Garland set.** One row per matrix: its domain (FEM
+is the finite element method, QCD quantum chromodynamics), its numbers of rows and nonzeros, and the average and the
+maximum row length; a row is a segment, and the nonzeros are the input size.
 
 | Matrix | Domain | Rows | Nonzeros | Row length: avg / max |
 |---|---|---|---|---|
@@ -281,7 +283,7 @@ bandwidth.
 | primbench (rocPRIM now) [[65]](#ref-65) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default | coefficient of variation below 1 %, or a timeout | values |
 | Google Benchmark (rocPRIM before the move to primbench) [[66]](#ref-66) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
 | ModernGPU 1.1 [[30]](#ref-30) | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
-| oneDPL | host steady clock | 1, synchronous | warm, flushed or regenerated | a target time after warm-up | none (time only; the report adds the effective bandwidth, see [Metrics and reporting](#metrics-and-reporting)) |
+| oneDPL | host steady clock | 1, synchronous | warm or cold (a third mode regenerates the input; not used here) | a target time after warm-up | none (time only; the report adds the effective bandwidth, see [Metrics and reporting](#metrics-and-reporting)) |
 
 Two differences matter most for a comparison with oneDPL. A batch or a loop of calls queued in one stream hides most of
 the fixed cost of a call, because the launch of each call overlaps with the work of the previous one, while oneDPL and
@@ -374,12 +376,13 @@ chosen at the scale of the application. Where a source documents the use but not
 imbalance of a mixture of experts), the parameter is marked as an assumption in the regions file, in [Table 6](#table-6)
 and in [Table 18](#table-18), and is an open question (see [Open Questions](#open-questions)). The [usage
 study](usage_pattern_study.md) and the sources of the [regions](#describing-the-points-with-the-generator) give such
-uses in machine learning, high-energy physics, molecular simulation, numerical solvers and graph analytics. Every family
-of lengths of [Table 7](#table-7) has at least one use in the core set, on which the performance is judged:
+uses in machine learning, high-energy physics, molecular simulation, numerical solvers, graph analytics, circuit
+simulation, linear programming, climate modelling and genomics. Every family of lengths of [Table 7](#table-7) has at
+least one use in the core set, on which the performance is judged:
 
 <a id="table-6"></a>**Table 6. The documented uses of the core set.** One row per domain: the use, its family of
 lengths, what a segment is, the sizes of its core points (those of the source where it gives them, else chosen at its
-scale) and the main sources; all are in [Table 18](#table-18).
+scale) and the main sources; the regions, their points and all their sources are in [Table 18](#table-18).
 
 | Domain | Use | Family of lengths | A segment is | Sizes | Sources |
 |---|---|---|---|---|---|
@@ -522,8 +525,8 @@ of the bars, a few long segments hold a large share of the elements, and these e
 data: in `webbase-1M`, 91.6 % of the segments are 1 to 3 elements long but hold only 61.5 % of the elements, while the
 segments of 1K to 4K elements, too few to show as bars, hold 5.2 %; in `soc-LiveJournal1` most segments are shorter than
 16, but most elements lie in segments of 16 to 255; in `rail4284` the segments peak at 1K to 4K and the elements at 4K
-to 16K. The leftmost bar is the share of the empty segments (17.6 % in `cop20k_A`, 11 to 19 % in the graphs): they hold
-no elements, but each still costs the work of a segment.
+to 16K. The leftmost bar is the share of the empty segments (17.6 % in `cop20k_A`, 11 to 19 % in the two SNAP graphs):
+they hold no elements, but each still costs the work of a segment.
 
 **Figure 2. The lengths of the non-empty segments, as the share of the segments with a length of at least x.** One panel
 per reference input, in the same order, on logarithmic axes: the blue curve is the input, the grey curves are the other
@@ -585,7 +588,7 @@ against the criteria above, and the verdict.
 | Recorded workloads of applications, as planned for the CUB benchmarks | the exact data of the users | not public | not available |
 | A generator of segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen |
 
-The proposal chooses the generator as the only source of the data the benchmarks run ([Generated segment
+The proposal chooses the generator as the only source of the data the benchmarks run in CI ([Generated segment
 layouts](#generated-segment-layouts)): its regions describe the documented uses above, the twins of the reference inputs
 ([Twins of the reference inputs](#twins-of-the-reference-inputs)) and, as the reference of the industry, the
 average-length sweep below. Synthetic shapes without a documented use are not run. The real files are not run in CI:
@@ -663,10 +666,10 @@ Four rules choose the points that the benchmarks run.
   regions are bound by the 10 % rule ([How results are judged](#how-results-are-judged)): a result on them explains a
   result on the core set and decides only through that rule.
 - **Sizes.** The documented points are mostly run at sizes from `2^16` to `2^26` elements, by factors of 4 or 16. They
-  cover three regimes of the [time of a call](#what-the-time-of-a-call-consists-of): for small inputs a call costs
-  mostly its fixed part; for inputs that fit into the last-level cache, warm runs read them from that cache; beyond that
-  cache, reading from memory dominates. The core points add the sizes of their uses, from 816 elements to about `5 ×
-  10^8`.
+  cover three ranges of the size, in which the [time of a call](#what-the-time-of-a-call-consists-of) has different main
+  parts: for small inputs a call costs mostly its fixed part; for inputs that fit into the last-level cache, warm runs
+  read them from that cache; beyond that cache, reading from memory dominates. The core points add the sizes of their
+  uses, from 816 elements to about `5 × 10^8`.
 - **No synthetic shapes.** Except the average-length sweep, shapes without a documented use are not run: tuning to
   shapes that no application has would add special cases to the implementation without a benefit to its users.
 
@@ -722,7 +725,8 @@ one) of the original and the twin.
 <a id="table-12"></a>**Table 12. How close the twins are to their originals.** One row per reference input: the
 placement rule of its twin; the total variation distance between the histograms of the segments and of the elements by
 powers of two; and, as original / twin, the share of empty segments, the longest run of empty segments and the
-correlation of neighbouring lengths. A single value stands for both.
+correlation of neighbouring lengths. A single value stands for both. 'One length' means that all segments have the same
+length, so there is no correlation. Rows are in alphabetical order.
 
 | Input | Placement of the twin | Total variation, segments | Total variation, elements | Empty segments, % | Longest empty run | Neighbour correlation |
 |---|---|---|---|---|---|---|
@@ -745,12 +749,12 @@ correlation of neighbouring lengths. A single value stands for both.
 
 The histograms of the segments differ by at most 0.013, i.e. at most 1.3 % of the segments fall into another bucket; the
 histograms of the elements differ more, up to 0.074, because a twin reproduces a length only up to its bucket. A twin
-does not reproduce a block structure of the original (rows that repeat in blocks or related rows that lie together).
-Four inputs have such a structure: `rail4284`, `rma10`, `soc-LiveJournal1` and `webbase-1M`. They are also the only
-inputs whose twins differ noticeably from the originals in time. This is the result of a check of all 16 twins against
-their originals (the 15 real files and the generated `dense2`) on one GPU, with the median warm times of each twin and
-of its original measured in the same rounds. The times of the other twelve twins are close to those of their originals.
-A twin therefore stands for its real file only in a coarse check; the real files stay the reference.
+does not reproduce a block structure of the original. In a check of all 16 twins against their originals (the 15 real
+files and the generated `dense2`), with the median warm times of each twin and of its original measured in the same
+rounds on one GPU, only the twins of four inputs, `rail4284`, `rma10`, `soc-LiveJournal1` and `webbase-1M`, differ from
+their originals in time beyond the noise of the runs; these four have a block structure (rows that repeat in blocks or
+related rows that lie together), which a twin does not reproduce. The other twelve twins are close to their originals. A
+twin is therefore only a coarse substitute for its real file; the real files stay the reference.
 
 #### Describing the points with the generator
 
@@ -785,12 +789,13 @@ its regions and their roles.
 | Argmax over the vocabulary of a model | 7 | `core`, `use` |
 | Fixed sizes of two scientific codes | 5 | `use` |
 
-The group names are the headers of `scripts/segment_regions.txt`, shortened where a header explains the group at its end
-(the text in parentheses, `of RFC #2901`); the groups after the twins are listed in the file under the header 'Kinds of
-real data'. The groups follow the headers of the file and are not the families of [Table 7](#table-7): a family can have
-regions in several groups (the family fixed length also has regions of the groups 'Orderings of the lengths along the
-index' and 'Argmax over the vocabulary of a model'). The fixed-length overloads have their own regions files, with their
-own groups ([Points and the core set](#points-and-the-core-set)).
+The group names are the headers of `scripts/segment_regions.txt`, shortened where a header goes on after the name (the
+text in parentheses, `of RFC #2901`, and the remark 'more segments than elements possible' after 'Short with many empty
+segments'); the groups after the twins are listed in the file under the header 'Kinds of real data'. The groups follow
+the headers of the file and are not the families of [Table 7](#table-7): a family can have regions in several groups
+(the family fixed length also has regions of the groups 'Orderings of the lengths along the index' and 'Argmax over the
+vocabulary of a model'). The fixed-length overloads have their own regions files, with their own groups ([Points and the
+core set](#points-and-the-core-set)).
 
 ##### How to add a region
 
@@ -826,7 +831,8 @@ own groups ([Points and the core set](#points-and-the-core-set)).
   that is fixed once, after the warm-up: the target time (3 s, `TARGET_BENCHMARK_TIME`) divided by the mean time of the
   warm-up calls 2 to 5, but at least 1 and at most the option `-i` of the runner (default 100), so that the timed calls
   take about 3 s unless a bound is reached. The result of the run is the median of all its calls but the first, i.e. of
-  the last four warm-up calls and the timed ones; the harness also reports the mean and the spread.
+  the last four warm-up calls and the timed ones; the harness also reports the mean and the spread. The number of calls
+  that the CSV reports (the column `trial`) is the number of these calls, i.e. 4 plus the timed calls.
 - **Cache state.** Warm by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=0` (the build default of the
   harness is 1, the cold state), so an input that fits into the cache stays there between the calls, as in an
   application that calls the algorithm repeatedly on the same data. The cold state, a build with
@@ -889,10 +895,10 @@ For every point and device the benchmark reports the median time, the number of 
 of the offsets, the version of the generator and the layout hash ([Reproducibility](#reproducibility)). The report adds
 the effective bandwidth `B / T` (`B` is defined in [Normalization of the times across
 devices](#normalization-of-the-times-across-devices)) and the ratio to the key-based `reduce_by_segment` on the same
-segments (not run yet, see [Implementation status](#implementation-status)). A report shows, per device, the
+segments (not run yet, see [Implementation status](#implementation-status)). The report gives, per device, the
 average-length sweep as a line chart, and the twins of the reference inputs as charts of the ratio to the key-based
 `reduce_by_segment` and of the bandwidth, sorted by the average segment length, with the tables of all values. The
-report also shows the normalized time and the efficiency of [Normalization of the times across
+report also gives the normalized time and the efficiency of [Normalization of the times across
 devices](#normalization-of-the-times-across-devices), the ratio to CUB, the cold times, the estimates of the points and
 the thresholds `δ_i` of [How results are judged](#how-results-are-judged).
 
@@ -901,11 +907,12 @@ and is excluded from the comparison there.
 
 ### How results are judged
 
-Results are judged against the old version of oneDPL, the merge base of the change, on the same device: on the core set
-by the geometric means per family and over the set, and on every point of a `core`, `use` or `twin` region by a bound on
-a single point. The items below define the rounds and the estimate of a point, these bounds, the re-measurement, the
-handling of failures, the comparison with CUB, the twins and the other uses, where the rules apply, and the reasons for
-the bounds.
+Results are judged against the old version of oneDPL, the merge base of the change (for the first version of the
+fixed-length overloads, the offsets overload; see [Judging the fixed-length
+overloads](#judging-the-fixed-length-overloads)), on the same device: on the core set by the geometric means per family
+and over the set, and on every point of a `core`, `use` or `twin` region by a bound on a single point. The items below
+define the rounds and the estimate of a point, these bounds, the re-measurement, the handling of failures, the
+comparison with CUB, the twins and the other uses, where the rules apply, and the reasons for the bounds.
 
 - **Rounds and a point.** A change is measured in at least 6 rounds, in pairs (an even number of rounds). A round runs
   every point once with the old and once with the new version, each run in its own process: the points in a new random
@@ -914,19 +921,21 @@ the bounds.
   same compiler and options from the same benchmark sources, generator and regions file, so that only the oneDPL headers
   differ (for the first version of the fixed-length overloads, whose old version is the offsets overload, the two
   versions are two benchmarks of the same headers, run on the same regions file), and run on the same device in the same
-  job. The estimate of a point `i` is the median of its ratios new / old over its `r_i` rounds. The point is
-  significantly slower when at least `ceil(0.8 * r_i)` of its ratios (5 of 6 rounds) exceed `1 + δ_i`, with `δ_i = max(3
-  %, 3σ_i)`. `σ_i` is the sample standard deviation of `ln(t_old / t_old')`, the logarithm of the ratio of the two runs
-  of the old version (`t_old` and `t_old'`) of a round, over at least 10 rounds of an A/A run of the point by the same
-  scheme, in which the old version is run against itself; for small `σ_i` it equals the relative noise of a ratio. Every
-  A/B run includes the A/A run of the 21 core points; the other points, which have none, take `δ_i = 3 %`, which only
-  decides whether the report calls a point significantly slower. When `σ_i` of a core point exceeds 5 %, the A/A run of
-  that point is repeated in new rounds (at least 10), at most twice, and `σ_i` is taken from the last repetition alone;
-  until then the verdict of the device is not final. If `σ_i` is still above 5 % after two repetitions, or if its old
-  version fails in the A/A run but not in the A/B rounds, so that `σ_i` is undefined, the point is not judged on this
-  device: it leaves the means and the CUB rule, stays bound by the 10 % rule, and the report lists it as a candidate for
-  a review of the core set. If the old version fails in the A/B rounds too, the rule of Failures applies. The
-  significantly slower points are reported; the bounds below decide.
+  job. The estimate of a point `i` is the median of its ratios new / old over its `r_i` rounds (at least 6, and 6 more
+  after a re-measurement). The point is significantly slower when at least `ceil(0.8 * r_i)` of its ratios (5 of 6
+  rounds) exceed `1 + δ_i`, with `δ_i = max(3 %, 3σ_i)`. `σ_i` is the sample standard deviation of `ln(t_old / t_old')`,
+  the logarithm of the ratio of the two runs of the old version (`t_old` and `t_old'`) of a round, over at least 10
+  rounds of an A/A run of the point by the same scheme, in which the old version is run against itself; for small `σ_i`
+  it equals the relative noise of a ratio. Every A/B run includes the A/A run of the 21 core points (of the 8 core
+  points for the fixed-length overloads); the other points, which have none, take `δ_i = 3 %`, which only decides
+  whether the report calls a point significantly slower. When `σ_i` of a core point exceeds 5 %, the A/A run of that
+  point is repeated in new rounds (at least 10), at most twice, and `σ_i` is taken from the last repetition alone; until
+  the repetition ends the verdict of the device is not final. If `σ_i` is still above 5 % after two repetitions, or if
+  its old version fails in the A/A run but not in the A/B rounds, so that `σ_i` is undefined, the point is not judged on
+  this device: it leaves the means and the CUB rule, stays bound by the 10 % rule, takes `δ_i = 3 %` for the report, and
+  the report lists it as a candidate for a review of the core set. If the old version fails in the A/B rounds too, the
+  rule of Failures applies. The significantly slower points are reported; the rules below decide, some of them through
+  this test.
 - **A family.** The geometric mean `G` of the estimates over the core points of each family of lengths ([Table
   18](#table-18)) must not exceed 1.02 by more than its noise: with logarithms, `ln(G) <= ln(1.02) + 3 * sqrt(sum(π/2 *
   σ_i^2 / r_i)) / p` for its `p` points that are still in the means, `π/2 * σ_i^2 / r_i` being the asymptotic variance,
@@ -940,7 +949,8 @@ the bounds.
 - **Any single point (the 10 % rule).** No point of a `core`, `use` or `twin` region, at any of its sizes, may be more
   than 10 % slower than in the old version: a point breaks the rule when at least `ceil(0.8 * r_i)` of its ratios exceed
   1.10, which puts its estimate above 1.10 too. The report lists the worst point, the 90th percentile of the estimates
-  of these points and the number of significantly slower points.
+  of these points (the higher neighbouring value, no interpolation, as in [Table 8](#table-8)) and the number of
+  significantly slower points.
 - **Re-measurement.** All rules are first evaluated on the rounds measured. The points named by the failed rules, i.e.
   every point that breaks the 10 % rule, every core point of a family or of the set that fails, and every point whose
   CUB status changed, are measured once more in 6 new rounds, which are added to their earlier ones (`r_i = 12` when the
@@ -961,9 +971,11 @@ the bounds.
   calls. If the old version has fewer than 10 calls, the point is excluded from every rule and leaves the means, like a
   point whose old version failed; if the old version has at least 10 and the new one fewer, the point fails the change:
   the change made it too slow to be measured as before. The report lists both cases. The driver of the A/B run starts
-  every run itself, with the runner on a regions file of one point or with the benchmark binary and
-  `ONEDPLBENCH_SEGMENTS_SPEC` ([Appendix D](#appendix-d-the-regions-files)); with the runner it passes `-e`, so that a
-  failed or skipped run shows in the exit status, and `-t`.
+  every run itself, with the benchmark binary and `ONEDPLBENCH_SEGMENTS_SPEC` ([Appendix
+  D](#appendix-d-the-regions-files)), or with the runner on a regions file of one point, in a data directory of its own
+  for every run, because the runner erases the earlier files of the benchmark in its data directory and, until the
+  earlier synthetic regimes are removed from the runner, also measures them; with the runner it passes `-e`, so that a
+  failed or skipped run shows in the exit status, and `-t 600`.
 - **CUB.** A core point is slower than CUB when its time exceeds that of CUB on the paired device by more than `δ_i`. A
   change must not make slower than CUB a core point that was not slower before: the status of a point changes when
   `t_new > (1 + δ_i) * t_CUB` and `t_old <= (1 + δ_i) * t_CUB` and the point is significantly slower, where `t_old` and
@@ -974,12 +986,13 @@ the bounds.
   plan of the measurements](#time-budget-and-the-plan-of-the-measurements)) and lack the allocation of the temporary
   memory (see [What the time of a call consists of](#what-the-time-of-a-call-consists-of)); a point without a CUB time
   (not measured, e.g. `moe_256` at its full size, a failure of CUB, no paired device or a layout hash different from
-  that of the oneDPL result) is not judged by this rule, and the report lists it. Points that have a CUB time (the core
-  points and the twins), where the time of the new version, the median over its rounds, is at least 2× that of CUB, are
-  critical and are addressed first; this mark does not enter the verdict, and the points with `n < 2^16` are exempt from
-  it, because their time in oneDPL includes the allocation of the temporary memory, which that of CUB does not. The
-  status rule has no such exemption, because it needs a significant slowdown of the new version, which the allocation in
-  the time of oneDPL does not cause (it is the same in both versions).
+  that of the oneDPL result) is not judged by this rule, and the report lists it. Points that have a CUB time (for the
+  offsets overload the core points and the twins, for the fixed-length overloads their 8 core points), where the time of
+  the new version, the median over its rounds, is at least 2× that of CUB, are critical and are addressed first; this
+  mark does not enter the verdict, and the points with `n < 2^16` are exempt from it, because their time in oneDPL
+  includes the allocation of the temporary memory, which that of CUB does not. The status rule has no such exemption,
+  because it needs a significant slowdown of the new version, which the allocation in the time of oneDPL does not cause
+  (it is the same in both versions).
 - **Twins and other uses.** The twins, the other documented uses and the other sizes of the core regions do not enter
   the means; they are bound only by the 10 % rule, and a doubtful twin result is checked on its real file on demand
   ([Appendix C](#appendix-c-the-real-data-files)). The sweep is reported, not judged.
@@ -1043,7 +1056,7 @@ mapping it suggests, the uses with their lengths, the range of the number of seg
 
 | Length `L` | Mapping | Uses (lengths) | Segments `m` | Regions |
 |---|---|---|---|---|
-| 1 to 32 | a work-item per segment, or several segments per sub-group | batched sums over a short last axis (1 to 16); columns of network-flow linear programs (2); bilinear regridding (4); stencil rows (3 to 27); embedding features (1 to 27); the cuDF example (25) | 400 to 16,777,216 | `fixed_1` to `fixed_27`, `fixed_25_cudf` |
+| 1 to 32 | a work-item per segment, or several segments per sub-group | batched sums over a short last axis (1 to 16); columns of network-flow linear programs (2); bilinear regridding (4); stencil rows (3 to 27); embedding features (1 to 27); the cuDF example (25) | 400 to 16,777,216 | `fixed_<L>` of these lengths, `fixed_25_cudf` |
 | 33 to 1,024 | a sub-group or a work-group per segment | rows of lattice-QCD matrices (39); vertical columns of climate models (72, 137); sequencing reads (50 to 300); quadrature points of finite elements (64 to 1,000); embedding features (100); normalization layers of language models (512, 768); trials of an information-theory toolkit (500, 1,000); tiles of an analog-hardware simulator (512); the classes of an image classifier (1,000) | 1 to 1,048,576 | `twin_conf5_4-8x8-05`, `column_*`, `reads_*`, `quad_*`, `fixed_100`, `rmsnorm_512`, `rmsnorm_768`, `fixed_jidt_500`, `fixed_jidt_1000`, `fixed_512`, `vocab_1000` |
 | 1,025 to 65,536 | a work-group per segment | normalization layers of language models (1,536 to 8,192); argmax over vocabularies (30,522 to 50,257); trials (2,000, 4,000); the dense matrix `dense2` (2,000) | 1 to 2,048 | `rmsnorm_1536` to `rmsnorm_8192`, `vocab_30522`, `vocab_32000`, `vocab_50257`, `fixed_jidt_2000`, `fixed_jidt_4000`, `twin_dense2` |
 | above 65,536 | several work-groups per segment | argmax over vocabularies (128,256 to 256,000); slices and correlators of lattice QCD (110,592 to 442,368); an image and an embedding table as one segment (131,072, 196,608); trace columns of a prover (4,194,304) | 1 to 512 | `vocab_128256`, `vocab_151936`, `vocab_256000`, `fixed_slices_*`, `fixed_lattice`, `fixed_image`, `fixed_table`, `fixed_2^22*` |
@@ -1095,11 +1108,12 @@ do not, and the 16th, `dense2`, is generated.
   300), a use apart from the uses of one length that the offsets set already has. Every class has at least one core
   point. The core file `scripts/segment_regions_fixed_core.txt` holds the 8 core points and two documented uses at exact
   sizes, `fixed_table` (one segment) and `fixed_2^22_m96` (the largest input): 9 regions, 10 points. `fixed_2^22_m96` is
-  there for the local checks and the runs on demand; the weekly run leaves it out ([Judging the fixed-length
+  there for the local checks and the runs on demand; the weekly full run leaves it out ([Judging the fixed-length
   overloads](#judging-the-fixed-length-overloads)).
 
 <a id="table-15"></a>**Table 15. The core set of the fixed-length benchmarks.** One row per point: its length, number of
-segments and input size, the class of the length and the use.
+segments and input size, the class of the length and the use. The names are those of `segment_regions_fixed.txt`; in the
+core file a region with one value of `n` has no `.n=` suffix (e.g. `fixed_1`).
 
 | Point | `L` | `m` | `n` | Class | Use |
 |---|---|---|---|---|---|
@@ -1146,24 +1160,25 @@ segments and input size, the class of the length and the use.
 
 - **The rules.** The rules of [How results are judged](#how-results-are-judged) apply with [Table 15](#table-15) as the
   core set. Every A/B run of the fixed-length benchmarks includes the A/A run of their 8 core points; where the rules
-  say 21, read 8. The other points take `δ_i = 3 %`. All core points are of one family, fixed length, so the bound on
-  the set (1.00, stricter than the 1.02 of a family) is the mean bound that decides for the later versions; the CUB rule
-  applies to these 8 points; the other points with segments of one length are bound by the 10 % rule. The classes are
-  not bounded separately: they have 1 to 4 core points, too few for a mean of their own; a loss in one class beyond 10 %
-  is caught by the 10 % rule.
+  say 21, read 8. The other points take `δ_i = 3 %`. All 8 core points belong to the family fixed length of [Table
+  7](#table-7) ([Table 15](#table-15) is their list), so the bound on the set (1.00, stricter than the 1.02 of a family)
+  is the mean bound that decides for the later versions; the CUB rule and the 2× mark apply to these 8 points; the other
+  points are bound by the 10 % rule. The classes are not bounded separately: they have 1 to 4 core points, too few for a
+  mean of their own; a loss in one class shows in the mean of the set, and a loss of one point beyond 10 % is caught by
+  the 10 % rule.
 - **The first version.** The first device version of these overloads has no old version: the offsets overload takes the
   place of the old version in every rule that needs one: the rounds, the call count, the failures, the re-measurement,
   the 10 % rule and the CUB rule (`t_old` is the median time of the offsets overload on the same regions file). `σ_i`
   comes from the A/A run of the offsets overload, the old version, on the 8 core points; the rules of the A/A run apply
   unchanged, including an old version that fails in it. The first version is accepted when it is significantly slower
   than the offsets overload on none of the 8 core points (the test of [Rounds and a point](#how-results-are-judged)) and
-  breaks the 10 % rule on no point with segments of one length, a core point included; this covers the CUB rule, whose
-  change of status needs a significant slowdown. A core point that is significantly slower than the offsets overload,
-  and every point that breaks the 10 % rule, is measured once more in 6 new rounds, the tests are applied again to the
-  12 rounds, and this verdict is final. A core point that is not judged on this device is bound by the 10 % rule only.
-  The 2× mark against CUB is reported as for the later versions. The mean bounds do not apply to the first version. The
-  later versions are judged against their old version, by all the rules; their A/B run does not measure the offsets
-  overload.
+  breaks the 10 % rule on no point, a core point included; this covers the CUB rule, whose change of status needs a
+  significant slowdown. A core point that is significantly slower than the offsets overload, and every point that breaks
+  the 10 % rule, is measured once more in 6 new rounds, the tests are applied again to the 12 rounds, and this verdict
+  is final. A core point that is not judged on this device is bound by the 10 % rule only. The 2× mark against CUB is
+  reported as for the later versions, on the 8 core points; `fixed_table`, which also has a CUB time, is not marked. The
+  mean bounds do not apply to the first version. The later versions are judged against their old version, by all the
+  rules.
 - **Runs.** As another algorithm of the suite, the benchmark has its own share of the time budget: the weekly full run
   measures the core file without `fixed_2^22_m96`, 9 points (the 8 core points and `fixed_table`), warm and cold, the
   offsets overload warm on the same 9 points, and the CUB fixed-size counterpart on the same 9 points on the paired
@@ -1213,14 +1228,13 @@ largest points. The plan is:
   overloads](#proposal-benchmarks-of-the-fixed-length-overloads)) are measured weekly on their core file without
   `fixed_2^22_m96`, the largest input: 9 points (the 8 core points and `fixed_table`), warm and cold, with the CUB
   fixed-size counterpart on the same 9 points on the paired device, and the offsets overload on the same 9 points, warm.
-  An A/B run of a change of these overloads measures their 100 points in the warm state, the A/A run of their 8 core
-  points and the comparison with `reduce` on the points with one segment; for the first version the offsets overload is
-  the old version, so it also measures it on the 100 points, with the A/A run of the 8 core points, and for a later
-  version it does not measure it.
-- **An A/B run** of a change of the algorithm runs only the benchmark of the overload that the change touches and does
-  not use the budget of the suite: for the offsets overload all 189 points in the warm state, for the old and the new
-  version in at least 6 rounds in pairs, and the A/A run of the 21 core points that gives `σ_i`; the points named by the
-  failed rules of [How results are judged](#how-results-are-judged) are measured once more in 6 new rounds.
+- **An A/B run** of a change of the algorithm runs only the benchmark of the overload that the change touches, on its
+  own data set, and does not use the budget of the suite: for the offsets overload all 189 points in the warm state,
+  with the A/A run of its 21 core points; for the fixed-length overloads all 100 points in the warm state, with the A/A
+  run of the old version on their 8 core points and the comparison with `reduce` on the points with one segment; for
+  their first version the old version is the offsets overload, which is therefore measured on the 100 points; in both,
+  the old and the new version in at least 6 rounds in pairs; the points named by the failed rules of [How results are
+  judged](#how-results-are-judged) are measured once more in 6 new rounds.
 - **Local checks** use the core file of the overload that the change touches with the same rules and the `σ` of the last
   A/A run of the device.
 - The budget is checked by measuring the cost of every point in the configuration of the full run on every device of the
@@ -1282,8 +1296,8 @@ Not done yet:
 
 - Whether the file mode of [Appendix C](#appendix-c-the-real-data-files) should become part of the suite for runs on
   demand, with the review of the licences of the SuiteSparse and SNAP data for their download on the benchmark machines.
-- Whether the weekly full run should also measure the full file (189 points), although this exceeds the budget of one
-  algorithm.
+- Whether the weekly full run should also measure the full files (189 points of the offsets overload, 100 of the
+  fixed-length overloads), although this exceeds the budget of one algorithm.
 - What to drop first if the measured cost on a device exceeds the budget, e.g. the cold pass or the twins.
 - How often to repeat the A/A run that gives the stored `σ` of a local check, e.g. after a change of the device driver,
   the runtime or the compiler, how old that `σ` may be, and what a local check does on a device without an A/A run.
@@ -1381,16 +1395,16 @@ with `=` written as `-` and `-cub` appended for the CUB counterpart, so all size
 in the subdirectory `generated/` of the data, so that they stay out of the reports of the suite. `seggen --expand`
 prints these names, and `seggen --points` prints for every point its name without `n`, its `n` and its spec, the value
 of `ONEDPLBENCH_SEGMENTS_SPEC`. A malformed value, a range whose step cannot reach its end (e.g. `*1`) and more than
-4,096 values of one key are errors. An unknown key, a missing `n=` or `seed=`, both `m=` and `avg=` (or neither, except
-with `shape=discrete`), a list or a range as `seed=` or `k=`, `k` below 1, a share or a position outside its range
-(`empty` outside [0, 1), `top_share`, `at` and `corr` outside [0, 1], `slope` outside [-1, 1]), `top=` without `m=` or
-`avg=`, a `lognormal` without `sigma=` and a `powerlaw` with `alpha` of 1 or less are errors too. A number is plain
-decimal text: digits, one optional sign, a point and an exponent; a value, a bound or a step may also be written `2^K`
-with K from 0 to 62. `inf`, `nan`, hexadecimal numbers and numbers too large to represent are errors, in the weights of
-`log2hist` and `discrete` too (these take decimal text only). `n=`, `m=`, `top=`, `seed=` and `k=` need whole numbers
-inside the range of 64 bits (`1e6` is accepted, `100.7` is not). A value too large to be rounded to the decimals that
-the generator keeps is an error that names the region and the key. The name of a region consists of letters, digits,
-`_`, `^` and `-`, and a name used twice in a file is an error.
+4,096 values of a range with a step are errors. An unknown key, a missing `n=` or `seed=`, both `m=` and `avg=` (or
+neither, except with `shape=discrete`), a list or a range as `seed=` or `k=`, `k` below 1, a share or a position outside
+its range (`empty` outside [0, 1), `top_share`, `at` and `corr` outside [0, 1], `slope` outside [-1, 1]), `top=` without
+`m=` or `avg=`, a `lognormal` without `sigma=` and a `powerlaw` with `alpha` of 1 or less are errors too. A number is
+plain decimal text: digits, one optional sign, a point and an exponent; a value, a bound or a step may also be written
+`2^K` with K from 0 to 62. `inf`, `nan`, hexadecimal numbers and numbers too large to represent are errors, in the
+weights of `log2hist` and `discrete` too (these take decimal text only). `n=`, `m=`, `top=`, `seed=` and `k=` need whole
+numbers; a number written with a point or an exponent must also be below 9.2e18 (`1e6` is accepted, `100.7` and `1e19`
+are not). Every error of a value or a range names the region and the key. The name of a region consists of letters,
+digits, `_`, `^` and `-`, and a name used twice in a file is an error.
 
 ### Reproducibility
 
