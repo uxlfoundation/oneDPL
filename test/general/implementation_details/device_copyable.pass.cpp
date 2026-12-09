@@ -373,6 +373,12 @@ test_device_copyable()
             oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_device_copyable,
             oneapi::dpl::__par_backend_hetero::__segmented_reduce_sub_group_tuning>>,
         "__segmented_reduce_sub_group_submitter is not device copyable with device copyable types");
+    //__segmented_reduce_fixed_lane_submitter
+    static_assert(
+        sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_lane_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            binary_op_device_copyable>>,
+        "__segmented_reduce_fixed_lane_submitter is not device copyable with device copyable types");
 #endif
 
     // ignore_copyable
@@ -691,6 +697,15 @@ test_non_device_copyable()
     static_assert(!sycl::is_device_copyable_v<oneapi::dpl::__internal::tuple<
                       std::tuple<int_non_device_copyable, int_device_copyable>, int_device_copyable>>,
                   "tuple is device copyable with non device copyable types");
+
+#if !_PSTL_ICPX_DEVICE_COPYABLE_SUBMITTER_BROKEN
+    //__segmented_reduce_fixed_lane_submitter
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_lane_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            binary_op_non_device_copyable>>,
+        "__segmented_reduce_fixed_lane_submitter is device copyable with non device copyable types");
+#endif
 
     //__unary_op
     static_assert(!sycl::is_device_copyable_v<oneapi::dpl::__internal::__unary_op<noop_non_device_copyable,
