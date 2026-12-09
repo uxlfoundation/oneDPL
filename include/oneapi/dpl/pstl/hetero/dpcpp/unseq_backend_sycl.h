@@ -552,7 +552,7 @@ struct single_match_pred_by_idx
 
     template <typename _Idx, typename... _Acc>
     bool
-    operator()(const _Idx __shifted_idx, const _Acc&... __acc) const
+    operator()(const _Idx __shifted_idx, _Acc&&... __acc) const
     {
         return __pred(__shifted_idx, __acc...);
     }
@@ -562,6 +562,20 @@ template <typename _Pred>
 struct single_match_pred : single_match_pred_by_idx<walk_n<_Pred>>
 {
     single_match_pred(_Pred __p) : single_match_pred_by_idx<walk_n<_Pred>>{__p} {}
+};
+
+// Whether the brick reads only element __idx of each range. The vectorized find_or search passes the brick staged
+// blocks and a local index, so only such bricks are correct there.
+// TODO: is_heap's by-index reads are two contiguous streams and could be staged with a dedicated load shape.
+template <typename _Brick>
+struct __find_or_brick_vectorizable : std::false_type
+{
+};
+
+// single_match_pred applies its predicate through walk_n, i.e. to element __idx of each range.
+template <typename _Pred>
+struct __find_or_brick_vectorizable<single_match_pred<_Pred>> : std::true_type
+{
 };
 
 template <typename _Pred>
