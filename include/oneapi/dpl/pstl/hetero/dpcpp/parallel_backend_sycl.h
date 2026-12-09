@@ -1084,7 +1084,8 @@ struct __early_exit_find_or
     static_assert(__vector_size <= std::numeric_limits<std::uint32_t>::digits);
 
     // One range's elements for an iteration, in registers. Indexing yields the range's own reference type, as a
-    // view does, so the brick sees the same argument types as on the scalar path.
+    // view does, so the brick sees the same argument types as on the scalar path. For a proxy reference (e.g. zip's
+    // tuple of references) only the proxies are staged; the brick's loads through them happen in the predicate.
     template <typename _Ref, std::size_t __n>
     struct __staged_block
     {
@@ -1296,8 +1297,9 @@ struct __early_exit_find_or
 // parallel_find_or - sync pattern
 //------------------------------------------------------------------------
 
-// Whether the brick reads only element __idx of each range, so the vectorized search can stage contiguous blocks
-// in registers. A gather, or a loop over a second sequence, gains nothing from being unrolled.
+// Whether the brick reads only element __idx of each range. The vectorized search passes the brick staged blocks and
+// a local index, so only such bricks are correct there.
+// TODO: is_heap's by-index reads are two contiguous streams and could be staged with a dedicated load shape.
 template <typename _Brick>
 struct __find_or_brick_vectorizable : std::false_type
 {
@@ -1321,7 +1323,8 @@ __find_or_elems_copyable()
         return std::is_trivially_copy_constructible_v<_Elem> && std::is_trivially_destructible_v<_Elem>;
     else
     {
-        // __staged_block::operator[] returns a prvalue by copying it out of the staged array
+        // A prvalue is a temporary, not a sequence element (for a zip, a tuple of references), so copying it is not
+        // restricted; operator[] returns it by value, so it must be copy constructible
         return std::is_copy_constructible_v<_Elem>;
     }
 }
