@@ -30,7 +30,7 @@ namespace __par_backend_hetero
 template <typename _Size>
 struct __segmented_reduce_fixed_layout
 {
-    _Size __input_size = {};
+    _Size __input_size = {};   // the end of the last segment, which the paths take as the input size
     _Size __length = {};       // in [1, __input_size]
     _Size __num_segments = {}; // in [1, ceil(__input_size / __length)]
 
@@ -49,9 +49,9 @@ struct __segmented_reduce_fixed_layout
     }
 };
 
-// The offsets of the segments with elements, computed: the paths of the offsets take them in place of an array and
-// clamp them to the input, which cuts the last segment. The index is at most the number of segments with elements, so
-// the offset stays below twice the input size and does not overflow
+// The offsets of the segments with elements, computed: the paths of the offsets take them in place of an array.
+// The first elements of the segments lie below the end, so their products do not overflow;
+// the end of the last segment is given, as __num_segments * __length may overflow
 template <typename _Size>
 struct __segmented_reduce_fixed_offsets
 {
@@ -59,12 +59,13 @@ struct __segmented_reduce_fixed_offsets
 
     _Size __length = {};
     _Size __num_segments = {};
+    _Size __end = {};
 
     template <typename _Index>
     _Size
     operator[](const _Index __idx) const
     {
-        return _Size(__idx) * __length;
+        return _Size(__idx) < __num_segments ? _Size(__idx) * __length : __end;
     }
 
     // The offsets of the segments with elements and the end of the last one, for the views of the chunk path
@@ -229,7 +230,11 @@ struct __parallel_reduce_by_segment_fixed
         // The segments with elements, computed without __input_size + __length, which may overflow
         const _Size __num_with_elements =
             std::min(__num_segments, __input_size / __length + _Size(__input_size % __length != 0));
-        const __segmented_reduce_fixed_layout<_Size> __layout{__input_size, __length, __num_with_elements};
+        // The input up to the end of the last segment with elements, so that the paths over the input do not read the
+        // rest; the begin of that segment lies within the input, so the end does not overflow
+        const _Size __last_begin = (__num_with_elements - 1) * __length;
+        const __segmented_reduce_fixed_layout<_Size> __layout{
+            __last_begin + std::min(__length, __input_size - __last_begin), __length, __num_with_elements};
 
         // The segments past the input are empty: a fill writes the init into them
         if (__num_with_elements < __num_segments)
@@ -336,7 +341,8 @@ struct __parallel_reduce_by_segment_fixed
             return;
         }
 
-        __segmented_reduce_fixed_offsets<_Index> __offsets{__layout.__length, __layout.__num_segments};
+        __segmented_reduce_fixed_offsets<_Index> __offsets{__layout.__length, __layout.__num_segments,
+                                                           __layout.__input_size};
         const _Index __index_input_size = __layout.__input_size;
         const _Index __index_num_segments = __layout.__num_segments;
 
@@ -420,7 +426,8 @@ struct __parallel_reduce_by_segment_fixed
         // Longer segments in chunks, by the chunk path of the offsets, as every segment is longer than the short ones:
         // a scan of the chunk counts places the chunks of each segment, a work-item per chunk folds it serially, and a
         // work-item per segment combines the partials of its chunks in order
-        __segmented_reduce_fixed_offsets<_Size> __offsets{__layout.__length, __layout.__num_segments};
+        __segmented_reduce_fixed_offsets<_Size> __offsets{__layout.__length, __layout.__num_segments,
+                                                          __layout.__input_size};
         __segmented_reduce_chunk_path<_Acc, _ChunkTuning>::__reduce_in_chunks(
             _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_chunk_wrapper>(__exec), __q, __is_gpu, __input,
             __offsets, __result, __layout.__input_size, __layout.__num_segments, /*__short_segment_max*/ _Size{0},
