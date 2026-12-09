@@ -1297,20 +1297,6 @@ struct __early_exit_find_or
 // parallel_find_or - sync pattern
 //------------------------------------------------------------------------
 
-// Whether the brick reads only element __idx of each range. The vectorized search passes the brick staged blocks and
-// a local index, so only such bricks are correct there.
-// TODO: is_heap's by-index reads are two contiguous streams and could be staged with a dedicated load shape.
-template <typename _Brick>
-struct __find_or_brick_vectorizable : std::false_type
-{
-};
-
-// single_match_pred applies its predicate through walk_n, i.e. to element __idx of each range.
-template <typename _Pred>
-struct __find_or_brick_vectorizable<oneapi::dpl::unseq_backend::single_match_pred<_Pred>> : std::true_type
-{
-};
-
 // Whether the vectorized search may copy a range's elements into registers.
 template <typename _Range>
 constexpr bool
@@ -1334,7 +1320,8 @@ constexpr std::size_t
 __find_or_vector_size()
 {
 #if !(_ONEDPL_FPGA_DEVICE || _ONEDPL_FPGA_EMU)
-    if constexpr (__find_or_brick_vectorizable<_Brick>::value && (__find_or_elems_copyable<_Ranges>() && ...))
+    if constexpr (oneapi::dpl::unseq_backend::__find_or_brick_vectorizable<_Brick>::value &&
+                  (__find_or_elems_copyable<_Ranges>() && ...))
     {
         using _ValueTypes = std::tuple<oneapi::dpl::__internal::__value_t<std::decay_t<_Ranges>>...>;
         constexpr std::size_t __max_elem_size = oneapi::dpl::__internal::__max_nested_type_size<_ValueTypes>::value;
