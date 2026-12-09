@@ -203,6 +203,19 @@ reduce_by_segment_offsets_impl(__internal::__hetero_tag<_BackendTag> __tag, _Pol
                                                                         __last, __result, __num_segments, __offsets,
                                                                         __init, __binary_op);
 }
+
+template <typename _BackendTag, typename _Policy, typename _RandomAccessInputIt, typename _SegmentNum,
+          typename _SegmentLength, typename _RandomAccessOutputIt, typename _InitType, typename _BinaryOperation>
+_RandomAccessOutputIt
+reduce_by_segment_fixed_impl(__internal::__hetero_tag<_BackendTag> __tag, _Policy&& __policy,
+                             _RandomAccessInputIt __first, _RandomAccessInputIt __last, _RandomAccessOutputIt __result,
+                             _SegmentNum __num_segments, _SegmentLength __segment_length, _InitType __init,
+                             _BinaryOperation __binary_op)
+{
+    return oneapi::dpl::__internal::__pattern_reduce_by_segment_fixed(__tag, std::forward<_Policy>(__policy), __first,
+                                                                      __last, __result, __num_segments,
+                                                                      __segment_length, __init, __binary_op);
+}
 #endif
 
 //------------------------------------------------------------------------
