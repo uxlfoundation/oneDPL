@@ -20,6 +20,10 @@
 
 #include "support/utils.h"
 
+#include <cstddef> // for std::size_t
+#include <cstdint> // for std::uint8_t, std::uint16_t, std::int32_t, std::int64_t
+#include <limits>  // for std::numeric_limits
+
 #if  !defined(FOR_EACH) && !defined(FOR_EACH_N)
 #define FOR_EACH
 #define FOR_EACH_N
@@ -46,6 +50,21 @@ struct Flip
     operator()(T& x) const
     {
         return x = val - x;
+    }
+};
+
+// SizedValue has no arithmetic: flip each of its bytes
+template <std::size_t Bytes>
+struct Flip<SizedValue<Bytes>>
+{
+    std::int32_t val;
+    Flip(std::int32_t y) : val(y) {}
+    SizedValue<Bytes>
+    operator()(SizedValue<Bytes>& x) const
+    {
+        for (std::size_t k = 0; k < Bytes; ++k)
+            x.v[k] = static_cast<std::uint8_t>(val - x.v[k]);
+        return x;
     }
 };
 
@@ -83,10 +102,13 @@ struct test_for_each_n
 
 template <typename T>
 void
-test()
+test(std::size_t max_size = std::numeric_limits<std::size_t>::max())
 {
     for (size_t n : TestUtils::get_pattern_for_test_sizes())
     {
+        if (n > max_size)
+            break;
+
         Sequence<T> in_out(n, Gen<T>());
         Sequence<T> expected(n, Gen<T>());
 #ifdef FOR_EACH
@@ -137,7 +159,7 @@ main()
     test<std::int32_t>();
     test<std::uint16_t>();
     test<float64_t>();
-
+    test<SizedValue<256>>(TestUtils::max_n);
 
 #ifdef FOR_EACH
     test_algo_basic_single<std::int64_t>(run_for_rnd_fw<test_non_const_for_each>());
