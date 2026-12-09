@@ -113,9 +113,9 @@ struct __segmented_reduce_fixed_one_element
 
     template <typename _Value, typename _Out>
     void
-    operator()(const _Value& __value, _Out&& __output) const
+    operator()(_Value&& __value, _Out&& __output) const
     {
-        _Acc __acc = std::invoke(__binary_op, _Acc(__init), __value);
+        _Acc __acc = std::invoke(__binary_op, _Acc(__init), std::forward<_Value>(__value));
         __output = std::move(__acc);
     }
 };
