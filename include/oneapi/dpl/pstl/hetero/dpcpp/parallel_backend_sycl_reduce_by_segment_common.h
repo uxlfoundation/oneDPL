@@ -17,7 +17,7 @@
 #include <functional>  // std::invoke, std::less, std::plus
 #include <limits>      // std::numeric_limits
 #include <tuple>       // std::get
-#include <type_traits> // std::integral_constant, std::conditional_t, std::enable_if_t, std::is_*_v, ...
+#include <type_traits> // std::conditional_t, std::enable_if_t, std::true_type, std::remove_*_t, std::is_*_v
 #include <utility>     // std::move, std::forward, std::declval, std::pair
 
 #include "sycl_defs.h"
