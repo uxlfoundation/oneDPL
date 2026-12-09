@@ -1917,7 +1917,7 @@ __should_shift_via_rotate(oneapi::dpl::__internal::__device_backend_tag, _Execut
     // If the bytes in flight per step are less than what each compute unit can handle efficiently, prefer rotate
     // for better utilization of the hardware.
     return __bytes_in_flight <=
-           __bytes_in_flight_per_compute_unit * oneapi::dpl::__internal::__max_compute_units(__q_local);
+           __bytes_in_flight_per_compute_unit * oneapi::dpl::__internal::__max_compute_units(__q_local.get_device());
 }
 
 template <typename _BackendTag, typename _ExecutionPolicy, typename _Range>

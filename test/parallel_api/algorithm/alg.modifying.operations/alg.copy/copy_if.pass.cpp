@@ -223,6 +223,13 @@ main()
 #endif
     test<std::int32_t>(-666, [](const std::int32_t&) { return true; }, [](size_t j) { return j; }, false);
 
+#if TEST_DPCPP_BACKEND_PRESENT
+    // A predicate that needs many registers, which may not fit a work-group of the largest size of the device
+    auto is_not_42 = [](const std::int64_t& x) { return x != 42; };
+    test<std::int64_t>(-666, TestUtils::register_heavy<decltype(is_not_42)>{is_not_42},
+                       [](size_t j) { return ((j + 1) % 5 & 2) != 0 ? std::int64_t(j + 1) : 42; });
+#endif
+
 #if defined(_PSTL_TEST_REMOVE_COPY_IF)
     test_algo_basic_double<std::int32_t>(run_for_rnd_fw<test_non_const_remove_copy_if>());
 #endif

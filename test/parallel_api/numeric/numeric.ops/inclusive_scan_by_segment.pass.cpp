@@ -296,6 +296,19 @@ main()
 #endif // TEST_DPCPP_BACKEND_PRESENT
     }
 
+#if TEST_DPCPP_BACKEND_PRESENT
+    {
+        // Non-trivially-copyable keys and values large enough to make the local memory a limit of the work-group size
+        using ValueType = TestUtils::sized_arith_device_copyable<160>;
+        using BinaryPredicate = UserBinaryPredicate<ValueType>;
+        using BinaryOperation = std::plus<ValueType>;
+
+        // Run tests for USM shared memory and sycl::buffer
+        test3buffers<sycl::usm::alloc::shared,
+                     test_inclusive_scan_by_segment<ValueType, BinaryPredicate, BinaryOperation>>();
+    }
+#endif // TEST_DPCPP_BACKEND_PRESENT
+
 #if TEST_DPCPP_BACKEND_PRESENT && defined(SYCL_IMPLEMENTATION_INTEL)
     test_with_bfloat16(1000);
     test_with_bfloat16(35000);

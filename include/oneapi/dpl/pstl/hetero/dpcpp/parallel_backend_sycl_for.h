@@ -43,7 +43,7 @@ template <typename... _Ranges>
 class __pfor_params
 {
     using _ValueTypes = std::tuple<oneapi::dpl::__internal::__value_t<_Ranges>...>;
-    constexpr static std::uint8_t __min_type_size = oneapi::dpl::__internal::__min_nested_type_size<_ValueTypes>::value;
+    constexpr static std::size_t __min_type_size = oneapi::dpl::__internal::__min_nested_type_size<_ValueTypes>::value;
     // Empirically determined 'bytes-in-flight' to maximize bandwidth utilization
     constexpr static std::uint8_t __bytes_per_item = 16;
     // Maximum size supported by compilers to generate vector instructions
@@ -54,9 +54,11 @@ class __pfor_params
         (std::is_fundamental_v<oneapi::dpl::__internal::__value_t<_Ranges>> && ...) && __min_type_size < 4;
     // Vectorize for small types, so we generate 128-byte load / stores in a sub-group
     constexpr static std::uint8_t __vector_size =
-        __can_vectorize ? oneapi::dpl::__internal::__dpl_ceiling_div(__max_vector_size, __min_type_size) : 1;
+        __can_vectorize
+            ? static_cast<std::uint8_t>(oneapi::dpl::__internal::__dpl_ceiling_div(__max_vector_size, __min_type_size))
+            : 1;
     constexpr static std::uint8_t __iters_per_item =
-        std::max<std::uint8_t>(1, __bytes_per_item / (__min_type_size * __vector_size));
+        static_cast<std::uint8_t>(std::max<std::size_t>(1, __bytes_per_item / (__min_type_size * __vector_size)));
 };
 
 struct __pfor_params_simple
@@ -172,7 +174,9 @@ template <typename... _Name>
 struct __parallel_for_large_submitter<__internal::__optional_kernel_name<_Name...>>
 {
     // Limit the work-group size to 512 which has empirically yielded the best results across different architectures.
-    static constexpr std::uint16_t __work_group_size_limit = 512;
+    static constexpr std::size_t __wg_size_parallel_for_cap = 512;
+    // The user functor runs in the kernel and may need many registers
+    static constexpr std::size_t __wg_size_parallel_for_acpp_gpu_cap = 256;
 
     template <typename _Fp>
     static std::size_t
@@ -274,8 +278,10 @@ struct __parallel_for_large_submitter<__internal::__optional_kernel_name<_Name..
     __minimal_useful_size(const sycl::queue& __q, std::size_t __iters_per_work_item)
     {
         const std::uint16_t __work_group_size =
-            oneapi::dpl::__internal::__max_work_group_size(__q, __work_group_size_limit);
-        const std::uint32_t __max_cu = oneapi::dpl::__internal::__max_compute_units(__q);
+            static_cast<std::uint16_t>(oneapi::dpl::__internal::__select_work_group_size(
+                __q.get_device(), oneapi::dpl::__internal::__wg_size_limits(__wg_size_parallel_for_cap)
+                                      .__set_acpp_gpu_cap(__wg_size_parallel_for_acpp_gpu_cap)));
+        const std::uint32_t __max_cu = oneapi::dpl::__internal::__max_compute_units(__q.get_device());
         return __work_group_size * __iters_per_work_item * __max_cu;
     }
 
@@ -285,7 +291,9 @@ struct __parallel_for_large_submitter<__internal::__optional_kernel_name<_Name..
     {
         using __params_t = __pfor_params<_Ranges...>;
         const std::uint16_t __work_group_size =
-            oneapi::dpl::__internal::__max_work_group_size(__q, __work_group_size_limit);
+            static_cast<std::uint16_t>(oneapi::dpl::__internal::__select_work_group_size(
+                __q.get_device(), oneapi::dpl::__internal::__wg_size_limits(__wg_size_parallel_for_cap)
+                                      .__set_acpp_gpu_cap(__wg_size_parallel_for_acpp_gpu_cap)));
         _PRINT_INFO_IN_DEBUG_MODE(__q);
         auto __event = __q.submit([__rngs..., __brick, __work_group_size, __count, &__e](sycl::handler& __cgh) {
             //get an access to data under SYCL buffer:

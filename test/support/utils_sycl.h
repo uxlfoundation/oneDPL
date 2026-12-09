@@ -73,10 +73,111 @@ struct arith_device_copyable
     }
 };
 
+// Device copyable, non-trivially copyable arithmetic wrapper of a given size in bytes, for the algorithms whose resources
+// (e.g., the local memory of a work-group) grow with the size of the value type. All ints of a value hold the same
+// number, so that the type behaves as arith_device_copyable does.
+template <std::size_t Bytes>
+struct sized_arith_device_copyable
+{
+    static_assert(Bytes > 0 && Bytes % sizeof(int) == 0, "The size must be a positive multiple of sizeof(int)");
+    static constexpr std::size_t count = Bytes / sizeof(int);
+
+    int i[count];
+
+    sized_arith_device_copyable() = default;
+    sized_arith_device_copyable(int value)
+    {
+        for (std::size_t k = 0; k < count; ++k)
+            i[k] = value;
+    }
+    // Intentionally user-provided so the type is not trivially copy constructible
+    sized_arith_device_copyable(const sized_arith_device_copyable& other)
+    {
+        for (std::size_t k = 0; k < count; ++k)
+            i[k] = other.i[k];
+    }
+    sized_arith_device_copyable&
+    operator=(const sized_arith_device_copyable&) = default;
+
+    friend sized_arith_device_copyable
+    operator+(const sized_arith_device_copyable& a, const sized_arith_device_copyable& b)
+    {
+        sized_arith_device_copyable result;
+        for (std::size_t k = 0; k < count; ++k)
+            result.i[k] = a.i[k] + b.i[k];
+        return result;
+    }
+    friend bool
+    operator==(const sized_arith_device_copyable& a, const sized_arith_device_copyable& b)
+    {
+        for (std::size_t k = 0; k < count; ++k)
+        {
+            if (a.i[k] != b.i[k])
+                return false;
+        }
+        return true;
+    }
+    friend bool
+    operator!=(const sized_arith_device_copyable& a, const sized_arith_device_copyable& b)
+    {
+        return !(a == b);
+    }
+};
+
+// A value computed from N floats that are all live at once, since the loops are unrolled. The argument is scaled down
+// so that, for arguments of a magnitude below 1e11, the value stays close to 4.9; a compiler cannot prove it positive.
+template <int N>
+float
+register_heavy_value(float x)
+{
+    const float y = x * 1e-12f;
+    float a[N];
+    _ONEDPL_PRAGMA_UNROLL
+    for (int k = 0; k < N; ++k)
+        a[k] = y * (1.0f + k * 1e-3f);
+    _ONEDPL_PRAGMA_UNROLL
+    for (int round = 0; round < 4; ++round)
+    {
+        _ONEDPL_PRAGMA_UNROLL
+        for (int k = 0; k < N; ++k)
+            a[k] = a[k] * a[(k + round + 1) % N] + 1e-3f * k;
+    }
+    float sum = 0;
+    _ONEDPL_PRAGMA_UNROLL
+    for (int k = 0; k < N; ++k)
+        sum += a[k];
+    return sum;
+}
+
+// A wrapper of a user predicate, operation or comparator that returns the same results, but keeps N floats live on
+// every call. A kernel calling it needs many registers per work-item, so a work-group of the largest size a device
+// supports may not fit the registers of a compute unit: the algorithms must keep to the limit of the compiled kernel.
+// floats rather than doubles, so that devices without double precision run it too.
+template <typename F, int N = 96>
+struct register_heavy
+{
+    F f;
+
+    template <typename... Args>
+    auto
+    operator()(const Args&... args) const -> std::invoke_result_t<const F&, const Args&...>
+    {
+        // Never taken, but a compiler cannot prove it
+        if (register_heavy_value<N>((0.0f + ... + static_cast<float>(args))) < 0)
+            return {};
+        return f(args...);
+    }
+};
+
 } // namespace TestUtils
 
 template <>
 struct sycl::is_device_copyable<TestUtils::arith_device_copyable> : std::true_type
+{
+};
+
+template <std::size_t Bytes>
+struct sycl::is_device_copyable<TestUtils::sized_arith_device_copyable<Bytes>> : std::true_type
 {
 };
 

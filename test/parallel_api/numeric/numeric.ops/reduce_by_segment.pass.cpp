@@ -394,5 +394,13 @@ main()
     run_test_on_device</*use_device_alloc=*/false, float, std::equal_to<float>, std::multiplies<float>>();
     run_test_on_device</*use_device_alloc=*/true, double, std::equal_to<double>, std::multiplies<double>>();
 
+#if TEST_DPCPP_BACKEND_PRESENT
+    // Non-trivially-copyable keys and values large enough to make the local memory a limit of the work-group size
+    using SizedValueType160 = TestUtils::sized_arith_device_copyable<160>;
+    run_test_on_device</*use_device_alloc=*/true, SizedValueType160, std::equal_to<SizedValueType160>, std::plus<SizedValueType160>>();
+    using SizedValueType256 = TestUtils::sized_arith_device_copyable<256>;
+    run_test_on_device</*use_device_alloc=*/false, SizedValueType256, std::equal_to<SizedValueType256>, std::plus<SizedValueType256>>();
+#endif
+
     return TestUtils::done();
 }
