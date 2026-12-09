@@ -42,6 +42,7 @@
 #ifndef _ONEDPL_REDUCE_BY_SEGMENT_IMPL_H
 #define _ONEDPL_REDUCE_BY_SEGMENT_IMPL_H
 
+#include <algorithm> // std::min
 #include <cstdint>
 #include <type_traits>
 #include <utility>
@@ -238,6 +239,43 @@ reduce_by_segment_offsets_impl(_Tag, _Policy&&, _RandomAccessInputIt __first, _R
     return __this_segment;
 }
 
+//------------------------------------------------------------------------
+// reduce_by_segment with segments of a fixed length
+//------------------------------------------------------------------------
+
+// The host policies, the segments one after another. Within the input every segment has __segment_length elements but
+// the last one, which takes the rest of the input; the segments beyond the input are empty and get the init
+template <typename _Tag, typename _Policy, typename _RandomAccessInputIt, typename _SegmentNum, typename _SegmentLength,
+          typename _RandomAccessOutputIt, typename _InitType, typename _BinaryOperation>
+_RandomAccessOutputIt
+reduce_by_segment_fixed_impl(_Tag, _Policy&&, _RandomAccessInputIt __first, _RandomAccessInputIt __last,
+                             _RandomAccessOutputIt __result, _SegmentNum __num_segments,
+                             _SegmentLength __segment_length, _InitType __init, _BinaryOperation __binary_op)
+{
+    static_assert(__internal::__is_host_dispatch_tag_v<_Tag>);
+
+    using oneapi::dpl::__internal::__serial_accumulate;
+
+    using _Acc = __internal::__reduction_accumulator_t<_BinaryOperation, _RandomAccessInputIt, _InitType>;
+    using _Size = typename std::iterator_traits<_RandomAccessInputIt>::difference_type;
+
+    const _Size __n = __last - __first;
+    // Not longer than the input, so that the segment bounds stay within it
+    const _Size __length = __internal::__clamp_to_size_and_cast<_Size>(__segment_length, __n);
+
+    _RandomAccessOutputIt __this_segment = __result;
+    _Size __begin = 0;
+    for (_SegmentNum __segment = 0; __segment < __num_segments; ++__segment)
+    {
+        const _Size __end = __begin + std::min(__length, __n - __begin);
+        *__this_segment = __serial_accumulate<_Acc>(__first, __begin, __end, __init, __binary_op);
+        __begin = __end;
+        ++__this_segment;
+    }
+
+    return __this_segment;
+}
+
 } // namespace internal
 
 template <typename Policy, typename InputIterator1, typename InputIterator2, typename OutputIterator1,
@@ -283,7 +321,8 @@ namespace experimental
 template <typename Policy, typename InputIterator, typename OutputIterator, typename SegmentNumT,
           typename OffsetIterator, typename T, typename BinaryOperator>
 __internal::__returns<OutputIterator,
-    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>>>
+    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>,
+                              std::negation<std::is_integral<OffsetIterator>>>>
 reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, OutputIterator result,
                   SegmentNumT num_segments, OffsetIterator offsets, T init, BinaryOperator binary_op)
 {
@@ -303,11 +342,51 @@ reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, Outp
 template <typename Policy, typename InputIterator, typename OutputIterator, typename SegmentNumT,
           typename OffsetIterator, typename T>
 __internal::__returns<OutputIterator,
-    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>>>
+    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>,
+                              std::negation<std::is_integral<OffsetIterator>>>>
 reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, OutputIterator result,
                   SegmentNumT num_segments, OffsetIterator offsets, T init)
 {
     return reduce_by_segment(std::forward<Policy>(policy), first, last, result, num_segments, offsets, init,
+                             std::plus<>());
+}
+
+template <typename Policy, typename InputIterator, typename OutputIterator, typename SegmentNumT,
+          typename SegmentLengthT, typename T, typename BinaryOperator>
+__internal::__returns<std::enable_if_t<std::is_integral_v<SegmentLengthT>, OutputIterator>,
+    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>>>
+reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, OutputIterator result,
+                  SegmentNumT num_segments, SegmentLengthT segment_length, T init, BinaryOperator binary_op)
+{
+    static_assert(!std::is_same_v<SegmentNumT, bool>,
+                  "The number of segments of reduce_by_segment must be of an integral type other than bool");
+    static_assert(!std::is_same_v<SegmentLengthT, bool>,
+                  "The segment length of reduce_by_segment must be of an integral type other than bool");
+
+    // No segments or a negative length: the input is not read and the output is not written
+    if (num_segments <= 0)
+        return result;
+    if constexpr (std::is_signed_v<SegmentLengthT>)
+    {
+        if (segment_length < 0)
+            return result;
+    }
+
+    const auto __dispatch_tag = oneapi::dpl::__internal::__select_backend(policy, first, result);
+
+    return oneapi::dpl::internal::reduce_by_segment_fixed_impl(__dispatch_tag, std::forward<Policy>(policy), first,
+                                                               last, result, num_segments, segment_length, init,
+                                                               binary_op);
+}
+
+template <typename Policy, typename InputIterator, typename OutputIterator, typename SegmentNumT,
+          typename SegmentLengthT, typename T>
+__internal::__returns<std::enable_if_t<std::is_integral_v<SegmentLengthT>, OutputIterator>,
+    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>>>
+reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, OutputIterator result,
+                  SegmentNumT num_segments, SegmentLengthT segment_length, T init)
+{
+    return reduce_by_segment(std::forward<Policy>(policy), first, last, result, num_segments, segment_length, init,
                              std::plus<>());
 }
 
