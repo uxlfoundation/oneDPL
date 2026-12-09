@@ -1310,8 +1310,10 @@ __find_or_elems_copyable()
     else
     {
         // A prvalue is a temporary, not a sequence element (for a zip, a tuple of references), so copying it is not
-        // restricted; operator[] returns it by value, so it must be copy constructible
-        return std::is_copy_constructible_v<_Elem>;
+        // restricted; operator[] returns it by value, so it must be copy constructible.
+        // Probe: a proxy reference (a prvalue that is not the value type, e.g. zip's) takes the scalar path.
+        return std::is_same_v<_Elem, oneapi::dpl::__internal::__value_t<std::decay_t<_Range>>> &&
+               std::is_copy_constructible_v<_Elem>;
     }
 }
 
