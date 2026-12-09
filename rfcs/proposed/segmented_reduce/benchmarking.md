@@ -30,13 +30,18 @@ Table of contents:
       - [Twins of the reference inputs](#twins-of-the-reference-inputs)
     - [Describing the points with the generator](#describing-the-points-with-the-generator)
       - [How to add a region](#how-to-add-a-region)
-  - [Layouts for the fixed-length overloads](#layouts-for-the-fixed-length-overloads)
 - [Proposal: measurement and reporting](#proposal-measurement-and-reporting)
   - [Measurement protocol](#measurement-protocol)
   - [What the time of a call consists of](#what-the-time-of-a-call-consists-of)
   - [Normalization of the times across devices](#normalization-of-the-times-across-devices)
   - [Metrics and reporting](#metrics-and-reporting)
   - [How results are judged](#how-results-are-judged)
+- [Proposal: benchmarks of the fixed-length overloads](#proposal-benchmarks-of-the-fixed-length-overloads)
+  - [What the fixed-length overloads change](#what-the-fixed-length-overloads-change)
+  - [Important segment lengths](#important-segment-lengths)
+  - [Points and the core set](#points-and-the-core-set)
+  - [Measurement of the fixed-length overloads](#measurement-of-the-fixed-length-overloads)
+  - [Judging the fixed-length overloads](#judging-the-fixed-length-overloads)
 - [What is added and what runs where](#what-is-added-and-what-runs-where)
   - [What is added](#what-is-added)
   - [Time budget and the plan of the measurements](#time-budget-and-the-plan-of-the-measurements)
@@ -73,9 +78,10 @@ regime of their own.
 This RFC proposes the data and the measurement of the benchmarks of this algorithm: a generator of segment layouts that
 describes the documented uses of the algorithm, fitted copies (twins) of the 16 reference inputs and the average-length
 sweep that other libraries use; the rules by which the results are measured and judged; and which measurements run where
-within the time budget of the benchmark suite. The fixed-length overloads of the RFC are not implemented yet; the points
-of these benchmarks whose segments all have one length are planned to serve their benchmarks too ([Layouts for the
-fixed-length overloads](#layouts-for-the-fixed-length-overloads)).
+within the time budget of the benchmark suite. The first implementation of the fixed-length overloads of the RFC, for
+the host policies, is in progress ([#2951](https://github.com/uxlfoundation/oneDPL/pull/2951)); their benchmarks are
+planned on the points of these benchmarks whose segments all have one length ([Benchmarks of the fixed-length
+overloads](#proposal-benchmarks-of-the-fixed-length-overloads)).
 
 Terms used below:
 
@@ -93,7 +99,7 @@ Terms used below:
   is unrelated to the reference inputs.
 - **Core set, core file.** The core set is the 21 points of the 17 `core` regions, on which the performance is judged
   (see [Choice of the important points](#choice-of-the-important-points)); the core file
-  `scripts/segment_regions_core.txt` holds them with the 16 twins and two documented uses at exact sizes, 39 points.
+  `scripts/segment_regions_core.txt` holds them with the 16 twins and four documented uses at exact sizes, 41 points.
 - **cv, Gini, percentiles.** The coefficient of variation of the lengths (the standard deviation divided by the
   average), the Gini coefficient (0 for equal lengths, close to 1 when a few segments hold most of the elements) and the
   percentiles p10 to p99, over all segments including the empty ones (see [Statistics of the real data
@@ -119,7 +125,7 @@ the real data files and the regions files.
 The list describes the target state: [Implementation status](#implementation-status) says what is not done yet, e.g. the
 continuous integration still runs the earlier synthetic regimes and measures the full regions file.
 
-- **Data.** The benchmarks run only generated segment layouts: 17 core regions and 45 other regions of documented uses,
+- **Data.** The benchmarks run only generated segment layouts: 17 core regions and 64 other regions of documented uses,
   16 twins of the reference inputs, and the average-length sweep of ModernGPU as the reference of the industry;
   synthetic shapes without a documented use are not run.
 - **Decision.** A change is judged on the 21 points of the core set against the old version, by rules per point, per
@@ -129,14 +135,15 @@ continuous integration still runs the earlier synthetic regimes and measures the
 - **Where it runs.** The weekly full run measures the core file without its two largest points, warm and cold (the cold
   times are only reported), within 1/N of the time of the full run (N is the number of benchmarks of the full run); an
   A/B run of a change (see [Time budget and the plan of the
-  measurements](#time-budget-and-the-plan-of-the-measurements)) measures all 189 points warm in rounds and measures
+  measurements](#time-budget-and-the-plan-of-the-measurements)) measures all 208 points warm in rounds and measures
   again the points that break a bound.
 - **Real files.** The SuiteSparse and SNAP files are not run in continuous integration; they serve to fit and check the
   twins and for runs on demand with the prototype of a file mode ([Appendix C](#appendix-c-the-real-data-files)).
-- **Fixed-length overloads.** Their benchmarks, planned for when they are implemented, reuse the 81 points whose
-  segments have one length, the protocol and the rules, with 6 of the 21 core points as their core set, and compare them
-  with the offsets overload on the same points and with the fixed-size overload of CUB ([Layouts for the fixed-length
-  overloads](#layouts-for-the-fixed-length-overloads)).
+- **Fixed-length overloads.** Their benchmarks, planned for when the implementation for the device exists, run the 100
+  points whose segments have one length with the protocol and the rules, with a core set of their own of 8 points (6 of
+  the 21 core points and two documented uses), and compare them with the offsets overload on the same points, with the
+  fixed-size overload of CUB and, for one segment, with `reduce` ([Benchmarks of the fixed-length
+  overloads](#proposal-benchmarks-of-the-fixed-length-overloads)).
 - **What is added.** The generator, the C++ tool `seggen` built with the benchmarks, the regions files and the benchmark
   of the offset-based `reduce_by_segment` and its CUB counterpart.
 
@@ -361,7 +368,7 @@ The benchmarks should represent what applications run. A use counts as important
 application, a library or a benchmark that calls a segmented reduction, or the same computation, on data of a known
 kind, so that both the shape of its segments and its sizes can be taken from the source. Where a source documents the
 use but not a parameter of the shape (the load imbalance of a mixture of experts), the parameter is marked as an
-assumption in the regions file, in [Table 6](#table-6) and in [Table 16](#table-16), and is an open question (see [Open
+assumption in the regions file, in [Table 6](#table-6) and in [Table 18](#table-18), and is an open question (see [Open
 Questions](#open-questions)). The [usage study](usage_pattern_study.md) and the sources of the
 [regions](#describing-the-points-with-the-generator) give such uses in machine learning, high-energy physics, molecular
 simulation, numerical solvers and graph analytics. Every family of lengths of [Table 7](#table-7) has at least one use
@@ -407,7 +414,7 @@ occurs, the reference inputs that have it, and how the generator of the proposal
 
 | Family | Domains and examples | Reference inputs | Generated as |
 |---|---|---|---|
-| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow linear programs), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model | `dense2`, `conf5_4-8x8-05`, `mc2depi` | a fixed `len`; embedding bags as a discrete histogram of lengths 1 to 100 with equal lengths grouped together |
+| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow linear programs), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model, normalization layers of language models, vertical columns of climate models, sequencing reads and quadrature points of finite elements | `dense2`, `conf5_4-8x8-05`, `mc2depi` | a fixed `len`; embedding bags as a discrete histogram of lengths 1 to 100 with equal lengths grouped together |
 | Narrow | neighbour lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (cv 0.09 to 0.27) | uniform in narrow bounds or lognormal with a small sigma |
 | Moderate or lognormal spread | degrees of a protein interaction graph of graph learning (median 15, average 28.3, maximum 721) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (cv 0.55 to 0.72) | lognormal |
 | Heavy tail with hubs, maximum 60 to 1,500 times the average | web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | truncated power law, exponents 2 to 3.2 (core: 2.1 and 2.65) |
@@ -415,7 +422,7 @@ occurs, the reference inputs that have it, and how the generator of the proposal
 | A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | lognormal or power law with the top segments holding a given share |
 | Small inputs, one call of up to a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none | lognormal or uniform at the size of the source |
 
-[Tables 6](#table-6) and [16](#table-16) use the short names fixed length, narrow, lognormal, heavy tail, many empty,
+[Tables 6](#table-6) and [18](#table-18) use the short names fixed length, narrow, lognormal, heavy tail, many empty,
 few giant and small inputs for these families.
 
 Each family stresses a different part of the cost of a call: short and empty segments the work per segment, heavy tails
@@ -667,23 +674,24 @@ its results are used in a decision.
 
 | Role | Meaning | Use in a decision |
 |---|---|---|
-| `core` | A documented use, chosen to judge the performance, at the sizes of its source or, where the source gives none, at a size chosen at the scale of the application. | Its core points ([Table 16](#table-16)) decide through the bounds; all its points are bound by the 10 % rule. |
+| `core` | A documented use, chosen to judge the performance, at the sizes of its source or, where the source gives none, at a size chosen at the scale of the application. | Its core points ([Table 18](#table-18)) decide through the bounds; all its points are bound by the 10 % rule. |
 | `use` | Another documented use. | Context; bound by the 10 % rule. |
 | `twin` | A fitted copy of one of the 16 reference inputs. | Stands for its file; bound by the 10 % rule. |
 | `reference` | The average-length sweep of the ModernGPU benchmarks. | Places the results next to those of other libraries; not judged. |
 
-The full regions file `scripts/segment_regions.txt` has 95 regions and 189 points: 17 `core`, 45 `use`, 16 `twin` and 17
-`reference` regions. The core set covers every family of lengths of [Table 7](#table-7) by one to six core regions and
-one to seven points ([Table 16](#table-16)).
+The full regions file `scripts/segment_regions.txt` has 114 regions and 208 points: 17 `core`, 64 `use`, 16 `twin` and
+17 `reference` regions. The core set covers every family of lengths of [Table 7](#table-7) by one to six core regions
+and one to seven points ([Table 18](#table-18)).
 
 The core file `scripts/segment_regions_core.txt` holds the `core` regions at the sizes of their core points, the 16
-twins, and two `use` regions: `fixed_table`, one segment of 196,608 elements, and `fixed_2^22_m96`, the largest
-fixed-length input (402,653,184 elements in 96 segments). Both are documented uses taken at the exact sizes of their
-sources; the benchmarks of the fixed-length overloads use them as the points of one segment and of the largest input
-([Layouts for the fixed-length overloads](#layouts-for-the-fixed-length-overloads)). It has 35 regions and 39 points,
-i.e. the 21 core points, the 16 twins and these two points. The `core` lines are those of the full file with only `n`
-(and, for `powerlaw_cap1e5`, the values of `alpha`) narrowed; the other lines are unchanged, so every point of the core
-file is the same as in the full file. The runner takes a regions file by `-g`:
+twins, and four `use` regions: `fixed_table`, one segment of 196,608 elements, `fixed_2^22_m96`, the largest
+fixed-length input (402,653,184 elements in 96 segments), `rmsnorm_4096` and `reads_150`. The first two are documented
+uses taken at the exact sizes of their sources, and the benchmarks of the fixed-length overloads use them as the points
+of one segment and of the largest input; the other two are points of the core set of those benchmarks ([Points and the
+core set](#points-and-the-core-set)). It has 37 regions and 41 points, i.e. the 21 core points, the 16 twins and these
+four points. The `core` lines are those of the full file with only `n` (and, for `powerlaw_cap1e5`, the values of
+`alpha`) narrowed; the other lines are unchanged, so every point of the core file is the same as in the full file. The
+runner takes a regions file by `-g`:
 
 ```
 ./run_compiled_benchmarks.sh -d <onedpl bin dir> -c <cuda bin dir> -a <device> -g segment_regions_core.txt
@@ -745,7 +753,7 @@ for its real file only in a coarse check; the real files stay the reference.
 
 Every point of the benchmarks comes from a region of the file `scripts/segment_regions.txt` (see [A region](#a-region)
 for the syntax). [Table 13](#table-13) sums up the groups of regions, and [Table 7](#table-7) says how each family of
-lengths is generated; the core regions, with the reason and the sources of each, are in [Table 16](#table-16) of
+lengths is generated; the core regions, with the reason and the sources of each, are in [Table 18](#table-18) of
 [Appendix B](#appendix-b-the-core-regions), and [How to add a region](#how-to-add-a-region) shows how to add one.
 
 <a id="table-13"></a>**Table 13. Groups of regions.** One row per group of the regions file: the number of its regions
@@ -770,6 +778,7 @@ and their roles.
 | Known lengths of real uses | 15 | `core`, `use` |
 | Argmax over the vocabulary of a model | 7 | `core`, `use` |
 | Fixed sizes of two scientific codes | 5 | `use` |
+| Rows of one length of further documented uses | 19 | `use` |
 
 ##### How to add a region
 
@@ -786,69 +795,9 @@ and their roles.
 6. For a `core` region, copy its line with its comment into `segment_regions_core.txt`, narrowing only `n` (and, as for
    `alpha` of `powerlaw_cap1e5`, the values of a list), so that every point stays the same; compare the layout hashes
    that `seggen --hash` lists for the two files.
-7. For a `core` region, add its row to [Table 16](#table-16), update the counts of regions and points wherever they
+7. For a `core` region, add its row to [Table 18](#table-18), update the counts of regions and points wherever they
    occur in this proposal, and measure the noise of its points in an A/A run ([How results are
    judged](#how-results-are-judged)).
-
-### Layouts for the fixed-length overloads
-
-The [RFC](README.md) also defines overloads whose segments all have one length, given by `num_segments` and
-`segment_length` instead of offsets ([Fixed-Length Segments](README.md#fixed-length-segments)). They are not implemented
-yet; their benchmarks are planned on the layouts of this proposal, so that the protocol, the report and the rules of the
-next section apply to them as they are:
-
-- **Points.** A point fits these overloads when all its segments have one length `L`, i.e. `n = m * L`. Of the 189
-  points of `scripts/segment_regions.txt`, 81 are such: the 79 points of the 36 regions with one value of `len`, whose
-  sizes are all multiples of their lengths, and the twins of `dense2` and `conf5_4-8x8-05`. The core file has 10 of
-  them: 6 of the 21 core points (`fixed_1.n=2^24`, `fixed_2.n=2^20`, `fixed_2.n=2000000`, `fixed_7.n=7340032`,
-  `vocab_32000.n=2048000`, `vocab_128256.n=8208384`), the uses `fixed_table` and `fixed_2^22_m96`, and the two twins.
-  The core region `order_grouped` is not among them: it puts the 26 embedding features, of 12 different lengths, into
-  one call. `seggen` is to select these points from a regions file, so they need no regions file of their own.
-- **Comparisons.** On each of these points the fixed-length overload is compared with the offsets overload on the same
-  layout, which shows what the boundaries computed from the index gain and how much the offsets overload loses on
-  segments of one length, and with the fixed-size `cub::DeviceSegmentedReduce::Reduce(..., num_segments, segment_size,
-  ...)` on the paired device. CUB has this overload since CCCL 3.1, so the CUB counterpart needs CCCL 3.1 or later. As
-  with the offsets, `num_segments` and `segment_length` are passed in 32 bits when the input size fits into 32 bits,
-  else in 64 bits; CUB takes a 64-bit count and an `int` length [[31]](#ref-31).
-- **Judging.** The rules of [How results are judged](#how-results-are-judged) apply with these 6 core points as the core
-  set; all of them are of one family, fixed length, so the bound on the set (1.00, stricter than the 1.02 of a family)
-  is the mean bound that decides for the later versions. The other points with segments of one length are bound by the
-  10 % rule. The first version of the overloads has no old version, so the mean bounds do not apply to it: it is
-  accepted when it is significantly slower than the offsets overload on the same layout on none of the 6 core points
-  (the test of [Rounds and a point](#how-results-are-judged), with the offsets overload in place of the old version and
-  the `σ_i` of an A/A run of the fixed-length benchmark) and more than 10 % slower on no other point with segments of
-  one length; the later versions are judged against their old version.
-- **Runs.** As another algorithm of the suite, the benchmark has its own share of the time budget: the weekly full run
-  measures the 9 points of the core file with segments of one length other than `fixed_2^22_m96`, warm and cold, and an
-  A/B run all 81 points.
-- **Results.** They have the form of those of the offsets benchmark, with the length in place of the width of the
-  offsets; the report gives the ratio of the two overloads on every common point.
-
-**Real data.** With segments of one length a layout is set by `m` and `L` alone, so a region with the `m` and `L` of a
-documented use reproduces its layout exactly, not as a fit; real files add only their values, which do not change the
-time of a sum (see [Open Questions](#open-questions)). Of the 15 real reference inputs, only `conf5_4-8x8-05` has rows
-of one length; `mc2depi` (cv 0.02) and the others do not, and the 16th, `dense2`, is generated. The real data and the
-documented uses with segments of one length, with the regions that reproduce them:
-
-- the lattice QCD matrices of SuiteSparse [[12]](#ref-12): `conf5_4-8x8-05` and the other matrices of its group, e.g.
-  `conf5_0-4x4-10` and `conf6_0-4x4-30` with 3,072 rows and `conf6_0-8x8-30` with 49,152 rows, have 39 entries in every
-  row (`twin_conf5_4-8x8-05`);
-- argmax over the vocabulary of a model: rows of 1,000 to 256,000 elements, 64 rows of 32,000 and of 128,256 elements at
-  the core points [[63]](#ref-63) (`vocab_*`);
-- batched sums over a short last axis in array libraries, of 1 to 16 elements, and the columns of network-flow linear
-  programs, of exactly 2 [[47]](#ref-47), [[50]](#ref-50), [[51]](#ref-51) (`fixed_1`, `fixed_2`, `fixed_4`, `fixed_8`,
-  `fixed_16`);
-- the multi-hot embedding features of the MLPerf recommendation benchmark: every feature has one length, from 1 to 100,
-  over a batch of 65,536, so a call per feature fits [[48]](#ref-48), [[49]](#ref-49) (`fixed_6`, `fixed_10`,
-  `fixed_12`, `fixed_27`, `fixed_100` and the other `fixed_*` of the same lengths);
-- the interior rows of the 3- to 27-point stencils of PDE solvers, whose boundary rows are shorter [[9]](#ref-9)
-  (`fixed_3`, `fixed_5`, `fixed_7`, `fixed_9`, `fixed_27`);
-- long segments of HPC reductions, of 110,592 to 4,194,304 elements: trace columns of a prover and slices and
-  correlators of lattice QCD (`fixed_2^22*`, `fixed_slices_*`, `fixed_lattice`);
-- other documented uses: the cuDF example of 25 elements, whole images and tables as one segment, the trials of an
-  information-theory toolkit and the tiles of an analog-hardware simulator (`fixed_25*`, `fixed_image`, `fixed_table`,
-  `fixed_jidt_*`, `fixed_512`); the sources of these and of the previous item are in the comments of the regions
-  ([Appendix D](#appendix-d-the-regions-files)).
 
 ## Proposal: measurement and reporting
 
@@ -960,7 +909,7 @@ the comparison with CUB, the twins and the other uses, where the rules apply, an
   lists it as a candidate for a review of the core set. The significantly slower points are reported; the bounds below
   decide.
 - **A family.** The geometric mean `G` of the estimates over the core points of each family of lengths ([Table
-  16](#table-16)) must not exceed 1.02 by more than its noise: with logarithms, `ln(G) <= ln(1.02) + 3 * sqrt(sum(π/2 *
+  18](#table-18)) must not exceed 1.02 by more than its noise: with logarithms, `ln(G) <= ln(1.02) + 3 * sqrt(sum(π/2 *
   σ_i^2 / r_i)) / p` for its `p` points that are still in the means, `π/2 * σ_i^2 / r_i` being the asymptotic variance,
   for normal noise, of the median of the `r_i` logarithms of the ratios of point `i`; the errors of different points are
   taken as independent. So a loss in one family is not hidden by gains in the others.
@@ -1023,6 +972,158 @@ the comparison with CUB, the twins and the other uses, where the rules apply, an
   structural problem. These thresholds are provisional until they are validated (see [Implementation
   status](#implementation-status)).
 
+## Proposal: benchmarks of the fixed-length overloads
+
+The [RFC](README.md) also defines overloads whose segments all have one length, given by `num_segments` and
+`segment_length` instead of offsets ([Fixed-Length Segments](README.md#fixed-length-segments)). Their first
+implementation, a serial one for the host policies, is in progress
+([#2951](https://github.com/uxlfoundation/oneDPL/pull/2951)). This section plans their benchmarks: which segment lengths
+matter and why, which points are run, and how they are measured and judged. As the other benchmarks of the suite, they
+run with the device policy, so they measure the implementations for the device from the first one on; the protocol, the
+report and the rules of [Proposal: measurement and reporting](#proposal-measurement-and-reporting) apply unless this
+section says otherwise.
+
+### What the fixed-length overloads change
+
+A layout whose segments all have one length `L` is set by `m` and `L` alone, `n = m * L`. On such a layout a call of a
+fixed-length overload differs from a call of the offsets overload in three ways:
+
+- **No offsets are read.** The call moves `B_fixed = n * sizeof(value) + m * sizeof(result)` bytes, `(m + 1) *
+  sizeof(offset)` fewer than the `B` of the offsets overload ([Normalization of the times across
+  devices](#normalization-of-the-times-across-devices)); for `L = 1` with `float` values and 32-bit offsets this is a
+  third of the traffic.
+- **The bounds of a segment are computed from its index,** so no work-item has to search for the segment of an element,
+  and no segment can be much longer than the others.
+- **The mapping can be chosen on the host,** before the launch, from `m` and `L`. The RFC names four mappings: a
+  work-item, a sub-group, a work-group or several work-groups per segment ([Fixed-Length
+  Segments](README.md#fixed-length-segments)). The fixed-size overload of CUB has the same four: a thread, a warp or a
+  block per segment, and for a segment longer than the tile of a block two passes with several blocks per segment
+  [[76]](#ref-76).
+
+The benchmarks therefore cover every mapping with documented uses, and compare the fixed-length overloads with the
+offsets overload on the same layouts, which shows what the known length gains.
+
+### Important segment lengths
+
+A length is important when a documented use has it: an application, a library or a benchmark that reduces segments of
+that length, with a source for `L` and for the number of segments or the input size, as for the other points ([Choice of
+the important points](#choice-of-the-important-points)); where the source gives no number of segments, it is chosen at
+the scale of the application. No synthetic sweep of the length is run: the documented lengths span 1 to 4,194,304.
+[Table 14](#table-14) groups them by the class of the length, which suggests the mapping. The bounds of the classes are
+approximate: they depend on the sizes of the sub-groups and the work-groups of the device and on the number of elements
+a work-item reads, and an implementation may switch elsewhere; the classes only make sure that every mapping has
+documented uses.
+
+<a id="table-14"></a>**Table 14. Documented uses of segments of one length, by class of length.** One row per class: the
+mapping it suggests, the uses with their lengths, the range of the number of segments over the points, and the regions.
+
+| Length `L` | Mapping | Uses (lengths) | Segments `m` | Regions |
+|---|---|---|---|---|
+| 1 to 32 | a work-item per segment, or several segments per sub-group | batched sums over a short last axis (1 to 16); columns of network-flow linear programs (2); bilinear regridding (4); stencil rows (3 to 27); embedding features (1 to 27); the cuDF example (25) | 400 to 16,777,216 | `fixed_1` to `fixed_27`, `fixed_25_cudf` |
+| 33 to 1,024 | a sub-group or a work-group per segment | rows of lattice-QCD matrices (39); vertical columns of climate models (72, 137); sequencing reads (50 to 300); quadrature points of finite elements (64 to 1,000); embedding features (100); normalization layers of language models (512, 768); trials of an information-theory toolkit (500, 1,000); tiles of an analog-hardware simulator (512); the classes of an image classifier (1,000) | 1 to 1,048,576 | `twin_conf5_4-8x8-05`, `column_*`, `reads_*`, `quad_*`, `fixed_100`, `rmsnorm_512`, `rmsnorm_768`, `fixed_jidt_500`, `fixed_jidt_1000`, `fixed_512`, `vocab_1000` |
+| 1,025 to 65,536 | a work-group per segment | normalization layers of language models (1,536 to 8,192); argmax over vocabularies (30,522 to 50,257); trials (2,000, 4,000); the dense matrix `dense2` (2,000) | 1 to 2,048 | `rmsnorm_1536` to `rmsnorm_8192`, `vocab_30522`, `vocab_32000`, `vocab_50257`, `fixed_jidt_2000`, `fixed_jidt_4000`, `twin_dense2` |
+| above 65,536 | several work-groups per segment | argmax over vocabularies (128,256 to 256,000); slices and correlators of lattice QCD (110,592 to 442,368); an image and an embedding table as one segment (131,072, 196,608); trace columns of a prover (4,194,304) | 1 to 512 | `vocab_128256`, `vocab_151936`, `vocab_256000`, `fixed_slices_*`, `fixed_lattice`, `fixed_image`, `fixed_table`, `fixed_2^22*` |
+
+The uses of the earlier regions are those of [Table 6](#table-6) and of the comments of the regions file ([Appendix
+D](#appendix-d-the-regions-files)). The regions added for these benchmarks fill the cases that they missed, long rows in
+many segments and the middle class with documented numbers of segments:
+
+- **Normalization layers of language models.** The RMSNorm of the Llama models reduces every token over the hidden size,
+  `hidden_states.pow(2).mean(-1)`, and DeepSeek-V3 also normalizes its latent queries and keys and values over 1,536 and
+  512 elements [[67]](#ref-67); the hidden sizes are 768 (GPT-2, BERT-base), 1,600 (GPT-2 XL), 3,584 (Qwen2.5-7B,
+  Gemma-2-9B), 4,096 (Llama-2-7B, Llama-3-8B, Mistral-7B), 4,608 (Gemma-2-27B), 5,120 (Llama-2-13B), 7,168 (DeepSeek-V3)
+  and 8,192 (Llama-2-70B, Llama-3-70B) [[68]](#ref-68). A call takes 2,048 tokens, the default number of tokens per step
+  of the vLLM scheduler [[69]](#ref-69) (`rmsnorm_*`).
+- **Vertical columns of climate models.** The atmosphere of E3SM integrates the precipitable water of every column by a
+  sum over its 72 levels, on the 21,600 columns of the `ne30np4.pg2` grid [[70]](#ref-70) (`column_72`); the IFS and
+  ERA5 have 137 model levels and vertical integrals among their parameters, on the 1,440 × 721 points of the 0.25° grid
+  of ERA5 [[71]](#ref-71) (`column_137`).
+- **Sequencing reads.** FastQC computes the mean quality of every read over its bases [[72]](#ref-72), and the sequencer
+  gives reads of 50, 100, 150 and 300 bases [[73]](#ref-73); 65,536 reads per call is our choice (`reads_*`).
+- **Quadrature points of finite elements.** MFEM computes the error of every element by a sum over its quadrature points
+  [[74]](#ref-74); the bake-off problems of CEED use `q = p + 2` points per direction, i.e. 64, 512 and 1,000 points per
+  hexahedron for the orders 2, 6 and 8, and their benchmark script runs up to `2^18`, `2^13` and `2^12` elements on one
+  process at these orders [[75]](#ref-75) (`quad_*`).
+
+**Real data.** A layout of one length is set by `m` and `L` alone, so a region with the `m` and `L` of a documented use
+reproduces its layout exactly, not as a fit; real files add only their values, which do not change the time of a sum
+(see [Open Questions](#open-questions)). Of the 15 real reference inputs, only `conf5_4-8x8-05` has rows of one length;
+the other lattice-QCD matrices of its group, e.g. `conf5_0-4x4-10` and `conf6_0-4x4-30` with 3,072 rows and
+`conf6_0-8x8-30` with 49,152 rows, also have 39 entries in every row [[12]](#ref-12); `mc2depi` (cv 0.02) and the others
+do not, and the 16th, `dense2`, is generated.
+
+### Points and the core set
+
+- **Points.** A point fits these overloads when all its segments have one length, `n = m * L`. Of the 208 points of
+  `scripts/segment_regions.txt`, 100 are such: the 98 points of the 55 regions with one value of `len`, whose sizes are
+  all multiples of their lengths, and the twins of `dense2` and `conf5_4-8x8-05`; 40, 21, 20 and 19 of them fall into
+  the four classes of [Table 14](#table-14). The core region `order_grouped` is not among them: it puts the 26 embedding
+  features, of 12 different lengths, into one call. `seggen` is to select these points from a regions file, so they need
+  no regions file of their own.
+- **The core set.** These benchmarks have their own core set of 8 points ([Table 15](#table-15)); the core set of the
+  offsets overload does not change. It holds the 6 core points whose segments have one length and two documented uses
+  for the classes and shapes those miss: `reads_150` for the class 33 to 1,024, and `rmsnorm_4096` for long rows in many
+  segments. Every class has at least one core point. The two added regions keep the role `use` in the regions file, and
+  the core file holds them, as it holds `fixed_table` and `fixed_2^22_m96`, so that one file serves the weekly runs of
+  both benchmarks.
+
+<a id="table-15"></a>**Table 15. The core set of the fixed-length benchmarks.** One row per point: its length, number of
+segments and input size, the class of the length and the use.
+
+| Point | `L` | `m` | `n` | Class | Use |
+|---|---|---|---|---|---|
+| `fixed_1.n=2^24` | 1 | 16,777,216 | `2^24` | 1 to 32 | batched sums of one element |
+| `fixed_2.n=2^20` | 2 | 524,288 | `2^20` | 1 to 32 | two elements per segment |
+| `fixed_2.n=2000000` | 2 | 1,000,000 | 2,000,000 | 1 to 32 | a sum over a last axis of two elements, a million segments |
+| `fixed_7.n=7340032` | 7 | 1,048,576 | 7,340,032 | 1 to 32 | rows of a 7-point 3D stencil |
+| `reads_150` | 150 | 65,536 | 9,830,400 | 33 to 1,024 | the mean quality of sequencing reads |
+| `rmsnorm_4096` | 4,096 | 2,048 | 8,388,608 | 1,025 to 65,536 | the normalization layers of Llama and Mistral models |
+| `vocab_32000.n=2048000` | 32,000 | 64 | 2,048,000 | 1,025 to 65,536 | argmax over the vocabulary of Llama-2 |
+| `vocab_128256.n=8208384` | 128,256 | 64 | 8,208,384 | above 65,536 | argmax over the vocabulary of Llama-3 |
+
+### Measurement of the fixed-length overloads
+
+- **Protocol.** The protocol of [Measurement protocol](#measurement-protocol), with the device policy: warm by default
+  and cold in the weekly full run, the same harness, generator and values, so that the fixed-length overloads, the
+  offsets overload and CUB read identical inputs. As for the offsets, `num_segments` and `segment_length` are passed in
+  32 bits when the input size fits into 32 bits, else in 64 bits; the CSV records the width.
+- **Comparisons.** On every point the fixed-length overload is compared with the offsets overload on the same layout,
+  which shows what the known length gains and how much the offsets overload loses on segments of one length, and with
+  the fixed-size `cub::DeviceSegmentedReduce::Reduce(..., num_segments, segment_size, ...)` on the paired device. CUB
+  has this overload since CCCL 3.1, so the CUB counterpart needs CCCL 3.1 or later; CUB takes a 64-bit count and an
+  `int` length [[31]](#ref-31). The own benchmark of this overload in CUB runs the lengths `2^0` to `2^16` at `2^16` to
+  `2^28` elements, one call per sample, and counts the same bytes, the input and the results [[76]](#ref-76); its
+  numbers are comparable with ours only through the same caveats as in [How the libraries measure segmented
+  reduction](#how-the-libraries-measure-segmented-reduction).
+- **One segment.** On the points with `m = 1` (`fixed_image`, `fixed_table`, one row of every `vocab_*` and `fixed_2^22`
+  at `2^22`) the call is also compared with `oneapi::dpl::reduce` over the whole input, the `reduce` benchmark of the
+  suite on the same size: a call with one segment is a full reduction and should not be slower than it. The ratio is
+  reported, not judged.
+- **Metrics.** The effective bandwidth is `B_fixed / T`, and the normalization of [Normalization of the times across
+  devices](#normalization-of-the-times-across-devices) uses `B_fixed` in place of `B`.
+- **Not benchmarked.** Every point has `n = m * L`. A last segment that crosses the end of the input, segments beyond
+  it, `num_segments <= 0` and `segment_length == 0` follow the semantics of the RFC ([Fixed-Length
+  Segments](README.md#fixed-length-segments)) and are checked by the tests of the implementation, not by these
+  benchmarks; their cost is a few comparisons on the host.
+
+### Judging the fixed-length overloads
+
+- **The rules.** The rules of [How results are judged](#how-results-are-judged) apply with [Table 15](#table-15) as the
+  core set. All its points are of one family, fixed length, so the bound on the set (1.00, stricter than the 1.02 of a
+  family) is the mean bound that decides for the later versions; the CUB rule applies to these 8 points; the other
+  points with segments of one length are bound by the 10 % rule.
+- **The first version.** It has no old version, so the mean bounds do not apply to it: it is accepted when it is
+  significantly slower than the offsets overload on the same layout on none of the 8 core points (the test of [Rounds
+  and a point](#how-results-are-judged), with the offsets overload in place of the old version and the `σ_i` of an A/A
+  run of the fixed-length benchmark) and more than 10 % slower on no other point with segments of one length. The later
+  versions are judged against their old version.
+- **Runs.** As another algorithm of the suite, the benchmark has its own share of the time budget: the weekly full run
+  measures the 11 points of the core file with segments of one length other than `fixed_2^22_m96`, warm and cold, and an
+  A/B run measures all 100 points and the comparison with `reduce` on the points with one segment.
+- **Results.** They have the form of those of the offsets benchmark, with the widths of `num_segments` and
+  `segment_length` in place of that of the offsets; the report gives the ratio of the two overloads on every common
+  point.
+
 ## What is added and what runs where
 
 ### What is added
@@ -1031,8 +1132,8 @@ The benchmark suite gets, next to its existing benchmarks:
 
 - the generator of segment layouts, a C++ header shared by the oneDPL and the CUB benchmarks, and `seggen`, a C++ tool
   built with the benchmarks (a CMake target next to them), that lists the points and checks the reproducibility;
-- the regions files `scripts/segment_regions.txt` (all 189 points) and `scripts/segment_regions_core.txt` (the core
-  points, the twins and two other uses, 39 points), selected by the option `-g` of the runner;
+- the regions files `scripts/segment_regions.txt` (all 208 points) and `scripts/segment_regions_core.txt` (the core
+  points, the twins and four other uses, 41 points), selected by the option `-g` of the runner;
 - the benchmark `reduce_by_segment_offsets` and its CUB counterpart on the generated layouts;
 - the report of the results described in [Metrics and reporting](#metrics-and-reporting).
 
@@ -1047,11 +1148,11 @@ themselves, so the number of points sets the time more than their sizes, except 
 
 - **The weekly full run** measures the core file without its two largest points, `moe_256` at 503,316,480 and
   `fixed_2^22_m96` (not a core point) at 402,653,184 elements, whose preparation costs most; it thus covers 20 of the 21
-  core points, and `moe_256` at its full size is measured in A/B runs. It measures the warm and the cold state: 37 warm
-  and 37 cold measurements, expected to fit the budget. The weekly full run of the paired device measures the CUB
+  core points, and `moe_256` at its full size is measured in A/B runs. It measures the warm and the cold state: 39 warm
+  and 39 cold measurements, expected to fit the budget. The weekly full run of the paired device measures the CUB
   counterpart on the same points, which gives the CUB times of [How results are judged](#how-results-are-judged).
 - **An A/B run** of a change of the algorithm runs only the benchmarks of this RFC and does not use the budget of the
-  suite: all 189 points in the warm state, for the old and the new version in at least 6 rounds in pairs, and the A/A
+  suite: all 208 points in the warm state, for the old and the new version in at least 6 rounds in pairs, and the A/A
   run of the 21 core points that gives `σ_i`; the points named by the failed rules of [How results are
   judged](#how-results-are-judged) are measured once more in 6 new rounds.
 - **Local checks** use the core file with the same rules and the `σ` of the last A/A run of the device.
@@ -1102,15 +1203,16 @@ Not done yet:
 - the check of the budget: the measured cost of every point in the configuration of the full run on every device, and
   the estimate of the time of an A/B run;
 - the removal of the earlier synthetic regimes from the CI runs;
-- the benchmarks of the fixed-length overloads, once these are implemented, with their CUB counterpart and the selection
-  of the points with equal segments by `seggen` ([Layouts for the fixed-length
-  overloads](#layouts-for-the-fixed-length-overloads)).
+- the benchmarks of the fixed-length overloads ([Benchmarks of the fixed-length
+  overloads](#proposal-benchmarks-of-the-fixed-length-overloads)), once the implementation for the device exists: the
+  benchmark with its CUB counterpart (CCCL 3.1 or later in the CUDA build), the selection of the points of one length by
+  `seggen`, and the comparison with `reduce` on the points with one segment.
 
 ## Open Questions
 
 - Whether the file mode of [Appendix C](#appendix-c-the-real-data-files) should become part of the suite for runs on
   demand, with the review of the licences of the SuiteSparse and SNAP data for their download on the benchmark machines.
-- Whether the weekly full run should also measure the full file (189 points), although this exceeds the budget of one
+- Whether the weekly full run should also measure the full file (208 points), although this exceeds the budget of one
   algorithm.
 - What to drop first if the measured cost on a device exceeds the budget, e.g. the cold pass or the twins.
 - How often to repeat the A/A run that gives the stored `σ` of a local check, e.g. after a change of the device driver,
@@ -1148,7 +1250,7 @@ name: key=value key=value ...
 they never change the points. Every value except those of `len=` and `shape=` (kept as text) and of `seed=` and `k=`
 (always one value) may be a single value, a list or a range (see "From regions to points" below).
 
-<a id="table-14"></a>**Table 14. The keys of a region.** One row per key: what it sets.
+<a id="table-16"></a>**Table 16. The keys of a region.** One row per key: what it sets.
 
 | Key | Meaning |
 |---|---|
@@ -1162,15 +1264,15 @@ they never change the points. Every value except those of `len=` and `shape=` (k
 | `class=` | The segments that the `run`, `runs` and `linear` rules act on: `empty` (length 0, the default), `short` (1 to 511), `long` (512 or more) or a range `LO-HI` (with a hyphen). |
 | `type=` | The value type; only recorded. |
 | `seed=` | The seed of the random numbers; required. |
-| `alpha=`, `sigma=`, `median=`, `slope=`, `at=`, `mean=`, `f0=`, `f1=`, `corr=` | The parameters of a shape or a placement ([Table 15](#table-15)). |
+| `alpha=`, `sigma=`, `median=`, `slope=`, `at=`, `mean=`, `f0=`, `f1=`, `corr=` | The parameters of a shape or a placement ([Table 17](#table-17)). |
 | `k=` | The number of Latin hypercube samples (see below); 4 by default. |
 
 ### Shapes and placements
 
 A shape says how the lengths are drawn, a placement says in which order they lie along the index; `empty=` and `top=`
-act in addition to the shape ([Table 14](#table-14)).
+act in addition to the shape ([Table 16](#table-16)).
 
-<a id="table-15"></a>**Table 15. Shapes and placements.** One row per rule of `shape=` or `place=`: its parameters, with
+<a id="table-17"></a>**Table 17. Shapes and placements.** One row per rule of `shape=` or `place=`: its parameters, with
 the default of a parameter in parentheses, and what it does.
 
 | Rule | Kind | Parameters | What it does |
@@ -1234,12 +1336,12 @@ the report compares only results with equal hashes.
 
 ## Appendix B: the core regions
 
-The full regions file holds all 95 regions, each preceded by a comment with what it stands for, its role and its source;
-the whole file is in [Appendix D](#appendix-d-the-regions-files). The table lists the 17 core regions, on which the
-performance is judged; the column "Core points" names their 21 core points as `seggen --expand` prints them for the full
-file.
+The full regions file holds all 114 regions, each preceded by a comment with what it stands for, its role and its
+source; the whole file is in [Appendix D](#appendix-d-the-regions-files). The table lists the 17 core regions, on which
+the performance is judged; the column "Core points" names their 21 core points as `seggen --expand` prints them for the
+full file.
 
-<a id="table-16"></a>**Table 16. The core regions.** One row per core region: its family of lengths, its sizes in the
+<a id="table-18"></a>**Table 18. The core regions.** One row per core region: its family of lengths, its sizes in the
 regions file, its core points, why it is there, and its sources.
 
 | Region | Family | Sizes | Core points | Why this region | Sources |
@@ -1313,17 +1415,17 @@ only to fit and check the twins and for runs on demand, so the second option suf
 ## Appendix D: the regions files
 
 This appendix gives the two regions files of the proposed benchmark suite. The full file `scripts/segment_regions.txt`
-holds all 95 regions and 189 points; every region is preceded by a comment `# name: role: why`, with the source in
+holds all 114 regions and 208 points; every region is preceded by a comment `# name: role: why`, with the source in
 parentheses where there is one, and the syntax of a region is in [A region](#a-region). The core file
-`scripts/segment_regions_core.txt` holds 35 regions and 39 points: the 17 `core` regions, the 16 twins and two `use`
+`scripts/segment_regions_core.txt` holds 37 regions and 41 points: the 17 `core` regions, the 16 twins and four `use`
 regions, each region line that of the full file with only `n` (and the values of `alpha` of `powerlaw_cap1e5`) narrowed,
 so every point of the core file is the same point of the full file (see [Roles and the core
 set](#roles-and-the-core-set)). The codes in the comments (e.g. A10, C1, "study 5.3") are the rows and sections of a
 study of segment lengths across fields (2026-12-01) that is not part of this proposal; the sources that the text cites
-are in [Table 16](#table-16) and the references.
+are in [Table 18](#table-18) and the references.
 
 <details>
-<summary><code>scripts/segment_regions.txt</code> (281 lines)</summary>
+<summary><code>scripts/segment_regions.txt</code> (333 lines)</summary>
 
 ```yaml
 # Regions of segment layouts of the benchmarks of reduce_by_segment with offsets: one line "name: key=value ..." per
@@ -1340,6 +1442,8 @@ are in [Table 16](#table-16) and the references.
 #   twin       a fitted copy of one of the 16 reference matrices and graphs (15 real, and the generated dense2), for
 #              runs without the files;
 #   reference  the average-length sweep of the ModernGPU benchmarks, kept as the common reference of the industry.
+# The comment "core of the fixed-length benchmarks" marks the two use regions that the core set of the benchmarks
+# of the fixed-length overloads adds to the core points with segments of one length (RFC #2901).
 # Synthetic shapes without a documented use are not part of the benchmarks.
 # Sources: the rows (A1 ... I6) and sections of the study of segment lengths across fields (2026-12-01), and issues.
 
@@ -1607,12 +1711,62 @@ fixed_jidt_2000:  n=302000 avg=2000 len=2000 seed=98
 fixed_jidt_4000:  n=604000 avg=4000 len=4000 seed=99
 # fixed_512: use: the default 512-wide tiles of AIHWKit; the batch is not published: 64 and 1024 (study 5.3)
 fixed_512:      n={32768,524288} avg=512 len=512 seed=100
+
+# -- Rows of one length of further documented uses (the benchmarks of the fixed-length overloads, RFC #2901) --
+# The normalization layers of language models reduce every token over the hidden size (the RMSNorm of the Llama models
+# is hidden_states.pow(2).mean(-1), GPT-2 and BERT have a LayerNorm); 2048 tokens per call is the default number of
+# tokens per step of the vLLM scheduler (max_num_batched_tokens); the sizes are those of the model configurations.
+# rmsnorm_512: use: the RMSNorm of the latent keys and values of DeepSeek-V3 (kv_lora_rank 512)
+rmsnorm_512:   n=1048576 avg=512 len=512 seed=118
+# rmsnorm_768: use: the hidden size of GPT-2 and of BERT-base
+rmsnorm_768:   n=1572864 avg=768 len=768 seed=119
+# rmsnorm_1536: use: the RMSNorm of the latent queries of DeepSeek-V3 (q_lora_rank 1536)
+rmsnorm_1536:  n=3145728 avg=1536 len=1536 seed=120
+# rmsnorm_1600: use: the hidden size of GPT-2 XL
+rmsnorm_1600:  n=3276800 avg=1600 len=1600 seed=121
+# rmsnorm_3584: use: the hidden size of Qwen2.5-7B and of Gemma-2-9B
+rmsnorm_3584:  n=7340032 avg=3584 len=3584 seed=122
+# rmsnorm_4096: use: the hidden size of Llama-2-7B, Llama-3-8B and Mistral-7B; core of the fixed-length benchmarks
+rmsnorm_4096:  n=8388608 avg=4096 len=4096 seed=123
+# rmsnorm_4608: use: the hidden size of Gemma-2-27B
+rmsnorm_4608:  n=9437184 avg=4608 len=4608 seed=124
+# rmsnorm_5120: use: the hidden size of Llama-2-13B
+rmsnorm_5120:  n=10485760 avg=5120 len=5120 seed=125
+# rmsnorm_7168: use: the hidden size of DeepSeek-V3
+rmsnorm_7168:  n=14680064 avg=7168 len=7168 seed=126
+# rmsnorm_8192: use: the hidden size of Llama-2-70B and Llama-3-70B
+rmsnorm_8192:  n=16777216 avg=8192 len=8192 seed=127
+# column_72: use: the vertical integral of precipitable water (TMQ) of E3SM sums the 72 levels of every column, here
+# over the 21600 columns of the ne30np4.pg2 grid
+column_72:     n=1555200 avg=72 len=72 seed=128
+# column_137: use: the 137 model levels of the IFS and ERA5, whose parameters include vertical integrals, over the
+# 1440 x 721 points of the 0.25 degree grid of ERA5
+column_137:    n=142238880 avg=137 len=137 seed=129
+# reads_*: the mean quality of every read (FastQC, per-sequence quality scores) for the read lengths of the NovaSeq X,
+# 2 x 50 to 2 x 300 bases; 65536 reads per call is our choice
+# reads_50: use: reads of 50 bases
+reads_50:      n=3276800 avg=50 len=50 seed=130
+# reads_100: use: reads of 100 bases
+reads_100:     n=6553600 avg=100 len=100 seed=131
+# reads_150: use: reads of 150 bases; core of the fixed-length benchmarks
+reads_150:     n=9830400 avg=150 len=150 seed=132
+# reads_300: use: reads of 300 bases
+reads_300:     n=19660800 avg=300 len=300 seed=133
+# quad_*: a sum per element over its quadrature points (the element errors of MFEM) with the quadrature of the CEED
+# bake-off problems BP1-BP4, q = p + 2 points per direction, and the largest number of elements of one process in their
+# benchmark script (at most 3 * 2^20 nodes)
+# quad_64: use: p = 2, 4^3 points, 2^18 elements
+quad_64:       n=16777216 avg=64 len=64 seed=134
+# quad_512: use: p = 6, 8^3 points, 2^13 elements
+quad_512:      n=4194304 avg=512 len=512 seed=135
+# quad_1000: use: p = 8, 10^3 points, 2^12 elements
+quad_1000:     n=4096000 avg=1000 len=1000 seed=136
 ```
 
 </details>
 
 <details>
-<summary><code>scripts/segment_regions_core.txt</code> (100 lines)</summary>
+<summary><code>scripts/segment_regions_core.txt</code> (104 lines)</summary>
 
 ```yaml
 # The core set of the segment layouts of the benchmarks of reduce_by_segment with offsets: the regions of
@@ -1621,9 +1775,9 @@ fixed_512:      n={32768,524288} avg=512 len=512 seed=100
 # powerlaw_cap1e5.alpha) narrowed, so its points are the same; the comments are those of segment_regions.txt.
 #
 # Contents: at least one documented use per family of lengths (role core); the twins of the 16 reference inputs of
-# RFC #2901, which stand for the files where those are not available; and two documented uses at exact sizes
-# (fixed_table, fixed_2^22_m96). Every other region of segment_regions.txt is a further documented use or belongs to
-# the average-length sweep.
+# RFC #2901, which stand for the files where those are not available; and four documented uses at exact sizes
+# (fixed_table, fixed_2^22_m96, and rmsnorm_4096 and reads_150 of the core set of the fixed-length benchmarks).
+# Every other region of segment_regions.txt is a further documented use or belongs to the average-length sweep.
 
 # == Core uses ==
 # fixed_1: core at n = 2^24: L = 1 with 16.8M segments, the batched sum of CuPy reported slow (cupy#8092); also 11 of
@@ -1715,6 +1869,10 @@ twin_webbase-1M: n=3105536 m=1000005 len=1..4700 shape=log2hist:1=0.00587597,2=0
 fixed_table:     n=196608 m=1 len=196608 seed=87
 # fixed_2^22_m96: use: 96 Airbender trace columns of 2^22 rows, 402653184 elements (H1)
 fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
+# rmsnorm_4096: use: the hidden size of Llama-2-7B, Llama-3-8B and Mistral-7B; core of the fixed-length benchmarks
+rmsnorm_4096:  n=8388608 avg=4096 len=4096 seed=123
+# reads_150: use: reads of 150 bases; core of the fixed-length benchmarks
+reads_150:     n=9830400 avg=150 len=150 seed=132
 ```
 
 </details>
@@ -1734,9 +1892,11 @@ fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
 - [Table 11. Roles of the regions](#table-11)
 - [Table 12. How close the twins are to their originals](#table-12)
 - [Table 13. Groups of regions](#table-13)
-- [Table 14. The keys of a region](#table-14)
-- [Table 15. Shapes and placements](#table-15)
-- [Table 16. The core regions](#table-16)
+- [Table 14. Documented uses of segments of one length, by class of length](#table-14)
+- [Table 15. The core set of the fixed-length benchmarks](#table-15)
+- [Table 16. The keys of a region](#table-16)
+- [Table 17. Shapes and placements](#table-17)
+- [Table 18. The core regions](#table-18)
 
 ## References
 
@@ -1895,3 +2055,57 @@ fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
 66. <a id="ref-66"></a>AMD. *rocPRIM benchmarks* (Google Benchmark) at the tag `rocm-6.4.0`, e.g. the segmented
     reduction benchmark:
     https://github.com/ROCm/rocPRIM/blob/rocm-6.4.0/benchmark/benchmark_device_segmented_reduce.cpp
+67. <a id="ref-67"></a>Hugging Face Transformers. *The RMSNorm of the Llama models* (`LlamaRMSNorm`,
+    `hidden_states.pow(2).mean(-1, keepdim=True)`):
+    https://github.com/huggingface/transformers/blob/bdc94eee07d5198917c6f1a6fbe7d9dfa49c272b/src/transformers/models/llama/modeling_llama.py;
+    DeepSeek-V3, `q_a_layernorm` and `kv_a_layernorm` over `q_lora_rank` and `kv_lora_rank`:
+    https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/e815299b0bcbac849fa540c768ef21845365c9eb/modeling_deepseek.py
+68. <a id="ref-68"></a>Hugging Face. *Model configurations (hidden sizes)*: GPT-2
+    https://huggingface.co/openai-community/gpt2/raw/607a30d783dfa663caf39e06633721c8d4cfcd7e/config.json, GPT-2 XL
+    https://huggingface.co/openai-community/gpt2-xl/raw/15ea56dee5df4983c59b2538573817e1667135e2/config.json, BERT-base
+    https://huggingface.co/google-bert/bert-base-uncased/raw/86b5e0934494bd15c9632b12f734a8a67f723594/config.json,
+    Qwen2.5-7B https://huggingface.co/Qwen/Qwen2.5-7B/raw/d149729398750b98c0af14eb82c78cfe92750796/config.json,
+    Gemma-2-9B https://huggingface.co/unsloth/gemma-2-9b/raw/9145841c83add11c48155cd7bb87d8656703f997/config.json,
+    Gemma-2-27B https://huggingface.co/unsloth/gemma-2-27b/raw/ae96b425538ec2e31f9111dbe83f4a705f1eacaa/config.json,
+    Llama-2-7B
+    https://huggingface.co/NousResearch/Llama-2-7b-hf/raw/8efe6c9b93655b934e27bd9981e3ec13e55aee9d/config.json,
+    Llama-2-13B
+    https://huggingface.co/NousResearch/Llama-2-13b-hf/raw/4b54e9fdd2ebd8db0901d37b98d3a53bbfaa4503/config.json,
+    Llama-2-70B
+    https://huggingface.co/NousResearch/Llama-2-70b-hf/raw/d955dd853c3a2e520ba165462ae3208e7ddbe1e7/config.json,
+    Llama-3-8B
+    https://huggingface.co/NousResearch/Meta-Llama-3-8B/raw/315b20096dc791d381d514deb5f8bd9c8d6d3061/config.json,
+    Llama-3-70B
+    https://huggingface.co/NousResearch/Meta-Llama-3-70B/raw/fdbf133d993d2b8157e518bfc8bc4570b2d31c45/config.json,
+    Mistral-7B
+    https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/27d67f1b5f57dc0953326b2601d68371d40ea8da/config.json,
+    DeepSeek-V3 https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/e815299b0bcbac849fa540c768ef21845365c9eb/config.json
+69. <a id="ref-69"></a>vLLM. *Scheduler configuration* (`DEFAULT_MAX_NUM_BATCHED_TOKENS = 2048`, the default of
+    `max_num_batched_tokens`).
+    https://github.com/vllm-project/vllm/blob/5fc22b6b6bee85ad159fc6d760948651d77573f2/vllm/config/scheduler.py
+70. <a id="ref-70"></a>E3SM. *The vertically integrated precipitable water `TMQ` of the atmosphere model*:
+    https://github.com/E3SM-Project/E3SM/blob/f4552203b85f148b0c1c9c5831c5d9b45b7622e2/components/eam/src/physics/cam/cam_diagnostics.F90#L1333-L1339;
+    the 72 levels of `ne30np4`:
+    https://github.com/E3SM-Project/E3SM/blob/f4552203b85f148b0c1c9c5831c5d9b45b7622e2/components/eam/bld/namelist_files/namelist_defaults_eam.xml;
+    the 21,600 columns of `ne30np4.pg2`:
+    https://github.com/E3SM-Project/E3SM/blob/f4552203b85f148b0c1c9c5831c5d9b45b7622e2/components/eam/bld/config_files/horiz_grid.xml#L53
+71. <a id="ref-71"></a>ECMWF. *L137 model level definitions*:
+    https://confluence.ecmwf.int/display/UDOC/L137+model+level+definitions; *ERA5: data documentation* (the vertical
+    integrals): https://confluence.ecmwf.int/display/CKB/ERA5%3A+data+documentation; *ERA5: What is the spatial
+    reference* (1,440 points of longitude at 0.25°):
+    https://confluence.ecmwf.int/display/CKB/ERA5%3A+What+is+the+spatial+reference
+72. <a id="ref-72"></a>S. Andrews. *FastQC: per sequence quality scores* (the mean quality of every read).
+    https://github.com/s-andrews/FastQC/blob/fb935dbae29b6d262471b3c80cf81340f3ed3fd3/uk/ac/babraham/FastQC/Modules/PerSequenceQualityScores.java#L93-L104
+73. <a id="ref-73"></a>Illumina. *NovaSeq X Series specifications* (read lengths of 2 × 50 to 2 × 300 bases).
+    https://www.illumina.com/systems/sequencing-platforms/novaseq-x-plus/specifications.html
+74. <a id="ref-74"></a>MFEM. *The errors per element of a grid function* (`ComputeElementLpErrors`).
+    https://github.com/mfem/mfem/blob/1d76b9947f2bf1aa95025573d9c2b9a3eb0de157/fem/gridfunc.cpp
+75. <a id="ref-75"></a>CEED. *Bake-off problems* (`q = p + 2` quadrature points per direction for BP1 to BP4):
+    https://ceed.exascaleproject.org/bps/; the numbers of elements of the libCEED benchmark script:
+    https://github.com/CEED/libCEED/blob/d5737f0cb68aa0e8b2fe81fe7fe95b13769abf4d/benchmarks/petsc-bps.sh#L21-L28
+76. <a id="ref-76"></a>NVIDIA. *CCCL: the fixed-size segmented reduction of CUB.* The benchmark:
+    https://github.com/NVIDIA/cccl/blob/93f95c1a51762bb7814611e9ce6533cbb38c8a55/cub/benchmarks/bench/segmented_reduce/fixed_size_base.cuh;
+    the mappings (a thread, a warp or a block per segment):
+    https://github.com/NVIDIA/cccl/blob/afde9a4f81883a2efb2fe4b8b7a11a107e4d205a/cub/cub/device/dispatch/kernels/kernel_segmented_reduce.cuh;
+    the two passes for long segments:
+    https://github.com/NVIDIA/cccl/blob/c74fcd9013d0cda846eb650d2afe396704dc1cf9/cub/cub/device/dispatch/dispatch_segmented_reduce.cuh
