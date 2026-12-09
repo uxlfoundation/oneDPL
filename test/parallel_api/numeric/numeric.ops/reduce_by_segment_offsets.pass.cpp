@@ -34,7 +34,7 @@
 #include <limits>      // std::numeric_limits
 #include <numeric>     // std::iota
 #include <random>      // std::mt19937, std::uniform_int_distribution
-#include <type_traits> // std::enable_if_t, std::is_signed_v
+#include <type_traits> // std::enable_if_t, std::is_same_v, std::is_signed_v
 #include <utility>     // std::forward
 #include <vector>      // std::vector
 
@@ -108,6 +108,12 @@ make_offsets(segments kind, std::size_t size, std::mt19937& gen)
     return bounds;
 }
 
+// The operation of the overload without a binary operation: the test calls that overload for it, and the reference
+// takes it as std::plus<>, the default of the RFC
+struct default_operation : std::plus<>
+{
+};
+
 // The algorithm requires random access iterators, as the RFC does: the forward and bidirectional iterators that the
 // test framework makes for the host policies are skipped
 struct test_reduce_by_segment_offsets
@@ -133,8 +139,14 @@ struct test_reduce_by_segment_offsets
         reduce_by_segment_offsets_serial(input.begin(), input.end(), offsets_copy.begin(), num_segments, init, op,
                                          expected.begin());
 
-        auto res = oneapi::dpl::experimental::reduce_by_segment(std::forward<Policy>(exec), first, last, out_first, num_segments,
-                                                                offsets, init, op);
+        auto res = [&] {
+            if constexpr (std::is_same_v<BinaryOp, default_operation>)
+                return oneapi::dpl::experimental::reduce_by_segment(std::forward<Policy>(exec), first, last, out_first,
+                                                                    num_segments, offsets, init);
+            else
+                return oneapi::dpl::experimental::reduce_by_segment(std::forward<Policy>(exec), first, last, out_first,
+                                                                    num_segments, offsets, init, op);
+        }();
         EXPECT_EQ_N(expected.begin(), out_first, expected.size(), "wrong result from reduce_by_segment with offsets");
         // The end of the results, which a non-positive number of segments leaves at the start
         EXPECT_EQ(num_segments > 0 ? out_first + num_segments : out_first, res,
@@ -882,10 +894,11 @@ main()
     // Sum; the initial value is not the identity
     test_segments<0, int, int, int, int>(5, std::plus<int>{}, [](std::size_t i) { return int(i % 101) - 50; }, -1);
 
-    // Sum of 32-bit values with the 64-bit accumulator deduced from the initial value. A partial result may start from
-    // the operation on two elements, which adds them in 32 bits as in std::reduce, so two elements fit in 32 bits
+    // Sum of 32-bit values by the overload without a binary operation: its std::plus<> deduces the 64-bit accumulator
+    // from the initial value, where std::plus<std::uint32_t> would wrap around. A partial result may start from the
+    // operation on two elements, which adds them in 32 bits as in std::reduce, so two elements fit in 32 bits
     test_segments<1, std::uint32_t, std::uint64_t, std::int64_t, std::size_t>(
-        std::uint64_t{1}, std::plus<>{}, [](std::size_t i) { return std::uint32_t(2'000'000'000u + i % 1000); },
+        std::uint64_t{1}, default_operation{}, [](std::size_t i) { return std::uint32_t(2'000'000'000u + i % 1000); },
         std::uint64_t{0});
 
     // Sum of a user-defined type
@@ -948,34 +961,39 @@ main()
     test_segments<13, std::uint16_t, std::uint16_t, std::int64_t, int>(
         std::uint16_t{3}, std::plus<std::uint16_t>{}, [](std::size_t i) { return std::uint16_t(i % 1000); },
         std::uint16_t{65535});
+
+    // Sum of float values with an int initial value, by the overload without a binary operation: its std::plus<> adds
+    // in float, where std::plus<int> would drop the fractions. The sums are exact in any order
+    test_segments<14, float, float, int, int>(
+        1, default_operation{}, [](std::size_t i) { return float(i % 7) * 0.25f; }, -1.f);
 #endif // !PSTL_USE_DEBUG
 
-    test_unordered<14>();
-    test_edge_segment_distributions<15>();
-    test_fixed_length_segments<16>();
-    test_counting_input<17>();
-    test_narrow_counting_input<18>();
-    test_small_types<19>();
+    test_unordered<15>();
+    test_edge_segment_distributions<16>();
+    test_fixed_length_segments<17>();
+    test_counting_input<18>();
+    test_narrow_counting_input<19>();
+    test_small_types<20>();
 
     // The tests of the paths call the algorithm with the same types: one call number lets them share its kernels
-    test_boundaries<20>();
-    test_input_bounds<20>();
-    test_pieces<20>();
-    test_empty_runs<20>();
-    test_sub_group_per_segment<20>();
-    test_few_long_segments<20>();
-    test_guarded_per_segment<20>();
-    test_guarded_input_bound<20>();
+    test_boundaries<21>();
+    test_input_bounds<21>();
+    test_pieces<21>();
+    test_empty_runs<21>();
+    test_sub_group_per_segment<21>();
+    test_few_long_segments<21>();
+    test_guarded_per_segment<21>();
+    test_guarded_input_bound<21>();
 
 #if TEST_DPCPP_BACKEND_PRESENT
     // Shared and device USM give the same pointer types: one call number lets them share the kernels
-    test_usm<sycl::usm::alloc::shared, 21>();
-    test_usm<sycl::usm::alloc::device, 21>();
-    test_usm_vector_edges<sycl::usm::alloc::device, int, 22>();
-    test_buffer<23>();
+    test_usm<sycl::usm::alloc::shared, 22>();
+    test_usm<sycl::usm::alloc::device, 22>();
+    test_usm_vector_edges<sycl::usm::alloc::device, int, 23>();
+    test_buffer<24>();
 #if !PSTL_USE_DEBUG
     // Not in debug builds (see above)
-    test_usm_vector_edges<sycl::usm::alloc::device, std::int64_t, 24>();
+    test_usm_vector_edges<sycl::usm::alloc::device, std::int64_t, 25>();
 #endif // !PSTL_USE_DEBUG
 #endif
 
