@@ -39,17 +39,17 @@ __parallel_merge_body(std::size_t __size_x, std::size_t __size_y, _RandomAccessI
         return;
     }
 
-    _RandomAccessIterator1 __xm;
-    _RandomAccessIterator2 __ym;
+    _RandomAccessIterator1 __xm = __xs;
+    _RandomAccessIterator2 __ym = __ys;
 
     if (__size_x < __size_y)
     {
-        __ym = __ys + (__size_y / 2);
+        __ym += __size_y / 2;
         __xm = std::upper_bound(__xs, __xe, *__ym, __comp);
     }
     else
     {
-        __xm = __xs + (__size_x / 2);
+        __xm += __size_x / 2;
         __ym = std::lower_bound(__ys, __ye, *__xm, __comp);
     }
 
