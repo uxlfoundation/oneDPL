@@ -230,7 +230,8 @@ struct __parallel_reduce_by_segment_offsets
 
             if (__segmented_reduce_sub_group_submitter<_Acc, _SubGroupKernel, _SubGroupCappedKernel, _BinaryOperation,
                                                        _SubGroupTuning>{__init, __binary_op}(
-                    __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments))
+                    __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments,
+                    std::size_t(__input_size)))
                 return;
         }
         else if (_WorkGroupTuning::__applies(__q, __input_size, __num_segments))
@@ -242,7 +243,8 @@ struct __parallel_reduce_by_segment_offsets
 
             if (__segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel,
                                                         _BinaryOperation, _WorkGroupTuning>{__init, __binary_op}(
-                    __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments))
+                    __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments,
+                    std::size_t(__input_size)))
                 return;
         }
 

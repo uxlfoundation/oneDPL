@@ -1228,8 +1228,9 @@ struct __segmented_reduce_work_group_tuning
 };
 
 // Runs a per-segment path, whose kernel __make_kernel(__cgh, __flag_acc) returns once it has set up its accessors:
-// where no segment can be longer than the cap __length_cap, the uncapped kernel _Name with a null __flag_acc; else the
-// capped kernel _CappedName, whose work-items raise the flag of __flag_acc for a longer segment and leave it unreduced.
+// where the longest segment length the caller knows (the input size if it knows none) is within the cap __length_cap,
+// the uncapped kernel _Name with a null __flag_acc; else the capped kernel _CappedName, whose work-items raise the flag
+// of __flag_acc for a longer segment and leave it unreduced.
 // Waits for the kernel, as the algorithm has no asynchronous interface; returns false if a segment was left unreduced:
 // the flat path then reduces all of them
 template <typename _KernelName, typename _CappedKernelName>
@@ -1247,10 +1248,10 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
 
     template <typename _MakeKernel>
     static bool
-    __run(sycl::queue& __q, const sycl::nd_range<1> __range, const std::size_t __input_size,
+    __run(sycl::queue& __q, const sycl::nd_range<1> __range, const std::size_t __longest_length,
           const std::size_t __length_cap, const _MakeKernel __make_kernel)
     {
-        if (__input_size <= __length_cap)
+        if (__longest_length <= __length_cap)
         {
             __q.submit(
                    [&](sycl::handler& __cgh) { __cgh.parallel_for<_Name...>(__range, __make_kernel(__cgh, nullptr)); })
@@ -1292,12 +1293,13 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
     _Acc __init; // init converted to _Acc
     mutable _BinaryOperation __binary_op;
 
-    // Returns false if a segment was longer than the cap and left unreduced: the flat path then reduces all of them
+    // Returns false if a segment was longer than the cap and left unreduced: the flat path then reduces all of them.
+    // __longest_length bounds the segment lengths: the input size if the caller does not know it
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
-               _OffsetRange&& __offsets, _OutRange&& __result, const _Size __input_size,
-               const _Size __num_segments) const
+               _OffsetRange&& __offsets, _OutRange&& __result, const _Size __input_size, const _Size __num_segments,
+               const std::size_t __longest_length) const
     {
         const std::uint32_t __work_group_size =
             _Tuning::__work_group_size(__q, __sub_group_sizes, __input_size, __num_segments);
@@ -1312,7 +1314,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, std::size_t(__input_size), __length_cap, [&](sycl::handler& __cgh, auto __flag_acc) {
+            __run(__q, __range, __longest_length, __length_cap, [&](sycl::handler& __cgh, auto __flag_acc) {
                 oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
                 __dpl_sycl::__local_accessor<__segmented_reduce_work_group_slot<_Acc>> __loc_slots_acc(
                     sycl::range<1>(__max_partials), __cgh);
@@ -1482,12 +1484,13 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
     _Acc __init; // init converted to _Acc
     mutable _BinaryOperation __binary_op;
 
-    // Returns false if a segment was longer than the cap and left unreduced: the flat path then reduces all of them
+    // Returns false if a segment was longer than the cap and left unreduced: the flat path then reduces all of them.
+    // __longest_length bounds the segment lengths: the input size if the caller does not know it
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
-               _OffsetRange&& __offsets, _OutRange&& __result, const _Size __input_size,
-               const _Size __num_segments) const
+               _OffsetRange&& __offsets, _OutRange&& __result, const _Size __input_size, const _Size __num_segments,
+               const std::size_t __longest_length) const
     {
         const std::uint32_t __work_group_size =
             __segmented_reduce_flat_tuning::__compute_max_work_group_size(__q, __sub_group_sizes);
@@ -1505,7 +1508,7 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, std::size_t(__input_size), __length_cap, [&](sycl::handler& __cgh, auto __flag_acc) {
+            __run(__q, __range, __longest_length, __length_cap, [&](sycl::handler& __cgh, auto __flag_acc) {
                 oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
 
                 return [=, *this](sycl::nd_item<1> __item)
