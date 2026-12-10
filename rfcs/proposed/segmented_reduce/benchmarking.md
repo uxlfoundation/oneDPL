@@ -896,6 +896,13 @@ that the call is as fast as moving its bytes once, 0.5 that it takes twice as lo
 the call stays in the cache. Both are approximate: the ideal call `R(B)` profits from the caches of its own GPU, and on
 a GPU reading and computing overlap, so a part of the work costs no extra time. Neither enters a rule.
 
+The cold state of the [Measurement protocol](#measurement-protocol) takes one difference of the GPUs out of the raw
+times: the size of the last-level cache. A pair of devices may differ in it several times over; in the warm state an
+input that fits into the cache of one GPU but not of the other is read from the cache on the first and from memory on
+the second, so its times compare the caches rather than the code. In the cold state every call reads its input from
+memory on both, so the comparison does not depend on the sizes of their caches; the speed of the memory and the fixed
+cost of a call stay in the raw times, and the normalization above separates the first.
+
 ### Metrics and reporting
 
 For every point and device the benchmark reports the median time, the number of calls, the number of segments, the width
