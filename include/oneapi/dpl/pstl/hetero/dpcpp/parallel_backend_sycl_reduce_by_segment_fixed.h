@@ -76,6 +76,33 @@ struct __segmented_reduce_fixed_offsets
     }
 };
 
+// The work-group per segment path of the fixed-length segments: as that of the offsets, but segments shorter than the
+// lengths of the large work-group get a work-group fitted to their known length, about one work-item per
+// __fitted_inputs_per_item elements, instead of the size the offsets take from the average
+struct __segmented_reduce_fixed_work_group_tuning : __segmented_reduce_work_group_tuning
+{
+    static constexpr std::size_t __fitted_inputs_per_item = 8;
+    static constexpr std::size_t __max_fitted_work_group_size = 256;
+
+    static std::size_t
+    __work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes,
+                      const std::size_t __input_size, const std::size_t __num_segments)
+    {
+        const std::size_t __length = oneapi::dpl::__internal::__dpl_ceiling_div(__input_size, __num_segments);
+        if (__length >= __min_large_average_length)
+            return __segmented_reduce_work_group_tuning::__work_group_size(__q, __sub_group_sizes, __input_size,
+                                                                           __num_segments);
+        const std::size_t __max_sub_group_size = __sub_group_sizes.second;
+        const std::size_t __items = oneapi::dpl::__internal::__dpl_bit_ceil(
+            oneapi::dpl::__internal::__dpl_ceiling_div(__length, __fitted_inputs_per_item));
+        const std::size_t __limit =
+            std::min(__max_fitted_work_group_size, __compute_large_work_group_size(__q, __sub_group_sizes));
+        return std::max(__max_sub_group_size,
+                        std::min(__limit, oneapi::dpl::__internal::__dpl_ceiling_div(__items, __max_sub_group_size) *
+                                              __max_sub_group_size));
+    }
+};
+
 // The paths by the length, chosen on the host; the bounds come from the measurements of the offsets paths
 struct __segmented_reduce_fixed_tuning
 {
@@ -390,7 +417,7 @@ struct __parallel_reduce_by_segment_fixed
                 __segmented_reduce_fixed_work_group_capped_kernel<_CustomName, _Index>>;
 
             __segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel, _BinaryOperation,
-                                                    __segmented_reduce_work_group_tuning>{__init, __binary_op}(
+                                                    __segmented_reduce_fixed_work_group_tuning>{__init, __binary_op}(
                 __q, __sub_group_sizes, __input, __offsets, __result, __index_input_size, __index_num_segments,
                 __length);
             return;
