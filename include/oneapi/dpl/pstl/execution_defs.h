@@ -127,7 +127,7 @@ template <typename _Tp, typename... _Conditions>
 using __returns = typename __returns_impl<_Tp, _Conditions...>::type;
 
 template <typename... _Conditions>
-using __constrained = std::enable_if_t<(_Conditions::value && ...)>;
+using __constrained = std::enable_if_t<std::conjunction_v<_Conditions...>>;
 
 // TODO: check if __ref_or_copy should really be here
 template <typename _ExecPolicy, typename _Tp>
