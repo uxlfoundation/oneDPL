@@ -466,7 +466,8 @@ __reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __
     }
 }
 
-// Folds __load(__index) for __index below __end by __stride: by eight, four, two and one, the loads of a step at once
+// Folds __load(__index) for __index below __end by __stride: by eight, four, two and one, the loads of a step at once.
+// A __load of the input returns its elements as the input does, so that the operation gets them as they are
 template <typename _Acc, typename _Load, typename _BinaryOperation>
 _Acc
 __fold_strided(_Acc __acc, std::uint32_t __index, const std::uint32_t __end, const std::uint32_t __stride,
@@ -786,7 +787,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                 __reduce_pair<_Acc>(__element(__input, __piece_begin, __i),
                                     __element(__input, __piece_begin, __i + __active), __binary_op),
                 __i + 2 * __active, __last_in_piece, __active,
-                [&](const std::uint32_t __j) { return __element(__input, __piece_begin, __j); }, __binary_op));
+                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); },
+                __binary_op));
         }
 
         if (__lane >= __active)
@@ -840,7 +842,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             __result[__lane_segment] = __fold_strided(
                 __reduce_pair<_Acc>(__init, __element(__input, __piece_begin, __begin_in_piece), __binary_op),
                 __begin_in_piece + 1, __end_in_piece, 1,
-                [&](const std::uint32_t __j) { return __element(__input, __piece_begin, __j); }, __binary_op);
+                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); },
+                __binary_op);
         }
 
         __run.__end = __dpl_sycl::__select_from_group(__sg, __lane_end, __run.__count - 1);
@@ -1374,7 +1377,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
         if (__length > 2 * __work_group_size)
             __acc = __fold_strided(
                 __acc, __local_id + __work_group_size, __length, __work_group_size,
-                [&](const std::uint32_t __i) { return __input[__begin + __i]; }, __binary_op);
+                [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
         else if (__local_id + __work_group_size < __length)
             __acc =
                 __reduce_pair<_Acc>(std::move(__acc), __input[__begin + __local_id + __work_group_size], __binary_op);
@@ -1568,7 +1571,7 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
                                  : _Acc(__input[__begin + __load_index]);
         __acc = __fold_strided(
             __acc, __lane + __sg_size, __length, __sg_size,
-            [&](const std::uint32_t __i) { return __input[__begin + __i]; }, __binary_op);
+            [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
         __acc = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc, std::min(__length, __sg_size), __binary_op);
 
         if (__lane == 0)
