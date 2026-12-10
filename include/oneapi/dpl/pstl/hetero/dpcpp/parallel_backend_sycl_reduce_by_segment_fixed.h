@@ -194,7 +194,9 @@ struct __segmented_reduce_fixed_lane_submitter<_Acc, __internal::__optional_kern
                        const _Index __begin = __layout.__begin(_Index(__segment));
                        // Short, so it fits in 32 bits
                        const std::uint32_t __length = std::uint32_t(__layout.__segment_length(_Index(__segment)));
-                       auto __load = [&](const std::uint32_t __i) { return __input[__begin + _Index(__i)]; };
+                       auto __load = [&](const std::uint32_t __i) -> decltype(auto) {
+                           return __input[__begin + _Index(__i)];
+                       };
 
                        // One lane per segment, hence stride 1
                        __result[__segment] = __fold_strided(__reduce_pair<_Acc>(__init, __load(0), __binary_op), 1,
