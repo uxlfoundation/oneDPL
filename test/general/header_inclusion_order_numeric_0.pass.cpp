@@ -20,9 +20,19 @@
 
 #include "support/utils.h"
 
+// TODO: check ONEDPL_HAS_RANGE_ALGORITHMS instead once its value is bumped for transform_reduce
+#if _ONEDPL_CPP20_RANGES_PRESENT
+#include <functional> // std::plus, std::identity
+#include <vector>
+#endif
+
 int
 main()
 {
-
+#if _ONEDPL_CPP20_RANGES_PRESENT
+    std::vector<int> v = {1, 2, 3, 4};
+    const int res = oneapi::dpl::ranges::transform_reduce(oneapi::dpl::execution::seq, v, 0, std::plus{}, std::identity{});
+    EXPECT_TRUE(res == 10, "wrong result in transform_reduce");
+#endif
     return TestUtils::done();
 }

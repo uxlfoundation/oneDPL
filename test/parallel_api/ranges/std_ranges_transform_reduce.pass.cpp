@@ -1,0 +1,133 @@
+// -*- C++ -*-
+//===----------------------------------------------------------------------===//
+//
+// Copyright (C) Intel Corporation
+//
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+//
+// This file incorporates work covered by the following copyright and permission
+// notice:
+//
+// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
+// See https://llvm.org/LICENSE.txt for license information.
+//
+//===----------------------------------------------------------------------===//
+
+#include <oneapi/dpl/execution>
+#include <oneapi/dpl/numeric>
+
+#include "std_ranges_test.h"
+
+#if _ENABLE_STD_RANGES_TESTING
+#include <cstdint>
+#include <functional>
+#include <list>
+#include <type_traits>
+#include <vector>
+
+// A type whose member function serves as the transformation of the binary transform_reduce
+struct P4 : test_std_ranges::P2
+{
+    using P2::P2;
+    int mul(const P4& other) const { return (x % 100) * (other.x % 100); }
+};
+
+void
+test_result_and_init_types()
+{
+    namespace dpl_ranges = oneapi::dpl::ranges;
+
+    std::vector<int> v = {1, 2, 3, 4};
+    std::vector<int> w = {5, 6, 7};
+    auto half = [](int x) { return x * 0.5; };
+
+    // The type of the result is deduced as by std::ranges::fold_left: double, where std::transform_reduce returns int
+    auto res1 = dpl_ranges::transform_reduce(oneapi::dpl::execution::seq, v, 0, std::plus{}, half);
+    static_assert(std::is_same_v<decltype(res1), double>);
+    EXPECT_EQ(5.0, res1, "wrong result of unary transform_reduce with an int initial value and double elements");
+
+    // A braced initial value gets the value type of the transformed elements
+    auto res2 = dpl_ranges::transform_reduce(oneapi::dpl::execution::par, v, {}, std::plus{}, half);
+    static_assert(std::is_same_v<decltype(res2), double>);
+    EXPECT_EQ(5.0, res2, "wrong result of unary transform_reduce with a braced initial value");
+
+    auto res3 = dpl_ranges::transform_reduce(oneapi::dpl::execution::seq, v, w, {}, std::plus{}, std::multiplies{});
+    static_assert(std::is_same_v<decltype(res3), int>);
+    EXPECT_EQ(1 * 5 + 2 * 6 + 3 * 7, res3, "wrong result of binary transform_reduce with a braced initial value");
+
+    // The constraints
+    using policy_t = decltype(oneapi::dpl::execution::seq);
+    static_assert(std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::vector<int>&, int,
+                                      std::plus<>, std::identity>);
+    static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::list<int>&, int,
+                                       std::plus<>, std::identity>, "a random access range is required");
+    static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), std::vector<int>&, std::vector<int>&, int,
+                                       std::plus<>, std::identity>, "an execution policy is required");
+    static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::vector<int>&, int,
+                                       std::plus<>, decltype([](int) { return test_std_ranges::P2{}; })>,
+                  "the reduction must accept the results of the transformation");
+    static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::vector<int>&,
+                                       std::list<int>&, int, std::plus<>, std::multiplies<>>,
+                  "random access ranges are required");
+}
+#endif //_ENABLE_STD_RANGES_TESTING
+
+std::int32_t
+main()
+{
+#if _ENABLE_STD_RANGES_TESTING
+    using namespace test_std_ranges;
+    namespace dpl_ranges = oneapi::dpl::ranges;
+
+    // Serial references; the type of the result is deduced as by std::ranges::fold_left
+    auto transform_reduce_unary_checker = [](auto&& r, auto init, auto reduce_op, auto transform_op)
+    {
+        using ref_t = std::invoke_result_t<decltype(transform_op)&, std::ranges::range_reference_t<decltype(r)>>;
+        using result_t = std::decay_t<std::invoke_result_t<decltype(reduce_op)&, decltype(init), ref_t>>;
+
+        result_t acc = std::move(init);
+        for (auto&& val : r)
+            acc = std::invoke(reduce_op, std::move(acc), std::invoke(transform_op, val));
+        return acc;
+    };
+    auto transform_reduce_binary_checker = [](auto&& r1, auto&& r2, auto init, auto reduce_op, auto transform_op)
+    {
+        using ref_t = std::invoke_result_t<decltype(transform_op)&, std::ranges::range_reference_t<decltype(r1)>,
+                                           std::ranges::range_reference_t<decltype(r2)>>;
+        using result_t = std::decay_t<std::invoke_result_t<decltype(reduce_op)&, decltype(init), ref_t>>;
+
+        result_t acc = std::move(init);
+        auto it1 = std::ranges::begin(r1);
+        auto it2 = std::ranges::begin(r2);
+        for (; it1 != std::ranges::end(r1) && it2 != std::ranges::end(r2); ++it1, ++it2)
+            acc = std::invoke(reduce_op, std::move(acc), std::invoke(transform_op, *it1, *it2));
+        return acc;
+    };
+
+    // Reductions without a known identity; the sums of the small integers are exact in float
+    auto plus_lambda = [](auto a, auto b) { return a + b; };
+    auto mod10 = [](auto v) { return v % 10; };
+    auto mul_mod100 = [](auto a, auto b) { return (a % 100) * (b % 100); };
+    auto plus_mod10 = [](auto a, auto b) { return (a + b) % 10; };
+
+    // TODO: add the cases that fail with a device policy now: a transformation with a non-const operator() and
+    // a transformation returning a reference into a prvalue element (e.g. std::identity over std::views::iota);
+    // add transform_reduce to range_minimal_type_requirements.pass.cpp as well.
+
+    // Unary transform_reduce
+    test_range_algo<0>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, std::int64_t(3), std::plus{}, proj);
+    test_range_algo<1>{}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, 1.5f, plus_lambda, mod10);
+    test_range_algo<2, P2>{}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, std::int64_t(0), std::plus{}, &P2::x);
+    test_range_algo<3, P2>{}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, std::int64_t(0), std::plus{}, &P2::proj);
+
+    // Binary transform_reduce
+    test_range_algo<4, int, data_in_in>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, std::int64_t(3), std::plus{}, mul_mod100);
+    test_range_algo<5, int, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, 0, std::bit_xor{}, std::plus{});
+    test_range_algo<6, int, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, 1.5f, plus_lambda, plus_mod10);
+    test_range_algo<7, P4, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, std::int64_t(0), std::plus{}, &P4::mul);
+
+    test_result_and_init_types();
+#endif //_ENABLE_STD_RANGES_TESTING
+
+    return TestUtils::done(_ENABLE_STD_RANGES_TESTING);
+}
