@@ -149,6 +149,8 @@ struct __segmented_reduce_fixed_short_brick
 template <typename... _Name>
 class __segmented_reduce_fixed_lane_kernel;
 template <typename... _Name>
+class __segmented_reduce_fixed_lane_vector_kernel;
+template <typename... _Name>
 class __segmented_reduce_fixed_sub_group_per_segment_kernel;
 template <typename... _Name>
 class __segmented_reduce_fixed_sub_group_per_segment_capped_kernel;
@@ -174,10 +176,12 @@ struct __segmented_reduce_fixed_lane_submitter<_Acc, __internal::__optional_kern
     _Acc __init; // init converted to _Acc
     mutable _BinaryOperation __binary_op;
 
-    template <typename _InRange, typename _OutRange, typename _Index>
+    // _ByVectors: the segments begin at addresses aligned to 16 bytes (checked by the caller), loaded in vectors
+    template <typename _InRange, typename _OutRange, typename _Index, bool _ByVectors>
     void
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
-               _OutRange&& __result, const __segmented_reduce_fixed_layout<_Index> __layout) const
+               _OutRange&& __result, const __segmented_reduce_fixed_layout<_Index> __layout,
+               std::bool_constant<_ByVectors>) const
     {
         const std::size_t __work_group_size =
             __segmented_reduce_flat_tuning::__compute_max_work_group_size(__q, __sub_group_sizes);
@@ -198,6 +202,33 @@ struct __segmented_reduce_fixed_lane_submitter<_Acc, __internal::__optional_kern
                        const _Index __begin = __layout.__begin(_Index(__segment));
                        // Short, so it fits in 32 bits
                        const std::uint32_t __length = std::uint32_t(__layout.__segment_length(_Index(__segment)));
+                       if constexpr (_ByVectors)
+                       {
+                           using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
+                           // Four elements per vector, two for 8-byte types: at most 16 bytes
+                           constexpr std::uint32_t __vector_width = std::min<std::uint32_t>(4, 16 / sizeof(_T));
+                           using _V = sycl::vec<_T, __vector_width>;
+
+                           if (__length % __vector_width == 0)
+                           {
+                               const _T* __data = __input.begin() + __begin;
+                               auto __load_vector = [&](const std::uint32_t __vector_index) -> _Acc {
+                                   _V __values;
+                                   __values.load(0, sycl::address_space_cast<sycl::access::address_space::generic_space,
+                                                                             sycl::access::decorated::no>(
+                                                        __data + __vector_width * __vector_index));
+                                   if constexpr (__vector_width == 2)
+                                       return __reduce_pair<_Acc>(_T(__values[0]), _T(__values[1]), __binary_op);
+                                   else
+                                       return __reduce_four<_Acc>(_T(__values[0]), _T(__values[1]), _T(__values[2]),
+                                                                  _T(__values[3]), __binary_op);
+                               };
+                               __result[__segment] =
+                                   __fold_strided(__reduce_pair<_Acc>(__init, __load_vector(0), __binary_op), 1,
+                                                  __length / __vector_width, 1, __load_vector, __binary_op);
+                               return;
+                           }
+                       }
                        auto __load = [&](const std::uint32_t __i) -> decltype(auto) {
                            return __input[__begin + _Index(__i)];
                        };
@@ -317,6 +348,38 @@ struct __parallel_reduce_by_segment_fixed
         return false;
     }
 
+    // Whether the segments may load in vectors of 16 bytes: a pointer input of an arithmetic type of 1, 2, 4 or 8
+    // bytes, where sycl::vec::load works
+    template <typename _InRange>
+    static constexpr bool
+    __may_load_vectors()
+    {
+#if _ONEDPL_SYCL2020_VEC_LOAD_BROKEN
+        return false;
+#else
+        if constexpr (__has_pointer_begin_v<_InRange>)
+        {
+            using _T = std::remove_cv_t<std::remove_pointer_t<decltype(std::declval<const _InRange&>().begin())>>;
+
+            return std::is_arithmetic_v<_T> && !std::is_same_v<_T, bool> &&
+                   (sizeof(_T) == 1 || sizeof(_T) == 2 || sizeof(_T) == 4 || sizeof(_T) == 8);
+        }
+        else
+            return false;
+#endif
+    }
+
+    // With __may_load_vectors: whether every segment begins at an address aligned to 16 bytes, as the input does and
+    // the length is a multiple of 16 bytes
+    template <typename _InRange>
+    static bool
+    __segments_aligned(const _InRange& __input, const std::size_t __length)
+    {
+        using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
+
+        return __length * sizeof(_T) % 16 == 0 && reinterpret_cast<std::uintptr_t>(__input.begin()) % 16 == 0;
+    }
+
     // The kernel names include the index type, which the caller chooses by the sizes. By the length: a lane per
     // segment, a sub-group per segment, a work-group per segment, or the flat path over the computed offsets
     template <typename _CustomName, typename _InRange, typename _OutRange, typename _Index, typename _BinaryOperation>
@@ -339,11 +402,23 @@ struct __parallel_reduce_by_segment_fixed
         // a step in flight; the lanes of a sub-group take consecutive segments
         if (__length <= __max_lane_length)
         {
+            // Vector loads where every segment begins aligned
+            if constexpr (__may_load_vectors<std::decay_t<_InRange>>())
+            {
+                if (__segments_aligned(__input, __length))
+                {
+                    using _LaneVectorKernel = __internal::__kernel_name_provider<
+                        __segmented_reduce_fixed_lane_vector_kernel<_CustomName, _Index>>;
+                    __segmented_reduce_fixed_lane_submitter<_Acc, _LaneVectorKernel, _BinaryOperation>{
+                        __init, __binary_op}(__q, __sub_group_sizes, __input, __result, __layout, std::true_type{});
+                    return;
+                }
+            }
             using _LaneKernel =
                 __internal::__kernel_name_provider<__segmented_reduce_fixed_lane_kernel<_CustomName, _Index>>;
 
             __segmented_reduce_fixed_lane_submitter<_Acc, _LaneKernel, _BinaryOperation>{__init, __binary_op}(
-                __q, __sub_group_sizes, __input, __result, __layout);
+                __q, __sub_group_sizes, __input, __result, __layout, std::false_type{});
             return;
         }
 
