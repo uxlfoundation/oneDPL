@@ -473,7 +473,7 @@ _Acc
 __fold_strided(_Acc __acc, std::uint32_t __index, const std::uint32_t __end, const std::uint32_t __stride,
                const _Load __load, _BinaryOperation __binary_op)
 {
-    auto __four = [&](const std::uint32_t __i) {
+    auto __four = [&](const std::uint32_t __i) -> _Acc {
         return __reduce_four<_Acc>(__load(__i), __load(__i + __stride), __load(__i + 2 * __stride),
                                    __load(__i + 3 * __stride), __binary_op);
     };
@@ -861,8 +861,9 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
         // The first offset above __begin ends a non-empty segment, or lies past the last segment
         const _Size __after_run = __group_lower_bound<__segmented_reduce_known_sub_group_size()>(
-            __sg, __first_segment, __num_segments + 1,
-            [&](const _Size __i) { return __clamp_to_size_and_cast<_Size>(__offsets[__i], __input_size) <= __begin; });
+            __sg, __first_segment, __num_segments + 1, [&](const _Size __i) -> bool {
+                return __clamp_to_size_and_cast<_Size>(__offsets[__i], __input_size) <= __begin;
+            });
 
         // Unsorted offsets (results unspecified) may end the search before __first_segment
         return std::max(__first_segment - 1, __after_run - 2);
@@ -949,7 +950,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         // The last segment beginning before the piece, 0 for the first piece
         _Size __segment = std::max<_Size>(0, __group_lower_bound<__segmented_reduce_known_sub_group_size()>(
                                                  __sg, _Size{0}, __num_segments,
-                                                 [&](const _Size __i) {
+                                                 [&](const _Size __i) -> bool {
                                                      return __clamp_to_size_and_cast<_Size>(
                                                                 __offsets[__i], __input_size) < __piece_begin;
                                                  }) -
@@ -1032,7 +1033,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             return;
 
         // Folds the heads from __piece on into __acc while the segment goes on; returns the state it stops at
-        auto __chain = [&](_Acc& __acc, __segmented_reduce_head_state __state, std::uint32_t __piece) {
+        auto __chain = [&](_Acc& __acc, __segmented_reduce_head_state __state,
+                           std::uint32_t __piece) -> __segmented_reduce_head_state {
             for (; __state == __segmented_reduce_head_state::__goes_on && __piece < __pieces_per_work_group; ++__piece)
             {
                 __state = __loc_pieces_acc[__piece].__head_state;
@@ -1100,7 +1102,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
         _Acc __acc = __fold_strided(
             __lane < __num_heads ? __first_head[__lane] : __tail, __lane + __sub_group_size, __num_heads,
-            __sub_group_size, [&](const std::uint32_t __head_index) { return __first_head[__head_index]; },
+            __sub_group_size, [&](const std::uint32_t __head_index) -> _Acc { return __first_head[__head_index]; },
             __binary_op);
 
         __acc = __reduce_active_lanes<_Acc>(__sg, __sub_group_size, __acc, std::min(__num_heads, __sub_group_size),
@@ -1425,7 +1427,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
                 __acc = __fold_strided(
                     __loc_slots_acc[__lane < __num_active_sub_groups ? __lane : 0].__partial, __lane + __sg_size,
                     __num_active_sub_groups, __sg_size,
-                    [&](const std::uint32_t __i) { return __loc_slots_acc[__i].__partial; }, __binary_op);
+                    [&](const std::uint32_t __i) -> _Acc { return __loc_slots_acc[__i].__partial; }, __binary_op);
                 __acc = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc,
                                                     std::min(__num_active_sub_groups, __sg_size), __binary_op);
             }
