@@ -21,13 +21,152 @@
 #include "glue_numeric_defs.h"
 #include "functional_impl.h" // for oneapi::dpl::identity
 
+#if _ONEDPL_CPP20_RANGES_PRESENT
+#    include <algorithm>  // for std::min
+#    include <concepts>   // for std::copy_constructible, std::invocable, std::movable, std::assignable_from
+#    include <functional> // for std::invoke
+#    include <iterator>   // for std::indirect_result_t
+#    include <ranges>
+#    include <type_traits>
+#    include <utility>
+
+#    include "numeric_ranges_impl.h"
+#endif
+
 #if _ONEDPL_HETERO_BACKEND
 #    include "hetero/numeric_ranges_impl_hetero.h"
+#    include "ranges_defs.h" // for views::all_read, views::all_write
+#endif
 
 namespace oneapi
 {
 namespace dpl
 {
+
+#if _ONEDPL_CPP20_RANGES_PRESENT
+namespace ranges
+{
+namespace __internal
+{
+
+// The exposition-only concepts indirectly-binary-foldable-impl and indirectly-binary-foldable of P3732R2, stated for
+// the type _Ref of the reduced elements instead of an iterator type, so that they also apply to the results of the
+// transformations of transform_reduce
+template <typename _F, typename _Tp, typename _Ref, typename _U>
+concept __binary_foldable_impl =
+    std::movable<_Tp> && std::movable<_U> && std::convertible_to<_Tp, _U> && std::invocable<_F&, _U, _Ref> &&
+    std::assignable_from<_U&, std::invoke_result_t<_F&, _U, _Ref>> && std::invocable<_F&, _Ref, _U> &&
+    std::assignable_from<_U&, std::invoke_result_t<_F&, _Ref, _U>>;
+
+template <typename _F, typename _Tp, typename _Ref>
+concept __binary_foldable =
+    std::copy_constructible<_F> && std::invocable<_F&, _Tp, _Ref> &&
+    std::convertible_to<std::invoke_result_t<_F&, _Tp, _Ref>, std::decay_t<std::invoke_result_t<_F&, _Tp, _Ref>>> &&
+    std::invocable<_F&, _Ref, _Tp> &&
+    std::convertible_to<std::invoke_result_t<_F&, _Ref, _Tp>, std::decay_t<std::invoke_result_t<_F&, _Ref, _Tp>>> &&
+    __binary_foldable_impl<_F, _Tp, _Ref, std::decay_t<std::invoke_result_t<_F&, _Tp, _Ref>>>;
+// TODO: the parallel implementations also call the reduction with two partial results and with two transformed
+// elements, and convert a transformed element to the type of the result, which these concepts do not require (nor do
+// the concepts of P3732R2). Decide whether to require it here or to report the gap to the authors of the paper.
+
+// The type of the result of a reduction, deduced as std::ranges::fold_left does
+template <typename _F, typename _Tp, typename _Ref>
+using __fold_result_t = std::decay_t<std::invoke_result_t<_F&, _Tp, _Ref>>;
+
+// The reference types of std::views::transform(__r, __unary_op) and std::views::zip_transform(__binary_op, __r1, __r2),
+// i.e. of the elements that transform_reduce reduces
+template <typename _UnaryOperation, typename _R>
+using __unary_transform_reference_t = std::indirect_result_t<_UnaryOperation&, std::ranges::iterator_t<_R>>;
+
+template <typename _BinaryOperation, typename _R1, typename _R2>
+using __binary_transform_reference_t =
+    std::indirect_result_t<_BinaryOperation&, std::ranges::iterator_t<_R1>, std::ranges::iterator_t<_R2>>;
+
+} // namespace __internal
+
+// [transform.reduce]
+
+// TODO: P3732R2 has no wording for transform_reduce yet. The signatures, the default type of the initial value and the
+// number of the reduced elements of the binary version (the size of the shorter range) are extrapolated from
+// ranges::reduce, std::views::transform and std::views::zip_transform; revisit them when the wording appears.
+// TODO: the operation identity of P3732R2 (sections 3.2 and 5.10) is not supported: the identity of the reduction is
+// not looked up (a run-time operation_identity, otherwise a compile-time one), and binary_operation and no_identity are
+// not provided. The results are correct without it, as the identity is only an optimization; when it is added, a
+// binary_operation wrapping e.g. std::plus has to be unwrapped to keep the paths the backends have for such operations.
+// TODO: bump ONEDPL_HAS_RANGE_ALGORITHMS and describe transform_reduce in parallel_range_algorithms.rst.
+struct __internal::__transform_reduce_fn
+{
+  private:
+    // A pointer to a member is wrapped into a lambda that calls it with std::invoke; other callables are passed as they
+    // are, so that the backends still recognize the operations they have dedicated code paths for, e.g. std::plus
+    // TODO: unlike in the other range algorithms, the callables are not wrapped into __unary_op / __binary_op, so a
+    // transformation or a reduction with a non-const operator() does not compile with a device policy.
+    template <typename _F>
+    static auto
+    __callable(_F __f)
+    {
+        if constexpr (std::is_member_pointer_v<_F>)
+            return [__f](auto&&... __args) -> decltype(auto) {
+                return std::invoke(__f, std::forward<decltype(__args)>(__args)...);
+            };
+        else
+            return __f;
+    }
+
+  public:
+    // The default type of the initial value is the value type of std::views::transform(__r, __unary_op),
+    // as the default type of the initial value of ranges::reduce in P3732R2 is the value type of the input range
+    template <typename _ExecutionPolicy, std::ranges::random_access_range _R, std::copy_constructible _UnaryOperation,
+              typename _Tp = std::remove_cvref_t<__unary_transform_reference_t<_UnaryOperation, _R>>,
+              typename _BinaryOperation>
+        requires oneapi::dpl::is_execution_policy_v<std::remove_cvref_t<_ExecutionPolicy>> &&
+                 std::ranges::sized_range<_R> &&
+                 __binary_foldable<_BinaryOperation, _Tp, __unary_transform_reference_t<_UnaryOperation, _R>>
+    __fold_result_t<_BinaryOperation, _Tp, __unary_transform_reference_t<_UnaryOperation, _R>>
+    operator()(_ExecutionPolicy&& __exec, _R&& __r, _Tp __init, _BinaryOperation __binary_op,
+               _UnaryOperation __unary_op) const
+    {
+        using _Result = __fold_result_t<_BinaryOperation, _Tp, __unary_transform_reference_t<_UnaryOperation, _R>>;
+
+        const auto __dispatch_tag = oneapi::dpl::__ranges::__select_backend(__exec);
+        return oneapi::dpl::__internal::__ranges::__pattern_transform_reduce_ranges(
+            __dispatch_tag, std::forward<_ExecutionPolicy>(__exec), std::forward<_R>(__r),
+            static_cast<_Result>(std::move(__init)), __callable(__binary_op), __callable(__unary_op));
+    }
+
+    // Reduces the results of __binary_op2 for the pairs of elements of __r1 and __r2 with the same index, up to the
+    // size of the shorter range, as std::views::zip_transform(__binary_op2, __r1, __r2) gives them
+    template <typename _ExecutionPolicy, std::ranges::random_access_range _R1, std::ranges::random_access_range _R2,
+              std::copy_constructible _BinaryOperation2,
+              typename _Tp = std::remove_cvref_t<__binary_transform_reference_t<_BinaryOperation2, _R1, _R2>>,
+              typename _BinaryOperation1>
+        requires oneapi::dpl::is_execution_policy_v<std::remove_cvref_t<_ExecutionPolicy>> &&
+                 std::ranges::sized_range<_R1> && std::ranges::sized_range<_R2> &&
+                 __binary_foldable<_BinaryOperation1, _Tp, __binary_transform_reference_t<_BinaryOperation2, _R1, _R2>>
+    __fold_result_t<_BinaryOperation1, _Tp, __binary_transform_reference_t<_BinaryOperation2, _R1, _R2>>
+    operator()(_ExecutionPolicy&& __exec, _R1&& __r1, _R2&& __r2, _Tp __init, _BinaryOperation1 __binary_op1,
+               _BinaryOperation2 __binary_op2) const
+    {
+        using _Result =
+            __fold_result_t<_BinaryOperation1, _Tp, __binary_transform_reference_t<_BinaryOperation2, _R1, _R2>>;
+        using _Size = std::common_type_t<std::ranges::range_size_t<_R1>, std::ranges::range_size_t<_R2>>;
+
+        const _Size __n = std::min<_Size>(std::ranges::size(__r1), std::ranges::size(__r2));
+
+        const auto __dispatch_tag = oneapi::dpl::__ranges::__select_backend(__exec);
+        return oneapi::dpl::__internal::__ranges::__pattern_transform_reduce_ranges(
+            __dispatch_tag, std::forward<_ExecutionPolicy>(__exec),
+            std::ranges::subrange(std::ranges::begin(__r1), std::ranges::begin(__r1) + __n),
+            std::ranges::subrange(std::ranges::begin(__r2), std::ranges::begin(__r2) + __n),
+            static_cast<_Result>(std::move(__init)), __callable(__binary_op1), __callable(__binary_op2));
+    }
+}; //__transform_reduce_fn
+inline constexpr __internal::__transform_reduce_fn transform_reduce;
+
+} // namespace ranges
+#endif // _ONEDPL_CPP20_RANGES_PRESENT
+
+#if _ONEDPL_HETERO_BACKEND
 namespace experimental
 {
 namespace ranges
@@ -198,9 +337,9 @@ transform_inclusive_scan(_ExecutionPolicy&& __exec, _Range1&& __rng1, _Range2&& 
 
 } // namespace ranges
 } // namespace experimental
+#endif //_ONEDPL_HETERO_BACKEND
+
 } // namespace dpl
 } // namespace oneapi
-
-#endif //_ONEDPL_HETERO_BACKEND
 
 #endif // _ONEDPL_GLUE_NUMERIC_RANGES_IMPL_H
