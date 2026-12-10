@@ -151,9 +151,9 @@ class __segmented_reduce_fixed_lane_kernel;
 template <typename... _Name>
 class __segmented_reduce_fixed_lane_vector_kernel;
 template <typename... _Name>
-class __segmented_reduce_fixed_sub_group_per_segment_kernel;
+class __segmented_reduce_fixed_sub_group_kernel;
 template <typename... _Name>
-class __segmented_reduce_fixed_sub_group_per_segment_capped_kernel;
+class __segmented_reduce_fixed_sub_group_vector_kernel;
 template <typename... _Name>
 class __segmented_reduce_fixed_work_group_kernel;
 template <typename... _Name>
@@ -242,11 +242,119 @@ struct __segmented_reduce_fixed_lane_submitter<_Acc, __internal::__optional_kern
     }
 };
 
+// GPU, arithmetic types, segments up to __max_sub_group_length: a sub-group per segment, as in the sub-group per
+// segment path of the offsets, but with the segments computed. Its lanes fold the elements strided by the sub-group
+// size, lane 0 from op(init, first element), then a reduction over the sub-group combines the lanes, with no local
+// memory or barrier. _ByVectors: the segments begin at addresses aligned to 16 bytes (checked by the caller), and
+// those of the full length load in vectors; the last one, if shorter, by elements
+template <typename _Acc, typename _KernelName, typename _BinaryOperation>
+struct __segmented_reduce_fixed_sub_group_submitter;
+
+template <typename _Acc, typename... _Name, typename _BinaryOperation>
+struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
+                                                    _BinaryOperation>
+{
+    _Acc __init; // init converted to _Acc
+    mutable _BinaryOperation __binary_op;
+
+    template <typename _InRange, typename _OutRange, typename _Index, bool _ByVectors>
+    void
+    operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
+               _OutRange&& __result, const __segmented_reduce_fixed_layout<_Index> __layout,
+               std::bool_constant<_ByVectors>) const
+    {
+        const std::uint32_t __work_group_size =
+            __segmented_reduce_flat_tuning::__compute_max_work_group_size(__q, __sub_group_sizes);
+        // A work-group takes as many segments as it has sub-groups of the largest supported size; with smaller
+        // sub-groups it has more of them, and the surplus ones idle
+        const std::uint32_t __segments_per_work_group = __work_group_size / __sub_group_sizes.second;
+        const std::size_t __num_work_groups = oneapi::dpl::__internal::__dpl_ceiling_div(
+            std::size_t(__layout.__num_segments), std::size_t(__segments_per_work_group));
+
+        __q.submit([&](sycl::handler& __cgh) {
+               oneapi::dpl::__ranges::__require_access(__cgh, __input, __result);
+
+               __cgh.parallel_for<_Name...>(
+                   sycl::nd_range<1>(sycl::range<1>(__num_work_groups * __work_group_size),
+                                     sycl::range<1>(__work_group_size)),
+                   [=, *this](sycl::nd_item<1> __item) [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(
+                       __get_req_sub_group_size_device())]] {
+                       const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
+                       const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
+                       const std::uint32_t __lane = __sg.get_local_linear_id();
+                       const std::uint32_t __sg_id = __sg.get_group_linear_id();
+                       const std::size_t __segment =
+                           __item.get_group(0) * std::size_t(__segments_per_work_group) + __sg_id;
+
+                       // Uniform across the sub-group, which does not synchronize with the others
+                       if (__sg_id >= __segments_per_work_group || __segment >= std::size_t(__layout.__num_segments))
+                           return;
+
+                       const _Index __begin = __layout.__begin(_Index(__segment));
+                       // Up to __max_sub_group_length, so it fits in 32 bits
+                       const std::uint32_t __length = std::uint32_t(__layout.__segment_length(_Index(__segment)));
+                       if constexpr (_ByVectors)
+                       {
+                           using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
+                           // Four elements per vector, two for 8-byte types: at most 16 bytes
+                           constexpr std::uint32_t __vector_width = std::min<std::uint32_t>(4, 16 / sizeof(_T));
+                           using _V = sycl::vec<_T, __vector_width>;
+
+                           // A segment of the full length is a multiple of the vector
+                           if (__length == std::uint32_t(__layout.__length))
+                           {
+                               const _T* __data = __input.begin() + __begin;
+                               auto __load_vector = [&](const std::uint32_t __vector_index) -> _Acc {
+                                   _V __values;
+                                   __values.load(0, sycl::address_space_cast<sycl::access::address_space::generic_space,
+                                                                             sycl::access::decorated::no>(
+                                                        __data + __vector_width * __vector_index));
+                                   if constexpr (__vector_width == 2)
+                                       return __reduce_pair<_Acc>(_T(__values[0]), _T(__values[1]), __binary_op);
+                                   else
+                                       return __reduce_four<_Acc>(_T(__values[0]), _T(__values[1]), _T(__values[2]),
+                                                                  _T(__values[3]), __binary_op);
+                               };
+                               const _Acc __acc =
+                                   __reduce_units(__sg, __sg_size, __lane, __length / __vector_width, __load_vector);
+                               if (__lane == 0)
+                                   __result[__segment] = __acc;
+                               return;
+                           }
+                       }
+                       auto __load = [&](const std::uint32_t __i) -> decltype(auto) {
+                           return __input[__begin + _Index(__i)];
+                       };
+                       const _Acc __acc = __reduce_units(__sg, __sg_size, __lane, __length, __load);
+                       if (__lane == 0)
+                           __result[__segment] = __acc;
+                   });
+           })
+            .wait_and_throw();
+    }
+
+  private:
+    // Folds the __units units of a segment by __load, vectors or elements, onto lane 0: lane j from unit j strided by
+    // the sub-group size, lane 0 from op(init, unit 0). Lanes past the units load the first one to stay in bounds,
+    // and the active lane count excludes them
+    template <typename _Load>
+    _Acc
+    __reduce_units(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sg_size, const std::uint32_t __lane,
+                   const std::uint32_t __units, const _Load __load) const
+    {
+        auto&& __first = __load(__lane < __units ? __lane : 0);
+        _Acc __acc = __lane == 0 ? __reduce_pair<_Acc>(__init, __first, __binary_op) : _Acc(__first);
+        __acc = __fold_strided(__acc, __lane + __sg_size, __units, __sg_size, __load, __binary_op);
+        return __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc, std::min(__units, __sg_size), __binary_op);
+    }
+};
+
 // Reduces the segments of a fixed length of [0, __input_size) into __num_segments results. By the length:
 // - one element: the operation on the init and the element;
 // - GPU, arithmetic types, short (by the sub-group sizes of the device): several segments per sub-group, a lane each;
-// - GPU, arithmetic types, longer: the per-segment paths of the offsets, a sub-group or a work-group per segment, or
-//   their flat path over pieces of the input, with the offsets computed and no cap, as no segment is longer;
+// - GPU, arithmetic types, up to a thousand elements and enough segments: a sub-group per segment;
+// - GPU, arithmetic types, longer: the paths of the offsets, a work-group per segment or their flat path over pieces
+//   of the input, with the offsets computed and no cap, as no segment is longer;
 // - otherwise: a work-item per segment, or for longer segments the chunk path of the offsets
 template <typename _Acc, typename _ChunkTuning = __segmented_reduce_chunk_tuning,
           typename _Tuning = __segmented_reduce_fixed_tuning>
@@ -431,18 +539,26 @@ struct __parallel_reduce_by_segment_fixed
                                                          ? __segmented_reduce_sub_group_tuning::__min_segments
                                                          : __segmented_reduce_sub_group_tuning::__min_guarded_segments;
         // A sub-group per segment: its lanes fold the elements strided by the sub-group size, lane 0 from op(init,
-        // first element), then a reduction over the sub-group combines the lanes, with no local memory or barrier
+        // first element), then a reduction over the sub-group combines the lanes, with no local memory or barrier;
+        // in vectors where every segment begins aligned
         if (__length <= _Tuning::__max_sub_group_length && __num_segments >= __min_sub_group_segments)
         {
-            using _SubGroupKernel = __internal::__kernel_name_provider<
-                __segmented_reduce_fixed_sub_group_per_segment_kernel<_CustomName, _Index>>;
-            using _SubGroupCappedKernel = __internal::__kernel_name_provider<
-                __segmented_reduce_fixed_sub_group_per_segment_capped_kernel<_CustomName, _Index>>;
+            if constexpr (__may_load_vectors<std::decay_t<_InRange>>())
+            {
+                if (__segments_aligned(__input, __length))
+                {
+                    using _SubGroupVectorKernel = __internal::__kernel_name_provider<
+                        __segmented_reduce_fixed_sub_group_vector_kernel<_CustomName, _Index>>;
+                    __segmented_reduce_fixed_sub_group_submitter<_Acc, _SubGroupVectorKernel, _BinaryOperation>{
+                        __init, __binary_op}(__q, __sub_group_sizes, __input, __result, __layout, std::true_type{});
+                    return;
+                }
+            }
+            using _SubGroupKernel =
+                __internal::__kernel_name_provider<__segmented_reduce_fixed_sub_group_kernel<_CustomName, _Index>>;
 
-            __segmented_reduce_sub_group_submitter<_Acc, _SubGroupKernel, _SubGroupCappedKernel, _BinaryOperation,
-                                                   __segmented_reduce_sub_group_tuning>{__init, __binary_op}(
-                __q, __sub_group_sizes, __input, __offsets, __result, __index_input_size, __index_num_segments,
-                __length);
+            __segmented_reduce_fixed_sub_group_submitter<_Acc, _SubGroupKernel, _BinaryOperation>{__init, __binary_op}(
+                __q, __sub_group_sizes, __input, __result, __layout, std::false_type{});
             return;
         }
 
