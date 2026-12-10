@@ -45,11 +45,11 @@ _Tp
 __pattern_transform_reduce(__hetero_tag<_BackendTag>, _ExecutionPolicy&& __exec, _Range1&& __rng1, _Range2&& __rng2,
                            _Tp __init, _BinaryOperation1 __binary_op1, _BinaryOperation2 __binary_op2)
 {
-    if (oneapi::dpl::__ranges::__empty(__rng1))
-        return __init;
-
     using _Functor = unseq_backend::walk_n<_BinaryOperation2>;
     using _RepackedTp = oneapi::dpl::__internal::__repacked_tuple_t<_Tp>;
+
+    if (oneapi::dpl::__ranges::__empty(__rng1))
+        return __init;
 
     return oneapi::dpl::__par_backend_hetero::__parallel_transform_reduce<_RepackedTp,
                                                                           std::true_type /*is_commutative*/>(
@@ -68,17 +68,44 @@ _Tp
 __pattern_transform_reduce(__hetero_tag<_BackendTag>, _ExecutionPolicy&& __exec, _Range&& __rng, _Tp __init,
                            _BinaryOperation __binary_op, _UnaryOperation __unary_op)
 {
-    if (oneapi::dpl::__ranges::__empty(__rng))
-        return __init;
-
     using _Functor = unseq_backend::walk_n<_UnaryOperation>;
     using _RepackedTp = oneapi::dpl::__internal::__repacked_tuple_t<_Tp>;
+
+    if (oneapi::dpl::__ranges::__empty(__rng))
+        return __init;
 
     return oneapi::dpl::__par_backend_hetero::__parallel_transform_reduce<_RepackedTp,
                                                                           std::true_type /*is_commutative*/>(
                _BackendTag{}, std::forward<_ExecutionPolicy>(__exec), __binary_op, _Functor{__unary_op},
                unseq_backend::__init_value<_RepackedTp>{__init}, std::forward<_Range>(__rng));
 }
+
+#if _ONEDPL_CPP20_RANGES_PRESENT
+// TODO: walk_n returns the result of the transformation as it is, so a transformation returning a reference into a
+// prvalue element (e.g. std::identity over std::views::iota) leaves a dangling reference and gives a wrong result.
+// The experimental API has the same defect; only oneapi::dpl::identity has its own walk_n specialization.
+template <typename _BackendTag, typename _ExecutionPolicy, typename _R, typename _Tp, typename _BinaryOperation,
+          typename _UnaryOperation>
+_Tp
+__pattern_transform_reduce_ranges(__hetero_tag<_BackendTag> __tag, _ExecutionPolicy&& __exec, _R&& __r, _Tp __init,
+                                  _BinaryOperation __binary_op, _UnaryOperation __unary_op)
+{
+    return oneapi::dpl::__internal::__ranges::__pattern_transform_reduce(
+        __tag, std::forward<_ExecutionPolicy>(__exec), oneapi::dpl::__ranges::views::all_read(std::forward<_R>(__r)),
+        std::move(__init), __binary_op, __unary_op);
+}
+
+template <typename _BackendTag, typename _ExecutionPolicy, typename _R1, typename _R2, typename _Tp,
+          typename _BinaryOperation1, typename _BinaryOperation2>
+_Tp
+__pattern_transform_reduce_ranges(__hetero_tag<_BackendTag> __tag, _ExecutionPolicy&& __exec, _R1&& __r1, _R2&& __r2,
+                                  _Tp __init, _BinaryOperation1 __binary_op1, _BinaryOperation2 __binary_op2)
+{
+    return oneapi::dpl::__internal::__ranges::__pattern_transform_reduce(
+        __tag, std::forward<_ExecutionPolicy>(__exec), oneapi::dpl::__ranges::views::all_read(std::forward<_R1>(__r1)),
+        oneapi::dpl::__ranges::views::all_read(std::forward<_R2>(__r2)), std::move(__init), __binary_op1, __binary_op2);
+}
+#endif //_ONEDPL_CPP20_RANGES_PRESENT
 
 //------------------------------------------------------------------------
 // transform_scan
@@ -98,6 +125,7 @@ __pattern_transform_scan_base(__hetero_tag<_BackendTag>, _ExecutionPolicy&& __ex
         _BackendTag{}, std::forward<_ExecutionPolicy>(__exec), std::forward<_Range1>(__rng1),
         std::forward<_Range2>(__rng2), __n, __unary_op, __init, __binary_op, _Inclusive{})
         .__checked_deferrable_wait();
+
     return __n;
 }
 
@@ -110,8 +138,8 @@ __pattern_transform_scan(__hetero_tag<_BackendTag> __tag, _ExecutionPolicy&& __e
     using _RepackedType = __internal::__repacked_tuple_t<_Type>;
     using _InitType = unseq_backend::__init_value<_RepackedType>;
 
-    return __pattern_transform_scan_base(__tag, ::std::forward<_ExecutionPolicy>(__exec),
-                                         ::std::forward<_Range1>(__rng1), ::std::forward<_Range2>(__rng2), __unary_op,
+    return __pattern_transform_scan_base(__tag, std::forward<_ExecutionPolicy>(__exec),
+                                         std::forward<_Range1>(__rng1), std::forward<_Range2>(__rng2), __unary_op,
                                          _InitType{__init}, __binary_op, _Inclusive{});
 }
 
@@ -126,9 +154,9 @@ __pattern_transform_scan(__hetero_tag<_BackendTag> __tag, _ExecutionPolicy&& __e
     using _RepackedType = __internal::__repacked_tuple_t<_Type>;
     using _InitType = unseq_backend::__no_init_value<_RepackedType>;
 
-    return __pattern_transform_scan_base(__tag, ::std::forward<_ExecutionPolicy>(__exec),
-                                         ::std::forward<_Range1>(__rng1), ::std::forward<_Range2>(__rng2), __unary_op,
-                                         _InitType{}, __binary_op, _Inclusive{});
+    return __pattern_transform_scan_base(__tag, std::forward<_ExecutionPolicy>(__exec), std::forward<_Range1>(__rng1),
+                                         std::forward<_Range2>(__rng2), __unary_op, _InitType{}, __binary_op,
+                                         _Inclusive{});
 }
 
 } // namespace __ranges
