@@ -137,10 +137,10 @@ continuous integration (CI) still runs the earlier synthetic regimes and measure
   family of lengths and over the set, with a bound on any single point (the 10 % rule of [How results are
   judged](#how-results-are-judged)), and against CUB by raw times; the twins and the other documented uses are bound
   only by the 10 % rule.
-- **Where it runs.** The weekly full run measures the core file of the offsets overload without its largest point, warm
-  and cold (the cold times are only reported), within 1/N of the time of the full run (N is the number of benchmarks of
-  the full run); an A/B run of a change (see [Time budget and the plan of the
-  measurements](#time-budget-and-the-plan-of-the-measurements)) measures all 189 points warm in rounds and measures
+- **Where it runs.** The weekly full run measures the core file of the offsets overload without its largest point, cold
+  and warm (the rules use the cold times; the warm times are only reported), within 1/N of the time of the full run (N
+  is the number of benchmarks of the full run); an A/B run of a change (see [Time budget and the plan of the
+  measurements](#time-budget-and-the-plan-of-the-measurements)) measures all 189 points cold in rounds and measures
   again the points that break a bound; the benchmarks of the fixed-length overloads have runs of their own (see below).
 - **Real files.** The SuiteSparse and SNAP files are not run in CI; they serve to fit and check the twins and for runs
   on demand with the prototype of a file mode ([Appendix C](#appendix-c-the-real-data-files)).
@@ -834,15 +834,16 @@ core set](#points-and-the-core-set)).
   take about 3 s unless a bound is reached. The result of the run is the median of all its calls but the first, i.e. of
   the last four warm-up calls and the timed ones; the harness also reports the mean and the spread. The number of calls
   that the CSV reports (the column `trial`) is the number of these calls, i.e. 4 plus the timed calls.
-- **Cache state.** Warm by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=0` (the build default of the
-  harness is 1, the cold state), so an input that fits into the cache stays there between the calls, as in an
-  application that calls the algorithm repeatedly on the same data. The cold state, a build with
-  `CACHE_FLUSHING_LEVEL=1`, writes a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer
-  of 4 MB per core, at most 256 MB) before every call, which flushes the last-level cache; for an input larger than the
-  cache both states read from memory and give about the same times (whether an input is larger than the cache depends on
-  the device). A third build, `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not used here.
-  The rules of [How results are judged](#how-results-are-judged) use the warm times; the cold times are only reported,
-  and only the weekly full run measures them.
+- **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
+  harness, which writes a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per
+  core, at most 256 MB) before every call and so flushes the last-level cache, as NVBench [[64]](#ref-64) and primbench
+  [[65]](#ref-65) do by default; every call then reads its input from memory, whatever the size of that cache. The warm
+  state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input that fits into the cache there between the calls, as in
+  an application that calls the algorithm repeatedly on the same data; for an input larger than the cache both states
+  read from memory and give about the same times (whether an input is larger than the cache depends on the device). A
+  third build, `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not used here. The rules of
+  [How results are judged](#how-results-are-judged) use the cold times; the warm times are only reported, and only the
+  weekly full run measures them.
 - **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
   the input size and the number of offsets fit into 32 bits, as in most CSR data, which holds for all points of the
   regions files, else of the type `SEGTYPE` (default `std::size_t`); the CSV records the width (`offset_bits`).
@@ -850,8 +851,13 @@ core set](#points-and-the-core-set)).
   of](#what-the-time-of-a-call-consists-of), the compilation of the kernels and the transfers of the data between the
   host and the device are excluded; the preparation on the host, the allocations (for the CUB counterpart, see there),
   the launches and the reads back to the host of the small values that the algorithm needs there are included.
-- **Why.** Other harnesses hide the fixed cost by batches of calls, and some measure only cold caches; single
-  synchronous calls keep the fixed cost, which dominates small inputs, and the warm state matches repeated calls.
+- **Why.** Other harnesses hide the fixed cost by batches of calls; single synchronous calls keep the fixed cost, which
+  dominates small inputs. The harnesses of CUB and rocPRIM measure the cold state by default ([Table 4](#table-4);
+  NVBench also adds a batch of calls run back to back), and the cold state keeps the times comparable across devices
+  whose last-level caches differ in size: a warm input somewhat larger than the cache of one device but not of the
+  other is read from memory on the first and from the cache on the second, and near the size of the cache the warm time
+  depends on which part of the input stays there between the calls, so it changes with the order of the reads, not only
+  with the work. The warm state shows repeated calls on the same data.
 
 ### What the time of a call consists of
 
@@ -900,7 +906,7 @@ segments (not run yet, see [Implementation status](#implementation-status)). The
 average-length sweep as a line chart, and the twins of the reference inputs as charts of the ratio to the key-based
 `reduce_by_segment` and of the bandwidth, sorted by the average segment length, with the tables of all values. The
 report also gives the normalized time and the efficiency of [Normalization of the times across
-devices](#normalization-of-the-times-across-devices), the ratio to CUB, the cold times, the estimates of the points and
+devices](#normalization-of-the-times-across-devices), the ratio to CUB, the warm times, the estimates of the points and
 the thresholds `δ_i` of [How results are judged](#how-results-are-judged).
 
 The key-based `reduce_by_segment` cannot express empty segments, so on inputs with empty rows it produces fewer results
@@ -981,9 +987,9 @@ comparison with CUB, the twins and the other uses, where the rules apply, and th
   change must not make slower than CUB a core point that was not slower before: the status of a point changes when
   `t_new > (1 + δ_i) * t_CUB` and `t_old <= (1 + δ_i) * t_CUB` and the point is significantly slower, where `t_old` and
   `t_new` are the medians of the times of the old and the new version over the rounds of the point and `t_CUB` is the
-  warm time of its run in the latest weekly full run of the paired device; the number of such points therefore does not
+  cold time of its run in the latest weekly full run of the paired device; the number of such points therefore does not
   grow through a significant slowdown. The status depends on the pair of devices, so it is a tripwire, not a property of
-  the code. The CUB times are the warm times of the latest weekly full run of the paired device ([Time budget and the
+  the code. The CUB times are the cold times of the latest weekly full run of the paired device ([Time budget and the
   plan of the measurements](#time-budget-and-the-plan-of-the-measurements)) and lack the allocation of the temporary
   memory (see [What the time of a call consists of](#what-the-time-of-a-call-consists-of)); a point without a CUB time
   (not measured, e.g. `moe_256` at its full size, a failure of CUB, no paired device or a layout hash different from
@@ -1129,8 +1135,8 @@ core file a region with one value of `n` has no `.n=` suffix (e.g. `fixed_1`).
 
 ### Measurement of the fixed-length overloads
 
-- **Protocol.** The protocol of [Measurement protocol](#measurement-protocol), with the device policy: warm by default
-  and cold in the weekly full run, the same harness, generator and values, so that the fixed-length overloads, the
+- **Protocol.** The protocol of [Measurement protocol](#measurement-protocol), with the device policy: cold by default
+  and also warm in the weekly full run, the same harness, generator and values, so that the fixed-length overloads, the
   offsets overload and CUB read identical inputs. As for the offsets, `num_segments` and `segment_length` are passed in
   32 bits when the input size fits into 32 bits, else in 64 bits (all 100 points fit into 32 bits); the CSV records the
   width. The benchmark verifies its result as `reduce_by_segment_offsets` does (the same reference, tolerance and NaN
@@ -1219,18 +1225,18 @@ largest points. The plan is:
 
 - **The weekly full run** measures the core file of the offsets overload without its largest point, `moe_256` at
   503,316,480 elements, whose preparation costs most; it thus covers 20 of the 21 core points, and `moe_256` at its full
-  size is measured in A/B runs. It measures the warm and the cold state: 36 warm and 36 cold measurements (the 20 core
+  size is measured in A/B runs. It measures the cold and the warm state: 36 cold and 36 warm measurements (the 20 core
   points and the 16 twins), expected to fit the budget. The weekly full run of the paired device measures the CUB
   counterpart on the same points, which gives the CUB times of [How results are judged](#how-results-are-judged).
 - **The benchmarks of the fixed-length overloads** ([Benchmarks of the fixed-length
   overloads](#proposal-benchmarks-of-the-fixed-length-overloads)) are measured weekly on their core file without
-  `fixed_2^22_m96`, the largest input: 9 points (the 8 core points and `fixed_table`), warm and cold, with the CUB
+  `fixed_2^22_m96`, the largest input: 9 points (the 8 core points and `fixed_table`), cold and warm, with the CUB
   fixed-size counterpart on the same 9 points on the paired device, which gives the CUB times of [Judging the
-  fixed-length overloads](#judging-the-fixed-length-overloads), and the offsets overload on the same 9 points, warm.
+  fixed-length overloads](#judging-the-fixed-length-overloads), and the offsets overload on the same 9 points, cold.
 - **An A/B run** of a change of the algorithm runs the benchmark of every overload that the change touches (both, for a
   change of code they share), each on its own data set, and does not use the budget of the suite: for the offsets
-  overload all 189 points in the warm state, with the A/A run of its 21 core points; for the fixed-length overloads all
-  100 points in the warm state, with the A/A run of the old version on their 8 core points and the comparison with
+  overload all 189 points in the cold state, with the A/A run of its 21 core points; for the fixed-length overloads all
+  100 points in the cold state, with the A/A run of the old version on their 8 core points and the comparison with
   `reduce` on the points with one segment (for their first version the old version is the offsets overload, which is
   therefore measured on the 100 points). In every benchmark the old and the new version are measured in at least 6
   rounds in pairs, and the points named by the failed rules of [How results are judged](#how-results-are-judged) are
@@ -1278,7 +1284,9 @@ Not done yet:
   `σ_i`, the 6 new rounds, the repetitions of the A/A run of a noisy core point and of a crash or a timeout, and telling
   a failed verification from a crash by the message `FAILED`;
 - the evaluation of the rules of [How results are judged](#how-results-are-judged) in the report, with the CUB status of
-  the core points and the cold times;
+  the core points and the warm times;
+- the cold state as the default of the A/B runs in CI: a manual run of the CI workflow measures warm unless its input
+  `cache_mode` says otherwise (the weekly scheduled run measures both states);
 - the validation of the thresholds, provisional until then: the distribution of `σ_i` from A/A runs on every device, 20
   runs of a change without effect, whose new version is a rebuild of the old one, not the same binary (at most one of
   them failing, the observed share reported with its interval), and runs with an artificial slowdown of 2, 5 and 10 %
@@ -1300,7 +1308,7 @@ Not done yet:
   demand, with the review of the licences of the SuiteSparse and SNAP data for their download on the benchmark machines.
 - Whether the weekly full run should also measure the full files (189 points of the offsets overload, 100 of the
   fixed-length overloads), although this exceeds the budget of one algorithm.
-- What to drop first if the measured cost on a device exceeds the budget, e.g. the cold pass or the twins.
+- What to drop first if the measured cost on a device exceeds the budget, e.g. the warm pass or the twins.
 - How often to repeat the A/A run that gives the stored `σ` of a local check, e.g. after a change of the device driver,
   the runtime or the compiler, how old that `σ` may be, and what a local check does on a device without an A/A run.
 - Which changes need an A/B run, e.g. whether a change of a brick shared with other algorithms does, and who starts it.
