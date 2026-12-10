@@ -46,6 +46,32 @@ namespace test_basics
     static_assert(!is_foo_invocable_v<int*>, "foo must not be viable for a non-integral argument");
 }
 
+namespace test_dependent_conditions
+{
+    template <typename T, typename = void>
+    struct has_value_type : std::false_type {};
+
+    template <typename T>
+    struct has_value_type<T, std::void_t<typename T::value_type>> : std::true_type {};
+
+    // Dependent condition: deliberately made ill-formed if T has no value_type.
+    // It must be a type, not an alias - otherwise, T::value_type would be immediately instantiated
+    template <typename T>
+    struct has_integral_value_type : std::is_integral<typename T::value_type> {};
+
+    template <typename T>
+    constexpr dpl_impl::__returns<int, dpl_impl::__constrained<has_value_type<T>, has_integral_value_type<T>>>
+    foo(T) { return 1; }
+
+    struct WithIntValueType { using value_type = int; };
+    struct WithPtrValueType { using value_type = int*; };
+    struct WithoutValueType {};
+
+    static_assert(is_foo_invocable_v<WithIntValueType>, "foo must be viable for types with integral value_type");
+    static_assert(!is_foo_invocable_v<WithPtrValueType>, "foo must not be viable for types with non-integral value_type");
+    static_assert(!is_foo_invocable_v<WithoutValueType>, "foo must not be viable for types without value_type");
+}
+
 namespace test_selection // checks both possible redefinition and overload selection
 {
     // Viable only when T1 is integral
