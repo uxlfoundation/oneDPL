@@ -108,6 +108,8 @@ struct __segmented_reduce_fixed_tuning
     // With this many segments per hardware thread, a sub-group per two of them: their loads in flight together, and
     // still enough sub-groups to keep the device busy
     static constexpr std::size_t __min_paired_segments_per_thread = 4;
+    // Segments of up to this many bytes load in vectors in the sub-group path, longer ones by elements
+    static constexpr std::size_t __max_sub_group_vector_bytes = 3072;
 
     // Beyond the small inputs of __segmented_reduce_work_group_tuning, a work-group per segment up to this length and
     // this many elements per hardware thread, with at least its __min_guarded_segments segments; else the flat path
@@ -637,7 +639,10 @@ struct __parallel_reduce_by_segment_fixed
                                       oneapi::dpl::__internal::__device_compute_units(__q).__hw_threads;
             if constexpr (__may_load_vectors<std::decay_t<_InRange>>())
             {
-                if (__segments_aligned(__input, __length))
+                using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
+
+                if (__segments_aligned(__input, __length) &&
+                    __length * sizeof(_T) <= _Tuning::__max_sub_group_vector_bytes)
                 {
                     if (__pairs)
                     {
