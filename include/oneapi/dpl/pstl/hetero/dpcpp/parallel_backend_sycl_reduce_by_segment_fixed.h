@@ -76,6 +76,25 @@ struct __segmented_reduce_fixed_offsets
     }
 };
 
+// The work-group per segment path of the fixed-length segments: as that of the offsets, but beyond the inputs whose
+// work-group the offsets fit to the average, segments of up to __max_one_sub_group_length elements, known from the
+// length, get a work-group of one largest sub-group in place of the largest size of the flat path
+struct __segmented_reduce_fixed_work_group_tuning : __segmented_reduce_work_group_tuning
+{
+    static constexpr std::size_t __max_one_sub_group_length = 256;
+
+    static std::size_t
+    __work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes,
+                      const std::size_t __input_size, const std::size_t __num_segments)
+    {
+        if (__input_size > __max_fitted_input_size &&
+            oneapi::dpl::__internal::__dpl_ceiling_div(__input_size, __num_segments) <= __max_one_sub_group_length)
+            return __sub_group_sizes.second;
+        return __segmented_reduce_work_group_tuning::__work_group_size(__q, __sub_group_sizes, __input_size,
+                                                                       __num_segments);
+    }
+};
+
 // The paths by the length, chosen on the host; the bounds come from the measurements of the offsets paths
 struct __segmented_reduce_fixed_tuning
 {
@@ -668,7 +687,7 @@ struct __parallel_reduce_by_segment_fixed
                 __segmented_reduce_fixed_work_group_capped_kernel<_CustomName, _Index>>;
 
             __segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel, _BinaryOperation,
-                                                    __segmented_reduce_work_group_tuning>{__init, __binary_op}(
+                                                    __segmented_reduce_fixed_work_group_tuning>{__init, __binary_op}(
                 __q, __sub_group_sizes, __input, __offsets, __result, __index_input_size, __index_num_segments,
                 __length);
             return;
