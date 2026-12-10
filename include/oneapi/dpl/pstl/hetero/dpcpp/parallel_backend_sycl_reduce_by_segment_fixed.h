@@ -91,6 +91,10 @@ struct __segmented_reduce_fixed_tuning
     // this many elements per hardware thread, with at least its __min_guarded_segments segments; else the flat path
     static constexpr std::size_t __max_work_group_length = std::size_t(1) << 15;
     static constexpr std::size_t __max_work_group_inputs_per_thread = 2048;
+    // Segments up to this length keep a work-group per segment up to this many elements per hardware thread: their
+    // work-groups are busy enough that the flat path does not catch up
+    static constexpr std::size_t __max_dense_work_group_length = 8192;
+    static constexpr std::size_t __max_dense_work_group_inputs_per_thread = 8192;
 };
 
 template <typename _Name>
@@ -373,10 +377,12 @@ struct __parallel_reduce_by_segment_fixed
         // A work-group per segment: its work-items fold the elements strided by the work-group size, work-item 0 from
         // op(init, first element), and each sub-group combines its lanes; for a segment beyond the first sub-group, the
         // first sub-group then combines the partials of the sub-groups from local memory after a barrier
-        if (__small_input ||
-            (__length <= _Tuning::__max_work_group_length &&
-             __num_segments >= _WorkGroupTuning::__min_guarded_segments &&
-             __input_size <= _Tuning::__max_work_group_inputs_per_thread * __compute_units.__hw_threads))
+        const std::size_t __max_inputs_per_thread = __length <= _Tuning::__max_dense_work_group_length
+                                                        ? _Tuning::__max_dense_work_group_inputs_per_thread
+                                                        : _Tuning::__max_work_group_inputs_per_thread;
+        if (__small_input || (__length <= _Tuning::__max_work_group_length &&
+                              __num_segments >= _WorkGroupTuning::__min_guarded_segments &&
+                              __input_size <= __max_inputs_per_thread * __compute_units.__hw_threads))
         {
             using _WorkGroupKernel =
                 __internal::__kernel_name_provider<__segmented_reduce_fixed_work_group_kernel<_CustomName, _Index>>;
