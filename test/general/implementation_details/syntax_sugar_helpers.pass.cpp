@@ -23,7 +23,7 @@ namespace dpl_impl
 
 namespace test_sfinae_helpers
 {
-template <typename, typename... Args>
+template <typename... Args>
 struct is_foo_invocable : std::false_type {};
 
 template <typename... Args>
@@ -35,13 +35,38 @@ constexpr bool is_foo_invocable_v = is_foo_invocable<void, Args...>::value;
 
 namespace test_basics
 {
-    struct TypeA { int value; };
+    struct Type0 {};
+    static_assert(std::is_same_v<dpl_impl::__returns<const int&, bool, int, void>, const int&>);
+    static_assert(std::is_same_v<dpl_impl::__returns<Type0, void, void>, Type0>);
+
+    using well_formed_1 = dpl_impl::__constrained<std::true_type>;
+    using well_formed_2 = dpl_impl::__constrained<std::is_integral<int>, std::negation<std::false_type>>;
+
+    // Checking __constrained to be ill-formed requires a SFINAE wrapper
+    template <typename...>
+    struct is_constrained_valid : std::false_type {};
+
+    template <typename... Conditions>
+    struct is_constrained_valid<std::void_t<dpl_impl::__constrained<Conditions...>>, Conditions...>
+        : std::true_type {};
+
+    template <typename... Conditions>
+    constexpr bool is_constrained_valid_v = is_constrained_valid<void, Conditions...>::value;
+
+    static_assert(!is_constrained_valid_v<std::false_type>);
+    static_assert(!is_constrained_valid_v<std::true_type, std::false_type>);
+    static_assert(!is_constrained_valid_v<std::is_integral<int&>, std::is_integral<int>>);
+}
+
+namespace test_single_condition
+{
+    struct Type1 { int value; };
 
     template <typename T>
-    constexpr dpl_impl::__returns<TypeA, dpl_impl::__constrained<std::is_integral<T>>>
-    foo(T val) { return TypeA{val}; }
+    constexpr dpl_impl::__returns<Type1, dpl_impl::__constrained<std::is_integral<T>>>
+    foo(T val) { return Type1{val}; }
 
-    static_assert(std::is_same_v<decltype(foo(0)), TypeA>, "return type must be exactly TypeA");
+    static_assert(std::is_same_v<decltype(foo(0)), Type1>, "return type must be exactly Type1");
     static_assert(foo(19 + 20).value == 39, "foo must be viable for an integral argument");
     static_assert(!is_foo_invocable_v<int*>, "foo must not be viable for a non-integral argument");
 }
