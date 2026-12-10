@@ -341,8 +341,8 @@ __pattern_reduce_by_segment_fixed(__hetero_tag<_BackendTag>, _ExecutionPolicy&& 
                                   _BinaryOperation __binary_op)
 {
     using _Acc = __reduction_accumulator_t<_BinaryOperation, _RandomAccessInputIt, _InitType>;
-    // The type of the index arithmetic, signed as for the offsets
-    using _Size = std::make_signed_t<decltype((__last - __first) + __num_segments)>;
+    // The type of the index arithmetic, signed and at least 64-bit as for the offsets
+    using _Size = std::common_type_t<std::int64_t, std::make_signed_t<decltype((__last - __first) + __num_segments)>>;
 
     // Converted once, on the host: every kernel starts from this accumulator
     _Acc __init_acc = std::move(__init);
