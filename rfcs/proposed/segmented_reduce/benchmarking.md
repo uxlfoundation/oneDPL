@@ -1469,14 +1469,14 @@ regions file, its core points, why it is there, and its sources.
 | Region | Family | Sizes | Core points | Why this region | Sources |
 |---|---|---|---|---|---|
 | `fixed_1` | fixed length | `2^16`, `2^20`, `2^24` | `fixed_1.n=2^24` | Every segment has one element (16.8 million segments at `2^24`): batched sums of this shape are reported slow by CuPy users; 11 of the 26 embedding features of the MLPerf recommendation benchmark also have length 1. | [[47]](#ref-47), [[48]](#ref-48), [[49]](#ref-49) |
-| `fixed_2` | fixed length | `2^16`, `2^20`, 2,000,000, `2^24` | `fixed_2.n=2^20`, `fixed_2.n=2000000` | Two elements per segment, a million segments at 2,000,000 elements: a sum over the last axis was reported much slower than a manual add; the columns of the node-arc incidence matrices of network-flow linear programs also have exactly 2 entries. | [[50]](#ref-50), [[51]](#ref-51) |
+| `fixed_2` | fixed length | `2^16`, `2^20`, 2,000,000, `2^24` | `fixed_2.n=2^20`, `fixed_2.n=2000000` | Two elements per segment, a million segments at 2,000,000 elements: a sum over the last axis was reported much slower than a manual add; the columns of the node-arc incidence matrices of network-flow linear programs also have exactly 2 entries, and the solver of linear programs of cuOpt on the GPU (PDLP) reduces its constraint matrix column by column when it scales it (with a kernel of its own, not with a segmented reduction of CUB). | [[50]](#ref-50), [[51]](#ref-51) |
 | `narrow_md` | narrow | `2^20 – 2^26` | `narrow_md.n=2^24` | Neighbour lists of molecular dynamics: every atom of the rhodopsin benchmark has about 752 neighbours within the neighbour-list distance (cutoff plus skin), almost all lists of the same length (cv 0.03). | [[52]](#ref-52) |
 | `narrow_pf` | narrow | `2^20 – 2^26` | `narrow_pf.n=2^26` | Particle-flow candidates per collision event of CMS open data (mean 1,606, cv 0.18), summed per event; `2^26` elements are a batch of about 42,000 events (the file holds 395,138). | [[53]](#ref-53), [[26]](#ref-26) |
 | `hep_muons` | many empty | `2^16 – 2^22` | `hep_muons.n=2^18` | Muons per event: mean 1.27, 0.7 % empty; most segments have one element. | [[54]](#ref-54) |
 | `hep_electrons` | many empty | `2^16 – 2^22` | `hep_electrons.n=2^18` | Electrons per event: none in 83 % of the events, mean 0.21, so more segments than elements. | [[54]](#ref-54) |
-| `lognormal_degrees` | lognormal | `2^20 – 2^26` | `lognormal_degrees.n=2^20` | Degrees of the protein interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[55]](#ref-55), [[18]](#ref-18), [[19]](#ref-19) |
+| `lognormal_degrees` | lognormal | `2^20 – 2^26` | `lognormal_degrees.n=2^20` | Degrees of the protein interaction graph of GraphSAGE and GaAN (mean 28.3, median 15, at most 721, a self-loop counted once); the graph has 1,612,348 edge ends, about 1.5 times `2^20`. | [[55]](#ref-55), [[18]](#ref-18), [[19]](#ref-19) |
 | `powerlaw_cap1e5` | heavy tail | `2^24` | `powerlaw_cap1e5.alpha=2.1`, `powerlaw_cap1e5.alpha=2.65` | A truncated power law capped at `10^5` times the average: the tails of circuit matrices (maximum over average: ASIC_680k 69,712, Circuit5M about `1.2 × 10^5`), beyond the 16 reference inputs. | [[58]](#ref-58), [[59]](#ref-59) |
-| `moe_64` | few giant | 524,288, `2^20 – 2^26` | `moe_64.n=2^19`, `moe_64.n=2^20` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study. One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for. | [[23]](#ref-23), [[24]](#ref-24) |
+| `moe_64` | few giant | 524,288, `2^20 – 2^26` | `moe_64.n=2^19`, `moe_64.n=2^20` | Tokens per expert of a mixture of 64 experts; 524,288 routed tokens as in the MegaBlocks study (a batch of 512 sequences of 1,024 tokens, one expert per token). One expert gets about 11 times the mean load: an assumption at the upper end of the load imbalance such systems are sized for, after the capacity factors of up to 11 that the study cites. The point stands for the shape: the code of MegaBlocks has a segmented sum over these segments only in the backward pass of an index operation that its layers run without gradients. | [[23]](#ref-23), [[24]](#ref-24) |
 | `moe_256` | few giant | `2^20 – 2^26`, 503,316,480 | `moe_256.n=2^26`, `moe_256.n=503316480` | 256 experts at the size of a DeepSeek-V3 pretraining batch (15,360 sequences of an assumed 4,096 tokens, 8 experts per token); 4 experts hold 17 % of the tokens (an assumption, as above). The smaller sizes scale it down. | [[25]](#ref-25) |
 | `giant_component` | few giant | 875,713 | `giant_component` | Connected components of the web-Google graph: one holds 97.73 % of the vertices, beside 2,745 small ones. | [[57]](#ref-57) |
 | `order_grouped` | fixed length | 14,024,704 | `order_grouped` | The embedding bags of the MLPerf recommendation benchmark: 26 features of constant lengths 1 to 100 over a batch of 65,536; the segments of one length form one run, about 65,536 segments per feature. | [[48]](#ref-48), [[49]](#ref-49) |
@@ -1656,7 +1656,7 @@ twin_webbase-1M: n=3105536 m=1000005 len=1..4700 shape=log2hist:1=0.00587597,2=0
 fixed_1:      n={2^16,2^20,2^24} avg=1 len=1 seed=21
 # fixed_2: core at n = 2^20 and 2000000: L = 2, 1M segments at 2000000, a sum over the last axis reported much slower
 # than a manual add
-# (cccl#921); columns of network-flow LP models, exactly 2 entries, the two ends of an arc (cuOpt scaling set, G2a)
+# (cccl#921); network-flow LP columns, exactly 2 entries, the ends of an arc, reduced per column by cuOpt PDLP (G2a)
 fixed_2:      n={2^16,2^20,2000000,2^24} avg=2 len=2 seed=22
 # fixed_4: use: rows of E3SM bilinear regridding maps, 4 source cells per target cell (A16); L = 4 of cupy#8092
 fixed_4:      n={2^16,2^20,2^24} avg=4 len=4 seed=23
@@ -1693,7 +1693,7 @@ hep_rare:     n=2^20 shape=discrete:1=0.95,2=0.05 empty=0.967 seed=37
 
 # -- Lognormal-like lengths --
 # lognormal_degrees: core at n = 2^20: degrees of the protein interaction graph of GaAN / GraphSAGE, a project of RFC
-# #2848 (mean 28.3, median 15, max 721; the graph has 1612348 edge ends, about 1.5 x 2^20; G1a)
+# #2848 (mean 28.3, median 15, max 721, a self-loop counted once; 1612348 edge ends, about 1.5 x 2^20; G1a)
 lognormal_degrees:   n=2^20..2^26*4 avg=28.3 len=1..721 shape=lognormal sigma=1.127 seed=42
 # lognormal_molecules: use: atoms per molecule pooled by a molecule GNN (ogbg-molhiv: mean 25.5, median 23, max 222, B9)
 lognormal_molecules: n=2^16..2^22*4 avg=25.5 len=2..222 shape=lognormal sigma=0.454 seed=43
@@ -1804,7 +1804,7 @@ fixed_slices_48: n=10616832 avg=110592 len=110592 seed=84
 fixed_slices_64: n=33554432 avg=262144 len=262144 seed=85
 # fixed_image: use: all pixels of one DiffDVR image, 256 x 512 (H6)
 fixed_image:     n=131072 m=1 len=131072 seed=86
-# fixed_table: use: one table of 196608 buckets of the recsys-examples dynamic embedding benchmark (G1d)
+# fixed_table: use: one table of 196608 buckets, the default config of the recsys-examples embedding benchmark (G1d)
 fixed_table:     n=196608 m=1 len=196608 seed=87
 # fixed_2^22_m12: use: 12 Airbender trace columns (H1)
 fixed_2^22_m12:  n=50331648 avg=4194304 len=4194304 seed=88
@@ -1861,7 +1861,7 @@ fixed_512:      n={32768,524288} avg=512 len=512 seed=100
 fixed_1:      n=2^24 avg=1 len=1 seed=21
 # fixed_2: core at n = 2^20 and 2000000: L = 2, 1M segments at 2000000, a sum over the last axis reported much slower
 # than a manual add
-# (cccl#921); columns of network-flow LP models, exactly 2 entries, the two ends of an arc (cuOpt scaling set, G2a)
+# (cccl#921); network-flow LP columns, exactly 2 entries, the ends of an arc, reduced per column by cuOpt PDLP (G2a)
 fixed_2:      n={2^20,2000000} avg=2 len=2 seed=22
 # order_grouped: core: the embedding bags of MLPerf DLRM-DCNv2, 26 features of constant lengths 1 to 100 over a batch
 # of 65536 (C1); the lengths are drawn with the numbers of the features as weights, about 65536 segments per feature,
@@ -1885,7 +1885,7 @@ hep_muons:    n=2^18 shape=discrete:1=0.7668,2=0.1936,3=0.03203,4=0.006136,5=0.0
 # elements)
 hep_electrons: n=2^18 shape=discrete:1=0.8215,2=0.1489,3=0.02288,4=0.005408,5=0.001248 empty=0.8297 seed=35
 # lognormal_degrees: core at n = 2^20: degrees of the protein interaction graph of GaAN / GraphSAGE, a project of RFC
-# #2848 (mean 28.3, median 15, max 721; the graph has 1612348 edge ends, about 1.5 x 2^20; G1a)
+# #2848 (mean 28.3, median 15, max 721, a self-loop counted once; 1612348 edge ends, about 1.5 x 2^20; G1a)
 lognormal_degrees:   n=2^20 avg=28.3 len=1..721 shape=lognormal sigma=1.127 seed=42
 # powerlaw_cap1e5: core at alpha = 2.1 and 2.65: the same capped at 1e5 times the average, the tails of circuit matrices
 # (ASIC_680k max/mean 69712, A4; Circuit5M about 1.2e5, A20), beyond the 16 reference inputs
@@ -1976,7 +1976,7 @@ twin_dense2: n=4000000 m=2000 len=1..2000 shape=log2hist:11=1 empty=0 place=shuf
 fixed_1:      n={2^16,2^20,2^24} avg=1 len=1 seed=21
 # fixed_2: core at n = 2^20 and 2000000: L = 2, 1M segments at 2000000, a sum over the last axis reported much slower
 # than a manual add
-# (cccl#921); columns of network-flow LP models, exactly 2 entries, the two ends of an arc (cuOpt scaling set, G2a)
+# (cccl#921); network-flow LP columns, exactly 2 entries, the ends of an arc, reduced per column by cuOpt PDLP (G2a)
 fixed_2:      n={2^16,2^20,2000000,2^24} avg=2 len=2 seed=22
 # fixed_4: use: rows of E3SM bilinear regridding maps, 4 source cells per target cell (A16); L = 4 of cupy#8092
 fixed_4:      n={2^16,2^20,2^24} avg=4 len=4 seed=23
@@ -2026,7 +2026,7 @@ fixed_slices_48: n=10616832 avg=110592 len=110592 seed=84
 fixed_slices_64: n=33554432 avg=262144 len=262144 seed=85
 # fixed_image: use: all pixels of one DiffDVR image, 256 x 512 (H6)
 fixed_image:     n=131072 m=1 len=131072 seed=86
-# fixed_table: use: one table of 196608 buckets of the recsys-examples dynamic embedding benchmark (G1d)
+# fixed_table: use: one table of 196608 buckets, the default config of the recsys-examples embedding benchmark (G1d)
 fixed_table:     n=196608 m=1 len=196608 seed=87
 # fixed_2^22_m12: use: 12 Airbender trace columns (H1)
 fixed_2^22_m12:  n=50331648 avg=4194304 len=4194304 seed=88
@@ -2130,7 +2130,7 @@ quad_1000:     n=4096000 avg=1000 len=1000 seed=136
 fixed_1:      n=2^24 avg=1 len=1 seed=21
 # fixed_2: core at n = 2^20 and 2000000: L = 2, 1M segments at 2000000, a sum over the last axis reported much slower
 # than a manual add
-# (cccl#921); columns of network-flow LP models, exactly 2 entries, the two ends of an arc (cuOpt scaling set, G2a)
+# (cccl#921); network-flow LP columns, exactly 2 entries, the ends of an arc, reduced per column by cuOpt PDLP (G2a)
 fixed_2:      n={2^20,2000000} avg=2 len=2 seed=22
 # fixed_7: core at n = 7340032: the 7-point 3D stencil, about 10^6 rows (A10)
 fixed_7:        n=7340032 avg=7 len=7 seed=76
@@ -2144,7 +2144,7 @@ rmsnorm_4096:  n=8388608 avg=4096 len=4096 seed=123
 reads_150:     n=9830400 avg=150 len=150 seed=132
 
 # == Documented uses at exact sizes ==
-# fixed_table: use: one table of 196608 buckets of the recsys-examples dynamic embedding benchmark (G1d)
+# fixed_table: use: one table of 196608 buckets, the default config of the recsys-examples embedding benchmark (G1d)
 fixed_table:     n=196608 m=1 len=196608 seed=87
 # fixed_2^22_m96: use: 96 Airbender trace columns of 2^22 rows, 402653184 elements (H1)
 fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
@@ -2288,9 +2288,11 @@ fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
     https://github.com/mlcommons/training/blob/e309244f7f81ecb00da434cae98355a73fc50ff0/retired_benchmarks/recommendation_v2/torchrec_dlrm/multi_hot.py
 50. <a id="ref-50"></a>NVIDIA CCCL issue #921. *Performance of small sums could be improved.* 2023.
     https://github.com/NVIDIA/cccl/issues/921
-51. <a id="ref-51"></a>NVIDIA. *cuOpt: benchmarks/linear_programming/utils/get_datasets.py* (instances from
-    https://plato.asu.edu/ftp/lptestset/).
-    https://github.com/NVIDIA/cuopt/blob/4fdae250cb6727434da3855816f5be15cbb112ce/benchmarks/linear_programming/utils/get_datasets.py
+51. <a id="ref-51"></a>NVIDIA. *cuOpt.* The linear programs of its benchmarks (instances from
+    https://plato.asu.edu/ftp/lptestset/):
+    https://github.com/NVIDIA/cuopt/blob/4fdae250cb6727434da3855816f5be15cbb112ce/benchmarks/linear_programming/utils/get_datasets.py;
+    the scaling of the constraint matrix column by column in PDLP, one block of threads per column:
+    https://github.com/NVIDIA/cuopt/blob/4fdae250cb6727434da3855816f5be15cbb112ce/cpp/src/pdlp/initial_scaling_strategy/initial_scaling.cu#L236-L257
 52. <a id="ref-52"></a>LAMMPS. *Benchmark log and data of the rhodopsin problem.*
     https://raw.githubusercontent.com/lammps/lammps/298d74992c38296279a7d13cf96c0a706dd4eca6/bench/log.15Jul25.rhodo.fixed.g++.1,
     https://github.com/lammps/lammps/blob/298d74992c38296279a7d13cf96c0a706dd4eca6/bench/data.rhodo
