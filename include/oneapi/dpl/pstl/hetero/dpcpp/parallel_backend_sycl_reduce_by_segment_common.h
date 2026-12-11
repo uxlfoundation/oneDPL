@@ -859,11 +859,24 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
 
-        // The first offset above __begin ends a non-empty segment, or lies past the last segment
-        const _Size __after_run = __group_lower_bound<__segmented_reduce_known_sub_group_size()>(
-            __sg, __first_segment, __num_segments + 1, [&](const _Size __i) -> bool {
-                return __clamp_to_size_and_cast<_Size>(__offsets[__i], __input_size) <= __begin;
-            });
+        // The first offset above __begin ends a non-empty segment, or lies past the last segment. A run usually ends
+        // near __first_segment, so the search tries 32 offsets from there, then 1024, then the rest: a search over the
+        // rest at once loads offsets far apart, each from a cache line and often a page of its own
+        const auto __in_run = [&](const _Size __i) -> bool {
+            return __clamp_to_size_and_cast<_Size>(__offsets[__i], __input_size) <= __begin;
+        };
+        _Size __window_begin = __first_segment;
+        _Size __after_run = __first_segment;
+        for (_Size __window = 32;; __window *= 32)
+        {
+            const _Size __window_end =
+                __window > 1024 ? __num_segments + 1 : std::min(__num_segments + 1, __window_begin + __window);
+            __after_run = __group_lower_bound<__segmented_reduce_known_sub_group_size()>(__sg, __window_begin,
+                                                                                         __window_end, __in_run);
+            if (__after_run < __window_end || __window_end == __num_segments + 1)
+                break;
+            __window_begin = __window_end;
+        }
 
         // Unsorted offsets (results unspecified) may end the search before __first_segment
         return std::max(__first_segment - 1, __after_run - 2);
