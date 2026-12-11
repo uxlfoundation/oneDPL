@@ -340,8 +340,10 @@ test_dispatch_rules()
 
     using lane = h::__segmented_reduce_lane_tuning;
     const std::size_t max_lane_average = lane::__max_average_length;
-    EXPECT_TRUE(lane::__applies(max_lane_average * 1000 - 1, 1000) && !lane::__applies(max_lane_average * 1000, 1000) &&
-                    lane::__applies(small, small),
+    const std::size_t min_lane_segments = lane::__min_segments;
+    EXPECT_TRUE(lane::__applies(max_lane_average * min_lane_segments - 1, min_lane_segments) &&
+                    !lane::__applies(max_lane_average * min_lane_segments, min_lane_segments) &&
+                    !lane::__applies(min_lane_segments - 1, min_lane_segments - 1) && lane::__applies(small, small),
                 "wrong rule of a work-item per segment");
     EXPECT_TRUE(lane::__max_segment_length(small) == small &&
                     lane::__max_segment_length(small + 1) == sub_group::__max_guarded_segment_length,
