@@ -521,6 +521,45 @@ test_empty_runs()
     }
 }
 
+// Short segments on average, which the lane per segment path on GPUs takes, with longer ones among them: a work-item
+// reduces a short segment and its sub-group the longer ones, a run of long ones fills whole sub-groups, and above 2^16
+// elements one longer than 2^15 sends the input to the flat path
+template <std::size_t CallNumber>
+void
+test_short_segments_with_long_ones()
+{
+    std::mt19937 gen(42);
+    std::uniform_int_distribution<std::int64_t> tiny_length(0, 3);
+    for (std::int64_t n : {std::int64_t{65536}, std::int64_t{300000}})
+    {
+        for (std::int64_t longest : {std::int64_t{33}, std::int64_t{1000}, n / 8})
+        {
+            std::vector<std::int64_t> offsets{0};
+            auto add = [&offsets](std::int64_t length) { offsets.push_back(offsets.back() + length); };
+            auto add_tiny = [&](std::int64_t end) {
+                while (offsets.back() < end)
+                    add(std::min(tiny_length(gen), end - offsets.back()));
+            };
+            add_tiny(n / 4);
+            add(32);
+            add(33);
+            add(longest);
+            add_tiny(n / 2);
+            for (std::int64_t length = 40; length < 80; ++length)
+                add(length);
+            add_tiny(n);
+            const std::int64_t num_segments = offsets.size() - 1;
+            EXPECT_TRUE(n < 2 * num_segments, "the segments of test_short_segments_with_long_ones are not short on average");
+
+            Sequence<int> in(n, [](std::size_t i) { return int(i % 101) - 50; });
+            Sequence<std::int64_t> out(num_segments, [](std::size_t) { return -1; });
+            invoke_on_all_policies<CallNumber>()(test_reduce_by_segment_offsets(), in.begin(), in.end(), out.begin(),
+                                                 out.end(), offsets.begin(), num_segments, std::int64_t{5},
+                                                 std::plus<std::int64_t>{}, std::int64_t{-1});
+        }
+    }
+}
+
 // Many segments of a small input, which the GPU path of a sub-group per segment takes: lengths up to 300 around
 // multiples of the sub-group size, empty segments among them, one segment longer than the others, the first offset
 // above zero and the last one below the end of the input
@@ -980,6 +1019,7 @@ main()
     test_input_bounds<21>();
     test_pieces<21>();
     test_empty_runs<21>();
+    test_short_segments_with_long_ones<21>();
     test_sub_group_per_segment<21>();
     test_few_long_segments<21>();
     test_guarded_per_segment<21>();

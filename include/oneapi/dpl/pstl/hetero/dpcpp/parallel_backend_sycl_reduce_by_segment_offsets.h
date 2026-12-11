@@ -79,6 +79,10 @@ template <typename... _Name>
 class __segmented_reduce_sub_group_kernel;
 template <typename... _Name>
 class __segmented_reduce_sub_group_capped_kernel;
+template <typename... _Name>
+class __segmented_reduce_lane_kernel;
+template <typename... _Name>
+class __segmented_reduce_lane_capped_kernel;
 template <typename _Name>
 class __segmented_reduce_init_wrapper;
 
@@ -86,7 +90,8 @@ class __segmented_reduce_init_wrapper;
 template <typename _Acc, typename _ChunkTuning = __segmented_reduce_chunk_tuning,
           typename _FlatTuning = __segmented_reduce_flat_tuning,
           typename _WorkGroupTuning = __segmented_reduce_work_group_tuning,
-          typename _SubGroupTuning = __segmented_reduce_sub_group_tuning>
+          typename _SubGroupTuning = __segmented_reduce_sub_group_tuning,
+          typename _LaneTuning = __segmented_reduce_lane_tuning>
 struct __parallel_reduce_by_segment_offsets
 {
     // The chunk path, which also reduces every segment where the device lacks the atomics of the other paths
@@ -210,9 +215,9 @@ struct __parallel_reduce_by_segment_offsets
                                              __input_size / __short_segment_max, __init, __binary_op);
     }
 
-    // GPU, arithmetic types: a sub-group or a work-group per segment for a small or mid-size input, else the flat path
-    // (pieces of the input independent of the segments). The kernel names include the index type, which the caller
-    // chooses by the sizes
+    // GPU, arithmetic types: a work-item per segment for segments short on average, a sub-group or a work-group per
+    // segment for a small or mid-size input, else the flat path (pieces of the input independent of the segments). The
+    // kernel names include the index type, which the caller chooses by the sizes
     template <typename _CustomName, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Index,
               typename _BinaryOperation>
     static void
@@ -221,7 +226,18 @@ struct __parallel_reduce_by_segment_offsets
                     const _Index __num_segments, const _Acc& __init, _BinaryOperation __binary_op)
     {
         // A per-segment path returns false for a segment over its cap; the flat path then reduces all segments
-        if (_SubGroupTuning::__applies(__input_size, __num_segments))
+        if (_LaneTuning::__applies(__input_size, __num_segments))
+        {
+            using _LaneKernel = __internal::__kernel_name_provider<__segmented_reduce_lane_kernel<_CustomName, _Index>>;
+            using _LaneCappedKernel =
+                __internal::__kernel_name_provider<__segmented_reduce_lane_capped_kernel<_CustomName, _Index>>;
+
+            if (__segmented_reduce_lane_submitter<_Acc, _LaneKernel, _LaneCappedKernel, _BinaryOperation, _LaneTuning>{
+                    __init, __binary_op}(__q, __sub_group_sizes, __input, __offsets, __result, __input_size,
+                                         __num_segments))
+                return;
+        }
+        else if (_SubGroupTuning::__applies(__input_size, __num_segments))
         {
             using _SubGroupKernel =
                 __internal::__kernel_name_provider<__segmented_reduce_sub_group_kernel<_CustomName, _Index>>;
