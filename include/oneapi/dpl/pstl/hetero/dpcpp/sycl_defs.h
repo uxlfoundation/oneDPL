@@ -103,6 +103,9 @@
 #define _ONEDPL_SYCL2020_SPAN_BROKEN (_ONEDPL_ACPP_VERSION != 0)
 // SYCL 2020 section 4.17.7 requires sycl::mul_hi, but ACPP does not provide it.
 #define _ONEDPL_SYCL2020_MUL_HI_BROKEN (_ONEDPL_ACPP_VERSION != 0)
+// SYCL 2020 section 4.14.2 requires vec::load from a multi_ptr of any decoration and from a raw pointer, but ACPP
+// takes only legacy multi_ptrs.
+#define _ONEDPL_SYCL2020_VEC_LOAD_BROKEN (_ONEDPL_ACPP_VERSION != 0)
 // SYCL 2020 section 4.6.4.4 requires info::device::atomic_memory_scope_capabilities, but ACPP does not provide it.
 // See https://github.com/AdaptiveCpp/AdaptiveCpp/issues/2310
 #define _ONEDPL_SYCL2020_ATOMIC_MEMORY_SCOPE_CAPABILITIES_BROKEN (_ONEDPL_ACPP_VERSION != 0)
@@ -232,6 +235,17 @@ __reduce_over_group(_Args... __args)
     return sycl::ONEAPI::reduce(__args...);
 #else
 #    error "sycl::reduce_over_group is not supported, and no alternative is available"
+#endif
+}
+
+template <typename... _Args>
+constexpr auto
+__select_from_group(_Args&&... __args)
+{
+#if _ONEDPL_SYCL2020_COLLECTIVES_PRESENT
+    return sycl::select_from_group(std::forward<_Args>(__args)...);
+#else
+#    error "sycl::select_from_group is not supported, and no alternative is available"
 #endif
 }
 

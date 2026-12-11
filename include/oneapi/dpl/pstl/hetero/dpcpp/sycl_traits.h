@@ -519,6 +519,18 @@ struct __segmented_reduce_chunk_brick;
 template <typename _Acc, typename _Size, typename _BinaryOperation>
 struct __segmented_reduce_combine_brick;
 
+template <typename _Acc, typename _KernelName, typename _TailKernelName, typename _BinaryOperation, typename _Tuning>
+struct __segmented_reduce_flat_submitter;
+
+template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
+struct __segmented_reduce_work_group_submitter;
+
+template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
+struct __segmented_reduce_sub_group_submitter;
+
+template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
+struct __segmented_reduce_lane_submitter;
+
 } // namespace oneapi::dpl::__par_backend_hetero
 
 template <typename _UnaryOp, typename _InitType>
@@ -709,6 +721,34 @@ template <typename _Acc, typename _Size, typename _BinaryOperation>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
     oneapi::dpl::__par_backend_hetero::__segmented_reduce_combine_brick, _Acc, _Size, _BinaryOperation)>
     : oneapi::dpl::__internal::__are_all_device_copyable<_Size, _Acc, _BinaryOperation>
+{
+};
+
+template <typename _Acc, typename _KernelName, typename _TailKernelName, typename _BinaryOperation, typename _Tuning>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
+    oneapi::dpl::__par_backend_hetero::__segmented_reduce_flat_submitter, _Acc, _KernelName, _TailKernelName,
+    _BinaryOperation, _Tuning)> : oneapi::dpl::__internal::__are_all_device_copyable<_Acc, _BinaryOperation>
+{
+};
+
+template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
+    oneapi::dpl::__par_backend_hetero::__segmented_reduce_work_group_submitter, _Acc, _KernelName, _CappedKernelName,
+    _BinaryOperation, _Tuning)> : oneapi::dpl::__internal::__are_all_device_copyable<_Acc, _BinaryOperation>
+{
+};
+
+template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
+    oneapi::dpl::__par_backend_hetero::__segmented_reduce_sub_group_submitter, _Acc, _KernelName, _CappedKernelName,
+    _BinaryOperation, _Tuning)> : oneapi::dpl::__internal::__are_all_device_copyable<_Acc, _BinaryOperation>
+{
+};
+
+template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
+    oneapi::dpl::__par_backend_hetero::__segmented_reduce_lane_submitter, _Acc, _KernelName, _CappedKernelName,
+    _BinaryOperation, _Tuning)> : oneapi::dpl::__internal::__are_all_device_copyable<_Acc, _BinaryOperation>
 {
 };
 
