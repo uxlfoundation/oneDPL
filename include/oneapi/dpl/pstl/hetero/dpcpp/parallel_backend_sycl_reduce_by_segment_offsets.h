@@ -183,12 +183,14 @@ struct __segmented_reduce_lane_tuning
     // Longer on average, the flat path loads the input more efficiently than lanes looping over their segments
     static constexpr std::size_t __max_average_length = 8;
     static constexpr std::uint32_t __max_lane_length = 32;
+    // Fewer segments fill a few work-groups only, which leave most of the device idle
+    static constexpr std::size_t __min_segments = 8192;
 
     static bool
     __applies(const std::size_t __input_size, const std::size_t __num_segments)
     {
         // __input_size < __max_average_length * __num_segments, without overflow
-        return __input_size / __max_average_length < __num_segments;
+        return __num_segments >= __min_segments && __input_size / __max_average_length < __num_segments;
     }
 
     // The longest segment that a sub-group of this path reduces, as in the sub-group per segment path
