@@ -528,6 +528,9 @@ struct __segmented_reduce_work_group_submitter;
 template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
 struct __segmented_reduce_sub_group_submitter;
 
+template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
+struct __segmented_reduce_lane_submitter;
+
 template <typename _Acc, typename _BinaryOperation>
 struct __segmented_reduce_fixed_one_element;
 
@@ -747,6 +750,13 @@ struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
 template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
     oneapi::dpl::__par_backend_hetero::__segmented_reduce_sub_group_submitter, _Acc, _KernelName, _CappedKernelName,
+    _BinaryOperation, _Tuning)> : oneapi::dpl::__internal::__are_all_device_copyable<_Acc, _BinaryOperation>
+{
+};
+
+template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
+    oneapi::dpl::__par_backend_hetero::__segmented_reduce_lane_submitter, _Acc, _KernelName, _CappedKernelName,
     _BinaryOperation, _Tuning)> : oneapi::dpl::__internal::__are_all_device_copyable<_Acc, _BinaryOperation>
 {
 };
