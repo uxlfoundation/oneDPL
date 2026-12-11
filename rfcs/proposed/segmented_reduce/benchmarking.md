@@ -278,17 +278,19 @@ bandwidth.
 
 | Harness | Timer | Calls per sample | Caches | Stop | Traffic counted |
 |---|---|---|---|---|---|
-| NVBench (CUB) [[64]](#ref-64) | CUDA events, blocking kernel | 1 | cold (L2 flushed) | relative standard deviation below 0.5 %, or a stable measurement, or a timeout | values and results, and the offsets for variable sizes |
-| primbench (rocPRIM now) [[65]](#ref-65) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default | coefficient of variation below 1 %, or a timeout | values |
+| NVBench (CUB) [[64]](#ref-64) | CUDA events, blocking kernel | 1 | cold (L2 flushed by writing a buffer of its size) | relative standard deviation below 0.5 %, or a stable measurement, or a timeout | values and results, and the offsets for variable sizes |
+| primbench (rocPRIM now) [[65]](#ref-65) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default (a buffer of 256 MiB written) | coefficient of variation below 1 %, or a timeout | values |
 | Google Benchmark (rocPRIM before the move to primbench) [[66]](#ref-66) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
 | ModernGPU 1.1 [[30]](#ref-30) | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
-| oneDPL | host steady clock | 1, synchronous | warm or cold (a third mode regenerates the input; not used here) | a target time after warm-up | none (time only; the report adds the effective bandwidth, see [Metrics and reporting](#metrics-and-reporting)) |
+| oneDPL | host steady clock | 1, synchronous | warm or cold (a buffer of 40 times the cache written, to be read instead, see [Measurement protocol](#measurement-protocol); a third mode regenerates the input, not used here) | a target time after warm-up | none (time only; the report adds the effective bandwidth, see [Metrics and reporting](#metrics-and-reporting)) |
 
 Two differences matter most for a comparison with oneDPL. A batch or a loop of calls queued in one stream hides most of
 the fixed cost of a call, because the launch of each call overlaps with the work of the previous one, while oneDPL and
 the NVBench samples include this cost. A cold cache also gives longer times than a warm one for inputs that fit into the
-cache. The numbers of different harnesses are therefore comparable only on large inputs, unless the same harness runs
-both libraries, as it does for the CUB counterpart of the oneDPL benchmarks (see [Why generate instead of shipping
+cache, and a flush that writes its buffer, as these three cold harnesses do, adds to the next call the write-back of the
+modified lines it leaves in the cache, so the cold times also depend on how the cache is flushed and on its size. The
+numbers of different harnesses are therefore comparable only on large inputs, unless the same harness runs both
+libraries, as it does for the CUB counterpart of the oneDPL benchmarks (see [Why generate instead of shipping
 files](#why-generate-instead-of-shipping-files)).
 
 ### Summary
@@ -835,15 +837,21 @@ core set](#points-and-the-core-set)).
   the last four warm-up calls and the timed ones; the harness also reports the mean and the spread. The number of calls
   that the CSV reports (the column `trial`) is the number of these calls, i.e. 4 plus the timed calls.
 - **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
-  harness, which writes a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per
+  harness, which reads a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per
   core, at most 256 MB) before every call and so flushes the last-level cache, as NVBench [[64]](#ref-64) and primbench
-  [[65]](#ref-65) do by default; every call then reads its input from memory, whatever the size of that cache. The warm
-  state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input that fits into the cache there between the calls, as in
-  an application that calls the algorithm repeatedly on the same data; for an input larger than the cache both states
-  read from memory and give about the same times (whether an input is larger than the cache depends on the device). A
-  third build, `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not used here. The rules of
-  [How results are judged](#how-results-are-judged) use the cold times; the warm times are only reported, and only the
-  weekly full run measures them.
+  [[65]](#ref-65) flush it by default; every call then reads its input from memory, whatever the size of that cache. The
+  flush only reads. A flush that writes, as NVBench and primbench do (a memset of a buffer of the size of the L2 cache,
+  or of 256 MiB) and as the harness does now (see [Implementation status](#implementation-status)), leaves the cache
+  full of modified lines, and the measured call pays for writing them back to memory while it reads its input, for up to
+  the size of the cache: a cost that grows with the cache and would bring back into the cold times the difference of the
+  caches that the cold state removes ([Normalization of the times across
+  devices](#normalization-of-the-times-across-devices)). The lines that a read leaves are clean, and replacing them
+  costs nothing. The warm state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input that fits into the cache there
+  between the calls, as in an application that calls the algorithm repeatedly on the same data; for an input larger than
+  the cache both states read from memory and give about the same times (whether an input is larger than the cache
+  depends on the device). A third build, `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not
+  used here. The rules of [How results are judged](#how-results-are-judged) use the cold times; the warm times are only
+  reported, and only the weekly full run measures them.
 - **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
   the input size and the number of offsets fit into 32 bits, as in most CSR data, which holds for all points of the
   regions files, else of the type `SEGTYPE` (default `std::size_t`); the CSV records the width (`offset_bits`).
@@ -900,8 +908,10 @@ The cold state of the [Measurement protocol](#measurement-protocol) takes one di
 times: the size of the last-level cache. A pair of devices may differ in it several times over; in the warm state an
 input that fits into the cache of one GPU but not of the other is read from the cache on the first and from memory on
 the second, so its times compare the caches rather than the code. In the cold state every call reads its input from
-memory on both, so the comparison does not depend on the sizes of their caches; the speed of the memory and the fixed
-cost of a call stay in the raw times, and the normalization above separates the first.
+memory on both, so the comparison does not depend on the sizes of their caches, provided that the flush leaves no
+modified lines in the cache ([Measurement protocol](#measurement-protocol)): otherwise the call also writes them back,
+which takes longer the larger the cache; the speed of the memory and the fixed cost of a call stay in the raw times, and
+the normalization above separates the first.
 
 ### Metrics and reporting
 
@@ -1292,6 +1302,10 @@ Not done yet:
   a failed verification from a crash by the message `FAILED`;
 - the evaluation of the rules of [How results are judged](#how-results-are-judged) in the report, with the CUB status of
   the core points and the warm times;
+- the flush by reading of the [Measurement protocol](#measurement-protocol): the harness now writes its buffer (it adds
+  a number to every element), so the cold times, of oneDPL and of the CUB counterpart alike, include the write-back of
+  up to the size of the cache; until then the cold times of a pair of devices whose caches differ in size are biased
+  against the device with the larger cache, most for the inputs of up to a few times the size of the cache;
 - the cold state as the default of the A/B runs in CI: a manual run of the CI workflow measures warm unless its input
   `cache_mode` says otherwise (the weekly scheduled run measures both states);
 - the validation of the thresholds, provisional until then: the distribution of `σ_i` from A/A runs on every device, 20
