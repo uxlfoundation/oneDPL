@@ -2324,10 +2324,15 @@ fixed_2^22_m96: n=402653184 avg=4194304 len=4194304 seed=70
     https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/docs/cli_help.md;
     cold measurement with the L2 flush and the blocking kernel:
     https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cu,
-    https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cuh
+    https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cuh;
+    the flush of the L2 cache, a memset of a buffer of its size:
+    https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/l2flush.cuh#L46-L74
 65. <a id="ref-65"></a>AMD. *primbench*, the benchmark library of rocPRIM (directory `shared/primbench` of the
     rocm-libraries repository).
-    https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/README.md
+    https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/README.md;
+    the flush of the cache, a memset of a buffer of 256 MiB by default:
+    https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/primbench.hpp#L83-L84,
+    https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/primbench.hpp#L2355-L2364
 66. <a id="ref-66"></a>AMD. *rocPRIM benchmarks* (Google Benchmark) at the tag `rocm-6.4.0`, e.g. the segmented
     reduction benchmark:
     https://github.com/ROCm/rocPRIM/blob/rocm-6.4.0/benchmark/benchmark_device_segmented_reduce.cpp
