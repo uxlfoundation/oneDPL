@@ -376,7 +376,10 @@ application, a library or a benchmark that calls a segmented reduction, or the s
 kind, so that the shape of its segments can be taken from the source, and its sizes too or, where the source gives none,
 chosen at the scale of the application. Where a source documents the use but not a parameter of the shape (the load
 imbalance of a mixture of experts), the parameter is marked as an assumption in the regions file, in [Table 6](#table-6)
-and in [Table 18](#table-18), and is an open question (see [Open Questions](#open-questions)). The [usage
+and in [Table 18](#table-18), and is an open question (see [Open Questions](#open-questions)). The mixture of experts is
+documented by the shape of its segments only: the studies give the tokens per expert, but the only call of a segmented
+reduction on them that was found, in the backward pass of an index operation of MegaBlocks, is never reached from its
+layers; it is kept for its few giant segments, and whether to keep it is an open question too. The [usage
 study](usage_pattern_study.md) and the sources of the [regions](#describing-the-points-with-the-generator) give such
 uses in machine learning, high-energy physics, molecular simulation, numerical solvers, graph analytics, circuit
 simulation, linear programming, climate modelling and genomics. Every family of lengths of [Table 7](#table-7) has at
@@ -396,7 +399,7 @@ scale) and the main sources; the regions, their points and all their sources are
 | High-energy physics | particle-flow candidates, muons and electrons per collision event | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, cv 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | `2^26` elements (about 42,000 events) for particle-flow candidates; `2^18` elements for muons and electrons | [[53]](#ref-53), [[54]](#ref-54) |
 | Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | lognormal; small inputs (the other two) | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | `2^20`; 816; 6,574 elements (the last one computed for this proposal; the sources give 1,024 seeds and a fan-out of 10) | [[55]](#ref-55), [[60]](#ref-60), [[18]](#ref-18) |
 | Circuit simulation | rows of circuit matrices | heavy tail | a row; in the source matrices a heavy tail up to `10^5` times the average, beyond the 16 reference inputs | `2^24` elements, two exponents (2.1 and 2.65) | [[58]](#ref-58), [[59]](#ref-59) |
-| Mixture of experts | tokens per expert | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed) | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | [[23]](#ref-23), [[25]](#ref-25) |
+| Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed) | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | [[23]](#ref-23), [[25]](#ref-25) |
 | Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | [[57]](#ref-57) |
 
 The 16 reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other kind
@@ -1347,6 +1350,8 @@ Not done yet:
   the minimum with its position) it may.
 - Whether to accept the parameters that the regions file marks as assumptions, e.g. the load imbalance of a mixture of
   experts.
+- Whether to keep the mixture of experts, whose segments are documented but on which no reached call of a segmented
+  reduction was found (see [Important uses and their data](#important-uses-and-their-data)).
 
 ## Appendix A: the generator
 
