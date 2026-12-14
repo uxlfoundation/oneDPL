@@ -110,6 +110,18 @@
 #define _ONEDPL_SYCL2020_DEFAULT_ACCESSOR_CONSTRUCTOR_BROKEN                                                           \
     (_ONEDPL_LIBSYCL_VERSION_LESS_THAN(60100) || _ONEDPL_LIBSYCL_VERSION == 60200)
 
+// sycl::property::no_init on a ranged accessor (one covering only a sub-range of its buffer) discards the contents
+// of the whole buffer in the DPC++ runtime, rather than only the elements within the accessor's range as specified.
+#ifndef _ONEDPL_SYCL_RANGED_ACCESSOR_NO_INIT_BROKEN
+// fixed in icpx 2026.3 and later
+#    if __INTEL_LLVM_COMPILER
+#        define _ONEDPL_SYCL_RANGED_ACCESSOR_NO_INIT_BROKEN (__INTEL_LLVM_COMPILER < 20260300)
+#    else
+// open-source intel/llvm builds need the workaround until libsycl 10
+#        define _ONEDPL_SYCL_RANGED_ACCESSOR_NO_INIT_BROKEN (_ONEDPL_LIBSYCL_VERSION_LESS_THAN(100000))
+#    endif
+#endif
+
 // Macro to check if we are compiling for SPIR-V devices. This macro must only be used within
 // SYCL kernels for determining SPIR-V compilation. Using this macro on the host may lead to incorrect behavior.
 #ifndef _ONEDPL_DETECT_SPIRV_COMPILATION // Check if overridden for testing
