@@ -1081,6 +1081,16 @@ __find_or_may_copy_elem()
     return std::is_trivially_copy_constructible_v<_Elem> && std::is_trivially_destructible_v<_Elem>;
 }
 
+// Whether the vectorized search may stage a range's elements: by value, or by address where they may not be copied.
+template <typename _Range>
+constexpr bool
+__find_or_elems_stageable()
+{
+    using _Ref = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
+    // operator[] returns a prvalue by value, so it is staged by value and must be copy constructible
+    return std::is_reference_v<_Ref> || std::is_copy_constructible_v<std::remove_cv_t<_Ref>>;
+}
+
 // With __vector_size > 1, each work item reads __vector_size contiguous elements per iteration and votes less often:
 // fewer, wider loads per element, at the cost of more registers and of reading a little past a match.
 template <typename _Pred, std::size_t __vector_size>
@@ -1282,16 +1292,6 @@ struct __early_exit_find_or
 //------------------------------------------------------------------------
 // parallel_find_or - sync pattern
 //------------------------------------------------------------------------
-
-// Whether the vectorized search may stage a range's elements: by value, or by address where they may not be copied.
-template <typename _Range>
-constexpr bool
-__find_or_elems_stageable()
-{
-    using _Ref = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
-    // operator[] returns a prvalue by value, so it is staged by value and must be copy constructible
-    return std::is_reference_v<_Ref> || std::is_copy_constructible_v<std::remove_cv_t<_Ref>>;
-}
 
 template <typename _Brick, typename... _Ranges>
 constexpr std::size_t
