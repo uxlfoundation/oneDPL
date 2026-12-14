@@ -1073,6 +1073,14 @@ __is_backward_tag(_TagType)
 // early_exit (find_or)
 //------------------------------------------------------------------------
 
+// [algorithms.parallel.exec] permits copies of a sequence's elements only for these types.
+template <typename _Elem>
+constexpr bool
+__find_or_may_copy_elem()
+{
+    return std::is_trivially_copy_constructible_v<_Elem> && std::is_trivially_destructible_v<_Elem>;
+}
+
 // With __vector_size > 1, each work item reads __vector_size contiguous elements per iteration and votes less often:
 // fewer, wider loads per element, at the cost of more registers and of reading a little past a match.
 template <typename _Pred, std::size_t __vector_size>
@@ -1084,17 +1092,35 @@ struct __early_exit_find_or
     static_assert(__vector_size <= std::numeric_limits<std::uint32_t>::digits);
 
     // One range's elements for an iteration, in registers. Indexing yields the range's own reference type, as a
-    // view does, so the brick sees the same argument types as on the scalar path. For a proxy reference (e.g. zip's
-    // tuple of references) only the proxies are staged; the brick's loads through them happen in the predicate.
+    // view does, so the brick sees the same argument types as on the scalar path. Elements that may not be copied
+    // are staged by address, as are the proxies of a proxy reference (e.g. zip's tuple of references): the brick's
+    // loads through them happen in the predicate.
     template <typename _Ref, std::size_t __n>
     struct __staged_block
     {
-        std::array<std::remove_cv_t<std::remove_reference_t<_Ref>>, __n> __elems;
+        using _Elem = std::remove_cv_t<std::remove_reference_t<_Ref>>;
+        // A prvalue is a temporary, not a sequence element, so it may be copied
+        static constexpr bool __by_address = std::is_reference_v<_Ref> && !__find_or_may_copy_elem<_Elem>();
+        using _Slot = std::conditional_t<__by_address, std::remove_reference_t<_Ref>*, _Elem>;
+
+        std::array<_Slot, __n> __elems;
+
+        static _Slot
+        __stage(_Ref __ref)
+        {
+            if constexpr (__by_address)
+                return std::addressof(__ref);
+            else
+                return __ref;
+        }
 
         _Ref
         operator[](std::size_t __j)
         {
-            return static_cast<_Ref>(__elems[__j]);
+            if constexpr (__by_address)
+                return static_cast<_Ref>(*__elems[__j]);
+            else
+                return static_cast<_Ref>(__elems[__j]);
         }
     };
 
@@ -1102,7 +1128,8 @@ struct __early_exit_find_or
     static auto
     __load_elems(const _Range& __rng, std::size_t __base, std::index_sequence<__j...>)
     {
-        return __staged_block<decltype(__rng[__base]), sizeof...(__j)>{{__rng[__base + __j]...}};
+        using _Block = __staged_block<decltype(__rng[__base]), sizeof...(__j)>;
+        return _Block{{_Block::__stage(__rng[__base + __j])...}};
     }
 
     // With __rng2[__i] being __rng1[__i + 1], loads __rng1's block and the last element of __rng2's, and builds
@@ -1113,9 +1140,10 @@ struct __early_exit_find_or
     {
         constexpr std::size_t __n = sizeof...(__j);
         auto __lo = __load_elems(__rng1, __base, std::index_sequence<__j...>{});
-        const auto __last = __rng2[__base + __n - 1];
-        auto __at = [&](std::size_t __k) { return __k < __n ? __lo[__k] : __last; };
-        return std::make_tuple(__lo, std::decay_t<decltype(__lo)>{{__at(__j + 1)...}});
+        using _Block = decltype(__lo);
+        const auto __last = _Block::__stage(__rng2[__base + __n - 1]);
+        auto __at = [&](std::size_t __k) { return __k < __n ? __lo.__elems[__k] : __last; };
+        return std::make_tuple(__lo, _Block{{__at(__j + 1)...}});
     }
 
     // One iteration's block of every range, in registers.
@@ -1255,22 +1283,14 @@ struct __early_exit_find_or
 // parallel_find_or - sync pattern
 //------------------------------------------------------------------------
 
-// Whether the vectorized search may copy a range's elements into registers.
+// Whether the vectorized search may stage a range's elements: by value, or by address where they may not be copied.
 template <typename _Range>
 constexpr bool
-__find_or_elems_copyable()
+__find_or_elems_stageable()
 {
     using _Ref = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
-    using _Elem = std::remove_cv_t<std::remove_reference_t<_Ref>>;
-    // [algorithms.parallel.exec] permits copies of a sequence's elements only for these types
-    if constexpr (std::is_reference_v<_Ref>)
-        return std::is_trivially_copy_constructible_v<_Elem> && std::is_trivially_destructible_v<_Elem>;
-    else
-    {
-        // A prvalue is a temporary, not a sequence element (for a zip, a tuple of references), so copying it is not
-        // restricted; operator[] returns it by value, so it must be copy constructible
-        return std::is_copy_constructible_v<_Elem>;
-    }
+    // operator[] returns a prvalue by value, so it is staged by value and must be copy constructible
+    return std::is_reference_v<_Ref> || std::is_copy_constructible_v<std::remove_cv_t<_Ref>>;
 }
 
 template <typename _Brick, typename... _Ranges>
@@ -1279,7 +1299,7 @@ __find_or_vector_size()
 {
 #if !(_ONEDPL_FPGA_DEVICE || _ONEDPL_FPGA_EMU)
     if constexpr (oneapi::dpl::unseq_backend::__find_or_brick_vectorizable<_Brick>::value &&
-                  (__find_or_elems_copyable<_Ranges>() && ...))
+                  (__find_or_elems_stageable<_Ranges>() && ...))
     {
         using _ValueTypes = std::tuple<oneapi::dpl::__internal::__value_t<std::decay_t<_Ranges>>...>;
         constexpr std::size_t __max_elem_size = oneapi::dpl::__internal::__max_nested_type_size<_ValueTypes>::value;
