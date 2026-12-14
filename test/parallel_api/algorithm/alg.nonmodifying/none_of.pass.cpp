@@ -45,49 +45,51 @@ struct test_none_of
     }
 };
 
+template <template <std::size_t> class Invoke, typename T>
+void
+test_size(std::size_t n, size_t bits)
+{
+    // Sequence of odd values
+    Sequence<T> in(n, [n, bits](size_t) { return T(2 * HashBits(n, bits - 1) ^ 1); });
+
+    // Even value, or false when T is bool.
+    T spike = 0;
+    if constexpr (!std::is_same_v<T, bool>)
+        spike = 2 * HashBits(n, bits - 1);
+
+    Invoke<0>()(test_none_of<T>(), in.begin(), in.end(), is_equal_to<T>(spike), true);
+    Invoke<1>()(test_none_of<T>(), in.cbegin(), in.cend(), is_equal_to<T>(spike), true);
+    if (n > 0)
+    {
+        // A single hit in the last element
+        const T last = in[n - 1];
+        in[n - 1] = spike;
+        Invoke<6>()(test_none_of<T>(), in.begin(), in.end(), is_equal_to<T>(spike), false);
+        in[n - 1] = last;
+
+        // Sprinkle in a hit
+        in[2 * n / 3] = spike;
+        Invoke<2>()(test_none_of<T>(), in.begin(), in.end(), is_equal_to<T>(spike), false);
+        Invoke<3>()(test_none_of<T>(), in.cbegin(), in.cend(), is_equal_to<T>(spike), false);
+
+        // Sprinkle in a few more hits
+        in[n / 3] = spike;
+        in[n / 2] = spike;
+        Invoke<4>()(test_none_of<T>(), in.begin(), in.end(), is_equal_to<T>(spike), false);
+        Invoke<5>()(test_none_of<T>(), in.cbegin(), in.cend(), is_equal_to<T>(spike), false);
+    }
+}
+
 template <typename T>
 void
 test(size_t bits)
 {
-    for (size_t n : get_find_test_sizes())
-    {
-        // Sequence of odd values
-        Sequence<T> in(n, [n, bits](size_t) { return T(2 * HashBits(n, bits - 1) ^ 1); });
-
-        // Even value, or false when T is bool.
-        T spike = 0;
-        if constexpr (!std::is_same_v<T, bool>)
-            spike = 2 * HashBits(n, bits - 1);
-
-        invoke_on_all_policies_with_host_cap<0>{n}(test_none_of<T>(), in.begin(), in.end(), is_equal_to<T>(spike),
-                                                   true);
-        invoke_on_all_policies_with_host_cap<1>{n}(test_none_of<T>(), in.cbegin(), in.cend(), is_equal_to<T>(spike),
-                                                   true);
-        if (n > 0)
-        {
-            // A single hit in the last element
-            const T last = in[n - 1];
-            in[n - 1] = spike;
-            invoke_on_all_policies_with_host_cap<6>{n}(test_none_of<T>(), in.begin(), in.end(), is_equal_to<T>(spike),
-                                                       false);
-            in[n - 1] = last;
-
-            // Sprinkle in a hit
-            in[2 * n / 3] = spike;
-            invoke_on_all_policies_with_host_cap<2>{n}(test_none_of<T>(), in.begin(), in.end(), is_equal_to<T>(spike),
-                                                       false);
-            invoke_on_all_policies_with_host_cap<3>{n}(test_none_of<T>(), in.cbegin(), in.cend(), is_equal_to<T>(spike),
-                                                       false);
-
-            // Sprinkle in a few more hits
-            in[n / 3] = spike;
-            in[n / 2] = spike;
-            invoke_on_all_policies_with_host_cap<4>{n}(test_none_of<T>(), in.begin(), in.end(), is_equal_to<T>(spike),
-                                                       false);
-            invoke_on_all_policies_with_host_cap<5>{n}(test_none_of<T>(), in.cbegin(), in.cend(), is_equal_to<T>(spike),
-                                                       false);
-        }
-    }
+    for (size_t n = 0; n <= 100000; n = n <= 16 ? n + 1 : size_t(3.1415 * n))
+        test_size<invoke_on_all_policies, T>(n, bits);
+#if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
+    // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
+    test_size<invoke_on_all_hetero_policies, T>(find_test_device_n, bits);
+#endif
 }
 
 struct test_non_const

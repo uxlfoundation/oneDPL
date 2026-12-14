@@ -54,44 +54,53 @@ struct test_find_if_not
     }
 };
 
+template <template <std::size_t> class Invoke, typename T, typename Predicate, typename Hit, typename Miss>
+void
+test_size(std::size_t n, Predicate pred, Hit hit, Miss miss)
+{
+    TestUtils::NotPred<T, Predicate> not_pred{pred};
+    Sequence<T> in(n, [&](size_t k) -> T { return miss(n ^ k); });
+    // A single match in the last element
+    if (n > 0)
+    {
+        in[n - 1] = hit(n ^ (n - 1));
+#ifdef _PSTL_TEST_FIND_IF
+        Invoke<4>()(test_find_if<T>(), in.begin(), in.end(), pred, not_pred);
+#endif
+#ifdef _PSTL_TEST_FIND_IF_NOT
+        Invoke<5>()(test_find_if_not<T>(), in.begin(), in.end(), pred, not_pred);
+#endif
+        in[n - 1] = miss(n ^ (n - 1));
+    }
+    // Try different find positions, including not found.
+    // By going backwards, we can add extra matches that are *not* supposed to be found.
+    // The decreasing exponential gives us O(n) total work for the loop since each find takes O(m) time.
+    for (size_t m = n; m > 0; m *= 0.6)
+    {
+        if (m < n)
+            in[m] = hit(n ^ m);
+#ifdef _PSTL_TEST_FIND_IF
+        Invoke<0>()(test_find_if<T>(), in.begin(), in.end(), pred, not_pred);
+        Invoke<1>()(test_find_if<T>(), in.cbegin(), in.cend(), pred, not_pred);
+#endif
+#ifdef _PSTL_TEST_FIND_IF_NOT
+        Invoke<2>()(test_find_if_not<T>(), in.begin(), in.end(), pred, not_pred);
+        Invoke<3>()(test_find_if_not<T>(), in.cbegin(), in.cend(), pred, not_pred);
+#endif
+    }
+}
+
 template <typename T, typename Predicate, typename Hit, typename Miss>
 void
 test(Predicate pred, Hit hit, Miss miss)
 {
-    TestUtils::NotPred<T, Predicate> not_pred{pred};
     // Try sequences of various lengths.
-    for (size_t n : get_find_test_sizes())
-    {
-        Sequence<T> in(n, [&](size_t k) -> T { return miss(n ^ k); });
-        // A single match in the last element
-        if (n > 0)
-        {
-            in[n - 1] = hit(n ^ (n - 1));
-#ifdef _PSTL_TEST_FIND_IF
-            invoke_on_all_policies_with_host_cap<4>{n}(test_find_if<T>(), in.begin(), in.end(), pred, not_pred);
+    for (size_t n = 0; n <= 100000; n = n <= 16 ? n + 1 : size_t(3.1415 * n))
+        test_size<invoke_on_all_policies, T>(n, pred, hit, miss);
+#if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
+    // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
+    test_size<invoke_on_all_hetero_policies, T>(find_test_device_n, pred, hit, miss);
 #endif
-#ifdef _PSTL_TEST_FIND_IF_NOT
-            invoke_on_all_policies_with_host_cap<5>{n}(test_find_if_not<T>(), in.begin(), in.end(), pred, not_pred);
-#endif
-            in[n - 1] = miss(n ^ (n - 1));
-        }
-        // Try different find positions, including not found.
-        // By going backwards, we can add extra matches that are *not* supposed to be found.
-        // The decreasing exponential gives us O(n) total work for the loop since each find takes O(m) time.
-        for (size_t m = n; m > 0; m *= 0.6)
-        {
-            if (m < n)
-                in[m] = hit(n ^ m);
-#ifdef _PSTL_TEST_FIND_IF
-            invoke_on_all_policies_with_host_cap<0>{n}(test_find_if<T>(), in.begin(), in.end(), pred, not_pred);
-            invoke_on_all_policies_with_host_cap<1>{n}(test_find_if<T>(), in.cbegin(), in.cend(), pred, not_pred);
-#endif
-#ifdef _PSTL_TEST_FIND_IF_NOT
-            invoke_on_all_policies_with_host_cap<2>{n}(test_find_if_not<T>(), in.begin(), in.end(), pred, not_pred);
-            invoke_on_all_policies_with_host_cap<3>{n}(test_find_if_not<T>(), in.cbegin(), in.cend(), pred, not_pred);
-#endif
-        }
-    }
 }
 
 struct test_non_const_find_if

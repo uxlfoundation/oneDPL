@@ -36,32 +36,41 @@ struct test_find
     }
 };
 
+template <template <std::size_t> class Invoke, typename T, typename Value, typename Hit, typename Miss>
+void
+test_size(std::size_t n, Value value, Hit hit, Miss miss)
+{
+    Sequence<T> in(n, [&](size_t k) -> T { return miss(n ^ k); });
+    // A single match in the last element
+    if (n > 0)
+    {
+        in[n - 1] = hit(n ^ (n - 1));
+        Invoke<2>()(test_find<T>(), in.begin(), in.end(), value);
+        in[n - 1] = miss(n ^ (n - 1));
+    }
+    // Try different find positions, including not found.
+    // By going backwards, we can add extra matches that are *not* supposed to be found.
+    // The decreasing exponential gives us O(n) total work for the loop since each find takes O(m) time.
+    for (size_t m = n; m > 0; m *= 0.6)
+    {
+        if (m < n)
+            in[m] = hit(n ^ m);
+        Invoke<0>()(test_find<T>(), in.begin(), in.end(), value);
+        Invoke<1>()(test_find<T>(), in.cbegin(), in.cend(), value);
+    }
+}
+
 template <typename T, typename Value, typename Hit, typename Miss>
 void
 test(Value value, Hit hit, Miss miss)
 {
     // Try sequences of various lengths.
-    for (size_t n : get_find_test_sizes())
-    {
-        Sequence<T> in(n, [&](size_t k) -> T { return miss(n ^ k); });
-        // A single match in the last element
-        if (n > 0)
-        {
-            in[n - 1] = hit(n ^ (n - 1));
-            invoke_on_all_policies_with_host_cap<2>{n}(test_find<T>(), in.begin(), in.end(), value);
-            in[n - 1] = miss(n ^ (n - 1));
-        }
-        // Try different find positions, including not found.
-        // By going backwards, we can add extra matches that are *not* supposed to be found.
-        // The decreasing exponential gives us O(n) total work for the loop since each find takes O(m) time.
-        for (size_t m = n; m > 0; m *= 0.6)
-        {
-            if (m < n)
-                in[m] = hit(n ^ m);
-            invoke_on_all_policies_with_host_cap<0>{n}(test_find<T>(), in.begin(), in.end(), value);
-            invoke_on_all_policies_with_host_cap<1>{n}(test_find<T>(), in.cbegin(), in.cend(), value);
-        }
-    }
+    for (size_t n = 0; n <= 100000; n = n <= 16 ? n + 1 : size_t(3.1415 * n))
+        test_size<invoke_on_all_policies, T>(n, value, hit, miss);
+#if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
+    // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
+    test_size<invoke_on_all_hetero_policies, T>(find_test_device_n, value, hit, miss);
+#endif
 }
 
 // Type defined for sake of checking that ::std::find works with asymmetric ==.

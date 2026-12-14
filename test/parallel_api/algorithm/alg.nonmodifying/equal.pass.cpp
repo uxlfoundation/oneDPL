@@ -135,49 +135,53 @@ struct test_with_3_iters
     }
 };
 
+template <template <std::size_t> class Invoke, typename T, typename Compare>
+void
+test_size(std::size_t n, Sequence<T>& in, Sequence<T>& inCopy, Compare comp)
+{
+    const bool ex_res_true = true;
+    Invoke<0>()(test_with_3_iters<T>(), in.begin(), in.begin() + n, inCopy.begin(), comp, ex_res_true);
+    Invoke<1>()(test_with_3_iters<T>(), in.cbegin(), in.cbegin() + n, inCopy.cbegin(), ex_res_true);
+    Invoke<2>()(test_with_4_iters<T>(), in.begin(), in.begin() + n, inCopy.begin(), inCopy.begin() + n, comp,
+                ex_res_true);
+
+    // testing bool !equal()
+    T original = inCopy[0];
+    inCopy[0] = !original;
+    const bool ex_res_false = false || n == 0; //In case of the both sequences are empty, result is true.
+    Invoke<3>()(test_with_4_iters<T>(), in.begin(), in.begin() + n, inCopy.begin(), inCopy.begin() + n, ex_res_false);
+    Invoke<4>()(test_with_4_iters<T>(), in.cbegin(), in.cbegin() + n, inCopy.cbegin(), inCopy.cbegin() + n, comp,
+                ex_res_false);
+    Invoke<5>()(test_with_3_iters<T>(), in.cbegin(), in.cbegin() + n, inCopy.cbegin(), ex_res_false);
+    inCopy[0] = original;
+
+    // A single difference in the last element
+    if (n > 0)
+    {
+        original = inCopy[n - 1];
+        inCopy[n - 1] = !original;
+        Invoke<8>()(test_with_4_iters<T>(), in.begin(), in.begin() + n, inCopy.begin(), inCopy.begin() + n, false);
+        inCopy[n - 1] = original;
+    }
+}
+
 template <typename T, typename Compare>
 void
 test(size_t bits, Compare comp)
 {
-    const std::vector<std::size_t> sizes = get_find_test_sizes();
-    const std::size_t max_size = sizes.back();
+    constexpr std::size_t max_size = 100000;
 
     // Sequence of odd values
-    Sequence<T> in(max_size, [bits](size_t k) { return T(2 * HashBits(k, bits - 1) ^ 1); });
+    Sequence<T> in(std::max(max_size, find_test_device_n),
+                   [bits](size_t k) { return T(2 * HashBits(k, bits - 1) ^ 1); });
     Sequence<T> inCopy(in);
 
-    for (size_t n : sizes)
-    {
-        const bool ex_res_true = true;
-        invoke_on_all_policies_with_host_cap<0>{n}(test_with_3_iters<T>(), in.begin(), in.begin() + n, inCopy.begin(),
-                                                   comp, ex_res_true);
-        invoke_on_all_policies_with_host_cap<1>{n}(test_with_3_iters<T>(), in.cbegin(), in.cbegin() + n,
-                                                   inCopy.cbegin(), ex_res_true);
-        invoke_on_all_policies_with_host_cap<2>{n}(test_with_4_iters<T>(), in.begin(), in.begin() + n, inCopy.begin(),
-                                                   inCopy.begin() + n, comp, ex_res_true);
-
-        // testing bool !equal()
-        T original = inCopy[0];
-        inCopy[0] = !original;
-        const bool ex_res_false = false || n == 0; //In case of the both sequences are empty, result is true.
-        invoke_on_all_policies_with_host_cap<3>{n}(test_with_4_iters<T>(), in.begin(), in.begin() + n, inCopy.begin(),
-                                                   inCopy.begin() + n, ex_res_false);
-        invoke_on_all_policies_with_host_cap<4>{n}(test_with_4_iters<T>(), in.cbegin(), in.cbegin() + n,
-                                                   inCopy.cbegin(), inCopy.cbegin() + n, comp, ex_res_false);
-        invoke_on_all_policies_with_host_cap<5>{n}(test_with_3_iters<T>(), in.cbegin(), in.cbegin() + n,
-                                                   inCopy.cbegin(), ex_res_false);
-        inCopy[0] = original;
-
-        // A single difference in the last element
-        if (n > 0)
-        {
-            original = inCopy[n - 1];
-            inCopy[n - 1] = !original;
-            invoke_on_all_policies_with_host_cap<8>{n}(test_with_4_iters<T>(), in.begin(), in.begin() + n,
-                                                       inCopy.begin(), inCopy.begin() + n, false);
-            inCopy[n - 1] = original;
-        }
-    }
+    for (size_t n = 0; n <= max_size; n = n <= 16 ? n + 1 : size_t(3.1415 * n))
+        test_size<invoke_on_all_policies, T>(n, in, inCopy, comp);
+#if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
+    // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
+    test_size<invoke_on_all_hetero_policies, T>(find_test_device_n, in, inCopy, comp);
+#endif
     // check different sized sequences
     invoke_on_all_policies<6>()(test_with_4_iters<T>(), in.begin(), in.begin() + max_size - 1, inCopy.begin(), inCopy.begin() + max_size, false);
     invoke_on_all_policies<7>()(test_with_4_iters<T>(), in.cbegin(), in.cbegin() + max_size, inCopy.cbegin(), inCopy.cbegin() + max_size - 1, comp, false);
