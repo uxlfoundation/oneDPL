@@ -531,7 +531,7 @@ __pattern_adjacent_find(__hetero_tag<_BackendTag>, _ExecutionPolicy&& __exec, _I
     if (__n < 2)
         return __last;
 
-    using _Predicate = oneapi::dpl::unseq_backend::single_match_pred<_BinaryPredicate>;
+    using _Predicate = oneapi::dpl::unseq_backend::adjacent_match_pred<_BinaryPredicate>;
 
     auto __keep = oneapi::dpl::__ranges::__get_sycl_range<__par_backend_hetero::access_mode::read>();
     auto __buf = __keep(__first, __last); //a scope lifetime of this instance should be.

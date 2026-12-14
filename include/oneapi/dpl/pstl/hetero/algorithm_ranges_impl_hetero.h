@@ -582,7 +582,7 @@ __pattern_adjacent_find(__hetero_tag<_BackendTag>, _ExecutionPolicy&& __exec, _R
     if (__n < 2)
         return __n;
 
-    using _Predicate = oneapi::dpl::unseq_backend::single_match_pred<_BinaryPredicate>;
+    using _Predicate = oneapi::dpl::unseq_backend::adjacent_match_pred<_BinaryPredicate>;
     using _IndexType = std::make_unsigned_t<oneapi::dpl::__internal::__difference_t<_Range>>;
     using _TagType = std::conditional_t<__is_or_semantic(), oneapi::dpl::__par_backend_hetero::__parallel_or_tag,
                                         oneapi::dpl::__par_backend_hetero::__parallel_find_forward_tag<_IndexType>>;

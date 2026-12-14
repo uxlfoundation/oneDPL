@@ -97,6 +97,11 @@ test_device_copyable()
         sycl::is_device_copyable_v<
             oneapi::dpl::unseq_backend::single_match_pred<noop_device_copyable>>,
         "single_match_pred is not device copyable with device copyable types");
+    //adjacent_match_pred
+    static_assert(
+        sycl::is_device_copyable_v<
+            oneapi::dpl::unseq_backend::adjacent_match_pred<noop_device_copyable>>,
+        "adjacent_match_pred is not device copyable with device copyable types");
     //multiple_match_pred
     static_assert(
         sycl::is_device_copyable_v<
@@ -413,6 +418,10 @@ test_non_device_copyable()
     //single_match_pred
     static_assert(!sycl::is_device_copyable_v<oneapi::dpl::unseq_backend::single_match_pred<noop_non_device_copyable>>,
                   "single_match_pred is device copyable with non device copyable types");
+    //adjacent_match_pred
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::unseq_backend::adjacent_match_pred<noop_non_device_copyable>>,
+        "adjacent_match_pred is device copyable with non device copyable types");
     //multiple_match_pred
     static_assert(
         !sycl::is_device_copyable_v<oneapi::dpl::unseq_backend::multiple_match_pred<noop_non_device_copyable>>,
