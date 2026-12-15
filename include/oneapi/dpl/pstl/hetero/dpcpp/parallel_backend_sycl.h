@@ -1183,15 +1183,15 @@ struct __early_exit_find_or
             bool __something_was_found = false;
             for (_SrcDataSize __i = 0; !__something_was_found && __i < __iters_per_work_item; ++__i)
             {
-                auto __local_src_data_idx = __i;
+                auto __iter_idx = __i;
                 if constexpr (__is_backward_tag(__brick_tag))
-                    __local_src_data_idx = __iters_per_work_item - 1 - __i;
+                    __iter_idx = __iters_per_work_item - 1 - __i;
 
-                const auto __src_data_idx_current = __global_id + __local_src_data_idx * __iteration_data_size;
-                if (__src_data_idx_current < __source_data_size && __pred(__src_data_idx_current, __rngs...))
+                const auto __data_idx = __global_id + __iter_idx * __iteration_data_size;
+                if (__data_idx < __source_data_size && __pred(__data_idx, __rngs...))
                 {
                     // Update local found state
-                    _BrickTag::__save_state_to(__found_local, __src_data_idx_current);
+                    _BrickTag::__save_state_to(__found_local, __data_idx);
 
                     // This break is mandatory from the performance point of view.
                     // This break is safe for all our cases:
