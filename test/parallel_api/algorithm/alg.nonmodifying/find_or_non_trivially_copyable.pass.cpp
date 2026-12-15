@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <type_traits>
 #include <vector>
 
@@ -96,9 +97,9 @@ test_size(sycl::queue& q, std::size_t n, std::size_t needle)
     T* d_a = sycl::malloc_shared<T>(n, q);
     T* d_b = sycl::malloc_shared<T>(n, q);
     T* d_sorted = sycl::malloc_shared<T>(n, q);
-    std::copy(a.begin(), a.end(), d_a);
-    std::copy(b.begin(), b.end(), d_b);
-    std::copy(sorted.begin(), sorted.end(), d_sorted);
+    std::uninitialized_copy(a.begin(), a.end(), d_a);
+    std::uninitialized_copy(b.begin(), b.end(), d_b);
+    std::uninitialized_copy(sorted.begin(), sorted.end(), d_sorted);
 
     auto res_find = oneapi::dpl::find_if(policy<0>(q), d_a, d_a + n, GreaterThan{100});
     auto exp_find = std::find_if(a.begin(), a.end(), GreaterThan{100});
