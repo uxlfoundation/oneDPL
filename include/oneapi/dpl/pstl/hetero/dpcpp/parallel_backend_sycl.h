@@ -1327,16 +1327,13 @@ struct __parallel_find_or_nd_range_tuner
             std::min<std::size_t>(oneapi::dpl::__internal::__dpl_ceiling_div(__rng_n, __wgroup_size),
                                   oneapi::dpl::__internal::__max_compute_units(__q) * __group_count_scale);
 
-        // No tuning for FPGA_EMU because we are not going to tune here the performance for FPGA emulation.
 #if !_ONEDPL_FPGA_EMU
         if (__n_groups > 1)
         {
             auto __iters_per_work_item =
                 oneapi::dpl::__internal::__dpl_ceiling_div(__rng_n, __n_groups * __wgroup_size);
 
-            // If our work capacity is not enough to process all data in one iteration, tune the number of
-            // work-groups. The vectorized search reads several elements per iteration, so at one iteration per item
-            // most items would fall past the end of the input.
+            // For sufficient data or vectorized mode, tune the number of work groups
             if (__vectorized || __iters_per_work_item > 1)
             {
                 // Empirically found formula for GPU devices.

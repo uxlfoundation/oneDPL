@@ -564,9 +564,8 @@ struct single_match_pred : single_match_pred_by_idx<walk_n<_Pred>>
     single_match_pred(_Pred __p) : single_match_pred_by_idx<walk_n<_Pred>>{__p} {}
 };
 
-// Whether the brick reads only element __idx of each range. The vectorized find_or search passes the brick staged
-// blocks and a local index, so only such bricks are correct there.
-// TODO: is_heap's by-index reads are two contiguous streams and could be staged with a dedicated load shape.
+// Whether the brick reads contiguous elements of each range
+// TODO: reevaluate single_match_pred_by_idx (is_heap) with a dedicated custom brick to enable vectorization.
 template <typename _Brick>
 struct __find_or_brick_vectorizable : std::false_type
 {
