@@ -1073,26 +1073,25 @@ __is_backward_tag(_TagType)
 // early_exit (find_or)
 //------------------------------------------------------------------------
 
-// [algorithms.parallel.exec] permits copies of a sequence's elements only for these types.
-template <typename _Elem>
+template <typename _ElemType>
 constexpr bool
 __find_or_may_copy_elem()
 {
-    return std::is_trivially_copy_constructible_v<_Elem> && std::is_trivially_destructible_v<_Elem>;
+    return std::is_trivially_copy_constructible_v<_ElemType> && std::is_trivially_destructible_v<_ElemType>;
 }
 
-// Whether the vectorized search may stage a range's elements: by value, or by address where they may not be copied.
 template <typename _Range>
 constexpr bool
 __find_or_elems_stageable()
 {
-    using _Ref = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
-    // operator[] returns a prvalue by value, so it is staged by value and must be copy constructible
-    return std::is_reference_v<_Ref> || std::is_copy_constructible_v<std::remove_cv_t<_Ref>>;
+    using _SubscriptType = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
+    // if the subscript operator return type is not a reference, it is a prvalue and must be copy constructible to
+    // stage the prvalue by value
+    return std::is_reference_v<_SubscriptType> || std::is_copy_constructible_v<std::remove_cv_t<_SubscriptType>>;
 }
 
-// With __vector_size > 1, each work item reads __vector_size contiguous elements per iteration and votes less often:
-// fewer, wider loads per element, at the cost of more registers and of reading a little past a match.
+// With __vector_size > 1, each work item reads __vector_size contiguous elements per iteration and votes less often.
+// Fewer, wider loads per element, at the cost of more registers and of reading a little past a match.
 template <typename _Pred, std::size_t __vector_size>
 struct __early_exit_find_or
 {
@@ -1101,36 +1100,34 @@ struct __early_exit_find_or
     // Each iteration's matches are collected in a std::uint32_t bit mask.
     static_assert(__vector_size <= std::numeric_limits<std::uint32_t>::digits);
 
-    // One range's elements for an iteration, in registers. Indexing yields the range's own reference type, as a
-    // view does, so the brick sees the same argument types as on the scalar path. Elements that may not be copied
-    // are staged by address, as are the proxies of a proxy reference (e.g. zip's tuple of references): the brick's
-    // loads through them happen in the predicate.
-    template <typename _Ref, std::size_t __n>
+    // staged element values or their addresses in registers
+    template <typename _SubscriptType, std::size_t __n>
     struct __staged_block
     {
-        using _Elem = std::remove_cv_t<std::remove_reference_t<_Ref>>;
-        // A prvalue is a temporary, not a sequence element, so it may be copied
-        static constexpr bool __by_address = std::is_reference_v<_Ref> && !__find_or_may_copy_elem<_Elem>();
-        using _Slot = std::conditional_t<__by_address, std::remove_reference_t<_Ref>*, _Elem>;
+        using _ElemType = std::remove_cv_t<std::remove_reference_t<_SubscriptType>>;
 
-        std::array<_Slot, __n> __elems;
+        static constexpr bool __by_address =
+            std::is_reference_v<_SubscriptType> && !__find_or_may_copy_elem<_ElemType>();
+        using _StagedItemType = std::conditional_t<__by_address, std::remove_reference_t<_SubscriptType>*, _ElemType>;
 
-        static _Slot
-        __stage(_Ref __ref)
+        std::array<_StagedItemType, __n> __elems;
+
+        static _StagedItemType
+        __stage(_SubscriptType __subscript_result)
         {
             if constexpr (__by_address)
-                return std::addressof(__ref);
+                return std::addressof(__subscript_result);
             else
-                return __ref;
+                return __subscript_result;
         }
 
-        _Ref
+        _SubscriptType
         operator[](std::size_t __j)
         {
             if constexpr (__by_address)
-                return static_cast<_Ref>(*__elems[__j]);
+                return static_cast<_SubscriptType>(*__elems[__j]);
             else
-                return static_cast<_Ref>(__elems[__j]);
+                return static_cast<_SubscriptType>(__elems[__j]);
         }
     };
 
@@ -1138,8 +1135,8 @@ struct __early_exit_find_or
     static auto
     __load_elems(const _Range& __rng, std::size_t __base, std::index_sequence<__j...>)
     {
-        using _Block = __staged_block<decltype(__rng[__base]), sizeof...(__j)>;
-        return _Block{{_Block::__stage(__rng[__base + __j])...}};
+        using _BlockType = __staged_block<decltype(__rng[__base]), sizeof...(__j)>;
+        return _BlockType{{_BlockType::__stage(__rng[__base + __j])...}};
     }
 
     // With __rng2[__i] being __rng1[__i + 1], loads __rng1's block and the last element of __rng2's, and builds
@@ -1149,11 +1146,11 @@ struct __early_exit_find_or
     __load_adjacent_pair(const _Range1& __rng1, const _Range2& __rng2, std::size_t __base, std::index_sequence<__j...>)
     {
         constexpr std::size_t __n = sizeof...(__j);
-        auto __lo = __load_elems(__rng1, __base, std::index_sequence<__j...>{});
-        using _Block = decltype(__lo);
-        const auto __last = _Block::__stage(__rng2[__base + __n - 1]);
-        auto __at = [&](std::size_t __k) { return __k < __n ? __lo.__elems[__k] : __last; };
-        return std::make_tuple(__lo, _Block{{__at(__j + 1)...}});
+        auto __elem_block = __load_elems(__rng1, __base, std::index_sequence<__j...>{});
+        using _BlockType = decltype(__elem_block);
+        const auto __last = _BlockType::__stage(__rng2[__base + __n - 1]);
+        auto __shifted_item = [&](std::size_t __idx) { return __idx < __n ? __elem_block.__elems[__idx] : __last; };
+        return std::make_tuple(__elem_block, _BlockType{{__shifted_item(__j + 1)...}});
     }
 
     // One iteration's block of every range, in registers.
@@ -1223,14 +1220,14 @@ struct __early_exit_find_or
             // When the brick's second range is its first shifted by one, a single set of __vector_size + 1 loads
             // replaces 2 sets.
             constexpr bool __backward = __is_backward_tag(__brick_tag);
-            const std::size_t __iters =
+            const std::size_t __vector_iters =
                 oneapi::dpl::__internal::__dpl_ceiling_div(__iters_per_work_item, __vector_size);
             const std::size_t __stride = __iteration_data_size * __vector_size;
 
             // Lowest source index of the __vector_size consecutive elements this item checks on
             // iteration __i, descending for a backward tag.
             auto __iter_base = [=](std::size_t __i) {
-                const std::size_t __band = __backward ? __iters - 1 - __i : __i;
+                const std::size_t __band = __backward ? __vector_iters - 1 - __i : __i;
                 return __global_id * __vector_size + __band * __stride;
             };
             // Records the match nearest the search's start among an iteration's hits, bit __j being __base + __j.
@@ -1244,8 +1241,8 @@ struct __early_exit_find_or
                     return true;
                 }
                 constexpr std::size_t __hits_bits = std::numeric_limits<std::uint32_t>::digits;
-                const std::size_t __j = __backward ? __hits_bits - 1 - sycl::clz(__hits) : sycl::ctz(__hits);
-                _BrickTag::__save_state_to(__found_local, __base + __j);
+                const std::size_t __hit_offset = __backward ? __hits_bits - 1 - sycl::clz(__hits) : sycl::ctz(__hits);
+                _BrickTag::__save_state_to(__found_local, __base + __hit_offset);
                 return true;
             };
             auto __check_vector = [&](std::size_t __i) {
@@ -1253,14 +1250,14 @@ struct __early_exit_find_or
                 std::uint32_t __hits = 0;
                 // Each range is read before any predicate runs: interleaved reads of several ranges do not merge.
                 // The brick then reads its elements from the registers, at local index __j.
-                auto __vals = __load_blocks(__base, __rngs...);
+                auto __blocks = __load_blocks(__base, __rngs...);
                 std::apply(
-                    [&](auto&... __v) {
+                    [&](auto&... __range_blocks) {
                         _ONEDPL_PRAGMA_UNROLL
                         for (std::size_t __j = 0; __j < __vector_size; ++__j)
-                            __hits |= std::uint32_t{__pred(__j, __v...)} << __j;
+                            __hits |= std::uint32_t{__pred(__j, __range_blocks...)} << __j;
                     },
-                    __vals);
+                    __blocks);
                 return __record(__base, __hits);
             };
             auto __check_vector_guarded = [&](std::size_t __i) {
@@ -1277,7 +1274,7 @@ struct __early_exit_find_or
             // Bands are visited in the tag's direction, so exiting on the shared vote can only skip indices past
             // the match.
             bool __something_was_found = false;
-            for (std::size_t __i = 0; !__something_was_found && __i < __iters; ++__i)
+            for (std::size_t __i = 0; !__something_was_found && __i < __vector_iters; ++__i)
             {
                 if (__iter_base(__i) + __vector_size - 1 < __source_data_size)
                     __something_was_found = __check_vector(__i);
