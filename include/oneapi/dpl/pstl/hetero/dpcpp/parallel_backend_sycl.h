@@ -1217,49 +1217,46 @@ struct __early_exit_find_or
         else
         {
             // Vectorized implementation: vector loads into registers per iteration to maximize memory throughput.
-            // When the brick's second range is its first shifted by one, a single set of __vector_size + 1 loads
-            // replaces 2 sets.
             constexpr bool __backward = __is_backward_tag(__brick_tag);
             const std::size_t __vector_iters =
                 oneapi::dpl::__internal::__dpl_ceiling_div(__iters_per_work_item, __vector_size);
             const std::size_t __stride = __iteration_data_size * __vector_size;
 
-            // Lowest source index of the __vector_size consecutive elements this item checks on
-            // iteration __i, descending for a backward tag.
+            // Base index of the __vector_size consecutive elements this item checks on iteration __i.
             auto __iter_base = [=](std::size_t __i) {
                 const std::size_t __band = __backward ? __vector_iters - 1 - __i : __i;
                 return __global_id * __vector_size + __band * __stride;
             };
-            // Records the match nearest the search's start among an iteration's hits, bit __j being __base + __j.
-            // Recording only after every predicate has run keeps the iteration's loads adjacent, so they merge.
+            // Record the first hit (or last if backward) within the vector of elements starting at __base.
             auto __record = [&](std::size_t __base, std::uint32_t __hits) {
                 if (__hits == 0)
                     return false;
-                if constexpr (std::is_same_v<_BrickTag, __parallel_or_tag>)
+                std::size_t __hit_offset = 0;
+                // The offset is ignored for __parallel_or, so skip its calculation
+                if constexpr (!std::is_same_v<_BrickTag, __parallel_or_tag>)
                 {
-                    _BrickTag::__save_state_to(__found_local, __base);
-                    return true;
+                    constexpr std::size_t __hits_bits = std::numeric_limits<std::uint32_t>::digits;
+                    __hit_offset = __backward ? __hits_bits - 1 - sycl::clz(__hits) : sycl::ctz(__hits);
                 }
-                constexpr std::size_t __hits_bits = std::numeric_limits<std::uint32_t>::digits;
-                const std::size_t __hit_offset = __backward ? __hits_bits - 1 - sycl::clz(__hits) : sycl::ctz(__hits);
                 _BrickTag::__save_state_to(__found_local, __base + __hit_offset);
                 return true;
             };
             auto __check_vector = [&](std::size_t __i) {
                 const std::size_t __base = __iter_base(__i);
                 std::uint32_t __hits = 0;
-                // Each range is read before any predicate runs: interleaved reads of several ranges do not merge.
-                // The brick then reads its elements from the registers, at local index __j.
-                auto __blocks = __load_blocks(__base, __rngs...);
+                // First load the blocks into registers
+                auto __tuple_of_blocks = __load_blocks(__base, __rngs...);
+                // Then apply the predicate to each element in the loaded blocks.
                 std::apply(
                     [&](auto&... __range_blocks) {
                         _ONEDPL_PRAGMA_UNROLL
                         for (std::size_t __j = 0; __j < __vector_size; ++__j)
                             __hits |= std::uint32_t{__pred(__j, __range_blocks...)} << __j;
                     },
-                    __blocks);
+                    __tuple_of_blocks);
                 return __record(__base, __hits);
             };
+            // When the vector is partially out of bounds, we cannot preload a vector into registers
             auto __check_vector_guarded = [&](std::size_t __i) {
                 const std::size_t __base = __iter_base(__i);
                 std::uint32_t __hits = 0;
@@ -1271,8 +1268,6 @@ struct __early_exit_find_or
                 return __record(__base, __hits);
             };
 
-            // Bands are visited in the tag's direction, so exiting on the shared vote can only skip indices past
-            // the match.
             bool __something_was_found = false;
             for (std::size_t __i = 0; !__something_was_found && __i < __vector_iters; ++__i)
             {
