@@ -38,6 +38,7 @@ z
 " style="fill: #ffffff"/>
    </g>
    <g id="patch_3">
+   <title>heavy_tail, length 4: 75% of segments (48 of every 64)</title>
     <path d="M 64.268125 241.478125 
 L 110.071351 241.478125 
 L 110.071351 32.754315 
@@ -46,6 +47,7 @@ z
 " clip-path="url(#p2a26b614e3)" style="fill: #457b9d"/>
    </g>
    <g id="patch_4">
+   <title>heavy_tail, length 32: 12.5% of segments (8 of every 64)</title>
     <path d="M 191.499308 241.478125 
 L 237.302534 241.478125 
 L 237.302534 206.690823 
@@ -54,6 +56,7 @@ z
 " clip-path="url(#p2a26b614e3)" style="fill: #457b9d"/>
    </g>
    <g id="patch_5">
+   <title>heavy_tail, length 128: 10.9375% of segments (7 of every 64)</title>
     <path d="M 318.730491 241.478125 
 L 364.533716 241.478125 
 L 364.533716 211.039236 
@@ -62,6 +65,7 @@ z
 " clip-path="url(#p2a26b614e3)" style="fill: #457b9d"/>
    </g>
    <g id="patch_6">
+   <title>heavy_tail, length 2752: 1.5625% of segments (1 of every 64)</title>
     <path d="M 445.961673 241.478125 
 L 491.764899 241.478125 
 L 491.764899 237.129712 
@@ -70,6 +74,7 @@ z
 " clip-path="url(#p2a26b614e3)" style="fill: #457b9d"/>
    </g>
    <g id="patch_7">
+   <title>heavy_tail, length 4: 4.6875% of elements (192 of every 4096)</title>
     <path d="M 110.071351 241.478125 
 L 155.874577 241.478125 
 L 155.874577 228.432887 
@@ -78,6 +83,7 @@ z
 " clip-path="url(#p2a26b614e3)" style="fill: #d28a3c"/>
    </g>
    <g id="patch_8">
+   <title>heavy_tail, length 32: 6.25% of elements (256 of every 4096)</title>
     <path d="M 237.302534 241.478125 
 L 283.105759 241.478125 
 L 283.105759 224.084474 
@@ -86,6 +92,7 @@ z
 " clip-path="url(#p2a26b614e3)" style="fill: #d28a3c"/>
    </g>
    <g id="patch_9">
+   <title>heavy_tail, length 128: 21.875% of elements (896 of every 4096)</title>
     <path d="M 364.533716 241.478125 
 L 410.336942 241.478125 
 L 410.336942 180.600347 
@@ -94,6 +101,7 @@ z
 " clip-path="url(#p2a26b614e3)" style="fill: #d28a3c"/>
    </g>
    <g id="patch_10">
+   <title>heavy_tail, length 2752: 67.1875% of elements (2752 of every 4096)</title>
     <path d="M 491.764899 241.478125 
 L 537.568125 241.478125 
 L 537.568125 54.496379 
@@ -329,6 +337,7 @@ z
 " style="fill: #ffffff; opacity: 0.8; stroke: #cccccc; stroke-linejoin: miter"/>
     </g>
     <g id="patch_14">
+   <title>Segments: share of segments with each length, per 64-segment histogram period (heavy_tail)</title>
      <path d="M 261.812656 38.916563 
 L 281.812656 38.916563 
 L 281.812656 31.916563 
@@ -340,6 +349,7 @@ z
      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="289.812656" y="38.916563" transform="rotate(-0 289.812656 38.916563)">Segments</text>
     </g>
     <g id="patch_15">
+   <title>Elements: share of elements lying in segments of each length, per 4096-element period (heavy_tail)</title>
      <path d="M 261.812656 53.594688 
 L 281.812656 53.594688 
 L 281.812656 46.594688 

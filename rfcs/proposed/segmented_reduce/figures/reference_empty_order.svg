@@ -52,9 +52,9 @@ z
 " style="stroke: #2166ac"/>
     </defs>
     <g clip-path="url(#pc9f0f5593c)">
-     <use xlink:href="#md22c4157de" x="337.168519" y="44.322171" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#md22c4157de" x="394.828248" y="209.810089" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#md22c4157de" x="116.704849" y="162.247736" style="fill: #2166ac; stroke: #2166ac"/>
+     <g><title>cop20k_A: 17.6% empty segments, longest empty run 21,349</title><use xlink:href="#md22c4157de" x="337.168519" y="44.322171" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>web-Google: 19.3% empty segments, longest empty run 9</title><use xlink:href="#md22c4157de" x="394.828248" y="209.810089" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>soc-LiveJournal1: 11.1% empty segments, longest empty run 84</title><use xlink:href="#md22c4157de" x="116.704849" y="162.247736" style="fill: #2166ac; stroke: #2166ac"/></g>
     </g>
    </g>
    <g id="matplotlib.axis_1">
@@ -546,12 +546,15 @@ L 554.24044 227.078125
 " style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_15">
+   <title>cop20k_A: 17.6% empty segments, longest empty run 21,349</title>
     <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="344.168519" y="39.322171" transform="rotate(-0 344.168519 39.322171)">cop20k_A: 21,349</text>
    </g>
    <g id="text_16">
+   <title>web-Google: 19.3% empty segments, longest empty run 9</title>
     <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="401.828248" y="204.810089" transform="rotate(-0 401.828248 204.810089)">web-Google: 9</text>
    </g>
    <g id="text_17">
+   <title>soc-LiveJournal1: 11.1% empty segments, longest empty run 84</title>
     <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="123.704849" y="157.247736" transform="rotate(-0 123.704849 157.247736)">soc-LiveJournal1: 84</text>
    </g>
    <g id="text_18">

@@ -1210,12 +1210,14 @@ L -2 0
     </g>
    </g>
    <g id="line2d_147">
+   <title>Fixed-N sweep line N = 2^16 = 65,536 (M = N / L), drawn from (L = 1, M = 65,536) to (L = 65,536, M = 1)</title>
     <path d="M 52.973204 94.926736 
 L 425.482674 253.735839 
 L 425.482674 253.735839 
 " clip-path="url(#p2975772fe2)" style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #6b7280; stroke-width: 1.5"/>
    </g>
    <g id="line2d_148">
+   <title>Fixed-N sweep line N = 2^24 = 16,777,216 (M = N / L), drawn from (L = 1, M = 16,777,216) to (L = 4,194,304, M = 4)</title>
     <path d="M 52.973204 15.522184 
 L 565.173725 233.884701 
 L 565.173725 233.884701 
@@ -1258,18 +1260,18 @@ z
 " style="stroke: #ffffff; stroke-width: 0.5"/>
     </defs>
     <g clip-path="url(#p2975772fe2)">
-     <use xlink:href="#m60b6d9926f" x="52.973204" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="76.255046" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="118.333597" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="169.382413" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="176.027103" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="221.273418" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="262.509781" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="285.791623" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="332.355307" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="401.404227" y="253.735839" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="448.035021" y="253.735839" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#m60b6d9926f" x="565.173725" y="253.735839" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/>
+     <g><title>L = 1, M = 64 (N = 64): small-M point; basis of L: CuPy sweep; minimal reduction work per output</title><use xlink:href="#m60b6d9926f" x="52.973204" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 2, M = 64 (N = 128): small-M point; basis of L: Exact published CCCL #921 reproducer</title><use xlink:href="#m60b6d9926f" x="76.255046" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 7, M = 64 (N = 448): small-M point; basis of L: 3D stencil length; representative grid size</title><use xlink:href="#m60b6d9926f" x="118.333597" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 32, M = 64 (N = 2,048): small-M point; basis of L: CuPy power-of-two sweep; scale/alignment reference</title><use xlink:href="#m60b6d9926f" x="169.382413" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 39, M = 64 (N = 2,496): small-M point; basis of L: Exact conf5 matrix layout</title><use xlink:href="#m60b6d9926f" x="176.027103" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 150, M = 64 (N = 9,600): small-M point; basis of L: Sequencing reads; proposed batch size</title><use xlink:href="#m60b6d9926f" x="221.273418" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 512, M = 64 (N = 32,768): small-M point; basis of L: Quadrature / AIHWKit scale; CEED benchmark size</title><use xlink:href="#m60b6d9926f" x="262.509781" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 1,024, M = 64 (N = 65,536): small-M point; basis of L: MindSpore path condition and intermediate sweep point</title><use xlink:href="#m60b6d9926f" x="285.791623" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 4,096, M = 64 (N = 262,144): small-M point; basis of L: LLM normalization; model dimension, representative token batch</title><use xlink:href="#m60b6d9926f" x="332.355307" y="194.182425" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 32,000, M = 1 (N = 32,000): small-M point; basis of L: Vocabulary-sized rows; illustrative batches</title><use xlink:href="#m60b6d9926f" x="401.404227" y="253.735839" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 128,256, M = 1 (N = 128,256): small-M point; basis of L: Larger vocabulary; illustrative batches</title><use xlink:href="#m60b6d9926f" x="448.035021" y="253.735839" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 4,194,304, M = 1 (N = 4,194,304): small-M point; basis of L: Trace-column scale; memory-bounded stress points</title><use xlink:href="#m60b6d9926f" x="565.173725" y="253.735839" style="fill: #2674aa; stroke: #ffffff; stroke-width: 0.5"/></g>
     </g>
    </g>
    <g id="PathCollection_2">
@@ -1287,18 +1289,18 @@ z
 " style="stroke: #ffffff; stroke-width: 0.5"/>
     </defs>
     <g clip-path="url(#p2975772fe2)">
-     <use xlink:href="#mc46ec1a2f6" x="52.973204" y="15.522184" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="76.255046" y="55.903681" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="118.333597" y="55.22446" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="169.382413" y="65.150029" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="176.027103" y="99.046219" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="221.273418" y="94.926736" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="262.509781" y="124.703442" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="285.791623" y="114.777874" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="332.355307" y="144.55458" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="401.404227" y="194.182425" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="448.035021" y="194.182425" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
-     <use xlink:href="#mc46ec1a2f6" x="565.173725" y="233.884701" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/>
+     <g><title>L = 1, M = 16,777,216 (N = 16,777,216): large / anchor M; CuPy sweep; minimal reduction work per output</title><use xlink:href="#mc46ec1a2f6" x="52.973204" y="15.522184" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 2, M = 1,000,000 (N = 2,000,000): large / anchor M; Exact published CCCL #921 reproducer</title><use xlink:href="#mc46ec1a2f6" x="76.255046" y="55.903681" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 7, M = 1,048,576 (N = 7,340,032): large / anchor M; 3D stencil length; representative grid size</title><use xlink:href="#mc46ec1a2f6" x="118.333597" y="55.22446" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 32, M = 524,288 (N = 16,777,216): large / anchor M; CuPy power-of-two sweep; scale/alignment reference</title><use xlink:href="#mc46ec1a2f6" x="169.382413" y="65.150029" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 39, M = 49,152 (N = 1,916,928): large / anchor M; Exact conf5 matrix layout</title><use xlink:href="#mc46ec1a2f6" x="176.027103" y="99.046219" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 150, M = 65,536 (N = 9,830,400): large / anchor M; Sequencing reads; proposed batch size</title><use xlink:href="#mc46ec1a2f6" x="221.273418" y="94.926736" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 512, M = 8,192 (N = 4,194,304): large / anchor M; Quadrature / AIHWKit scale; CEED benchmark size</title><use xlink:href="#mc46ec1a2f6" x="262.509781" y="124.703442" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 1,024, M = 16,384 (N = 16,777,216): large / anchor M; MindSpore path condition and intermediate sweep point</title><use xlink:href="#mc46ec1a2f6" x="285.791623" y="114.777874" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 4,096, M = 2,048 (N = 8,388,608): large / anchor M; LLM normalization; model dimension, representative token batch</title><use xlink:href="#mc46ec1a2f6" x="332.355307" y="144.55458" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 32,000, M = 64 (N = 2,048,000): large / anchor M; Vocabulary-sized rows; illustrative batches</title><use xlink:href="#mc46ec1a2f6" x="401.404227" y="194.182425" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 128,256, M = 64 (N = 8,208,384): large / anchor M; Larger vocabulary; illustrative batches</title><use xlink:href="#mc46ec1a2f6" x="448.035021" y="194.182425" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
+     <g><title>L = 4,194,304, M = 4 (N = 16,777,216): large / anchor M; Trace-column scale; memory-bounded stress points</title><use xlink:href="#mc46ec1a2f6" x="565.173725" y="233.884701" style="fill: #d08335; stroke: #ffffff; stroke-width: 0.5"/></g>
     </g>
    </g>
    <g id="legend_1">

@@ -122,7 +122,8 @@ segment length. Mean, percentiles and CV include empty segments. CV is the stand
 
 *Figure 1. Median, P99 and maximum from Table 1, on a logarithmic length axis. ([S4][s4], [S5][s5]) These are summary
 statistics, not reconstructed distributions. See the histograms (Figure A1) and CCDFs (Figure A2) of Appendix A for the
-full distributions.*
+full distributions. [Open the figure](figures/reference_length_ranges.svg?raw=true) to see the value under the mouse
+pointer.*
 
 <!-- pagebreak -->
 ### 2.2 Representative distributions
@@ -132,7 +133,8 @@ full distributions.*
 *Figure 2. Actual binned segment and element shares for four reference inputs, from the histograms of Appendix A (Figure
 A1) at 0.1 percentage-point precision. Bars and lines may not sum to exactly 100% due to rounding; zero may denote a
 rounded small positive share. The last panel includes a thin tail up to length 4700 (Table 1). The bins do not resolve
-variation within a bin. See the CCDFs of Appendix A (Figure A2) for the unaggregated length distributions.*
+variation within a bin. See the CCDFs of Appendix A (Figure A2) for the unaggregated length distributions. [Open the
+figure](figures/observed_histograms.svg?raw=true) to see the value under the mouse pointer.*
 
 Regular conf5 and narrow pwtk motivate fixed and bounded-uniform primitives. rma10 motivates a wider distribution;
 webbase-1M motivates independent controls over tail lengths and weights. These examples characterize layouts, not the
@@ -143,7 +145,8 @@ frequencies of library calls. ([S4][s4], [S5][s5])
 
 ![Reference length variability](figures/reference_cv.svg)
 
-*Figure 3. Observed CV. The dashed line marks the approximate CV of a broad uniform distribution. ([S4][s4], [S5][s5])*
+*Figure 3. Observed CV. The dashed line marks the approximate CV of a broad uniform distribution. ([S4][s4], [S5][s5])
+[Open the figure](figures/reference_cv.svg?raw=true) to see the value under the mouse pointer.*
 
 | Observation | Consequence for the benchmark |
 |---|---|
@@ -166,7 +169,7 @@ The two describe different costs. Empty segments contribute to the first, but no
 ![Reference element shares](figures/reference_element_shares.svg)
 
 *Figure 4. Selected element shares of the reference inputs (Figure A1). ([S4][s4], [S5][s5]) Rounded values below 1% are
-omitted.*
+omitted. [Open the figure](figures/reference_element_shares.svg?raw=true) to see the value under the mouse pointer.*
 
 In `webbase-1M`, 91.6% of segments have length 1-3, yet they hold only 61.5% of the elements; lengths 1024-4095 hold
 5.2%. In `soc-LiveJournal1`, most segments are shorter than 16, while about 71% of elements belong to lengths 16-255. In
@@ -203,7 +206,8 @@ show about 83% empty electron segments and a mean length of 0.21, so M may subst
 
 ![Reference empty segment placement](figures/reference_empty_order.svg)
 
-*Figure 5. Empty share and longest zero run of the reference inputs. ([S4][s4], [S5][s5])*
+*Figure 5. Empty share and longest zero run of the reference inputs. ([S4][s4], [S5][s5]) [Open the
+figure](figures/reference_empty_order.svg?raw=true) to see the value under the mouse pointer.*
 
 In a prototype experiment, the offsets implementation was approximately an order of magnitude slower on `cop20k_A` than
 on other inputs of the same size. With the same row lengths shuffled, or without its empty rows, it ran at the speed of
@@ -342,12 +346,12 @@ uniform CV is a population target. Exact histogram counts require M to be a mult
 ![Synthetic length CCDF](figures/synthetic_ccdf.svg)
 
 *Figure 6. Exact theoretical CCDFs for selected positive-length synthetic presets. These are stress models, not fitted
-real-data curves.*
+real-data curves. [Open the figure](figures/synthetic_ccdf.svg?raw=true) to see the value under the mouse pointer.*
 
 ![Synthetic heavy tail shares](figures/synthetic_heavy_tail.svg)
 
 *Figure 7. In heavy_tail, 1.5625% of segments hold 67.1875% of elements. Max/mean and concentration are distinct
-characteristics.*
+characteristics. [Open the figure](figures/synthetic_heavy_tail.svg?raw=true) to see the value under the mouse pointer.*
 
 <!-- pagebreak -->
 ### 3.3 Offsets generator contract
@@ -524,7 +528,8 @@ normalization cases establish layouts, not the use of sum in those applications.
 ![Fixed-length workload parameter space](figures/fixed_parameter_space.svg)
 
 *Figure 8. Proposed core configurations (L,M) and fixed-N sweep lines. The points are planned benchmark configurations,
-not observed production frequencies. Both axes are logarithmic.*
+not observed production frequencies. Both axes are logarithmic. [Open the
+figure](figures/fixed_parameter_space.svg?raw=true) to see the value under the mouse pointer.*
 
 For M=1 compare ordinary `reduce` where operation, initial value, data and timing contract are equivalent. Compare
 fixed-length oneDPL with fixed-length CUB where available, and with oneDPL offsets using identical logical boundaries;
@@ -704,7 +709,7 @@ cross-device normalization can be separate proposals.
 **Figure A1. Shares of the segments and of the elements by segment length.** One panel per reference input: the bars are
 the shares of the segments by range of lengths and, left of them, of the empty segments, and the line is the share of
 the elements; the vertical axis gives both shares in percent. Opened on its own in a browser ([the figure
-file](figures/segment_lengths_hist.svg)), the figure shows the values of the bar or the point under the mouse.
+file](figures/segment_lengths_hist.svg?raw=true)), the figure shows the values of the bar or the point under the mouse.
 ([S4][s4], [S5][s5])
 
 <picture>
@@ -714,8 +719,9 @@ file](figures/segment_lengths_hist.svg)), the figure shows the values of the bar
 
 **Figure A2. The lengths of the non-empty segments, as the share of the segments with a length of at least x.** One
 panel per reference input, in the same order, on logarithmic axes: the blue curve is the input, the grey curves are the
-other inputs for comparison. Opened on its own in a browser ([the figure file](figures/segment_lengths_ccdf.svg)), the
-figure shows the share at the point of the curve under the mouse. ([S4][s4], [S5][s5])
+other inputs for comparison. Opened on its own in a browser ([the figure
+file](figures/segment_lengths_ccdf.svg?raw=true)), the figure shows the share at the point of the curve under the mouse.
+([S4][s4], [S5][s5])
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/segment_lengths_ccdf_dark.svg">

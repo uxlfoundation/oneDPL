@@ -38,6 +38,7 @@ z
 " style="fill: #ffffff"/>
    </g>
    <g id="patch_3">
+   <title>webbase-1M, lengths 1-3: 61% of elements</title>
     <path d="M 96.004688 29.698129 
 L 418.252437 29.698129 
 L 418.252437 60.771828 
@@ -46,6 +47,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #482173"/>
    </g>
    <g id="patch_4">
+   <title>soc-LiveJournal1, lengths 1-3: 4% of elements</title>
     <path d="M 96.004688 68.540253 
 L 117.135688 68.540253 
 L 117.135688 99.613953 
@@ -54,6 +56,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #482173"/>
    </g>
    <g id="patch_5">
+   <title>rail4284, lengths 1-3: below 1% of elements (omitted)</title>
     <path d="M 96.004688 107.382377 
 L 96.004688 107.382377 
 L 96.004688 138.456077 
@@ -62,6 +65,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #482173"/>
    </g>
    <g id="patch_6">
+   <title>cant, lengths 1-3: below 1% of elements (omitted)</title>
     <path d="M 96.004688 146.224502 
 L 96.004688 146.224502 
 L 96.004688 177.298201 
@@ -70,6 +74,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #482173"/>
    </g>
    <g id="patch_7">
+   <title>webbase-1M, lengths 4-15: 13% of elements</title>
     <path d="M 418.252437 29.698129 
 L 486.928187 29.698129 
 L 486.928187 60.771828 
@@ -78,6 +83,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #404688"/>
    </g>
    <g id="patch_8">
+   <title>soc-LiveJournal1, lengths 4-15: 17% of elements</title>
     <path d="M 117.135688 68.540253 
 L 206.942437 68.540253 
 L 206.942437 99.613953 
@@ -86,6 +92,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #404688"/>
    </g>
    <g id="patch_9">
+   <title>rail4284, lengths 4-15: below 1% of elements (omitted)</title>
     <path d="M 96.004688 107.382377 
 L 96.004688 107.382377 
 L 96.004688 138.456077 
@@ -94,6 +101,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #404688"/>
    </g>
    <g id="patch_10">
+   <title>cant, lengths 4-15: below 1% of elements (omitted)</title>
     <path d="M 96.004688 146.224502 
 L 96.004688 146.224502 
 L 96.004688 177.298201 
@@ -102,6 +110,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #404688"/>
    </g>
    <g id="patch_11">
+   <title>webbase-1M, lengths 16-63: 8% of elements</title>
     <path d="M 486.928187 29.698129 
 L 529.190187 29.698129 
 L 529.190187 60.771828 
@@ -110,6 +119,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #31668e"/>
    </g>
    <g id="patch_12">
+   <title>soc-LiveJournal1, lengths 16-63: 41% of elements</title>
     <path d="M 206.942437 68.540253 
 L 423.535188 68.540253 
 L 423.535188 99.613953 
@@ -118,6 +128,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #31668e"/>
    </g>
    <g id="patch_13">
+   <title>rail4284, lengths 16-63: below 1% of elements (omitted)</title>
     <path d="M 96.004688 107.382377 
 L 96.004688 107.382377 
 L 96.004688 138.456077 
@@ -126,6 +137,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #31668e"/>
    </g>
    <g id="patch_14">
+   <title>cant, lengths 16-63: 30% of elements</title>
     <path d="M 96.004688 146.224502 
 L 254.487188 146.224502 
 L 254.487188 177.298201 
@@ -134,6 +146,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #31668e"/>
    </g>
    <g id="patch_15">
+   <title>webbase-1M, lengths 64-255: 9% of elements</title>
     <path d="M 529.190187 29.698129 
 L 576.734938 29.698129 
 L 576.734938 60.771828 
@@ -142,6 +155,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #26828e"/>
    </g>
    <g id="patch_16">
+   <title>soc-LiveJournal1, lengths 64-255: 30% of elements</title>
     <path d="M 423.535188 68.540253 
 L 582.017687 68.540253 
 L 582.017687 99.613953 
@@ -150,6 +164,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #26828e"/>
    </g>
    <g id="patch_17">
+   <title>rail4284, lengths 64-255: 1% of elements</title>
     <path d="M 96.004688 107.382377 
 L 101.287438 107.382377 
 L 101.287438 138.456077 
@@ -158,6 +173,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #26828e"/>
    </g>
    <g id="patch_18">
+   <title>cant, lengths 64-255: 70% of elements</title>
     <path d="M 254.487188 146.224502 
 L 624.279688 146.224502 
 L 624.279688 177.298201 
@@ -166,6 +182,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #26828e"/>
    </g>
    <g id="patch_19">
+   <title>webbase-1M, lengths 256-1023: 3% of elements</title>
     <path d="M 576.734938 29.698129 
 L 592.583188 29.698129 
 L 592.583188 60.771828 
@@ -174,6 +191,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #1f9e89"/>
    </g>
    <g id="patch_20">
+   <title>soc-LiveJournal1, lengths 256-1023: 8% of elements</title>
     <path d="M 582.017688 68.540253 
 L 624.279688 68.540253 
 L 624.279688 99.613953 
@@ -182,6 +200,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #1f9e89"/>
    </g>
    <g id="patch_21">
+   <title>rail4284, lengths 256-1023: 6% of elements</title>
     <path d="M 101.287438 107.382377 
 L 132.983938 107.382377 
 L 132.983938 138.456077 
@@ -190,6 +209,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #1f9e89"/>
    </g>
    <g id="patch_22">
+   <title>cant, lengths 256-1023: below 1% of elements (omitted)</title>
     <path d="M 624.279688 146.224502 
 L 624.279688 146.224502 
 L 624.279688 177.298201 
@@ -198,6 +218,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #1f9e89"/>
    </g>
    <g id="patch_23">
+   <title>webbase-1M, lengths 1024-4095: 5% of elements</title>
     <path d="M 592.583188 29.698129 
 L 618.996938 29.698129 
 L 618.996938 60.771828 
@@ -206,6 +227,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #38b977"/>
    </g>
    <g id="patch_24">
+   <title>soc-LiveJournal1, lengths 1024-4095: below 1% of elements (omitted)</title>
     <path d="M 624.279688 68.540253 
 L 624.279688 68.540253 
 L 624.279688 99.613953 
@@ -214,6 +236,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #38b977"/>
    </g>
    <g id="patch_25">
+   <title>rail4284, lengths 1024-4095: 28% of elements</title>
     <path d="M 132.983937 107.382377 
 L 280.900937 107.382377 
 L 280.900937 138.456077 
@@ -222,6 +245,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #38b977"/>
    </g>
    <g id="patch_26">
+   <title>cant, lengths 1024-4095: below 1% of elements (omitted)</title>
     <path d="M 624.279688 146.224502 
 L 624.279688 146.224502 
 L 624.279688 177.298201 
@@ -230,6 +254,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #38b977"/>
    </g>
    <g id="patch_27">
+   <title>webbase-1M, lengths 4096-16383: below 1% of elements (omitted)</title>
     <path d="M 618.996938 29.698129 
 L 618.996938 29.698129 
 L 618.996938 60.771828 
@@ -238,6 +263,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #75d054"/>
    </g>
    <g id="patch_28">
+   <title>soc-LiveJournal1, lengths 4096-16383: below 1% of elements (omitted)</title>
     <path d="M 624.279688 68.540253 
 L 624.279688 68.540253 
 L 624.279688 99.613953 
@@ -246,6 +272,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #75d054"/>
    </g>
    <g id="patch_29">
+   <title>rail4284, lengths 4096-16383: 49% of elements</title>
     <path d="M 280.900937 107.382377 
 L 539.755688 107.382377 
 L 539.755688 138.456077 
@@ -254,6 +281,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #75d054"/>
    </g>
    <g id="patch_30">
+   <title>cant, lengths 4096-16383: below 1% of elements (omitted)</title>
     <path d="M 624.279688 146.224502 
 L 624.279688 146.224502 
 L 624.279688 177.298201 
@@ -262,6 +290,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #75d054"/>
    </g>
    <g id="patch_31">
+   <title>webbase-1M, lengths 16384-65535: below 1% of elements (omitted)</title>
     <path d="M 618.996938 29.698129 
 L 618.996938 29.698129 
 L 618.996938 60.771828 
@@ -270,6 +299,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #c2df23"/>
    </g>
    <g id="patch_32">
+   <title>soc-LiveJournal1, lengths 16384-65535: below 1% of elements (omitted)</title>
     <path d="M 624.279688 68.540253 
 L 624.279688 68.540253 
 L 624.279688 99.613953 
@@ -278,6 +308,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #c2df23"/>
    </g>
    <g id="patch_33">
+   <title>rail4284, lengths 16384-65535: 16% of elements</title>
     <path d="M 539.755688 107.382377 
 L 624.279688 107.382377 
 L 624.279688 138.456077 
@@ -286,6 +317,7 @@ z
 " clip-path="url(#p6551804b66)" style="fill: #c2df23"/>
    </g>
    <g id="patch_34">
+   <title>cant, lengths 16384-65535: below 1% of elements (omitted)</title>
     <path d="M 624.279688 146.224502 
 L 624.279688 146.224502 
 L 624.279688 177.298201 

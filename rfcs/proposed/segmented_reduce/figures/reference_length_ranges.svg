@@ -38,81 +38,97 @@ z
 " style="fill: #ffffff"/>
    </g>
    <g id="line2d_1">
+   <title>dense2 (generated): median 2000, P99 2000, max 2000</title>
     <path d="M 443.659681 37.365761 
 L 443.659681 37.365761 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_2">
+   <title>conf5_4-8x8-05: median 39, P99 39, max 39</title>
     <path d="M 249.261881 57.429277 
 L 249.261881 57.429277 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_3">
+   <title>mc2depi: median 4, P99 4, max 4</title>
     <path d="M 136.826669 77.492792 
 L 136.826669 77.492792 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_4">
+   <title>pwtk: median 54, P99 66, max 180</title>
     <path d="M 265.328917 97.556307 
 L 324.772505 97.556307 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_5">
+   <title>shipsec1: median 54, P99 90, max 102</title>
     <path d="M 265.328917 117.619822 
 L 296.729506 117.619822 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_6">
+   <title>cant: median 74, P99 76, max 78</title>
     <path d="M 280.885372 137.683337 
 L 283.484544 137.683337 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_7">
+   <title>consph: median 81, P99 81, max 81</title>
     <path d="M 285.347892 157.746852 
 L 285.347892 157.746852 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_8">
+   <title>pdb1HYS: median 123, P99 177, max 204</title>
     <path d="M 305.972676 177.810367 
 L 330.952168 177.810367 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_9">
+   <title>rma10: median 46, P99 115, max 145</title>
     <path d="M 257.412341 197.873883 
 L 314.096951 197.873883 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_10">
+   <title>cop20k_A: median 23, P99 55, max 81</title>
     <path d="M 223.189678 217.937398 
 L 285.347892 217.937398 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_11">
+   <title>mac_econ_fwd500: median 5, P99 24, max 44</title>
     <path d="M 147.843905 238.000913 
 L 255.21763 238.000913 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_12">
+   <title>scircuit: median 5, P99 22, max 353</title>
     <path d="M 147.843905 258.064428 
 L 358.025684 258.064428 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_13">
+   <title>web-Google: median 3, P99 23, max 456</title>
     <path d="M 122.62298 278.127943 
 L 370.66636 278.127943 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_14">
+   <title>rail4284: median 1159, P99 19700, max 56182</title>
     <path d="M 416.722358 298.191458 
 L 608.340369 298.191458 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_15">
+   <title>soc-LiveJournal1: median 4, P99 142, max 20293</title>
     <path d="M 136.826669 318.254973 
 L 558.062972 318.254973 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
    </g>
    <g id="line2d_16">
+   <title>webbase-1M: median 2, P99 17, max 4700</title>
     <path d="M 102.604006 338.318489 
 L 485.844615 338.318489 
 " clip-path="url(#p7fc6448f79)" style="fill: none; stroke: #b9c9d6; stroke-width: 2; stroke-linecap: square"/>
@@ -518,6 +534,7 @@ L -3.5 0
       </g>
      </g>
      <g id="text_6">
+   <title>dense2 (generated): median 2000, P99 2000, max 2000</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="41.16498" transform="rotate(-0 70.317188 41.16498)">dense2*</text>
      </g>
     </g>
@@ -533,6 +550,7 @@ L 633.627187 57.429277
       </g>
      </g>
      <g id="text_7">
+   <title>conf5_4-8x8-05: median 39, P99 39, max 39</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="61.228495" transform="rotate(-0 70.317188 61.228495)">conf5</text>
      </g>
     </g>
@@ -548,6 +566,7 @@ L 633.627187 77.492792
       </g>
      </g>
      <g id="text_8">
+   <title>mc2depi: median 4, P99 4, max 4</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="81.29201" transform="rotate(-0 70.317188 81.29201)">mc2depi</text>
      </g>
     </g>
@@ -563,6 +582,7 @@ L 633.627187 97.556307
       </g>
      </g>
      <g id="text_9">
+   <title>pwtk: median 54, P99 66, max 180</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="101.355526" transform="rotate(-0 70.317188 101.355526)">pwtk</text>
      </g>
     </g>
@@ -578,6 +598,7 @@ L 633.627187 117.619822
       </g>
      </g>
      <g id="text_10">
+   <title>shipsec1: median 54, P99 90, max 102</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="121.419041" transform="rotate(-0 70.317188 121.419041)">shipsec1</text>
      </g>
     </g>
@@ -593,6 +614,7 @@ L 633.627187 137.683337
       </g>
      </g>
      <g id="text_11">
+   <title>cant: median 74, P99 76, max 78</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="141.482556" transform="rotate(-0 70.317188 141.482556)">cant</text>
      </g>
     </g>
@@ -608,6 +630,7 @@ L 633.627187 157.746852
       </g>
      </g>
      <g id="text_12">
+   <title>consph: median 81, P99 81, max 81</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="161.546071" transform="rotate(-0 70.317188 161.546071)">consph</text>
      </g>
     </g>
@@ -623,6 +646,7 @@ L 633.627187 177.810367
       </g>
      </g>
      <g id="text_13">
+   <title>pdb1HYS: median 123, P99 177, max 204</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="181.609586" transform="rotate(-0 70.317188 181.609586)">pdb1HYS</text>
      </g>
     </g>
@@ -638,6 +662,7 @@ L 633.627187 197.873883
       </g>
      </g>
      <g id="text_14">
+   <title>rma10: median 46, P99 115, max 145</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="201.673101" transform="rotate(-0 70.317188 201.673101)">rma10</text>
      </g>
     </g>
@@ -653,6 +678,7 @@ L 633.627187 217.937398
       </g>
      </g>
      <g id="text_15">
+   <title>cop20k_A: median 23, P99 55, max 81</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="221.736616" transform="rotate(-0 70.317188 221.736616)">cop20k_A</text>
      </g>
     </g>
@@ -668,6 +694,7 @@ L 633.627187 238.000913
       </g>
      </g>
      <g id="text_16">
+   <title>mac_econ_fwd500: median 5, P99 24, max 44</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="241.661069" transform="rotate(-0 70.317188 241.661069)">mac_econ</text>
      </g>
     </g>
@@ -683,6 +710,7 @@ L 633.627187 258.064428
       </g>
      </g>
      <g id="text_17">
+   <title>scircuit: median 5, P99 22, max 353</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="261.863647" transform="rotate(-0 70.317188 261.863647)">scircuit</text>
      </g>
     </g>
@@ -698,6 +726,7 @@ L 633.627187 278.127943
       </g>
      </g>
      <g id="text_18">
+   <title>web-Google: median 3, P99 23, max 456</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="281.927162" transform="rotate(-0 70.317188 281.927162)">web-Google</text>
      </g>
     </g>
@@ -713,6 +742,7 @@ L 633.627187 298.191458
       </g>
      </g>
      <g id="text_19">
+   <title>rail4284: median 1159, P99 19700, max 56182</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="301.990677" transform="rotate(-0 70.317188 301.990677)">rail4284</text>
      </g>
     </g>
@@ -728,6 +758,7 @@ L 633.627187 318.254973
       </g>
      </g>
      <g id="text_20">
+   <title>soc-LiveJournal1: median 4, P99 142, max 20293</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="322.054192" transform="rotate(-0 70.317188 322.054192)">LiveJournal</text>
      </g>
     </g>
@@ -743,6 +774,7 @@ L 633.627187 338.318489
       </g>
      </g>
      <g id="text_21">
+   <title>webbase-1M: median 2, P99 17, max 4700</title>
       <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end" x="70.317188" y="342.117707" transform="rotate(-0 70.317188 342.117707)">webbase-1M</text>
      </g>
     </g>
@@ -772,22 +804,22 @@ z
 " style="stroke: #2166ac"/>
     </defs>
     <g clip-path="url(#p7fc6448f79)">
-     <use xlink:href="#m850cf0d90b" x="443.659681" y="37.365761" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="249.261881" y="57.429277" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="136.826669" y="77.492792" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="265.328917" y="97.556307" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="265.328917" y="117.619822" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="280.885372" y="137.683337" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="285.347892" y="157.746852" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="305.972676" y="177.810367" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="257.412341" y="197.873883" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="223.189678" y="217.937398" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="147.843905" y="238.000913" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="147.843905" y="258.064428" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="122.62298" y="278.127943" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="416.722358" y="298.191458" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="136.826669" y="318.254973" style="fill: #2166ac; stroke: #2166ac"/>
-     <use xlink:href="#m850cf0d90b" x="102.604006" y="338.318489" style="fill: #2166ac; stroke: #2166ac"/>
+     <g><title>dense2 (generated): median = 2000</title><use xlink:href="#m850cf0d90b" x="443.659681" y="37.365761" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>conf5_4-8x8-05: median = 39</title><use xlink:href="#m850cf0d90b" x="249.261881" y="57.429277" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>mc2depi: median = 4</title><use xlink:href="#m850cf0d90b" x="136.826669" y="77.492792" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>pwtk: median = 54</title><use xlink:href="#m850cf0d90b" x="265.328917" y="97.556307" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>shipsec1: median = 54</title><use xlink:href="#m850cf0d90b" x="265.328917" y="117.619822" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>cant: median = 74</title><use xlink:href="#m850cf0d90b" x="280.885372" y="137.683337" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>consph: median = 81</title><use xlink:href="#m850cf0d90b" x="285.347892" y="157.746852" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>pdb1HYS: median = 123</title><use xlink:href="#m850cf0d90b" x="305.972676" y="177.810367" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>rma10: median = 46</title><use xlink:href="#m850cf0d90b" x="257.412341" y="197.873883" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>cop20k_A: median = 23</title><use xlink:href="#m850cf0d90b" x="223.189678" y="217.937398" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>mac_econ_fwd500: median = 5</title><use xlink:href="#m850cf0d90b" x="147.843905" y="238.000913" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>scircuit: median = 5</title><use xlink:href="#m850cf0d90b" x="147.843905" y="258.064428" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>web-Google: median = 3</title><use xlink:href="#m850cf0d90b" x="122.62298" y="278.127943" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>rail4284: median = 1159</title><use xlink:href="#m850cf0d90b" x="416.722358" y="298.191458" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>soc-LiveJournal1: median = 4</title><use xlink:href="#m850cf0d90b" x="136.826669" y="318.254973" style="fill: #2166ac; stroke: #2166ac"/></g>
+     <g><title>webbase-1M: median = 2</title><use xlink:href="#m850cf0d90b" x="102.604006" y="338.318489" style="fill: #2166ac; stroke: #2166ac"/></g>
     </g>
    </g>
    <g id="text_22">
@@ -803,22 +835,22 @@ z
 " style="stroke: #d18c26"/>
     </defs>
     <g clip-path="url(#p7fc6448f79)">
-     <use xlink:href="#m0b3c1e7996" x="443.659681" y="37.365761" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="249.261881" y="57.429277" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="136.826669" y="77.492792" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="275.236605" y="97.556307" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="290.549843" y="117.619822" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="282.20206" y="137.683337" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="285.347892" y="157.746852" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="323.94269" y="177.810367" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="302.652241" y="197.873883" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="266.234867" y="217.937398" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="225.290969" y="238.000913" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="220.994968" y="258.064428" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="223.189678" y="278.127943" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="556.598703" y="298.191458" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="313.064728" y="318.254973" style="fill: #d18c26; stroke: #d18c26"/>
-     <use xlink:href="#m0b3c1e7996" x="208.265205" y="338.318489" style="fill: #d18c26; stroke: #d18c26"/>
+     <g><title>dense2 (generated): P99 = 2000</title><use xlink:href="#m0b3c1e7996" x="443.659681" y="37.365761" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>conf5_4-8x8-05: P99 = 39</title><use xlink:href="#m0b3c1e7996" x="249.261881" y="57.429277" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>mc2depi: P99 = 4</title><use xlink:href="#m0b3c1e7996" x="136.826669" y="77.492792" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>pwtk: P99 = 66</title><use xlink:href="#m0b3c1e7996" x="275.236605" y="97.556307" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>shipsec1: P99 = 90</title><use xlink:href="#m0b3c1e7996" x="290.549843" y="117.619822" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>cant: P99 = 76</title><use xlink:href="#m0b3c1e7996" x="282.20206" y="137.683337" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>consph: P99 = 81</title><use xlink:href="#m0b3c1e7996" x="285.347892" y="157.746852" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>pdb1HYS: P99 = 177</title><use xlink:href="#m0b3c1e7996" x="323.94269" y="177.810367" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>rma10: P99 = 115</title><use xlink:href="#m0b3c1e7996" x="302.652241" y="197.873883" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>cop20k_A: P99 = 55</title><use xlink:href="#m0b3c1e7996" x="266.234867" y="217.937398" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>mac_econ_fwd500: P99 = 24</title><use xlink:href="#m0b3c1e7996" x="225.290969" y="238.000913" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>scircuit: P99 = 22</title><use xlink:href="#m0b3c1e7996" x="220.994968" y="258.064428" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>web-Google: P99 = 23</title><use xlink:href="#m0b3c1e7996" x="223.189678" y="278.127943" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>rail4284: P99 = 19700</title><use xlink:href="#m0b3c1e7996" x="556.598703" y="298.191458" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>soc-LiveJournal1: P99 = 142</title><use xlink:href="#m0b3c1e7996" x="313.064728" y="318.254973" style="fill: #d18c26; stroke: #d18c26"/></g>
+     <g><title>webbase-1M: P99 = 17</title><use xlink:href="#m0b3c1e7996" x="208.265205" y="338.318489" style="fill: #d18c26; stroke: #d18c26"/></g>
     </g>
    </g>
    <g id="PathCollection_3">
@@ -828,22 +860,22 @@ L 0 -5.477226
 " style="stroke: #333333; stroke-width: 1.5"/>
     </defs>
     <g clip-path="url(#p7fc6448f79)">
-     <use xlink:href="#m34662b26fa" x="443.659681" y="37.365761" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="249.261881" y="57.429277" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="136.826669" y="77.492792" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="324.772505" y="97.556307" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="296.729506" y="117.619822" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="283.484544" y="137.683337" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="285.347892" y="157.746852" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="330.952168" y="177.810367" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="314.096951" y="197.873883" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="285.347892" y="217.937398" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="255.21763" y="238.000913" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="358.025684" y="258.064428" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="370.66636" y="278.127943" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="608.340369" y="298.191458" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="558.062972" y="318.254973" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
-     <use xlink:href="#m34662b26fa" x="485.844615" y="338.318489" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
+     <g><title>dense2 (generated): max = 2000</title><use xlink:href="#m34662b26fa" x="443.659681" y="37.365761" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>conf5_4-8x8-05: max = 39</title><use xlink:href="#m34662b26fa" x="249.261881" y="57.429277" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>mc2depi: max = 4</title><use xlink:href="#m34662b26fa" x="136.826669" y="77.492792" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>pwtk: max = 180</title><use xlink:href="#m34662b26fa" x="324.772505" y="97.556307" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>shipsec1: max = 102</title><use xlink:href="#m34662b26fa" x="296.729506" y="117.619822" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>cant: max = 78</title><use xlink:href="#m34662b26fa" x="283.484544" y="137.683337" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>consph: max = 81</title><use xlink:href="#m34662b26fa" x="285.347892" y="157.746852" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>pdb1HYS: max = 204</title><use xlink:href="#m34662b26fa" x="330.952168" y="177.810367" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>rma10: max = 145</title><use xlink:href="#m34662b26fa" x="314.096951" y="197.873883" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>cop20k_A: max = 81</title><use xlink:href="#m34662b26fa" x="285.347892" y="217.937398" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>mac_econ_fwd500: max = 44</title><use xlink:href="#m34662b26fa" x="255.21763" y="238.000913" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>scircuit: max = 353</title><use xlink:href="#m34662b26fa" x="358.025684" y="258.064428" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>web-Google: max = 456</title><use xlink:href="#m34662b26fa" x="370.66636" y="278.127943" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>rail4284: max = 56182</title><use xlink:href="#m34662b26fa" x="608.340369" y="298.191458" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>soc-LiveJournal1: max = 20293</title><use xlink:href="#m34662b26fa" x="558.062972" y="318.254973" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
+     <g><title>webbase-1M: max = 4700</title><use xlink:href="#m34662b26fa" x="485.844615" y="338.318489" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/></g>
     </g>
    </g>
    <g id="legend_1">
@@ -861,27 +893,33 @@ z
 " style="fill: #ffffff; opacity: 0.8; stroke: #cccccc; stroke-linejoin: miter"/>
     </g>
     <g id="PathCollection_4">
+   <title>Median marker: median segment length of the input</title>
      <g>
       <use xlink:href="#m850cf0d90b" x="406.227187" y="339.661437" style="fill: #2166ac; stroke: #2166ac"/>
      </g>
     </g>
     <g id="text_23">
+   <title>Median marker: median segment length of the input</title>
      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="424.227187" y="342.286437" transform="rotate(-0 424.227187 342.286437)">Median</text>
     </g>
     <g id="PathCollection_5">
+   <title>P99 marker: 99th percentile of segment length</title>
      <g>
       <use xlink:href="#m0b3c1e7996" x="490.600625" y="339.661437" style="fill: #d18c26; stroke: #d18c26"/>
      </g>
     </g>
     <g id="text_24">
+   <title>P99 marker: 99th percentile of segment length</title>
      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="508.600625" y="342.286437" transform="rotate(-0 508.600625 342.286437)">P99</text>
     </g>
     <g id="PathCollection_6">
+   <title>Maximum marker: longest segment</title>
      <g>
       <use xlink:href="#m34662b26fa" x="557.355312" y="339.661437" style="fill: #333333; stroke: #333333; stroke-width: 1.5"/>
      </g>
     </g>
     <g id="text_25">
+   <title>Maximum marker: longest segment</title>
      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start" x="575.355312" y="342.286437" transform="rotate(-0 575.355312 342.286437)">Maximum</text>
     </g>
    </g>
