@@ -1232,17 +1232,17 @@ reductions in applications, from the survey of #2902 and the sources of Table E1
 families:
 
 **Table E2. Families of segment lengths.** One row per family: the domains and examples where it occurs, the reference
-inputs that have it, and how the generator of the proposal produces it.
+inputs that have it, and the presets of Section 4.1 and Appendix C that cover it.
 
-| Family | Domains and examples | Reference inputs | Generated as |
+| Family | Domains and examples | Reference inputs | Covered by |
 |---|---|---|---|
-| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow linear programs), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model, normalization layers of language models, vertical columns of climate models, sequencing reads and quadrature points of finite elements | `dense2`, `conf5_4-8x8-05`, `mc2depi` (practically one length) | a fixed `len`; embedding bags as a discrete histogram of lengths 1 to 100 with equal lengths grouped together |
-| Narrow | neighbour lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (cv 0.09 to 0.27) | uniform in narrow bounds or lognormal with a small sigma |
-| Moderate or lognormal spread | degrees of a protein interaction graph of graph learning (median 15, average 28.3, maximum 721) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (cv 0.55 to 0.72) | lognormal |
-| Heavy tail with hubs, maximum 60 to 1,500 times the average | web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | truncated power law, exponents 2 to 3.2 (among them 2.1 and 2.65) |
-| Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) | a discrete histogram with a share of empty segments |
-| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | lognormal or power law with the top segments holding a given share |
-| Small inputs, one call of up to a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none | lognormal or uniform at the size of the source |
+| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow linear programs), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model, normalization layers of language models, vertical columns of climate models, sequencing reads and quadrature points of finite elements | `dense2`, `conf5_4-8x8-05`, `mc2depi` (practically one length) | `fixed(L)`; in the fixed-length benchmark, `len` and `m`; mixed embedding bags: a histogram of lengths 1 to 100 (offsets benchmark) |
+| Narrow | neighbour lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (cv 0.09 to 0.27) | `uniform(a,b)` in narrow bounds (`narrow`, `narrow_1024`) |
+| Moderate or lognormal spread | degrees of a protein interaction graph of graph learning (median 15, average 28.3, maximum 721) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (cv 0.55 to 0.72) | `uniform(a,b)` with a moderate spread (`broad`) |
+| Heavy tail with hubs, maximum 60 to 1,500 times the average | web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | exact-weight histograms (`heavy_tail`, `short_tail`, `extreme_tail`) |
+| Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) | a histogram with a weight of length 0 and an ordering (`empty_pair`, `mostly_empty`) |
+| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | `dominant_share` (`giant`) |
+| Small inputs, one call of up to a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none | the presets at a small N (`small_fixed_2`, `small_broad`) |
 
 Table E1 uses the short names fixed length, narrow, lognormal, heavy tail, many empty, few giant and small inputs for
 these families.
@@ -1396,10 +1396,11 @@ directly comparable.
 ### F.4 Metrics and reporting
 
 For every point and device the benchmark reports the median time, the number of calls, the number of segments, the width
-of the offsets, the version of the generator and the layout hash (Section 3.5). The report adds the effective bandwidth
-`B / T` (`B` is defined in F.3) and the ratio to the key-based `reduce_by_segment` on the same segments. The report may
-also give the normalized time and the efficiency of F.3, the ratio to CUB, the warm times, the estimates of the points
-and the thresholds `delta_i` of F.5.
+of the offsets, for the offsets benchmark the version of the generator and the layout hash, for the fixed-length
+benchmark the canonical (L, M) identifier (Sections 3.4 and 3.5). The report adds the effective bandwidth `B / T` (`B`
+is defined in F.3) and the ratio to the key-based `reduce_by_segment` on the same segments. The report may also give the
+normalized time and the efficiency of F.3, the ratio to CUB, the warm times, the estimates of the points and the
+thresholds `delta_i` of F.5.
 
 The key-based `reduce_by_segment` cannot express empty segments, so on inputs with empty rows it produces fewer results
 and is excluded from the comparison there.
@@ -1508,10 +1509,12 @@ devices and overloads are not combined.
 ### F.6 Measurement of the fixed-length overloads
 
 - **Protocol.** The protocol of F.1, with the device policy: cold by default and also warm as a separate diagnostic, the
-  same harness, generator and values, so that the fixed-length overloads, the offsets overload and CUB read identical
-  inputs. As for the offsets, `num_segments` and `segment_length` are passed in 32 bits when the input size fits into 32
-  bits, else in 64 bits; the CSV records the width. The benchmark verifies its result as `reduce_by_segment_offsets`
-  does (the same reference, tolerance and NaN rule; the reference sums the segments of the layout).
+  same harness and the same values, so that the fixed-length overloads, the offsets overload and CUB read identical
+  inputs; the fixed-length benchmark takes `len` and `m` from its configuration and generates no segments, and the
+  offsets overload reads the same layout as the offsets `i * L` (Section 3.4). As for the offsets, `num_segments` and
+  `segment_length` are passed in 32 bits when the input size fits into 32 bits, else in 64 bits; the CSV records the
+  width. The benchmark verifies its result as `reduce_by_segment_offsets` does (the same reference, tolerance and NaN
+  rule; the reference sums the segments of the layout).
 - **Comparisons.** The fixed-length overload is compared with the offsets overload on the same layout, by running the
   benchmark of the offsets overload on the same fixed-length configuration; this shows what the known length gains and
   how much the offsets overload loses on segments of one length. Where available, it is also compared with the
