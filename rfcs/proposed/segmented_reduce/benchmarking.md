@@ -175,10 +175,13 @@ data; those of the other five are published or derived from published values.
 
 The distributions fall into seven classes, separated at gaps in these statistics (Table 2). Within a class, the typical
 member is its medoid: the distribution with the smallest total distance to the other members, measured on the logarithms
-of the mean and of max/mean, the share of empty segments and the share of the longest segment. The range gives the
-members with the smallest and the largest value of the statistic that defines the class. The criteria are applied in the
-order dominant segment, mostly empty, extreme tail, heavy tail, one length, narrow, moderate spread; a distribution
-without a published CV is classed by max/mean alone.
+of the mean and of max/mean, the share of empty segments and the share of the longest segment. Two of these choices are
+close and depend on how the statistics are scaled: in the narrow class `cant` is almost as central as `shipsec1`, and in
+the heavy-tail class `scircuit` takes the place of the PPI graph under other scalings. The classes, their ranges and the
+presets do not depend on which member is named typical. The range gives the members with the smallest and the largest
+value of the statistic that defines the class. The criteria are applied in the order dominant segment, mostly empty,
+extreme tail, heavy tail, one length, narrow, moderate spread; a distribution without a published CV is classed by
+max/mean alone.
 
 **Table 2. Classes of the real distributions.** One row per class: its criterion, the number of known distributions in
 it, its typical member, the range over its members, and the presets of the core (Section 4.1) that cover it.
@@ -637,12 +640,33 @@ further matched histograms in extended experiments if separation is necessary.
 | Small call | small_fixed_2, small_broad (fixed_2 and broad) | 1024 each |
 
 **30 offset-based points.** The lower N for fixed_4, short_tail and extreme_tail is shared to enable matched
-comparisons. This lower N (2<sup>17</sup>) is chosen for exact extreme-tail weights: the histogram contains 32768
+comparisons. The preset fixed_4 therefore joins the mean-length comparison of the regular presets only at N =
+2<sup>24</sup>. This lower N (2<sup>17</sup>) is chosen for exact extreme-tail weights: the histogram contains 32768
 segments and 131072 elements per repetition. The largest length of extreme_tail remains 6000 as N grows; the number of
 rare tail segments scales with M. The mostly-empty upper N limits offset and output memory (M = 4N). Group the
 small-call points separately in reporting. At mean 1024, the smaller N gives 64 segments and the larger N gives 16384;
 this probes both limited and abundant inter-segment parallelism. Include fixed_1024 at the same sizes in the extended
 set if a matched spread comparison is needed. Table E2 maps the families of real data to these presets.
+
+The same shapes are grouped in four ways in this document, each for its own purpose: the classes of Section 2.2 group
+the real distributions by their statistics, the families of Table E2 group the real data by where it occurs, the
+reporting families above group the presets, and the rows of the template of Section 6.3 combine reporting families.
+Table 3 relates the four.
+
+**Table 3. The reporting families and the other groupings.** One row per reporting family of the offsets benchmark, or
+several with the same mapping: the class of Section 2.2 that its presets represent, the family of Table E2, and the row
+of the template of Section 6.3.
+
+| Reporting family | Class (Section 2.2) | Family (Table E2) | Row of Section 6.3 |
+|---|---|---|---|
+| Regular; Regular / tail control | One length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate length (fixed_4096) |
+| Variable spread | Narrow (narrow, narrow_1024); Moderate spread (broad) | Narrow; Moderate spread | Narrow / broad (narrow, broad); Intermediate length (narrow_1024) |
+| Skewed / long tail; Skewed / short tail | Heavy tail | Heavy tail with hubs | Heavy / extreme tail |
+| Skewed / extreme tail | Extreme tail | Heavy tail with hubs | Heavy / extreme tail |
+| Empty / ordering | none: an empty share of 11 % to 37 % occurs across the classes | Many empty segments | Empty / clustered |
+| Empty / output-heavy | Mostly empty | Many empty segments | Empty / clustered |
+| Dominant segment | Dominant segment | A few long or giant segments | Dominant segment |
+| Small call | none: a size, not a shape | Small inputs | none; reported separately |
 
 <!-- pagebreak -->
 ### 4.2 Fixed-length segments: parameters and core selection
@@ -700,7 +724,10 @@ conf5, and the CEED L=512 benchmark configuration; other M values are representa
 configurations, not measured production calls. ([S2][s2], [S3][s3], [S4][s4], [S19][s19]) L=1024 is a code-path
 threshold, not evidence that this exact length dominates. The very long Airbender points deliberately use fewer columns
 than the cited proof tree of 12 to 192 columns; a larger point at M=12 or 96 is extended and memory-gated. The
-vocabulary and normalization cases establish layouts, not the use of sum in those applications.
+vocabulary and normalization cases establish layouts, not the use of sum in those applications. The small M of 64 is one
+value for all lengths up to 4096: like the 64 segments of the offsets points of mean 1024 at N = 2<sup>16</sup> (Section
+4.1), it probes limited inter-segment parallelism. It is a chosen value, not a documented one; the longer lengths take
+M = 1 as their small point.
 
 ![Fixed-length workload parameter space](figures/fixed_parameter_space.svg)
 
@@ -712,7 +739,9 @@ For M=1, compare ordinary `reduce` where operation, initial value, data and timi
 fixed-length oneDPL with fixed-length CUB where available, and with oneDPL offsets using identical logical boundaries;
 the explicit-array baseline has additional metadata traffic by design. Report implicit-offset comparators separately.
 Group fixed results into short (L<=32), medium (32<L<=4096) and long (L>4096) reporting families; these are not dispatch
-thresholds.
+thresholds. The bounds are chosen so that every family has several core points (8, 10 and 6 of the 24): 32 is the upper
+bound of the first class of lengths of Table E3, and 4096 is the longest core length that is run with many segments (the
+longer core lengths have at most 64).
 
 ### 4.3 Extended and real-data coverage
 
@@ -748,15 +777,17 @@ applies.
 | Separate cold and warm cache runs | Avoids conflating memory residency with algorithm throughput |
 
 Use the existing harness and document its actual estimator; the target excludes all warm-up calls from the reported
-latency statistics and the timed sample count. If the sample count is insufficient, remeasure with a suitable time
-budget or report an inconclusive result; do not infer a regression from the sample count alone. Use cold-cache
-measurements as the primary regular protocol, with warm-cache measurements as a separate diagnostic on selected points
-(Section 6.2). Record eviction method and buffer size, complete cache preparation before timing, and avoid dirty-line
-write-back bias where possible. Do not claim that cache eviction guarantees every access misses or makes devices
-directly comparable. Benchmark setup, input generation, transfers, caller-managed allocations and cache preparation are
-excluded. All host-side and device-side work performed within the algorithm call is included. Cache eviction aims to
-reduce data residency and dirty-line write-back effects; it does not guarantee a particular cache state or equal
-warm/cold times.
+latency statistics and the timed sample count. If the sample count is insufficient (the candidate procedure of Appendix
+F.5 uses a minimum of 10 timed calls), remeasure with a suitable time budget or report an inconclusive result; do not
+infer a regression from the sample count alone. Use cold-cache measurements as the primary regular protocol, with
+warm-cache measurements as a separate diagnostic on selected points (Section 6.2). Record eviction method and buffer
+size, complete cache preparation before timing, and avoid dirty-line write-back bias where possible. A flush that reads
+its buffer avoids that bias and is preferred, but it is not required: the existing harness writes the buffer, and the
+change that reads it is not merged yet (Appendix F.1). Do not claim that cache eviction guarantees every access misses
+or makes devices directly comparable. Benchmark setup, input generation, transfers, caller-managed allocations and cache
+preparation are excluded. All host-side and device-side work performed within the algorithm call is included. Cache
+eviction aims to reduce data residency and dirty-line write-back effects; it does not guarantee a particular cache state
+or equal warm/cold times.
 
 Start with `float` values, addition and 32-bit offsets where valid.
 
@@ -809,7 +840,8 @@ Use matched A/B runs with the same build and benchmark configuration, except for
 Alternate old/new order across repetitions to reduce drift; remeasure suspicious or noisy points. Use repeated A/A runs
 to establish noise before setting an automatic pass/fail threshold. Report missing, failed or unstable cases explicitly;
 never count a missing result as a speedup or silently exclude it. Start with reporting and reviewer assessment rather
-than a universal numerical gate.
+than a universal numerical gate: in the initial protocol a change is accepted or rejected by its reviewers on the basis
+of the report described below, and no numerical bound decides automatically.
 
 Sections 5 and 6 define the required initial measurement and reporting protocol. The statistical procedure in Appendix F
 is an optional candidate for future automation and does not impose acceptance gates or mandatory A/A rounds on the
@@ -820,8 +852,8 @@ Performance regressions are evaluated against the baseline on the same device. C
 descriptive only. Cross-device normalization is outside the scope of the initial proposal.
 
 Report every measured workload, the per-family and per-overload geometric means for core points, and the worst
-individual slowdown. Extended sweeps are diagnostic and do not enter the core aggregate or initial acceptance gates.
-Fixed-length families are reported separately even if no family-specific numerical gate is used.
+individual slowdown. Extended sweeps are diagnostic and do not enter the core aggregate. Fixed-length families are
+reported separately even if no family-specific numerical gate is used.
 
 A gain in one family must not automatically compensate for a loss in another. For example, 1.30x on one family and 0.85x
 on another give a geometric mean of about 1.05x if equally weighted, despite a 17.6 % increase in time in the second
@@ -839,7 +871,13 @@ family. The per-family result and worst regression expose that tradeoff.
 
 The validation target is **coverage of performance behavior**, not a requirement for a synthetic point to match the
 absolute runtime of a particular real layout. A similar A/B response on a few implementations is evidence, not proof of
-universal equivalence.
+universal equivalence. This RFC proposes that the validation is part of the implementation of the benchmarks: its
+authors run steps 1 to 4, and the results are reviewed together with that implementation, before the core is declared
+final (Section 6.5). The coverage is considered validated when the setup checks of step 1 pass and, for the
+implementation changes of steps 3 and 4, every original reference layout whose old/new ratio differs from 1 by more than
+the noise has a core point of its family (Table E2) whose ratio differs from 1 in the same direction. A reference layout
+without such a point shows a regime that the core misses and leads to step 5. The criterion is qualitative by design: it
+compares the directions of the responses, not their sizes.
 
 | Execution mode | Purpose |
 |---|---|
@@ -848,8 +886,9 @@ universal equivalence.
 | Real data | Validation of major implementation changes and investigation of missing regimes |
 
 Measure actual elapsed suite cost, including preparation, cache eviction and repetitions. If the regular budget is
-exceeded, reduce or rotate secondary points while preserving every family and the matched ordering pair. The 54 points
-are proposed, not a validated CI budget or a claim of optimal coverage.
+exceeded, reduce or rotate secondary points (a second size of a preset, or one of several presets of a family) while
+preserving every family and the matched ordering pair. The 54 points are proposed, not a validated CI budget or a claim
+of optimal coverage.
 
 Validate a numerical threshold of Appendix F before it is used as a gate: take the distribution of the noise from A/A
 runs on every device; run a change without effect about 20 times, its new version being a rebuild of the old one, not
@@ -862,8 +901,8 @@ counted on the final verdict, after the re-measurement.
 Use selected implementation variants (e.g. PRs [S49][s49] and [S50][s50]) as controlled perturbations (e.g. scalar
 instead of vectorized loads, different flat decomposition, or alternate per-segment parallelism). Compare each
 applicable variant to the same baseline on the same device, using matched layouts and repeated A/B measurements. The
-rows of the table group the families of Section 4.1. The table is a template, not measured results; populate it with the
-percentage change in latency and uncertainty, or N/A if the variant is not applicable.
+rows of the table group the families of Section 4.1 as Table 3 shows. The table is a template, not measured results;
+populate it with the percentage change in latency and uncertainty, or N/A if the variant is not applicable.
 
 | Workload family | Scalar loads | Alternate flat | Alternate sub-group | Alternate work-group |
 |---|---|---|---|---|
@@ -878,8 +917,9 @@ Run at point level, not just family averages. Retain the per-point response vect
 selected. A point adds value when it exposes a practically important response or regression missed by other points.
 Apparent redundancy requires repeatable agreement across multiple relevant variants and devices, as well as comparable
 coverage on original layouts. N/A and inconclusive results are not evidence of equivalence. Do not remove all
-representatives of a family, mandatory controls, or the matched ordering pair. Use these experiments for validation, not
-to define the generator around the current implementation.
+representatives of a family, mandatory controls (the baselines of the matched comparisons of Section 4: fixed_4 and
+fixed_64), or the matched ordering pair. Use these experiments for validation, not to define the generator around the
+current implementation.
 
 ### 6.4 Suite cost
 
@@ -888,10 +928,11 @@ to define the generator around the current implementation.
 | Core, offsets + fixed-length | 30 + 24 = 54 (schedule not decided, Section 3.6) |
 | Extended | Not finalized |
 
-Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number of executions. Layout
-counts are not execution counts or elapsed time. The proposal simplifies generator requirements and routine selection.
-Measure elapsed time for equivalent devices, repetitions, cache modes, preparation and baselines before fixing the
-budget.
+Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number of executions. For
+example, the candidate procedure of Appendix F.5 needs at least 32 runs of every core point per device (see Cost there).
+Layout counts are not execution counts or elapsed time. The proposal simplifies generator requirements and routine
+selection. Measure elapsed time for equivalent devices, repetitions, cache modes, preparation and baselines before
+fixing the budget.
 
 ### 6.5 Proposed decision
 
@@ -1450,7 +1491,8 @@ matrices are listed in Table D1, and the two graphs of Table D2 are a web and a 
 This section describes the shapes of the segment lengths over all the uses; the statistics of the 16 reference inputs,
 which set the ranges of the generated layouts, are in Appendix A. These families describe the data; the reporting
 families of the benchmarks are those of Sections 4.1 and 4.2, and Section 2.2 regroups the same data into classes by
-statistics, so that e.g. `rail4284` and the degrees of the PPI graph are in its heavy-tail class.
+statistics, so that e.g. `rail4284` and the degrees of the PPI graph are in its heavy-tail class; its heavy-tail and
+extreme-tail classes together correspond to the family "heavy tail with hubs" below (Table 3).
 
 Two kinds of data were analyzed: the 16 reference inputs described in Appendix A, and the documented uses of segmented
 reductions in applications, from the survey of #2902 and the sources of Table E1. Their segment lengths fall into a few
@@ -1638,33 +1680,33 @@ CUB rule of F.5, are descriptive only (Section 6.1).
 - **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
   harness, which before every call goes through a buffer 40 times the size of the cache that the GPU reports (on the
   host, a buffer of 4 MB per core, at most 256 MB), with the aim of flushing the last-level cache, as NVBench
-  ([S94][s94]) and primbench ([S95][s95]) flush it by default; the flush aims to make every call read its input from
+  ([S94][s94]) and primbench ([S95][s95]) flush it by default. The flush aims to make every call read its input from
   memory, whatever the size of that cache, but it does not guarantee that every access misses. The existing harness
   writes the buffer; this RFC proposes to read it instead, a change of the harness that is not merged yet. A flush that
   writes, as NVBench and primbench do (a memset of a buffer of the size of the L2 cache, or of 256 MiB), leaves the
   cache full of modified lines, and the measured call pays for writing them back to memory while it reads its input, for
-  up to the size of the cache: a cost that grows with the cache and would bring back into the cold times the difference
-  of the caches that the cold state aims to remove (F.3). The lines that a read leaves are clean, and replacing them
-  needs no write-back. The warm state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input that fits into the cache
-  there between the calls, as in an application that calls the algorithm repeatedly on the same data; for an input much
-  larger than the cache both states read most of the input from memory, so their times are expected to be close, though
-  not necessarily equal (whether an input is larger than the cache depends on the device). A third build,
+  up to the size of the cache. This cost grows with the cache and would bring back into the cold times the difference of
+  the caches that the cold state aims to remove (F.3). The lines that a read leaves are clean, and replacing them needs
+  no write-back. The warm state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input that fits into the cache there
+  between the calls, as in an application that calls the algorithm repeatedly on the same data; for an input much larger
+  than the cache both states read most of the input from memory, so their times are expected to be close, though not
+  necessarily equal (whether an input is larger than the cache depends on the device). A third build,
   `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not used here. The rules of F.5 use the
   cold times; the warm times are only reported, as a separate diagnostic.
 - **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
   the input size and the number of offsets fit into 32 bits, as in most CSR data, else of the type `SEGTYPE` (default
   `std::size_t`); the CSV records the width (`offset_bits`).
 - **Included and excluded.** As described in F.2, the compilation of the kernels and the transfers of the data between
-  the host and the device are excluded; all host-side and device-side work within the algorithm call is included: its
+  the host and the device are excluded. All host-side and device-side work within the algorithm call is included: its
   preparation on the host, its allocations (for the CUB counterpart, see F.2), the launches and the reads back to the
-  host of the small values that the algorithm needs there; the benchmark setup outside the call is excluded.
+  host of the small values that the algorithm needs there. The benchmark setup outside the call is excluded.
 - **Why.** Other harnesses hide the fixed cost with batches of calls; single synchronous calls keep the fixed cost,
   which dominates small inputs. The harnesses of CUB and rocPRIM measure the cold state by default (Table D4; NVBench
-  also adds a batch of calls run back to back), and the cold state reduces the dependence of the times on the sizes of
-  the last-level caches of different devices: a warm input somewhat larger than the cache of one device but not of the
-  other is read from memory on the first and from the cache on the second, and near the size of the cache the warm time
-  depends on which part of the input stays there between the calls, so it changes with the order of the reads, not only
-  with the work. The warm state shows repeated calls on the same data.
+  also adds a batch of calls run back to back). The cold state reduces the dependence of the times on the sizes of the
+  last-level caches of different devices. A warm input somewhat larger than the cache of one device but not of the other
+  is read from memory on the first and from the cache on the second. Near the size of the cache the warm time depends on
+  which part of the input stays there between the calls, so it changes with the order of the reads, not only with the
+  work. The warm state shows repeated calls on the same data.
 
 ### F.2 What the time of a call consists of
 
@@ -1672,7 +1714,7 @@ The time of a call consists of a fixed part (the preparation on the host, the al
 launches, the reads back to the host and the wait for the completion), the reading of the data, from the last-level
 cache or from memory, and the computations, which overlap with the reading. The benchmarks measure all of these. They
 exclude the compilation of the kernels, which the warm-up calls pay, because it is paid once per application and depends
-on the compiler and on the caching of the compiled kernels rather than on the algorithm; and they exclude the transfers
+on the compiler and on the caching of the compiled kernels rather than on the algorithm. They also exclude the transfers
 of the data between the host and the device, by keeping the input in the memory of the device, because they depend on
 where the application keeps its data and any implementation would pay the same for them. The CUB counterpart takes its
 temporary memory from the caller, as the interface of CUB lets an application do, and the benchmark allocates it once,
@@ -1707,8 +1749,8 @@ The cold state of F.1 aims to take one difference of the GPUs out of the raw tim
 pair of devices may differ in it several times over; in the warm state an input that fits into the cache of one GPU but
 not of the other is read from the cache on the first and from memory on the second, so its times compare the caches
 rather than the code. In the cold state every call is meant to read its input from memory on both, so the comparison
-depends less on the sizes of their caches, provided that the flush leaves no modified lines in the cache (F.1):
-otherwise the call also writes them back, which takes longer the larger the cache; the speed of the memory and the fixed
+depends less on the sizes of their caches, provided that the flush leaves no modified lines in the cache (F.1).
+Otherwise the call also writes them back, which takes longer the larger the cache. The speed of the memory and the fixed
 cost of a call stay in the raw times, and the normalization above separates the first. This does not make the devices
 directly comparable.
 
@@ -1737,13 +1779,13 @@ and is excluded from the comparison there.
 
 ### F.5 How results are judged
 
-Results are judged against the old version of oneDPL, the merge base of the change (for the first version of the
-fixed-length overloads, the offsets overload; see F.7), on the same device: on the core points by the geometric means
-per family and over the set, and on every point of the core by a bound on a single point. The items below define the
-rounds and the estimate of a point, these bounds, the re-measurement, the handling of failures, the comparison with CUB,
-the other points, where the rules apply, and the reasons for the bounds. A ratio here is new / old, so the geometric
-mean `G` below is the inverse of the geometric mean of the speedups `S = T_old / T_new` of Section 6; cache modes,
-devices and overloads are not combined.
+In this candidate procedure (see the beginning of this appendix), results are judged against the old version of oneDPL,
+the merge base of the change (for the first version of the fixed-length overloads, the offsets overload; see F.7), on
+the same device: on the core points by the geometric means per family and over the set, and on every point of the core
+by a bound on a single point. The items below define the rounds and the estimate of a point, these bounds, the
+re-measurement, the handling of failures, the comparison with CUB, the other points, where the rules apply, and the
+reasons for the bounds. A ratio here is new / old, so the geometric mean `G` below is the inverse of the geometric mean
+of the speedups `S = T_old / T_new` of Section 6; cache modes, devices and overloads are not combined.
 
 - **Rounds and a point.** A change is measured in at least 6 rounds, in pairs (an even number of rounds). A round runs
   every point once with the old and once with the new version, each run in its own process: the points in a new random
@@ -1789,7 +1831,7 @@ devices and overloads are not combined.
   failed verification by the message `FAILED` that it prints to the standard error before it aborts, so the driver of
   the A/B run tells it from a crash by that message, not by the exit status). A failure of the new version that recurs,
   or a failed verification of it, fails the change. The report lists every failure, also one that did not recur. A
-  timeout is a process that runs longer than 600 s (the option `-t` of the runner); the verification of
+  timeout is a process that runs longer than 600 s (the option `-t` of the runner). The verification of
   `reduce_by_segment_offsets` compares every sum with a reference summed in `long double` within a relative
   10<sup>-3</sup>, which assumes that long sums are formed from partial sums combined in a tree, as parallel
   implementations do (the input values are not negative, so a sum has no cancellation, and an empty segment must give
@@ -1805,10 +1847,10 @@ devices and overloads are not combined.
   runner it passes `-e`, so that a failed or skipped run shows in the exit status, and `-t 600`.
 - **CUB.** This comparison is descriptive only (Section 6.1); the rule below belongs to the candidate procedure. A core
   point is slower than CUB when its time exceeds that of CUB on the paired device by more than `delta_i`. A change must
-  not make slower than CUB a core point that was not slower before: the status of a point changes when `t_new > (1 +
+  not make slower than CUB a core point that was not slower before. The status of a point changes when `t_new > (1 +
   delta_i) * t_CUB` and `t_old <= (1 + delta_i) * t_CUB` and the point is significantly slower, where `t_old` and
   `t_new` are the medians of the times of the old and the new version over the rounds of the point and `t_CUB` is the
-  cold time of the point on the paired device, measured by the same protocol; the number of such points therefore does
+  cold time of the point on the paired device, measured by the same protocol. The number of such points therefore does
   not grow through a significant slowdown. The status depends on the pair of devices, so it is a tripwire, not a
   property of the code, and CUB is an external reference, not a universal acceptance threshold. The CUB times lack the
   allocation of the temporary memory (see F.2); a point without a CUB time (not measured, e.g. at its full size, a
@@ -1828,13 +1870,20 @@ devices and overloads are not combined.
   the compiler, the runtime or shared code, and does not judge a change; its list of points more than 10 % slower is
   informative, with no noise rule: it triggers a look, not a verdict. A local check is advisory: it uses a stored
   `sigma` and does not replace the A/B run.
+- **Cost.** For every core point an A/B run takes at least 6 rounds of two runs and an A/A run of at least 10 rounds of
+  two runs, i.e. at least 32 runs, each a process with up to about 3 s of timed calls (F.1). For the 54 core points this
+  is at least 1,728 runs per device and cache state, up to about 1.4 hours of timed calls alone, before the warm-up
+  calls, the preparation of the inputs, the cache flushes and the re-measurements. This cost is one reason why the
+  procedure is a candidate and not a part of the initial protocol (Section 6.4).
 - **Why these bounds.** 3 % is the floor of `delta_i`: it equals `3 * sigma_i` for `sigma_i = 1 %`, a quiet point; `3 *
   sigma_i` widens it for a noisier one. The bounds on the means, 1.02 for a family and 1.00 for the set, are tighter
   than the 10 % bound for one point because a mean of several points is less noisy. The allowance for the noise of a
   mean keeps a change without effect from failing by noise; a family of one point gets the allowance of one point. 10 %
   for one point is above the noise of a point with `sigma_i` up to 5 %, and the rule needs at least `ceil(0.8 * r_i)` of
   the ratios above 1.10, so a confirmed loss of that size is real. A gap of 2x to CUB is too large for tuning and points
-  to a structural problem. These thresholds are provisional until they are validated (Section 6.2).
+  to a structural problem. The numbers of rounds (6 for an A/B run, 10 for an A/A run), the share 0.8 and the limit of
+  5 % on `sigma_i` are engineering choices; the share 0.8 lets one round of six, or two of twelve, disagree with the
+  verdict. These thresholds are provisional until they are validated (Section 6.2).
 
 ### F.6 Measurement of the fixed-length overloads
 
@@ -1878,16 +1927,16 @@ devices and overloads are not combined.
   overload takes the place of the old version in every rule that needs one, namely the rounds, the call count, the
   failures, the re-measurement, the 10 % rule and the CUB rule (`t_old` is the median time of the offsets overload on
   the same layouts). `sigma_i` comes from the A/A run of the offsets overload, the old version, on the core points; the
-  rules of the A/A run apply unchanged, including an old version that fails in it. The first version is accepted when no
-  rule of Failures fails it (a crash or a timeout that recurs, or a failed verification; too few timed calls make a
-  point inconclusive, see Failures in F.5), it is significantly slower than the offsets overload on none of the core
-  points (the test of Rounds and a point in F.5), and it breaks the 10 % rule on no point, a core point included; this
-  covers the CUB rule, whose change of status needs a significant slowdown. A core point that is significantly slower
-  than the offsets overload, and every point that breaks the 10 % rule, is measured once more in 6 new rounds, the tests
-  are applied again to the 12 rounds, and this verdict is final. A core point that is not judged on this device is bound
-  by the 10 % rule only. The 2x mark against CUB is reported as for the later versions, on the core points that have a
-  CUB time. The mean bounds do not apply to the first version. The later versions are judged against their old version,
-  by all the rules.
+  rules of the A/A run apply unchanged, including an old version that fails in it. Under this candidate procedure the
+  first version passes when no rule of Failures fails it (a crash or a timeout that recurs, or a failed verification;
+  too few timed calls make a point inconclusive, see Failures in F.5), it is significantly slower than the offsets
+  overload on none of the core points (the test of Rounds and a point in F.5), and it breaks the 10 % rule on no point,
+  a core point included. This covers the CUB rule, whose change of status needs a significant slowdown. A core point
+  that is significantly slower than the offsets overload, and every point that breaks the 10 % rule, is measured once
+  more in 6 new rounds, the tests are applied again to the 12 rounds, and this verdict is final. A core point that is
+  not judged on this device is bound by the 10 % rule only. The 2x mark against CUB is reported as for the later
+  versions, on the core points that have a CUB time. The mean bounds do not apply to the first version. The later
+  versions are judged against their old version, by all the rules.
 - **Runs.** The A/B run of the first version also measures the offsets overload on the points of the benchmark, as its
   old version; that of a later version does not measure it.
 - **Results.** They have the form of those of the offsets benchmark, with the widths of `num_segments` and
