@@ -1217,17 +1217,18 @@ struct __early_exit_find_or
         else
         {
             // Vectorized implementation: vector loads into registers per iteration to maximize memory throughput.
-            constexpr bool __backward = __is_backward_tag(__brick_tag);
+            // No vectorizable brick searches backward, but it could be added
+            static_assert(!__is_backward_tag(__brick_tag), "Backward search is not supported by the vectorized path");
             const std::size_t __vector_iters =
                 oneapi::dpl::__internal::__dpl_ceiling_div(__iters_per_work_item, __vector_size);
-            // Record the first hit (or last if backward) within the vector of elements starting at __base.
+            // Record the first hit within the vector of elements starting at __base.
             auto __record = [&](std::size_t __base, std::uint32_t __hits) {
                 if (__hits == 0)
                     return false;
                 std::size_t __hit_offset = 0;
                 // The offset is ignored for __parallel_or, so skip its calculation
                 if constexpr (!std::is_same_v<_BrickTag, __parallel_or_tag>)
-                    __hit_offset = __backward ? 31 - sycl::clz(__hits) : sycl::ctz(__hits);
+                    __hit_offset = sycl::ctz(__hits);
                 _BrickTag::__save_state_to(__found_local, __base + __hit_offset);
                 return true;
             };
@@ -1256,8 +1257,7 @@ struct __early_exit_find_or
             bool __something_was_found = false;
             for (std::size_t __i = 0; !__something_was_found && __i < __vector_iters; ++__i)
             {
-                const std::size_t __iter_idx = __backward ? __vector_iters - 1 - __i : __i;
-                const std::size_t __base = __vector_size * (__global_id + __iter_idx * __iteration_data_size);
+                const std::size_t __base = __vector_size * (__global_id + __i * __iteration_data_size);
                 if (__base + __vector_size - 1 < __source_data_size)
                     __something_was_found = __check_vector(__base);
                 else
