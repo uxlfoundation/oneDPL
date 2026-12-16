@@ -21,6 +21,7 @@ Table of contents:
   - [3.3 Offsets generator contract](#33-offsets-generator-contract)
   - [3.4 Two benchmarks, shared configuration infrastructure](#34-two-benchmarks-shared-configuration-infrastructure)
   - [3.5 Reproducibility and integration](#35-reproducibility-and-integration)
+  - [3.6 Implementation status](#36-implementation-status)
 - [4. Proposed core benchmark inputs](#4-proposed-core-benchmark-inputs)
   - [Controlled comparisons](#controlled-comparisons)
   - [4.1 Offset-based segments](#41-offset-based-segments)
@@ -478,6 +479,25 @@ Reuse existing region files, runner option `-g`, `segment_generator.hpp` and `se
 parsing/expansion only if necessary. Input generation, offset generation (offsets benchmark only), transfers, external
 allocations and reference verification take place outside the measured interval; internal algorithm costs stay included.
 Existing implementation details and proposed configuration grammar remain separate from this RFC.
+
+### 3.6 Implementation status
+
+The oneDPL benchmark suite has the runner and a benchmark of the key-based `reduce_by_segment`; the other parts below
+exist as an unmerged prototype or are new.
+
+| Area | Status |
+|---|---|
+| Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of Section 3 and checked for identical offsets in the oneDPL and CUB builds (Section 3.3) |
+| Common configuration infrastructure | Parsing and expansion of region files in the prototype; to be shared by the two benchmarks |
+| Offsets benchmark, oneDPL and CUB | Unmerged prototype |
+| Fixed-length benchmark, oneDPL and CUB | Unmerged prototype; takes L and M directly, value generation only, no segment allocation |
+| Core configuration files | Prototype files of an earlier core; parser-compatible files for the 30 + 24 points of Appendix C are new |
+| Measurement harness | Exists: warm-up, target time, cold and warm builds; the reported median still includes warm-up calls, and the existing cold build writes its flush buffer (Section 5, F.1) |
+| Runner and reporting | Runner exists; its options for region files, timeouts and strict exit status are in the prototype; core/extended selection, matching layout IDs and per-family results are new |
+| Validation | New: real-data coverage (Section 6.2), optimization sensitivity (Section 6.3), elapsed suite cost (Section 6.4) |
+
+Which sets run weekly, in the A/B runs of a change, locally and on demand is decided together with the time budget, from
+the measured elapsed time (Section 6.4), not from the number of layout points.
 
 ## 4. Proposed core benchmark inputs
 
