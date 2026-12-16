@@ -369,6 +369,8 @@ sum2   : len=2 m=1000000
 norm   : len=4096 m=64,2048
 ```
 
+Appendix C gives complete proposed configuration files for the core sets.
+
 For example, `len=4,8,16 m=1024,4096` expands to six fixed benchmark points. The fixed-length executable does not
 generate lengths or offsets, even for validation of its own regular layout. Compare the two overloads by passing the
 same L/M pair to the offsets benchmark as a constant-length shape, generating `offset[i] = i*L` before timing. Use the
@@ -727,6 +729,63 @@ Downloading on every run is not proposed: the archives total about 0.5 GB, of wh
 260 MB and the two SNAP archives the rest, and an unavailable server would break the runs. (Converted, the 16 segment
 files take about 68 MB.) Since the routine suite runs only generated layouts, the files are needed only for the coverage
 validation and for runs on demand, so the second option suffices and no data repository is needed.
+
+## Appendix C. Proposed configuration files
+
+A proposed example of complete configuration files for the generator, in the illustrative syntax of Section 3.4: the
+offsets core of Section 4.1, the fixed-length core of Section 4.2 and three extended application anchors. The syntax is
+not yet checked by the parser.
+
+`segment_regions_core.txt` (offsets benchmark, 30 points):
+
+```text
+# Proposed offsets core (30 points); illustrative syntax, not parser-tested.
+fixed_2: n=2^16,2^24 len=2
+fixed_64: n=2^16,2^24 len=64
+fixed_4096: n=2^16,2^24 len=4096
+fixed_4: n=2^17,2^24 len=4
+narrow: n=2^16,2^24 uniform=48:80
+broad: n=2^16,2^24 uniform=1:127
+narrow_1024: n=2^16,2^24 uniform=768:1280
+heavy_tail: n=2^16,2^24 hist=4:48,32:8,128:7,2752:1
+short_tail: n=2^17,2^24 hist=2:960,16:48,64:14,128:1,384:1
+extreme_tail: n=2^17,2^24 hist=2:22844,8:9923,6000:1
+empty_pair: n=2^16,2^24 hist=0:3,64:10,128:3 order=shuffle,cluster_zero
+mostly_empty: n=2^16,2^20 hist=0:13,1:2,2:1
+giant: n=2^16,2^24 avg=64 dominant_share=0.9
+small_fixed_2: n=1024 len=2
+small_broad: n=1024 uniform=1:127
+```
+
+`segment_regions_fixed_core.txt` (fixed-length benchmark, 24 points):
+
+```text
+# Proposed fixed core (24 points); illustrative syntax, not parser-tested.
+fixed_1: len=1 m=64,16777216
+fixed_2: len=2 m=64,1000000
+fixed_7: len=7 m=64,1048576
+fixed_32: len=32 m=64,524288
+fixed_39: len=39 m=64,49152
+fixed_150: len=150 m=64,65536
+fixed_512: len=512 m=64,8192
+fixed_1024: len=1024 m=64,16384
+fixed_4096: len=4096 m=64,2048
+fixed_32000: len=32000 m=1,64
+fixed_128256: len=128256 m=1,64
+fixed_4194304: len=4194304 m=1,4
+```
+
+`segment_regions_fixed_extended.txt` (fixed-length benchmark, extended application anchors):
+
+```text
+# Proposed additional application anchors; not core.
+# JIDT: #2902, S20/S21.
+jidt: len=500,1000,2000,4000 m=151
+# Dynamic embeddings: #2902, S31/S32.
+embedding: len=13108 m=10
+# E3SM: S14.
+e3sm: len=72 m=21600
+```
 
 <!-- pagebreak -->
 ## References and provenance
