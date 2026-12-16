@@ -1270,11 +1270,13 @@ two are swept separately.
 
 A length is important when a documented use has it: an application, a library or a benchmark that reduces segments of
 that length, with a source for `L` and for the number of segments or the input size; where the source gives no number of
-segments, it is chosen at the scale of the application. No synthetic sweep of the length is run: the documented lengths
-span 1 to 4,194,304. Table E3 groups them by the class of the length, which suggests the mapping. The bounds of the
-classes are approximate: they depend on the sizes of the sub-groups and the work-groups of the device and on the number
-of elements a work-item reads, and an implementation may switch elsewhere; the classes only make sure that every mapping
-has documented uses.
+segments, it is chosen at the scale of the application. Documented application lengths provide the primary workload
+anchors. Systematic length and segment-count sweeps complement these anchors as described in Section 4.2. The documented
+lengths span 1 to 4,194,304; Table E3 groups them by the class of the length, which suggests a mapping. The bounds of
+the classes are approximate: they depend on the sizes of the sub-groups and the work-groups of the device and on the
+number of elements a work-item reads, and an implementation may switch elsewhere; the classes only make sure that every
+mapping has documented uses. The classes and the suggested mappings explain possible algorithmic approaches; they do not
+restrict the choice of workloads and are not dispatch thresholds.
 
 **Table E3. Documented uses of segments of one length, by class of length.** One row per class: the mapping it suggests,
 the uses with their lengths, and the range of the number of segments over the points.
