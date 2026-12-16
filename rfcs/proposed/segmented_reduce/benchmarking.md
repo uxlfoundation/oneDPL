@@ -665,7 +665,7 @@ require implementation validation. Additional type/operation configurations are 
 For CUB, query and allocate caller-managed temporary storage outside the timed interval and reuse it; oneDPL internal
 allocations remain included in its public API timing. Document the API-contract difference and optionally measure CUB
 allocation-inclusive latency separately. For the fixed-length overloads, the CUB counterpart is its fixed-size segmented
-reduction, with its own benchmark ([S51][s51]). CUB is a useful external reference on the same NVIDIA device, not a
+reduction, with its own benchmark ([S51][s51]). CUB is a useful external reference on a comparable NVIDIA device, not a
 universal acceptance threshold across different hardware. Do not mix host-completion timings with kernel-only event
 timings. Key-based comparisons require equivalent layouts; ordinary key-based reduction cannot represent empty segments.
 
