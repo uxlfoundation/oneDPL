@@ -176,7 +176,9 @@ data; those of the other five are published or derived from published values.
 The distributions fall into seven classes, separated at gaps in these statistics (Table 2). Within a class, the typical
 member is its medoid: the distribution with the smallest total distance to the other members, measured on the logarithms
 of the mean and of max/mean, the share of empty segments and the share of the longest segment. The range gives the
-members with the smallest and the largest value of the statistic that defines the class.
+members with the smallest and the largest value of the statistic that defines the class. The criteria are applied in the
+order dominant segment, mostly empty, extreme tail, heavy tail, one length, narrow, moderate spread; a distribution
+without a published CV is classed by max/mean alone.
 
 **Table 2. Classes of the real distributions.** One row per class: its criterion, the number of known distributions in
 it, its typical member, the range over its members, and the presets of the core (Section 4.1) that cover it.
@@ -193,9 +195,13 @@ it, its typical member, the range over its members, and the presets of the core 
 
 One further characteristic crosses the classes: five distributions have 11 % to 37 % of empty segments (`cop20k_A`,
 `web-Google`, `soc-LiveJournal1` and the in-degrees of web-Google and of ogbn-arxiv); the preset empty_pair covers it
-with 18.75 %. Every class is covered by a preset of the core, and every preset of the core has real distributions behind
-it. One gap remains: four of the eight distributions with an extreme tail exceed the max/mean of extreme_tail (1500), up
-to about 120,000 for Circuit5M, and in ASIC_680k one segment holds 10 % of the elements; this justifies an extended
+with 18.75 %. Every class has a preset of the core that represents it by the statistic that defines the class, and every
+shape among the presets of the core has real distributions behind it (the small-call points repeat two of the shapes at
+a small N). A preset does not reproduce the other statistics of the typical member, e.g. `broad` has max/mean 1.98 while
+the typical distribution of moderate spread has 8.7; whether the presets reproduce the performance behavior of the
+classes is the subject of the validation of Section 6.2. One gap remains: five of the eight distributions with an
+extreme tail exceed the max/mean of extreme_tail (1500), `webbase-1M` marginally (1513) and four considerably, from 1910
+up to about 120,000 for Circuit5M, and in ASIC_680k one segment holds 10 % of the elements; this justifies an extended
 point with a longer tail (Section 4.3). The classes describe shapes, not how often they occur: the counts are those of
 the distributions examined here, not frequencies of library calls.
 
@@ -297,13 +303,14 @@ In a prototype experiment, the offsets implementation was approximately an order
 on other inputs of the same size. With the same row lengths shuffled, or without its empty rows, it ran at the speed of
 the other inputs; with the lengths sorted it was slow again. `cop20k_A` has all of its about 21K empty rows in one
 contiguous run, while `web-Google` and `soc-LiveJournal1` have more empty rows, scattered, and were fast. Generators
-that draw the lengths independently practically never produce such a run. This is evidence of sensitivity to ordering in
-that implementation, not a universal penalty. A matched pair should preserve every length and change only placement.
-Appendix G describes the experiment. Longest zero run is a useful diagnostic; neighbor correlation (Table A3) and
-long-segment clustering (Table E4) are additional hypotheses for extended experiments. Lengths can also follow a trend
-along the index: in a half neighbor list of the LAMMPS rhodopsin benchmark that stores each pair at the atom with the
-lower id (a model, not the binned half list of LAMMPS), the mean length falls from 560 in the first tenth of the atoms
-to 72 in the last, at an overall mean of 376. ([S9][s9])
+that draw the lengths independently practically never produce such a run. A later change of that implementation removed
+the effect (Appendix G). This is evidence of sensitivity to ordering in an implementation, not a universal penalty. A
+matched pair should preserve every length and change only placement. Appendix G describes the experiment. Longest zero
+run is a useful diagnostic; neighbor correlation (Table A3) and long-segment clustering (Table E4) are additional
+hypotheses for extended experiments. Lengths can also follow a trend along the index: in a half neighbor list of the
+LAMMPS rhodopsin benchmark that stores each pair at the atom with the lower id (a model, not the binned half list of
+LAMMPS), the mean length falls from 560 in the first tenth of the atoms to 72 in the last, at an overall mean of 376.
+([S9][s9])
 
 ### 2.7 Fixed-length workloads in practice
 
@@ -401,10 +408,11 @@ machines; and oneDPL and CUB can be given identical inputs.
 | Recorded workloads of applications, as planned for the CUB benchmarks (Appendix D.5) | the exact data of the users | not public | not available |
 | A generator of segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
-Only the generator meets all five criteria: a layout is defined by one line of text that includes its seed, the same
-description works for 2<sup>16</sup> and for 2<sup>28</sup> elements, nothing has to be downloaded, converted or stored,
-and the CUB counterpart of the benchmark is built on the same harness and the same generator. It shares the weakness of
-any synthetic data: its times need not equal those of real inputs, so the real files stay the reference (Section 6.2).
+Only the generator meets the last four criteria, and it meets the first one up to its parameters: a layout is defined by
+one line of text that includes its seed, the same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements,
+nothing has to be downloaded, converted or stored, and the CUB counterpart of the benchmark is built on the same harness
+and the same generator. It shares the weakness of any synthetic data: its times need not equal those of real inputs, so
+the real files stay the reference (Section 6.2).
 
 ### 3.1 Numerical calibration
 
@@ -421,11 +429,11 @@ model uses 13/16 = 81.25 % and mean 0.25, close to the observed CMS example, not
 [S8][s8]) Encode zeros as histogram weights, not a redundant independent API parameter.
 
 The short-tail model covers max/mean = 96, near the lower end of the observed long-tail regime. A sparse extreme-tail
-model covers 1500, near the upper end, and has CV 8.31, close to the reported 8.16 of webbase-1M. Its other statistics
-need not match that dataset. The 90 % dominant-segment case is a stress point motivated by the connected components of
-`web-Google` (97.73 % of the vertices in one component), not by the frequency of such cases. The CatBoost dataset
-example in Section 2.8 supplies another concentration anchor (approximately 89.6 %). ([S4][s4], [S5][s5], [S1][s1],
-[S37][s37])
+model covers 1500, near the upper end among the reference inputs, and has CV 8.31, close to the reported 8.16 of
+webbase-1M. Its other statistics need not match that dataset. The 90 % dominant-segment case is a stress point motivated
+by the connected components of `web-Google` (97.73 % of the vertices in one component), not by the frequency of such
+cases. The CatBoost dataset example in Section 2.8 supplies another concentration anchor (approximately 89.6 %).
+([S4][s4], [S5][s5], [S1][s1], [S37][s37])
 
 All preset values and analytical statistics below are proposed/derived, not empirical fit results. The selected N values
 are engineering starting points that bracket many observed sizes and expose overhead versus throughput; 2<sup>16</sup>
@@ -712,7 +720,7 @@ thresholds.
 |---|---|
 | Mean / N sweeps | Cover transition regions and reference sizes up to 69M; add larger GraphBLAST-scale points if memory permits. ([S4][s4], [S5][s5], [S1][s1], [S38][s38]) |
 | Fixed-length sweeps and application anchors | L=2<sup>0</sup>..2<sup>22</sup> at fixed N; fixed-L M sweeps; boundary triplets; E3SM (L=72, M=21,600), JIDT (L=500/1000/2000/4000, M=151), L=137, 768, 1536, 8192, dynamic embeddings (L=13,108, M=10), and larger QCD/trace layouts, subject to budget. ([S14][s14], [S15][s15], [S24][s24], [S55][s55], [S1][s1], [S21][s21], [S32][s32]) |
-| Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500, which four real distributions exceed (Section 2.2) |
+| Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500, which four real distributions exceed considerably (Section 2.2) |
 | Empty fraction and order | Include ~12 %, ~18 %, ~83 %; finite zero runs, grouped long segments, neighbor correlation |
 | Real layouts | Run original reference sequences; retain data checksums and licensing/provenance |
 | Type / operation | Selected mixed precision, wider types and nontrivial operations motivated by #2902. ([S1][s1]) |
@@ -1441,7 +1449,8 @@ matrices are listed in Table D1, and the two graphs of Table D2 are a web and a 
 
 This section describes the shapes of the segment lengths over all the uses; the statistics of the 16 reference inputs,
 which set the ranges of the generated layouts, are in Appendix A. These families describe the data; the reporting
-families of the benchmarks are those of Sections 4.1 and 4.2.
+families of the benchmarks are those of Sections 4.1 and 4.2, and Section 2.2 regroups the same data into classes by
+statistics, so that e.g. `rail4284` and the degrees of the PPI graph are in its heavy-tail class.
 
 Two kinds of data were analyzed: the 16 reference inputs described in Appendix A, and the documented uses of segmented
 reductions in applications, from the survey of #2902 and the sources of Table E1. Their segment lengths fall into a few
@@ -1483,7 +1492,8 @@ restrict the choice of workloads and are not dispatch thresholds. They also diff
 Section 4.2.
 
 **Table E3. Documented uses of segments of one length, by class of length.** One row per class: the mapping it suggests,
-the uses with their lengths, and the range of the number of segments over the points.
+the uses with their lengths, and the range of the number of segments in these uses (from the source, or chosen at the
+scale of the application).
 
 | Length `L` | Mapping | Uses (lengths) | Segments `m` |
 |---|---|---|---|
@@ -1538,7 +1548,7 @@ share of empty segments, and where the longest segments lie.
 | Data and segments | Segments | Mean | Max / mean | Elements in the longest 1 % | Empty | Placement of the longest segments | Source |
 |---|---|---|---|---|---|---|---|
 | ASIC_680k (circuit matrix), rows | 682,862 | 5.67 | 69,712 | 24.3 % | 0 | - | ([S91][s91]) |
-| Circuit5M (circuit matrix), rows | 5,558,326 | 10.7 | about 1.2 x 10<sup>5</sup> | 20 rows of at least 10<sup>5</sup> elements hold at least 12.9 % | not published | - | ([S92][s92]) |
+| Circuit5M (circuit matrix), rows | 5,558,326 | 10.7 | about 1.2 x 10<sup>5</sup> | 20 rows (6 of at least 10<sup>6</sup> elements, the longest of 1,290,501, and 14 of at least 10<sup>5</sup>) hold at least 12.9 % | 0.0 % | - | ([S92][s92]) |
 | lp_osa_60 (linear program), rows | 10,280 | 137 | 1,266 | 82.8 % | 0 | about 80 % of the top 1 % of the rows lie in the last tenth of the rows | ([S91][s91]) |
 | com-Youtube (social graph), degrees | 1,134,890 | 5.27 | 5,461 | 36.5 % | 0 | about 80 % of the top 0.1 % of the vertices lie in the first tenth of the ids | ([S104][s104]) |
 | web-Google (web graph), in-degrees | 875,713 | 5.83 | 1,085 | 28.6 % | 18.4 % | - | ([S90][s90]) |
