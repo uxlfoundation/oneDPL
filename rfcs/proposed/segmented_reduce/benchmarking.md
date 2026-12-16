@@ -602,11 +602,12 @@ applies.
 | Same values, types, operation, init and layout | Makes A/B comparison attributable to the implementation |
 | Separate cold and warm cache runs | Avoids conflating memory residency with algorithm throughput |
 
-Use the existing harness and document its actual estimator; the target excludes warm-up samples from the reported
-median. Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as a separate
-diagnostic. Record eviction method and buffer size, complete cache preparation before timing, and avoid dirty-line
-write-back bias where possible. Do not claim that cache eviction guarantees every access misses or makes devices
-directly comparable.
+Use the existing harness and document its actual estimator; the target excludes all warm-up calls from the reported
+latency statistics and the timed sample count. If the sample count is insufficient, remeasure with a suitable time
+budget or report an inconclusive result; do not infer a regression from the sample count alone. Use cold-cache
+measurements as the primary regular protocol, with warm-cache measurements as a separate diagnostic. Record eviction
+method and buffer size, complete cache preparation before timing, and avoid dirty-line write-back bias where possible.
+Do not claim that cache eviction guarantees every access misses or makes devices directly comparable.
 
 Start with `float` values, addition and 32-bit offsets where valid.
 
@@ -659,6 +660,18 @@ Alternate old/new order across repetitions to reduce drift; remeasure suspicious
 to establish noise before setting an automatic pass/fail threshold. Report missing, failed or unstable cases explicitly;
 never count a missing result as a speedup or silently exclude it. Start with reporting and reviewer assessment rather
 than a universal numerical gate.
+
+Sections 5 and 6 define the required initial measurement and reporting protocol. The statistical procedure in Appendix F
+is an optional candidate for future automation and does not impose acceptance gates or mandatory A/A rounds on the
+initial implementation. For the first fixed-length implementation, use the offsets overload on identical regular layouts
+as the baseline; subsequent changes use the previous implementation of the same overload.
+
+Performance regressions are evaluated against the baseline on the same device. Cross-device comparisons with CUB are
+descriptive only. Cross-device normalization is outside the scope of the initial proposal.
+
+Report every measured workload, the per-family and per-overload geometric means for core points, and the worst
+individual slowdown. Extended sweeps are diagnostic and do not enter the core aggregate or initial acceptance gates.
+Fixed-length families are reported separately even if no family-specific numerical gate is used.
 
 A gain in one family must not automatically compensate for a loss in another. For example, 1.30x on one family and 0.85x
 on another give a geometric mean of about 1.05x if equally weighted, despite a 17.6% increase in time in the second
@@ -1305,9 +1318,12 @@ every row ([S4][s4]); `mc2depi` (cv 0.02) and the others do not, and the 16th, `
 ## Appendix F. Measurement methodology in detail
 
 This appendix details the measurement and judging methods behind Sections 5 and 6; where it and Sections 5-6 differ,
-Sections 5-6 apply. The rules of F.5 and F.7 are a candidate statistical procedure whose thresholds are provisional
-until they are validated (Section 6.2); in line with Section 6.1, they inform the reviewers' assessment and are not a
-universal numerical gate from the start.
+Sections 5-6 apply. Sections 5 and 6 define the required initial protocol. The statistical procedure of F.5 and F.7 is
+an optional candidate for future automation: it does not impose acceptance gates or mandatory A/A rounds on the initial
+implementation, and its thresholds are provisional until they are validated (Section 6.2). Where F.5 and F.7 say that a
+run includes something, that a mean must not exceed a bound or that a result fails the change, they describe this
+candidate procedure, not a requirement of this RFC. Cross-device comparisons, including the normalization of F.3 and the
+CUB rule of F.5, are descriptive only (Section 6.1).
 
 ### F.1 Measurement protocol
 
@@ -1319,7 +1335,8 @@ universal numerical gate from the start.
   take about 3 s unless a bound is reached. The existing harness reports as the result of the run the median of all its
   calls but the first, i.e. of the last four warm-up calls and the timed ones, together with the mean and the spread;
   the number of calls that the CSV reports (the column `trial`) is the number of these calls, i.e. 4 plus the timed
-  calls. The target estimator excludes the warm-up samples from the reported median (Section 5).
+  calls. The target estimator excludes all warm-up calls from the reported latency statistics and from the timed sample
+  count (Section 5).
 - **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
   harness, which reads a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per
   core, at most 256 MB) before every call, with the aim of flushing the last-level cache, as NVBench ([S95][s95]) and
@@ -1362,9 +1379,10 @@ outside the timed call, so the times of CUB lack this part of the fixed cost.
 
 ### F.3 Normalization of the times across devices
 
-oneDPL and CUB run on different GPUs, so their raw times compare both the code and the GPU. Decisions use the raw times
-(F.5); next to them the report may show two numbers that separate the speed of the memory of a GPU from the work of the
-code:
+This section is descriptive: cross-device normalization is outside the scope of the initial proposal (Sections 6.1 and
+6.5), and nothing in it is required of the initial implementation. oneDPL and CUB run on different GPUs, so their raw
+times compare both the code and the GPU. Decisions use the raw times (F.5); next to them the report may show two numbers
+that separate the speed of the memory of a GPU from the work of the code:
 
 ```
 T_norm = T - R(B) + R_ref(B)        E = R(B) / T
@@ -1465,33 +1483,32 @@ devices and overloads are not combined.
   values are not negative, so a sum has no cancellation, and an empty segment must give exactly the initial value), and
   fails on a NaN or an infinity. If the old version fails on a point (a crash or a timeout that recurs, or a failed
   verification), whatever the new version does there, the change does not fail through that point: the whole point is
-  excluded from every rule and leaves the means, and the report lists it. The number of calls of a version of a point is
-  the smallest over its runs in the rounds of the A/B run, the re-measurement included, and counts the four warm-up
-  calls. If the old version has fewer than 10 calls, the point is excluded from every rule and leaves the means, like a
-  point whose old version failed; if the old version has at least 10 and the new one fewer, the point fails the change:
-  the change made it too slow to be measured as before. The report lists both cases. The driver of the A/B run starts
-  every run itself, with the benchmark binary and its configuration of the point, or with the runner on a configuration
-  of one point, in a data directory of its own for every run, because the runner erases the earlier files of the
-  benchmark in its data directory; with the runner it passes `-e`, so that a failed or skipped run shows in the exit
-  status, and `-t 600`.
-- **CUB.** A core point is slower than CUB when its time exceeds that of CUB on the paired device by more than
-  `delta_i`. A change must not make slower than CUB a core point that was not slower before: the status of a point
-  changes when `t_new > (1 + delta_i) * t_CUB` and `t_old <= (1 + delta_i) * t_CUB` and the point is significantly
-  slower, where `t_old` and `t_new` are the medians of the times of the old and the new version over the rounds of the
-  point and `t_CUB` is the cold time of the point on the paired device, measured by the same protocol; the number of
-  such points therefore does not grow through a significant slowdown. The status depends on the pair of devices, so it
-  is a tripwire, not a property of the code, and CUB is an external reference, not a universal acceptance threshold. The
-  CUB times lack the allocation of the temporary memory (see F.2); a point without a CUB time (not measured, e.g. at its
-  full size, a failure of CUB, no paired device or a layout hash different from that of the oneDPL result) is not judged
-  by this rule, and the report lists it. Points that have a CUB time, where the time of the new version, the median over
-  its rounds, is at least 2x that of CUB, are critical and are addressed first; this mark does not enter the verdict,
-  and the points with `n < 2^16` are exempt from it, because their time in oneDPL includes the allocation of the
-  temporary memory, which that of CUB does not. The status rule has no such exemption, because it needs a significant
-  slowdown of the new version, which the allocation in the time of oneDPL does not cause (it is the same in both
-  versions).
-- **Other points.** The other points (the extended sweeps and the other uses) do not enter the means; they are bound
-  only by the 10 % rule, and a doubtful result is checked on its real file on demand (Appendix B). The sweep is
-  reported, not judged.
+  excluded from every rule and leaves the means, and the report lists it. The number of samples of a version of a point
+  is the number of its timed calls, without the warm-up calls, the smallest over its runs in the rounds of the A/B run,
+  the re-measurement included. If either version has fewer than 10 samples, the point is remeasured with a suitable time
+  budget or reported as inconclusive; a regression is not inferred from the sample count alone. The report lists these
+  points. The driver of the A/B run starts every run itself, with the benchmark binary and its configuration of the
+  point, or with the runner on a configuration of one point, in a data directory of its own for every run, because the
+  runner erases the earlier files of the benchmark in its data directory; with the runner it passes `-e`, so that a
+  failed or skipped run shows in the exit status, and `-t 600`.
+- **CUB.** This comparison is descriptive only (Section 6.1). A core point is slower than CUB when its time exceeds that
+  of CUB on the paired device by more than `delta_i`. A change must not make slower than CUB a core point that was not
+  slower before: the status of a point changes when `t_new > (1 + delta_i) * t_CUB` and `t_old <= (1 + delta_i) * t_CUB`
+  and the point is significantly slower, where `t_old` and `t_new` are the medians of the times of the old and the new
+  version over the rounds of the point and `t_CUB` is the cold time of the point on the paired device, measured by the
+  same protocol; the number of such points therefore does not grow through a significant slowdown. The status depends on
+  the pair of devices, so it is a tripwire, not a property of the code, and CUB is an external reference, not a
+  universal acceptance threshold. The CUB times lack the allocation of the temporary memory (see F.2); a point without a
+  CUB time (not measured, e.g. at its full size, a failure of CUB, no paired device or a layout hash different from that
+  of the oneDPL result) is not judged by this rule, and the report lists it. Points that have a CUB time, where the time
+  of the new version, the median over its rounds, is at least 2x that of CUB, are critical and are addressed first; this
+  mark does not enter the verdict, and the points with `n < 2^16` are exempt from it, because their time in oneDPL
+  includes the allocation of the temporary memory, which that of CUB does not. The status rule has no such exemption,
+  because it needs a significant slowdown of the new version, which the allocation in the time of oneDPL does not cause
+  (it is the same in both versions).
+- **Other points.** The other points (the extended sweeps and the other uses) are diagnostic: they are reported, do not
+  enter the means and are not bound by the rules of this procedure; a doubtful result is checked on its real file on
+  demand (Appendix B).
 - **Where the rules apply.** The rules apply in the A/B run of a change of the algorithm, on every device of the run,
   and in the local checks: a change that breaks a bound on any device needs a reason that the reviewers accept. A
   comparison of runs of the same code, taken at different times, finds regressions that come from other changes, such as
@@ -1539,22 +1556,22 @@ devices and overloads are not combined.
   the fixed-length benchmarks includes the A/A run of their core points. The other points take `delta_i = 3 %`. All core
   points of this benchmark are judged as one set, so the bound on the set (1.00, stricter than the 1.02 of a family) is
   the mean bound that decides for the later versions; the CUB rule and the 2x mark apply to the core points that have a
-  CUB time; the other points are bound by the 10 % rule. The length classes are not bounded separately when they have
-  too few core points for a mean of their own; a loss in one class shows in the mean of the set, and a loss of one point
-  beyond 10 % is caught by the 10 % rule.
+  CUB time; the other points are reported only. The length classes are not bounded separately when they have too few
+  core points for a mean of their own; a loss in one class shows in the mean of the set, and a loss of one point beyond
+  10 % is caught by the 10 % rule.
 - **The first version.** The first device version of these overloads has no old version: the offsets overload takes the
   place of the old version in every rule that needs one: the rounds, the call count, the failures, the re-measurement,
   the 10 % rule and the CUB rule (`t_old` is the median time of the offsets overload on the same layouts). `sigma_i`
   comes from the A/A run of the offsets overload, the old version, on the core points; the rules of the A/A run apply
   unchanged, including an old version that fails in it. The first version is accepted when no rule of Failures fails it
-  (a crash or a timeout that recurs, a failed verification, or fewer than 10 calls where the offsets overload has at
-  least 10), it is significantly slower than the offsets overload on none of the core points (the test of Rounds and a
-  point in F.5), and it breaks the 10 % rule on no point, a core point included; this covers the CUB rule, whose change
-  of status needs a significant slowdown. A core point that is significantly slower than the offsets overload, and every
-  point that breaks the 10 % rule, is measured once more in 6 new rounds, the tests are applied again to the 12 rounds,
-  and this verdict is final. A core point that is not judged on this device is bound by the 10 % rule only. The 2x mark
-  against CUB is reported as for the later versions, on the core points that have a CUB time. The mean bounds do not
-  apply to the first version. The later versions are judged against their old version, by all the rules.
+  (a crash or a timeout that recurs, or a failed verification; too few timed calls make a point inconclusive, see
+  Failures in F.5), it is significantly slower than the offsets overload on none of the core points (the test of Rounds
+  and a point in F.5), and it breaks the 10 % rule on no point, a core point included; this covers the CUB rule, whose
+  change of status needs a significant slowdown. A core point that is significantly slower than the offsets overload,
+  and every point that breaks the 10 % rule, is measured once more in 6 new rounds, the tests are applied again to the
+  12 rounds, and this verdict is final. A core point that is not judged on this device is bound by the 10 % rule only.
+  The 2x mark against CUB is reported as for the later versions, on the core points that have a CUB time. The mean
+  bounds do not apply to the first version. The later versions are judged against their old version, by all the rules.
 - **Runs.** The A/B run of the first version also measures the offsets overload on the points of the benchmark, as its
   old version; that of a later version does not measure it.
 - **Results.** They have the form of those of the offsets benchmark, with the widths of `num_segments` and
