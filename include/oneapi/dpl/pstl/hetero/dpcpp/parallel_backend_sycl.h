@@ -1268,14 +1268,20 @@ struct __early_exit_find_or
             };
 
             bool __something_was_found = false;
-            for (std::size_t __i = 0; !__something_was_found && __i < __vector_iters; ++__i)
+            std::size_t __i = 0;
+            for (; !__something_was_found && __i < __vector_iters - 1; ++__i)
+            {
+                __something_was_found = __check_vector(__vector_size * (__global_id + __i * __iteration_data_size));
+                __something_was_found = __dpl_sycl::__any_of_group(__item.get_sub_group(), __something_was_found);
+            }
+            // The last iteration may be partially or entirely out of bounds
+            if (!__something_was_found)
             {
                 const std::size_t __base = __vector_size * (__global_id + __i * __iteration_data_size);
                 if (__base + __vector_size - 1 < __source_data_size)
-                    __something_was_found = __check_vector(__base);
+                    __check_vector(__base);
                 else
-                    __something_was_found = __check_tail(__base);
-                __something_was_found = __dpl_sycl::__any_of_group(__item.get_sub_group(), __something_was_found);
+                    __check_tail(__base);
             }
         }
     }
