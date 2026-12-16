@@ -659,8 +659,8 @@ of the template of Section 6.3.
 
 | Reporting family | Class (Section 2.2) | Family (Table E2) | Row of Section 6.3 |
 |---|---|---|---|
-| Regular; Regular / tail control | One length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate length (fixed_4096) |
-| Variable spread | Narrow (narrow, narrow_1024); Moderate spread (broad) | Narrow; Moderate spread | Narrow / broad (narrow, broad); Intermediate length (narrow_1024) |
+| Regular; Regular / tail control | One length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
+| Variable spread | Narrow (narrow, narrow_1024); Moderate spread (broad) | Narrow; Moderate spread | Narrow / broad (narrow, broad); Intermediate / long length (narrow_1024) |
 | Skewed / long tail; Skewed / short tail | Heavy tail | Heavy tail with hubs | Heavy / extreme tail |
 | Skewed / extreme tail | Extreme tail | Heavy tail with hubs | Heavy / extreme tail |
 | Empty / ordering | none: an empty share of 11 % to 37 % occurs across the classes | Many empty segments | Empty / clustered |
@@ -852,8 +852,8 @@ Performance regressions are evaluated against the baseline on the same device. C
 descriptive only. Cross-device normalization is outside the scope of the initial proposal.
 
 Report every measured workload, the per-family and per-overload geometric means for core points, and the worst
-individual slowdown. Extended sweeps are diagnostic and do not enter the core aggregate. Fixed-length families are
-reported separately even if no family-specific numerical gate is used.
+individual slowdown. Extended sweeps are diagnostic and do not enter the core aggregate or initial acceptance gates.
+Fixed-length families are reported separately even if no family-specific numerical gate is used.
 
 A gain in one family must not automatically compensate for a loss in another. For example, 1.30x on one family and 0.85x
 on another give a geometric mean of about 1.05x if equally weighted, despite a 17.6 % increase in time in the second
@@ -871,13 +871,12 @@ family. The per-family result and worst regression expose that tradeoff.
 
 The validation target is **coverage of performance behavior**, not a requirement for a synthetic point to match the
 absolute runtime of a particular real layout. A similar A/B response on a few implementations is evidence, not proof of
-universal equivalence. This RFC proposes that the validation is part of the implementation of the benchmarks: its
-authors run steps 1 to 4, and the results are reviewed together with that implementation, before the core is declared
-final (Section 6.5). The coverage is considered validated when the setup checks of step 1 pass and, for the
-implementation changes of steps 3 and 4, every original reference layout whose old/new ratio differs from 1 by more than
-the noise has a core point of its family (Table E2) whose ratio differs from 1 in the same direction. A reference layout
-without such a point shows a regime that the core misses and leads to step 5. The criterion is qualitative by design: it
-compares the directions of the responses, not their sizes.
+universal equivalence. The coverage is considered validated, and the core can be finalized (Section 6.5), when the setup
+checks of step 1 pass and, for the implementation changes of steps 3 and 4, every original reference layout whose
+old/new ratio differs from 1 by more than the spread of its repeated measurements has a core point of one of its
+families (Table E2) whose ratio differs from 1 in the same direction. A reference layout without such a point shows a
+regime that the core misses and leads to step 5. The criterion is qualitative by design: it compares the directions of
+the responses, not their sizes.
 
 | Execution mode | Purpose |
 |---|---|
@@ -908,7 +907,7 @@ populate it with the percentage change in latency and uncertainty, or N/A if the
 |---|---|---|---|---|
 | Regular short / fixed | TBD | TBD | TBD | TBD |
 | Narrow / broad | TBD | TBD | TBD | TBD |
-| Intermediate length | TBD | TBD | TBD | TBD |
+| Intermediate / long length | TBD | TBD | TBD | TBD |
 | Heavy / extreme tail | TBD | TBD | TBD | TBD |
 | Empty / clustered | TBD | TBD | TBD | TBD |
 | Dominant segment | TBD | TBD | TBD | TBD |
@@ -957,6 +956,7 @@ and can be separate proposals.
   it.
 - Who reviews a change of the core, since a new core point or a changed size changes the baseline of every later A/B
   run, and who maintains the list of the comparable devices for the CUB comparison.
+- Who runs the validation of Section 6.2, and who decides that the coverage is sufficient.
 - Whether to compare periodically with a fixed reference version, so that changes accepted one by one with a small loss
   in a family do not add up unseen.
 - Whether to extend the reference inputs beyond the Williams and Bell-Garland matrices, e.g. to a sample of the
