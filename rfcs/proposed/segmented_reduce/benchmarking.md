@@ -1389,8 +1389,8 @@ T_norm = T - R(B) + R_ref(B)        E = R(B) / T
 ```
 
 - `T` is the measured time of a call of oneDPL, the median of a run (F.5 writes it `t_old` or `t_new`, by the version).
-- `B = n * sizeof(value) + (m + 1) * sizeof(offset) + m * sizeof(result)` is the number of bytes the call reads and
-  writes.
+- `B` is the logical number of bytes the call reads and writes: `B_offsets` for the offsets overload and `B_fixed` for
+  the fixed-length overloads (F.4).
 - `R(B)` is the time of an ideal call on the GPU on which oneDPL runs that only moves `B` bytes: one kernel that does
   nothing but read and write them, timed like `T` in the same run, so that it includes the fixed cost of a call.
 - `R_ref(B)` is the same on the paired device, the NVIDIA GPU of a comparable class on which the CUB counterpart runs.
@@ -1415,10 +1415,20 @@ directly comparable.
 
 For every point and device the benchmark reports the median time, the number of calls, the number of segments, the width
 of the offsets, for the offsets benchmark the version of the generator and the layout hash, for the fixed-length
-benchmark the canonical (L, M) identifier (Sections 3.4 and 3.5). The report adds the effective bandwidth `B / T` (`B`
-is defined in F.3) and the ratio to the key-based `reduce_by_segment` on the same segments. The report may also give the
-normalized time and the efficiency of F.3, the ratio to CUB, the warm times, the estimates of the points and the
-thresholds `delta_i` of F.5.
+benchmark the canonical (L, M) identifier (Sections 3.4 and 3.5). The report adds the ratio to the key-based
+`reduce_by_segment` on the same segments and the effective bandwidth `B / T`, with the logical byte count `B` of the
+call:
+
+```text
+B_offsets = N * sizeof(input_type) + (M + 1) * sizeof(offset_type)
+            + M * sizeof(output_type)
+B_fixed   = N * sizeof(input_type) + M * sizeof(output_type)
+```
+
+Effective bandwidth is the logical input/output byte count divided by completed-call latency. It is not a measurement of
+actual device-memory traffic and excludes additional internal passes and temporary storage traffic. The report may also
+give the normalized time and the efficiency of F.3, the ratio to CUB, the warm times, the estimates of the points and
+the thresholds `delta_i` of F.5.
 
 The key-based `reduce_by_segment` cannot express empty segments, so on inputs with empty rows it produces fewer results
 and is excluded from the comparison there.
@@ -1543,7 +1553,8 @@ devices and overloads are not combined.
 - **One segment.** On the points with `m = 1` the call is also compared with `oneapi::dpl::reduce` over the whole input,
   the `reduce` benchmark of the suite on the same size: a call with one segment is a full reduction and should not be
   slower than it. The ratio is reported, not judged.
-- **Metrics.** The effective bandwidth is `B_fixed / T`, and the normalization of F.3 uses `B_fixed` in place of `B`.
+- **Metrics.** The effective bandwidth is `B_fixed / T` (F.4), and the normalization of F.3 uses `B_fixed` in place of
+  `B`.
 - **Not benchmarked.** Every point has `n = m * L`. A last segment that crosses the end of the input, segments beyond
   it, `num_segments <= 0`, `segment_length < 0` and `segment_length == 0` follow the semantics of the RFC (the rules for
   the types and negative values of `num_segments` and `segment_length`, and for bounding the input and negative offsets)
