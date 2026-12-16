@@ -275,20 +275,20 @@ configurations and code-path conditions. It does not imply measured production c
 
 | Application / computation | Documented L | Evidence and mapping |
 |---|---:|---|
-| CuPy batched axis sums | 1, 2, 4, 8, 16, and larger powers of two | Published [CuPy sweep][cupy] at N = 2^24; [CCCL #921][small-sum] reports L=2, M=1,000,000 using CUB. ([S2][s2], [S3][s3]) |
+| CuPy batched axis sums | 1, 2, 4, 8, 16, and larger powers of two | Published [CuPy sweep][cupy] at N = 2<sup>24</sup>; [CCCL #921][small-sum] reports L=2, M=1,000,000 using CUB. ([S2][s2], [S3][s3]) |
 | Network-flow LP; stencil; bilinear regridding | 2; 3, 5, 7, 9, 27; 4 | Matrix column/row or grid-neighbour contributions; mathematical layouts. ([S12][s12], [S7][s7], [S13][s13]) |
 | DLRM embedding bags | 1-100 | Per-feature bag lengths; mixed features may have different lengths and then belong to the offsets benchmark. ([S11][s11]) |
 | Lattice QCD sparse matrix | 39 | Actual `conf5_4-8x8-05` has 49,152 rows, all length 39; observed layout. ([S4][s4]) |
 | E3SM / ERA5 | 72, 137 | Vertical sums; E3SM configuration has 21,600 columns; ERA5 has 137 model levels. Logical sizes, not measured GPU launches. ([S14][s14], [S15][s15]) |
 | DNA sequencing / FastQC | 50, 100, 150, 300 | Per-read mean quality; supported read lengths. M=65,536 is a proposed batch, not a measured call. ([S16][s16], [S17][s17]) |
-| FEM quadrature / CEED | 64, 512, 1000 | 4^3, 8^3, 10^3 quadrature points per hexahedron; documented benchmark configurations. ([S18][s18], [S19][s19]) |
+| FEM quadrature / CEED | 64, 512, 1000 | 4<sup>3</sup>, 8<sup>3</sup>, 10<sup>3</sup> quadrature points per hexahedron; documented benchmark configurations. ([S18][s18], [S19][s19]) |
 | JIDT; IBM AIHWKit | 500, 1000, 2000, 4000; up to 512 | JIDT benchmark has 151 segments; AIHWKit block size from code/configuration. Both have library reduction call sites in #2902. ([S1][s1], [S20][s20], [S21][s21], [S22][s22], [S54][s54]) |
 | MindSpore | >=1024 | Source-code condition for the investigated fixed-row path; not a measured distribution of L. ([S1][s1], [S23][s23]) |
 | LLM normalization | 512, 768, 1536, 1600, 3584, 4096, 4608, 5120, 7168, 8192 | Model dimensions; e.g. Llama-3-8B hidden size 4096. May be fused, so evidence of a computation pattern, not necessarily a library call. ([S24][s24], [S26][s26], [S55][s55]) |
 | LLM vocabulary argmax | 30522, 32000, 50257, 128256, 151936, 256000 | One row of logits per token; argmax call sites in #2902, model sizes from the model configurations. Sum is a layout proxy, not the same operation. ([S1][s1], [S25][s25], [S56][s56]) |
 | Lattice QCD slices / correlators | 110592, 262144, 442368 | Grid geometry and SIMULATeQCD configurations; CUB/hipCUB call sites in #2902. ([S1][s1], [S27][s27], [S28][s28]) |
 | DiffDVR; dynamic embeddings | 131072; 196608 | Image pixels, and the buckets of one table in the default configuration of the embedding benchmark (its configuration of 10 tables is in Section 2.8). ([S1][s1], [S33][s33], [S34][s34]) |
-| Airbender trace columns | 2^20-2^23; representative L=2^22 | Library finite-field reductions, possibly strided or chunked. A contiguous float sum is only a layout proxy. ([S1][s1], [S29][s29], [S30][s30]) |
+| Airbender trace columns | 2<sup>20</sup>-2<sup>23</sup>; representative L=2<sup>22</sup> | Library finite-field reductions, possibly strided or chunked. A contiguous float sum is only a layout proxy. ([S1][s1], [S29][s29], [S30][s30]) |
 
 Sources: the references of each row; [#2902, workload survey][usage]; [CuPy issue][cupy]; [CCCL issue][small-sum]. The
 table is a review of those sources, not a new independent measurement campaign.
@@ -337,7 +337,7 @@ by the evidence in Section 2.
 
 | Control | Empirical motivation | Initial choice |
 |---|---|---|
-| `N` | Reference input sizes span about 1M-69M ([S4][s4], [S5][s5]) | 2^16 and 2^24, plus small and memory-limited cases; larger extended points |
+| `N` | Reference input sizes span about 1M-69M ([S4][s4], [S5][s5]) | 2<sup>16</sup> and 2<sup>24</sup>, plus small and memory-limited cases; larger extended points |
 | `M` or target mean | Means span 3-2634, and below 1 in event data ([S4][s4], [S5][s5], [S8][s8]) | Core means 0.25, 2, 4, 64, 1024, 4096; extended logarithmic sweep |
 | `fixed(L)` | Regular and nearly regular layouts ([S4][s4]) | Exact length |
 | `uniform(a,b)` | Narrow and moderate spread ([S4][s4]) | At mean 64, [48,80] and [1,127]; at 1024, [768,1280] |
@@ -360,9 +360,9 @@ machines; and oneDPL and CUB can be given identical inputs.
 | A generator of segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
 Only the generator meets all five criteria: a layout is defined by one line of text that includes its seed, the same
-description works for 2^16 and for 2^28 elements, nothing has to be downloaded, converted or stored, and the CUB
-counterpart of the benchmark is built on the same harness and the same generator. It shares the weakness of any
-synthetic data: its times need not equal those of real inputs, so the real files stay the reference (Section 6.2).
+description works for 2<sup>16</sup> and for 2<sup>28</sup> elements, nothing has to be downloaded, converted or stored,
+and the CUB counterpart of the benchmark is built on the same harness and the same generator. It shares the weakness of
+any synthetic data: its times need not equal those of real inputs, so the real files stay the reference (Section 6.2).
 
 ### 3.1 Numerical calibration
 
@@ -385,8 +385,9 @@ need not match that dataset. The 90% dominant-segment case is a stress point mot
 in Section 2.8 supplies another concentration anchor (approximately 89.6%). ([S4][s4], [S5][s5], [S1][s1], [S37][s37])
 
 All preset values and analytical statistics below are proposed/derived, not empirical fit results. The selected N values
-are engineering starting points that bracket many observed sizes and expose overhead versus throughput; 2^16 is smaller
-than the 16 reference layouts and deliberately probes that regime. The regular suite is not a full Cartesian product.
+are engineering starting points that bracket many observed sizes and expose overhead versus throughput; 2<sup>16</sup>
+is smaller than the 16 reference layouts and deliberately probes that regime. The regular suite is not a full Cartesian
+product.
 
 <!-- pagebreak -->
 ### 3.2 Exact synthetic presets and diagnostics
@@ -408,7 +409,7 @@ uniform CV is a population target. Exact histogram counts require M to be a mult
 | mostly_empty | 0:13, 1:2, 2:1 | 0.25 | 2.236 | 8 |
 | fixed_2 | 2 | 2 | 0 | 1 |
 | fixed_4096 | 4096 | 4096 | 0 | 1 |
-| giant | one segment of 0.9 N, the other segments equal | 64 | 28.8 at N = 2^16, 460.8 at N = 2^24 | 0.9 M |
+| giant | one segment of 0.9 N, the other segments equal | 64 | 28.8 at N = 2<sup>16</sup>, 460.8 at N = 2<sup>24</sup> | 0.9 M |
 
 The two orderings of `empty_pair` (shuffle and cluster_zero) are two layouts of one histogram. `small_fixed_2` and
 `small_broad` are `fixed_2` and `broad` at N = 1024 (Section 4.1).
@@ -573,15 +574,15 @@ further matched histograms in extended experiments if separation is necessary.
 
 | Family | Presets | N (elements) |
 |---|---|---|
-| Regular | fixed_2, fixed_64, fixed_4096 | 2^16, 2^24 each |
-| Regular / tail control | fixed_4 | 2^17, 2^24 |
-| Variable spread | narrow, broad, narrow_1024 | 2^16, 2^24 each |
-| Skewed / long tail | heavy_tail | 2^16, 2^24 |
-| Skewed / short tail | short_tail | 2^17, 2^24 |
-| Skewed / extreme tail | extreme_tail | 2^17, 2^24 |
-| Empty / ordering | empty_pair (two orderings) | 2^16, 2^24 each |
-| Empty / output-heavy | mostly_empty | 2^16, 2^20 |
-| Dominant segment | giant (mean 64, 90% in one segment) | 2^16, 2^24 |
+| Regular | fixed_2, fixed_64, fixed_4096 | 2<sup>16</sup>, 2<sup>24</sup> each |
+| Regular / tail control | fixed_4 | 2<sup>17</sup>, 2<sup>24</sup> |
+| Variable spread | narrow, broad, narrow_1024 | 2<sup>16</sup>, 2<sup>24</sup> each |
+| Skewed / long tail | heavy_tail | 2<sup>16</sup>, 2<sup>24</sup> |
+| Skewed / short tail | short_tail | 2<sup>17</sup>, 2<sup>24</sup> |
+| Skewed / extreme tail | extreme_tail | 2<sup>17</sup>, 2<sup>24</sup> |
+| Empty / ordering | empty_pair (two orderings) | 2<sup>16</sup>, 2<sup>24</sup> each |
+| Empty / output-heavy | mostly_empty | 2<sup>16</sup>, 2<sup>20</sup> |
+| Dominant segment | giant (mean 64, 90% in one segment) | 2<sup>16</sup>, 2<sup>24</sup> |
 | Small call | small_fixed_2, small_broad (fixed_2 and broad) | 1024 each |
 
 **30 offset-based points.** The lower N for fixed_4, short_tail and extreme_tail is shared to enable matched
@@ -618,9 +619,9 @@ changes N as well. A fixed-N sweep changes L and M together, so neither sweep al
 | Selection | What it answers | How to run |
 |---|---|---|
 | Application anchor | Are important documented layouts covered? | Use observed (L,M) where available; otherwise choose stated representative M. |
-| Fixed-N sweep | How do different segment lengths behave at the same input volume? | N=2^16 and 2^24; L=2^k for 0<=k<=22 where L divides N; M=N/L. |
+| Fixed-N sweep | How do different segment lengths behave at the same input volume? | N=2<sup>16</sup> and 2<sup>24</sup>; L=2<sup>k</sup> for 0<=k<=22 where L divides N; M=N/L. |
 | Fixed-L sweep | How does parallelism and total work scale for a given segment length? | L selected from core; M=1, 4, 16, 64, 256, 1024, 4096, ... subject to memory and time budget. |
-| Boundary sweep | Do small changes in length cause performance cliffs? | L=2^k-1, 2^k, 2^k+1 (e.g. 7/8/9, 31/32/33, 63/64/65, 255/256/257); hold M constant. |
+| Boundary sweep | Do small changes in length cause performance cliffs? | L=2<sup>k</sup>-1, 2<sup>k</sup>, 2<sup>k</sup>+1 (e.g. 7/8/9, 31/32/33, 63/64/65, 255/256/257); hold M constant. |
 
 Core points are a compact initial subset, not the Cartesian product of these axes. Application anchors include
 non-power-of-two lengths; powers of two supply a common scale reference. Boundary experiments are device-independent
@@ -667,7 +668,7 @@ thresholds.
 | Additional axis | Reason |
 |---|---|
 | Mean / N sweeps | Cover transition regions and reference sizes up to 69M; add larger GraphBLAST-scale points if memory permits. ([S4][s4], [S5][s5], [S1][s1], [S38][s38]) |
-| Fixed-length sweeps and application anchors | L=2^0..2^22 at fixed N; fixed-L M sweeps; boundary triplets; E3SM (72,21600), JIDT (500/1000/2000/4000,151), L=137,768,1536,8192, dynamic embeddings (13108,10), and larger QCD/trace layouts, subject to budget. ([S14][s14], [S15][s15], [S24][s24], [S55][s55], [S1][s1], [S21][s21], [S32][s32]) |
+| Fixed-length sweeps and application anchors | L=2<sup>0</sup>..2<sup>22</sup> at fixed N; fixed-L M sweeps; boundary triplets; E3SM (72,21600), JIDT (500/1000/2000/4000,151), L=137,768,1536,8192, dynamic embeddings (13108,10), and larger QCD/trace layouts, subject to budget. ([S14][s14], [S15][s15], [S24][s24], [S55][s55], [S1][s1], [S21][s21], [S32][s32]) |
 | Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500 only when justified |
 | Empty fraction and order | Include ~12%, ~18%, ~83%; finite zero runs, grouped long segments, neighbour correlation |
 | Real layouts | Run original reference sequences; retain data checksums and licensing/provenance |
@@ -1156,8 +1157,9 @@ the input size, the other fixes the input size at 20 million elements and sweeps
 ### D.2 Fixed and bounded-uniform lengths (CUB)
 
 The CUB benchmarks of the CUDA Core Compute Libraries (CCCL) ([S78][s78]) measure `cub::DeviceSegmentedReduce` with
-fixed segments of `2^0..2^16` elements and with lengths uniform in `[1, MaxSegmentSize]` for `MaxSegmentSize =
-2^1..2^16`, on `2^16..2^28` elements: a wide range of lengths, but no skew and no empty segments.
+fixed segments of 2<sup>0</sup>..2<sup>16</sup> elements and with lengths uniform in `[1, MaxSegmentSize]` for
+`MaxSegmentSize` = 2<sup>1</sup>..2<sup>16</sup>, on 2<sup>16</sup>..2<sup>28</sup> elements: a wide range of lengths,
+but no skew and no empty segments.
 
 ### D.3 Real sparse matrices (SpMV literature)
 
@@ -1374,15 +1376,15 @@ of Table E1:
 
 | Domain | Use | Family of lengths | A segment is | Sizes | Sources |
 |---|---|---|---|---|---|
-| Array libraries, linear programming | batched sums over a short last axis; columns of network-flow linear programs | fixed length | 1 or 2 elements | `2^24` elements of length 1; `2^20` and 2,000,000 of length 2 | ([S2][s2], [S3][s3], [S12][s12]) |
+| Array libraries, linear programming | batched sums over a short last axis; columns of network-flow linear programs | fixed length | 1 or 2 elements | 2<sup>24</sup> elements of length 1; 2<sup>20</sup> and 2,000,000 of length 2 | ([S2][s2], [S3][s3], [S12][s12]) |
 | Recommender systems | embedding bags of the MLPerf recommendation benchmark | fixed length | the lookups of one feature, constant lengths 1 to 100 | one batch of 65,536 samples: 14,024,704 elements | ([S89][s89], [S11][s11]) |
-| Solvers of partial differential equations (PDE) | a 7-point 3D stencil | fixed length | a row of 7 elements | about `10^6` rows | ([S7][s7]) |
+| Solvers of partial differential equations (PDE) | a 7-point 3D stencil | fixed length | a row of 7 elements | about 10<sup>6</sup> rows | ([S7][s7]) |
 | Language models | argmax over the vocabulary | fixed length | a row of the output, 32,000 or 128,256 elements | 64 rows | ([S25][s25]) |
-| Molecular dynamics | neighbour lists | narrow | the atoms within the neighbour-list distance of an atom (cutoff plus skin): mean 752 (the full list, twice the half list of the log), cv 0.03 | `2^24` elements | ([S9][s9]) |
-| High-energy physics | particle-flow candidates, muons and electrons per collision event, summed per event as ragged arrays (such sums run as segmented reductions in Awkward Array) | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, cv 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | `2^26` elements (about 42,000 events) for particle-flow candidates; `2^18` elements for muons and electrons | ([S10][s10], [S8][s8], [S101][s101]) |
-| Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | moderate spread; small inputs (the other two) | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | `2^20`; 816 (32 molecules of 25.5 atoms); 6,574 elements (the last one computed for this proposal; the sources give 1,024 seeds and a fan-out of 10) | ([S90][s90], [S99][s99], [S94][s94], [S102][s102], [S70][s70], [S103][s103], [S104][s104]) |
-| Circuit simulation | rows of circuit matrices | heavy tail | a row; in the source matrices a heavy tail up to `10^5` times the average, beyond the 16 reference inputs | `2^24` elements, two exponents (2.1 and 2.65) | ([S92][s92], [S93][s93]) |
-| Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed, after the capacity factors of up to 11 that the MegaBlocks study cites) | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | ([S72][s72], [S100][s100], [S73][s73]) |
+| Molecular dynamics | neighbour lists | narrow | the atoms within the neighbour-list distance of an atom (cutoff plus skin): mean 752 (the full list, twice the half list of the log), cv 0.03 | 2<sup>24</sup> elements | ([S9][s9]) |
+| High-energy physics | particle-flow candidates, muons and electrons per collision event, summed per event as ragged arrays (such sums run as segmented reductions in Awkward Array) | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, cv 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | 2<sup>26</sup> elements (about 42,000 events) for particle-flow candidates; 2<sup>18</sup> elements for muons and electrons | ([S10][s10], [S8][s8], [S101][s101]) |
+| Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | moderate spread; small inputs (the other two) | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | 2<sup>20</sup>; 816 (32 molecules of 25.5 atoms); 6,574 elements (the last one computed for this proposal; the sources give 1,024 seeds and a fan-out of 10) | ([S90][s90], [S99][s99], [S94][s94], [S102][s102], [S70][s70], [S103][s103], [S104][s104]) |
+| Circuit simulation | rows of circuit matrices | heavy tail | a row; in the source matrices a heavy tail up to 10<sup>5</sup> times the average, beyond the 16 reference inputs | 2<sup>24</sup> elements, two exponents (2.1 and 2.65) | ([S92][s92], [S93][s93]) |
+| Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed, after the capacity factors of up to 11 that the MegaBlocks study cites) | 524,288 and 2<sup>20</sup> tokens for 64 experts; 2<sup>26</sup> and 503,316,480 for 256 | ([S72][s72], [S100][s100], [S73][s73]) |
 | Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | ([S91][s91]) |
 
 The 16 reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other kind
@@ -1467,8 +1469,8 @@ at the scale of the application:
   gives reads of 50, 100, 150 and 300 bases ([S17][s17]); 65,536 reads per call is our choice.
 - **Quadrature points of finite elements.** MFEM computes the error of every element by a sum over its quadrature points
   ([S98][s98]); the bake-off problems of CEED use `q = p + 2` points per direction, i.e. 64, 512 and 1,000 points per
-  hexahedron for the orders 2, 6 and 8, and their benchmark script runs up to `2^18`, `2^13` and `2^12` elements on one
-  process at these orders ([S18][s18], [S19][s19]).
+  hexahedron for the orders 2, 6 and 8, and their benchmark script runs up to 2<sup>18</sup>, 2<sup>13</sup> and
+  2<sup>12</sup> elements on one process at these orders ([S18][s18], [S19][s19]).
 
 **Real data.** A layout of one length is set by `m` and `L` alone, so a layout with the `m` and `L` of a documented use
 reproduces it exactly, not as a fit, and a separate real-layout file is not needed for this purpose; an effect of the
@@ -1654,19 +1656,19 @@ devices and overloads are not combined.
   the A/B run tells it from a crash by that message, not by the exit status). A failure of the new version that recurs,
   or a failed verification of it, fails the change. The report lists every failure, also one that did not recur. A
   timeout is a process that runs longer than 600 s (the option `-t` of the runner); the verification of
-  `reduce_by_segment_offsets` compares every sum with a reference summed in `long double` within a relative 10^-3, which
-  assumes that long sums are formed from partial sums combined in a tree, as parallel implementations do (the input
-  values are not negative, so a sum has no cancellation, and an empty segment must give exactly the initial value), and
-  fails on a NaN or an infinity. If the old version fails on a point (a crash or a timeout that recurs, or a failed
-  verification), whatever the new version does there, the change does not fail through that point: the whole point is
-  excluded from every rule and leaves the means, and the report lists it. The number of samples of a version of a point
-  is the number of its timed calls, without the warm-up calls, the smallest over its runs in the rounds of the A/B run,
-  the re-measurement included. If either version has fewer than 10 samples, the point is remeasured with a suitable time
-  budget or reported as inconclusive; a regression is not inferred from the sample count alone. The report lists these
-  points. The driver of the A/B run starts every run itself, with the benchmark binary and its configuration of the
-  point, or with the runner on a configuration of one point, in a data directory of its own for every run, because the
-  runner erases the earlier files of the benchmark in its data directory; with the runner it passes `-e`, so that a
-  failed or skipped run shows in the exit status, and `-t 600`.
+  `reduce_by_segment_offsets` compares every sum with a reference summed in `long double` within a relative
+  10<sup>-3</sup>, which assumes that long sums are formed from partial sums combined in a tree, as parallel
+  implementations do (the input values are not negative, so a sum has no cancellation, and an empty segment must give
+  exactly the initial value), and fails on a NaN or an infinity. If the old version fails on a point (a crash or a
+  timeout that recurs, or a failed verification), whatever the new version does there, the change does not fail through
+  that point: the whole point is excluded from every rule and leaves the means, and the report lists it. The number of
+  samples of a version of a point is the number of its timed calls, without the warm-up calls, the smallest over its
+  runs in the rounds of the A/B run, the re-measurement included. If either version has fewer than 10 samples, the point
+  is remeasured with a suitable time budget or reported as inconclusive; a regression is not inferred from the sample
+  count alone. The report lists these points. The driver of the A/B run starts every run itself, with the benchmark
+  binary and its configuration of the point, or with the runner on a configuration of one point, in a data directory of
+  its own for every run, because the runner erases the earlier files of the benchmark in its data directory; with the
+  runner it passes `-e`, so that a failed or skipped run shows in the exit status, and `-t 600`.
 - **CUB.** This comparison is descriptive only (Section 6.1); the rule below belongs to the candidate procedure. A core
   point is slower than CUB when its time exceeds that of CUB on the paired device by more than `delta_i`. A change must
   not make slower than CUB a core point that was not slower before: the status of a point changes when `t_new > (1 +
@@ -1679,9 +1681,10 @@ devices and overloads are not combined.
   failure of CUB, no paired device or a layout hash different from that of the oneDPL result) is not judged by this
   rule, and the report lists it. Points that have a CUB time, where the time of the new version, the median over its
   rounds, is at least 2x that of CUB, are critical and are addressed first; this mark does not enter the verdict, and
-  the points with `n < 2^16` are exempt from it, because their time in oneDPL includes the allocation of the temporary
-  memory, which that of CUB does not. The status rule has no such exemption, because it needs a significant slowdown of
-  the new version, which the allocation in the time of oneDPL does not cause (it is the same in both versions).
+  the points with `n` < 2<sup>16</sup> are exempt from it, because their time in oneDPL includes the allocation of the
+  temporary memory, which that of CUB does not. The status rule has no such exemption, because it needs a significant
+  slowdown of the new version, which the allocation in the time of oneDPL does not cause (it is the same in both
+  versions).
 - **Other points.** The other points (the extended sweeps and the other uses) are diagnostic: they are reported, do not
   enter the means and are not bound by the rules of this procedure; a doubtful result on a layout derived from a
   reference input is checked on its real file on demand (Appendix B).
@@ -1713,9 +1716,10 @@ devices and overloads are not combined.
   how much the offsets overload loses on segments of one length. Where available, it is also compared with the
   fixed-size `cub::DeviceSegmentedReduce::Reduce(..., num_segments, segment_size, ...)` on the paired device. CUB has
   this overload since CCCL 3.1, so the CUB counterpart needs CCCL 3.1 or later; CUB takes a 64-bit count and an `int`
-  length ([S51][s51]). The own benchmark of this overload in CUB runs the lengths `2^0` to `2^16` at `2^16` to `2^28`
-  elements, one call per sample, and counts the same bytes, the input and the results ([S51][s51]); its numbers are
-  comparable with ours only with the caveats of any comparison between different harnesses.
+  length ([S51][s51]). The own benchmark of this overload in CUB runs the lengths 2<sup>0</sup> to 2<sup>16</sup> at
+  2<sup>16</sup> to 2<sup>28</sup> elements, one call per sample, and counts the same bytes, the input and the results
+  ([S51][s51]); its numbers are comparable with ours only with the caveats of any comparison between different
+  harnesses.
 - **One segment.** On the points with `m = 1` the call is also compared with `oneapi::dpl::reduce` over the whole input,
   the `reduce` benchmark of the suite on the same size: a call with one segment is a full reduction and should not be
   slower than it. The ratio is reported, not judged.
@@ -1870,7 +1874,7 @@ choices in this RFC are proposals.
   device](https://github.com/vllm-project/vllm/blob/05a3e0ef245f1fcea2514a23544726722d639a7b/vllm/engine/arg_utils.py#L3020-L3119).
 - **S27.** [Grid lattice slice reduction call
   site](https://github.com/paboyle/Grid/blob/3232b438f2cf729e515c185e2dbf29d7cc276bb7/Grid/lattice/Lattice_slicesum_core.h#L44-L93)
-- **S28.** [RBC and UKQCD, Domain wall QCD with physical quark masses (48^3 x 96 and 64^3 x 128
+- **S28.** [RBC and UKQCD, Domain wall QCD with physical quark masses (48<sup>3</sup> x 96 and 64<sup>3</sup> x 128
   ensembles)](https://arxiv.org/abs/1411.7017)
 - **S29.** [Airbender CUB reduction call
   site](https://github.com/matter-labs/zksync-airbender/blob/6ec4ea725d654c5e4fd3a122d571ca37804f9abd/gpu_prover/native/ops_cub/device_reduce.cu#L35-L49)
