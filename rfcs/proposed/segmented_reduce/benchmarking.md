@@ -63,6 +63,7 @@ Table of contents:
   - [E.3 Uses of segments of one length](#e3-uses-of-segments-of-one-length)
   - [E.4 Concentration and placement of long segments in further
     data](#e4-concentration-and-placement-of-long-segments-in-further-data)
+  - [E.5 Catalogue of the real distributions](#e5-catalogue-of-the-real-distributions)
 - [Appendix F. Measurement methodology in detail](#appendix-f-measurement-methodology-in-detail)
   - [F.1 Measurement protocol](#f1-measurement-protocol)
   - [F.2 What the time of a call consists of](#f2-what-the-time-of-a-call-consists-of)
@@ -166,17 +167,48 @@ pointer.*
 <!-- pagebreak -->
 ### 2.2 Representative distributions
 
-![Observed reference distributions](figures/observed_histograms.svg)
+Which real distributions matter is derived from all 39 real distributions of variable length that this document
+describes with statistics: the 16 reference inputs (Table 1), the further data of Table E4, the uses of Table E1 and the
+call sites of Section 2.8. Table E5 lists them with the same statistics: the mean, CV, max/mean, the share of empty
+segments and the share of the elements in the longest segment. The statistics of 34 of them are computed from the public
+data; those of the other five are published or derived from published values.
 
-*Figure 2. Actual binned segment and element shares for four reference inputs, from the histograms of Appendix A (Figure
-A1) at 0.1 percentage-point precision. Bars and lines may not sum to exactly 100% due to rounding; zero may denote a
-rounded small positive share. The last panel includes a thin tail up to length 4700 (Table 1). The bins do not resolve
-variation within a bin. See the CCDFs of Appendix A (Figure A2) for the unaggregated length distributions. [Open the
-figure](figures/observed_histograms.svg?raw=true) to see the value under the mouse pointer.*
+The distributions fall into seven classes, separated at gaps in these statistics (Table 2). Within a class, the typical
+member is its medoid: the distribution with the smallest total distance to the other members, measured on the logarithms
+of the mean and of max/mean, the share of empty segments and the share of the longest segment. The range gives the
+members with the smallest and the largest value of the statistic that defines the class.
 
-Regular conf5 and narrow pwtk motivate fixed and bounded-uniform primitives. rma10 motivates a wider distribution;
-webbase-1M motivates independent controls over tail lengths and weights. These examples characterize layouts, not the
-frequencies of library calls. ([S4][s4], [S5][s5])
+**Table 2. Classes of the real distributions.** One row per class: its criterion, the number of known distributions in
+it, its typical member, the range over its members, and the presets of the core (Section 4.1) that cover it.
+
+| Class | Criterion | Known distributions | Typical member | Range over the class | Core presets |
+|---|---|---:|---|---|---|
+| One length | max/mean <= 1.1 and CV <= 0.03 | 4 | `conf5_4-8x8-05` (mean 39) | mean 4 (`mc2depi`) to 2000 (`dense2`) | fixed_2, fixed_4, fixed_64, fixed_4096 |
+| Narrow | max/mean < 4 and CV <= 0.3 | 7 | `shipsec1` (CV 0.20) | CV 0.09 (`pwtk`) to 0.27 (`pdb1HYS`) | narrow, narrow_1024 |
+| Moderate spread | max/mean < 20 | 9 | atoms per molecule of ogbg-molhiv (CV 0.47, max/mean 8.7) | max/mean 2.1 (half neighbour lists of molecular dynamics) to 12.1 (embedding bags of DLRM-DCNv2) | broad |
+| Heavy tail | max/mean from 20 to 1000 | 5 | degrees of the PPI graph (CV 1.39, max/mean 25.5) | max/mean 21 (`rail4284`) to about 390 (soc-orkut) | heavy_tail (43), short_tail (96) |
+| Extreme tail | max/mean >= 1000 | 8 | degrees of com-Youtube (max/mean 5461) | max/mean 1085 (in-degrees of web-Google) to about 120,000 (Circuit5M) | extreme_tail (1500) |
+| Mostly empty | at least 50 % of the segments are empty | 4 | CMS fat jets per event (92.2 % empty) | 81.2 % (photons) to 96.7 % (FSR photons) | mostly_empty (81.25 %) |
+| Dominant segment | one segment holds at least 50 % of the elements | 2 | connected components of web-Google (97.7 %) | 89.6 % (CatBoost groups) to 97.7 % | giant (90 %) |
+
+One further characteristic crosses the classes: five distributions have 11 % to 37 % of empty segments (`cop20k_A`,
+`web-Google`, `soc-LiveJournal1` and the in-degrees of web-Google and of ogbn-arxiv); the preset empty_pair covers it
+with 18.75 %. Every class is covered by a preset of the core, and every preset of the core has real distributions behind
+it. One gap remains: four of the eight distributions with an extreme tail exceed the max/mean of extreme_tail (1500), up
+to about 120,000 for Circuit5M, and in ASIC_680k one segment holds 10 % of the elements; this justifies an extended
+point with a longer tail (Section 4.3). The classes describe shapes, not how often they occur: the counts are those of
+the distributions examined here, not frequencies of library calls.
+
+![Typical distributions of the classes](figures/significant_distributions.svg)
+
+*Figure 2. Shares of the segments (bars) and of the elements (line) by segment length for the typical member of every
+class of Table 2, and for `web-Google` as an input with some empty segments, at 0.1 percentage-point precision. Bars and
+lines may not sum to exactly 100% due to rounding. The bins do not resolve variation within a bin. [Open the
+figure](figures/significant_distributions.svg?raw=true) to see the value under the mouse pointer.*
+
+The classes of one length and of narrow lengths motivate the fixed and bounded-uniform primitives, and the class of
+moderate spread a wider uniform distribution. The two tail classes motivate independent controls over tail lengths and
+weights, and the classes with empty and dominant segments the histogram weight of length 0 and `dominant_share`.
 
 <!-- pagebreak -->
 ### 2.3 Spread and concentration
@@ -209,9 +241,11 @@ The two describe different costs. Empty segments contribute to the first, but no
 *Figure 4. Selected element shares of the reference inputs (Figure A1). ([S4][s4], [S5][s5]) Rounded values below 1% are
 omitted. [Open the figure](figures/reference_element_shares.svg?raw=true) to see the value under the mouse pointer.*
 
-In `webbase-1M`, 91.6% of segments have length 1-3, yet they hold only 61.5% of the elements; lengths 1024-4095 hold
-5.2%. In `soc-LiveJournal1`, most segments are shorter than 16, while about 71% of elements belong to lengths 16-255. In
-`rail4284`, approximately 65% of elements belong to lengths 4096-65535. ([S4][s4], [S5][s5])
+Figure 4 shows three of the four reference inputs whose element shares differ most from their segment shares
+(`soc-LiveJournal1`, `rail4284` and `webbase-1M`; the fourth, `web-Google`, is in Figure 2), and `cant`, where the two
+differ little. In `webbase-1M`, 91.6% of segments have length 1-3, yet they hold only 61.5% of the elements; lengths
+1024-4095 hold 5.2%. In `soc-LiveJournal1`, most segments are shorter than 16, while about 71% of elements belong to
+lengths 16-255. In `rail4284`, approximately 65% of elements belong to lengths 4096-65535. ([S4][s4], [S5][s5])
 
 The offsets generator therefore needs to control both the number of tail segments and their lengths. Mean and CV alone
 cannot determine element concentration or the number of segments at a particular scale. Report segment and element
@@ -677,7 +711,7 @@ thresholds.
 |---|---|
 | Mean / N sweeps | Cover transition regions and reference sizes up to 69M; add larger GraphBLAST-scale points if memory permits. ([S4][s4], [S5][s5], [S1][s1], [S38][s38]) |
 | Fixed-length sweeps and application anchors | L=2<sup>0</sup>..2<sup>22</sup> at fixed N; fixed-L M sweeps; boundary triplets; E3SM (72,21600), JIDT (500/1000/2000/4000,151), L=137,768,1536,8192, dynamic embeddings (13108,10), and larger QCD/trace layouts, subject to budget. ([S14][s14], [S15][s15], [S24][s24], [S55][s55], [S1][s1], [S21][s21], [S32][s32]) |
-| Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500 only when justified |
+| Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500, which four real distributions exceed (Section 2.2) |
 | Empty fraction and order | Include ~12%, ~18%, ~83%; finite zero runs, grouped long segments, neighbour correlation |
 | Real layouts | Run original reference sequences; retain data checksums and licensing/provenance |
 | Type / operation | Selected mixed precision, wider types and nontrivial operations motivated by #2902. ([S1][s1]) |
@@ -1515,6 +1549,57 @@ samples gives 1,703,936 segments and 14,024,704 elements, and the segments of a 
 layout of the offsets benchmark this is the exact-weight histogram
 `1:11,2:2,3:3,5:1,6:2,7:1,8:1,9:1,10:1,12:1,27:1,100:1` with the segments grouped by length, an ordering beyond shuffle
 and cluster_zero (Section 4.3). ([S88][s88], [S11][s11])
+
+### E.5 Catalogue of the real distributions
+
+Table E5 lists the 39 real distributions of variable length behind Section 2.2, with their classes. The statistics are
+computed from the public data, except for Circuit5M, the XGBoost and CatBoost groups and the two GraphBLAST graphs,
+whose values are published or derived from published values. The longest segment is given as its share of the elements.
+
+**Table E5. The real distributions and their classes.** One row per distribution, by class and by max/mean within a
+class.
+
+| Distribution | Segments | Mean | CV | Max / mean | Empty | Longest segment | Class | Source |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| `conf5_4-8x8-05` | 49,152 | 39.0 | 0.00 | 1.00 | 0.0 % | < 0.01 % | One length | ([S4][s4], Table A1) |
+| `dense2` | 2,000 | 2,000 | 0.00 | 1.00 | 0.0 % | 0.05 % | One length | ([S4][s4], Table A1) |
+| `mc2depi` | 525,825 | 3.99 | 0.02 | 1.00 | 0.0 % | < 0.01 % | One length | ([S4][s4], Table A1) |
+| LAMMPS rhodopsin, full neighbour lists | 32,000 | 752 | 0.03 | 1.10 | 0.0 % | < 0.01 % | One length | ([S9][s9]) |
+| `consph` | 83,334 | 72.1 | 0.26 | 1.12 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], Table A1) |
+| `cant` | 62,451 | 64.2 | 0.22 | 1.22 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], Table A1) |
+| `pdb1HYS` | 36,417 | 119 | 0.27 | 1.71 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], Table A1) |
+| `shipsec1` | 140,874 | 55.5 | 0.20 | 1.84 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], Table A1) |
+| CMS, particle-flow candidates per event | 395,138 | 1,606 | 0.18 | 2.12 | 0.0 % | < 0.01 % | Narrow | ([S10][s10]) |
+| `pwtk` | 217,918 | 53.4 | 0.09 | 3.37 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], Table A1) |
+| GraphBLAST, road_usa | about 24,000,000 | 2.40 | not published | 3.75 | not published | < 0.01 % | Narrow | ([S1][s1], [S39][s39], [S41][s41]) |
+| LAMMPS rhodopsin, half neighbour lists (a model) | 32,000 | 376 | 0.52 | 2.10 | 0.1 % | < 0.01 % | Moderate spread | ([S9][s9]) |
+| `rma10` | 46,835 | 50.7 | 0.55 | 2.86 | 0.0 % | < 0.01 % | Moderate spread | ([S4][s4], Table A1) |
+| `cop20k_A` | 121,192 | 21.7 | 0.64 | 3.74 | 17.6 % | < 0.01 % | Moderate spread | ([S4][s4], Table A1) |
+| CMS, jets per event | 14,113 | 3.82 | 0.55 | 4.18 | 0.2 % | 0.03 % | Moderate spread | ([S8][s8]) |
+| CMS, muons per event | 14,113 | 1.27 | 0.45 | 6.28 | 0.7 % | 0.04 % | Moderate spread | ([S8][s8]) |
+| XGBoost ranking groups (MSLR-WEB10k) | 6,000 | 121 | not published | 6.71 | 0.0 % | 0.11 % | Moderate spread | ([S1][s1], [S35][s35], [S53][s53]) |
+| `mac_econ_fwd500` | 206,500 | 6.17 | 0.72 | 7.14 | 0.0 % | < 0.01 % | Moderate spread | ([S4][s4], Table A1) |
+| ogbg-molhiv, atoms per molecule | 41,127 | 25.5 | 0.47 | 8.70 | 0.0 % | 0.02 % | Moderate spread | ([S101][s101]) |
+| DLRM-DCNv2, embedding bags of 26 features | 1,703,936 | 8.23 | 2.33 | 12.1 | 0.0 % | < 0.01 % | Moderate spread | ([S88][s88], [S11][s11]) |
+| `rail4284` | 4,284 | 2,634 | 1.60 | 21.3 | 0.0 % | 0.50 % | Heavy tail | ([S4][s4], Table A1) |
+| PPI graph, degrees | 56,944 | 28.3 | 1.39 | 25.5 | 0.0 % | 0.04 % | Heavy tail | ([S89][s89]) |
+| `scircuit` | 170,998 | 5.61 | 0.78 | 62.9 | 0.0 % | 0.04 % | Heavy tail | ([S4][s4], Table A1) |
+| `web-Google` | 916,428 | 5.57 | 1.18 | 81.9 | 19.3 % | < 0.01 % | Heavy tail | ([S5][s5], Table A1) |
+| GraphBLAST, soc-orkut | about 3,000,000 | 70.0 | not published | 393 | not published | 0.01 % | Heavy tail | ([S1][s1], [S39][s39], [S40][s40]) |
+| web-Google, in-degrees | 875,713 | 5.83 | 6.73 | 1,085 | 18.4 % | 0.12 % | Extreme tail | ([S90][s90]) |
+| lp_osa_60 | 10,280 | 137 | 21.4 | 1,266 | 0.0 % | 12.31 % | Extreme tail | ([S91][s91]) |
+| `soc-LiveJournal1` | 4,847,571 | 14.2 | 2.54 | 1,426 | 11.1 % | 0.03 % | Extreme tail | ([S5][s5], Table A1) |
+| `webbase-1M` | 1,000,005 | 3.11 | 8.16 | 1,513 | 0.0 % | 0.15 % | Extreme tail | ([S4][s4], Table A1) |
+| ogbn-arxiv, in-degrees | 169,343 | 6.89 | 9.82 | 1,910 | 36.6 % | 1.13 % | Extreme tail | ([S105][s105]) |
+| com-Youtube, degrees | 1,134,890 | 5.27 | 9.64 | 5,461 | 0.0 % | 0.48 % | Extreme tail | ([S104][s104]) |
+| ASIC_680k | 682,862 | 5.67 | 116 | 69,712 | 0.0 % | 10.21 % | Extreme tail | ([S91][s91]) |
+| Circuit5M | 5,558,326 | 10.7 | 127 | 120,506 | 0.0 % | 2.17 % | Extreme tail | ([S92][s92]) |
+| CMS, electrons per event | 14,113 | 0.21 | 2.43 | 24.1 | 83.0 % | 0.17 % | Mostly empty | ([S8][s8]) |
+| CMS, photons per event | 14,113 | 0.25 | 2.36 | 28.5 | 81.2 % | 0.20 % | Mostly empty | ([S8][s8]) |
+| CMS, fat jets per event | 14,113 | 0.12 | 3.67 | 32.4 | 92.2 % | 0.23 % | Mostly empty | ([S8][s8]) |
+| CMS, FSR photons per event | 14,113 | 0.03 | 5.47 | 60.1 | 96.7 % | 0.43 % | Mostly empty | ([S8][s8]) |
+| CatBoost groups (Adult, native-country) | 42 | 775 | not published | 37.6 | 0.0 % | 89.59 % | Dominant segment | ([S1][s1], [S36][s36], [S37][s37]) |
+| web-Google, connected components | 2,746 | 319 | 51.2 | 2,684 | 0.0 % | 97.73 % | Dominant segment | ([S90][s90]) |
 
 ## Appendix F. Measurement methodology in detail
 
