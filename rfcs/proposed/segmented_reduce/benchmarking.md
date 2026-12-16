@@ -633,7 +633,10 @@ latency statistics and the timed sample count. If the sample count is insufficie
 budget or report an inconclusive result; do not infer a regression from the sample count alone. Use cold-cache
 measurements as the primary regular protocol, with warm-cache measurements as a separate diagnostic. Record eviction
 method and buffer size, complete cache preparation before timing, and avoid dirty-line write-back bias where possible.
-Do not claim that cache eviction guarantees every access misses or makes devices directly comparable.
+Do not claim that cache eviction guarantees every access misses or makes devices directly comparable. Benchmark setup,
+input generation, transfers, caller-managed allocations and cache preparation are excluded. All host-side and
+device-side work performed within the algorithm call is included. Cache eviction aims to reduce data residency and
+dirty-line write-back effects; it does not guarantee a particular cache state or equal warm/cold times.
 
 Start with `float` values, addition and 32-bit offsets where valid.
 
@@ -1136,7 +1139,7 @@ sample, the state of the caches, when it stops, and which memory traffic it coun
 | primbench (rocPRIM now) ([S96][s96]) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default (a buffer of 256 MiB written) | coefficient of variation below 1 %, or a timeout | values |
 | Google Benchmark (rocPRIM before the move to primbench) ([S97][s97]) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
 | ModernGPU 1.1 ([S77][s77]) | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
-| oneDPL | host steady clock | 1, synchronous | warm or cold (a buffer of 40 times the cache written, to be read instead, see Section 5; a third mode regenerates the input, not used here) | a target time after warm-up | none (time only; the report adds the effective bandwidth, see Appendix F) |
+| oneDPL | host steady clock | 1, synchronous | warm or cold (a buffer of 40 times the cache written; reading it instead is proposed, see F.1; a third mode regenerates the input, not used here) | a target time after warm-up | none (time only; the report adds the effective bandwidth, see Appendix F) |
 
 Two differences matter most for a comparison with oneDPL. A batch or a loop of calls queued in one stream hides most of
 the fixed cost of a call, because the launch of each call overlaps with the work of the previous one, while oneDPL and
@@ -1366,25 +1369,28 @@ CUB rule of F.5, are descriptive only (Section 6.1).
   calls. The target estimator excludes all warm-up calls from the reported latency statistics and from the timed sample
   count (Section 5).
 - **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
-  harness, which reads a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per
-  core, at most 256 MB) before every call, with the aim of flushing the last-level cache, as NVBench ([S95][s95]) and
-  primbench ([S96][s96]) flush it by default; the flush is meant to make every call read its input from memory, whatever
-  the size of that cache, but it does not guarantee that every access misses. The flush only reads. A flush that writes,
-  as NVBench and primbench do (a memset of a buffer of the size of the L2 cache, or of 256 MiB), leaves the cache full
-  of modified lines, and the measured call pays for writing them back to memory while it reads its input, for up to the
-  size of the cache: a cost that grows with the cache and would bring back into the cold times the difference of the
-  caches that the cold state aims to remove (F.3). The lines that a read leaves are clean, and replacing them costs
-  nothing. The warm state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input that fits into the cache there between
-  the calls, as in an application that calls the algorithm repeatedly on the same data; for an input larger than the
-  cache both states read from memory and give about the same times (whether an input is larger than the cache depends on
-  the device). A third build, `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not used here.
-  The rules of F.5 use the cold times; the warm times are only reported, as a separate diagnostic.
+  harness, which before every call goes through a buffer 40 times the size of the cache that the GPU reports (on the
+  host, a buffer of 4 MB per core, at most 256 MB), with the aim of flushing the last-level cache, as NVBench
+  ([S95][s95]) and primbench ([S96][s96]) flush it by default; the flush aims to make every call read its input from
+  memory, whatever the size of that cache, but it does not guarantee that every access misses. The existing harness
+  writes the buffer; this RFC proposes to read it instead, a change of the harness that is not merged yet. A flush that
+  writes, as NVBench and primbench do (a memset of a buffer of the size of the L2 cache, or of 256 MiB), leaves the
+  cache full of modified lines, and the measured call pays for writing them back to memory while it reads its input, for
+  up to the size of the cache: a cost that grows with the cache and would bring back into the cold times the difference
+  of the caches that the cold state aims to remove (F.3). The lines that a read leaves are clean, and replacing them
+  needs no write-back. The warm state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input that fits into the cache
+  there between the calls, as in an application that calls the algorithm repeatedly on the same data; for an input much
+  larger than the cache both states read most of the input from memory, so their times are expected to be close, though
+  not necessarily equal (whether an input is larger than the cache depends on the device). A third build,
+  `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not used here. The rules of F.5 use the
+  cold times; the warm times are only reported, as a separate diagnostic.
 - **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
   the input size and the number of offsets fit into 32 bits, as in most CSR data, else of the type `SEGTYPE` (default
   `std::size_t`); the CSV records the width (`offset_bits`).
 - **Included and excluded.** As described in F.2, the compilation of the kernels and the transfers of the data between
-  the host and the device are excluded; the preparation on the host, the allocations (for the CUB counterpart, see
-  there), the launches and the reads back to the host of the small values that the algorithm needs there are included.
+  the host and the device are excluded; all host-side and device-side work within the algorithm call is included: its
+  preparation on the host, its allocations (for the CUB counterpart, see there), the launches and the reads back to the
+  host of the small values that the algorithm needs there; the benchmark setup outside the call is excluded.
 - **Why.** Other harnesses hide the fixed cost by batches of calls; single synchronous calls keep the fixed cost, which
   dominates small inputs. The harnesses of CUB and rocPRIM measure the cold state by default (Table D4; NVBench also
   adds a batch of calls run back to back), and the cold state reduces the dependence of the times on the sizes of the
