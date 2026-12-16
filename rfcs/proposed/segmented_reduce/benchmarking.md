@@ -252,7 +252,7 @@ The other 13 reference inputs have no empty segments. ([S4][s4], [S5][s5]) The o
 show about 83% empty electron segments and a mean length of 0.21, so M may substantially exceed N. The other collections
 of that file range from 0.2 % empty segments (jets, mean 3.8) and 0.7 % (muons, mean 1.27) to 92.2 % (fat jets) and 96.7
 % (FSR photons, mean 0.033), and 36.6 % of the vertices of the citation graph ogbn-arxiv have no incoming edge (Table
-E4). ([S8][s8], [S106][s106])
+E4). ([S8][s8], [S105][s105])
 
 ![Reference empty segment placement](figures/reference_empty_order.svg)
 
@@ -293,7 +293,7 @@ configurations and code-path conditions. It does not imply measured production c
 | JIDT; IBM AIHWKit | 500, 1000, 2000, 4000; up to 512 | JIDT benchmark has 151 segments; AIHWKit block size from code/configuration. Both have library reduction call sites in #2902. ([S1][s1], [S20][s20], [S21][s21], [S22][s22], [S54][s54]) |
 | MindSpore | >=1024 | Source-code condition for the investigated fixed-row path; not a measured distribution of L. ([S1][s1], [S23][s23]) |
 | LLM normalization | 512, 768, 1536, 1600, 3584, 4096, 4608, 5120, 7168, 8192 | Model dimensions; e.g. Llama-3-8B hidden size 4096. May be fused, so evidence of a computation pattern, not necessarily a library call. ([S24][s24], [S26][s26], [S55][s55]) |
-| LLM vocabulary argmax | 30522, 32000, 50257, 128256, 151936, 256000 | One row of logits per token; argmax call sites in #2902, model sizes from the model configurations. Sum is a layout proxy, not the same operation. ([S1][s1], [S25][s25], [S56][s56]) |
+| LLM vocabulary argmax | 30522, 32000, 50257, 128256, 151936, 256000 | One row of logits per token; argmax call sites in #2902, model sizes from the model configurations. Sum is a layout proxy, not the same operation. ([S1][s1], [S25][s25]) |
 | Lattice QCD slices / correlators | 110592, 262144, 442368 | Grid geometry and SIMULATeQCD configurations; CUB/hipCUB call sites in #2902. ([S1][s1], [S27][s27], [S28][s28]) |
 | DiffDVR; dynamic embeddings | 131072; 196608 | Image pixels, and the buckets of one table in the default configuration of the embedding benchmark (its configuration of 10 tables is in Section 2.8). ([S1][s1], [S33][s33], [S34][s34]) |
 | Airbender trace columns | 2<sup>20</sup>-2<sup>23</sup>; representative L=2<sup>22</sup> | Library finite-field reductions, possibly strided or chunked. A contiguous float sum is only a layout proxy. ([S1][s1], [S29][s29], [S30][s30]) |
@@ -875,7 +875,7 @@ and can be separate proposals.
 - Whether to compare periodically with a fixed reference version, so that changes accepted one by one with a small loss
   in a family do not add up unseen.
 - Whether to extend the reference inputs beyond the Williams and Bell-Garland matrices, e.g. to a sample of the
-  SuiteSparse collection, or to the whole collection as Merrill and Garland do ([S67][s67]).
+  SuiteSparse collection, or to the whole collection as Merrill and Garland do ([S66][s66]).
 - Whether the same layouts should also drive the benchmarks of the host policies.
 - Whether to take the values of the real inputs from the matrices instead of generating them: for a sum of
   floating-point values this is not expected to change the performance, but for operations whose work depends on the
@@ -899,10 +899,10 @@ ranges of the generated layouts.
 
 The columns of Table A1 that need an explanation:
 
-- The percentiles ([S86][s86]) are over all segments, including the empty ones; where a percentile falls between two
+- The percentiles ([S85][s85]) are over all segments, including the empty ones; where a percentile falls between two
   neighbouring values, the higher one is taken (no interpolation).
-- cv is the coefficient of variation ([S87][s87]) of the length: the standard deviation divided by the average.
-- Gini is the Gini coefficient ([S84][s84]) of the lengths: 0 when all segments have the same length, close to 1 when a
+- cv is the coefficient of variation ([S86][s86]) of the length: the standard deviation divided by the average.
+- Gini is the Gini coefficient ([S83][s83]) of the lengths: 0 when all segments have the same length, close to 1 when a
   few segments hold most of the elements.
 - "Length 1" is the share of the segments of one element.
 - "Longest empty run" is the largest number of consecutive empty segments.
@@ -929,7 +929,7 @@ that need an explanation are explained above.
 | soc-LiveJournal1 | 68,993,773 | 4,847,571 | 14.2 | 0 / 4 / 36 / 142 | 20,293 | 2.54 | 0.72 | 18.9 % | 539,119 (11.1 %) | 84 |
 | webbase-1M | 3,105,536 | 1,000,005 | 3.1 | 2 / 2 / 3 / 17 | 4,700 | 8.16 | 0.35 | 0.6 % | 0 | 0 |
 
-The time of a segmented reduction depends on both its elements and its segments ([S67][s67], [S76][s76]). Every element
+The time of a segmented reduction depends on both its elements and its segments ([S66][s66], [S75][s75]). Every element
 is read and combined, and every segment adds work of its own: at least reading its bounds and writing its result, and
 often more, depending on how the implementation handles segments of different lengths. On top of that, every call has a
 fixed cost. How much each part weighs differs between implementations and inputs, so the statistics describe both the
@@ -962,13 +962,13 @@ of the elements of the input that lie in segments of that range; an empty cell i
 Observations:
 
 - **Averages and sizes.** The averages range from 3 to about 2,600, five of them below 10, and the input sizes from
-  about 1 million to 69 million elements; the rank correlation ([S88][s88]) between the two is moderate (0.45), so the
+  about 1 million to 69 million elements; the rank correlation ([S87][s87]) between the two is moderate (0.45), so the
   length and the size are swept separately.
 - **Spread and empty segments.** Half of the inputs are much narrower than the uniform distribution `[1, 2 * avg]`,
   whose cv is about 0.58: eight have a cv of at most 0.27, three practically a single length. Thirteen inputs have no
   empty segments; the two SNAP graphs have 11 to 19 % of them, in short runs, and `cop20k_A` has 17.6 % in one run.
 - **Heavy tails.** Four inputs (`scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M`) have a maximum of 60 to
-  1,500 times the average; a maximum likelihood fit of a power law ([S62][s62]) to the lengths of at least 10 gives
+  1,500 times the average; a maximum likelihood fit of a power law ([S61][s61]) to the lengths of at least 10 gives
   exponents from about 2 to 3.4 (a rough estimate). The Gini coefficient tells how much of the elements the long
   segments hold: `webbase-1M` has an extreme maximum but a moderate Gini (0.35), `soc-LiveJournal1` a high one (0.72).
 - **Neighbouring lengths.** Table A3 gives the correlation of neighbouring lengths, i.e. the correlation coefficient of
@@ -1158,13 +1158,13 @@ these data come from, and how the libraries measure the time.
 
 ### D.1 Uniform lengths with a swept average (ModernGPU)
 
-ModernGPU ([S76][s76]) draws the lengths uniformly from `[1, 2 * avg]`; one series fixes the average at 500 and varies
+ModernGPU ([S75][s75]) draws the lengths uniformly from `[1, 2 * avg]`; one series fixes the average at 500 and varies
 the input size, the other fixes the input size at 20 million elements and sweeps the average over 10, 20, 50, ...,
-500,000 ([S77][s77]). Its code also supports empty segments, but the benchmark program does not run them.
+500,000 ([S76][s76]). Its code also supports empty segments, but the benchmark program does not run them.
 
 ### D.2 Fixed and bounded-uniform lengths (CUB)
 
-The CUB benchmarks of the CUDA Core Compute Libraries (CCCL) ([S78][s78]) measure `cub::DeviceSegmentedReduce` with
+The CUB benchmarks of the CUDA Core Compute Libraries (CCCL) ([S77][s77]) measure `cub::DeviceSegmentedReduce` with
 fixed segments of 2<sup>0</sup>..2<sup>16</sup> elements and with lengths uniform in `[1, MaxSegmentSize]` for
 `MaxSegmentSize` = 2<sup>1</sup>..2<sup>16</sup>, on 2<sup>16</sup>..2<sup>28</sup> elements: a wide range of lengths,
 but no skew and no empty segments.
@@ -1172,14 +1172,14 @@ but no skew and no empty segments.
 ### D.3 Real sparse matrices (SpMV literature)
 
 Williams et al. ([S6][s6]) selected 14 matrices with diverse row structures for SpMV on multicore platforms; Bell and
-Garland ([S7][s7]) adopted the same set for GPUs, and ModernGPU ([S76][s76]) uses it in its SpMV benchmark of the
+Garland ([S7][s7]) adopted the same set for GPUs, and ModernGPU ([S75][s75]) uses it in its SpMV benchmark of the
 Compressed Sparse Row (CSR) format. All of them (except a generated dense 2,000 x 2,000 matrix) come from the University
 of Florida Sparse Matrix Collection, now the SuiteSparse Matrix Collection ([S4][s4]). In terms of this algorithm, a row
 is a segment: "Rows" is the number of segments, "Nonzeros" is the input size, and "Row length" is the segment length,
 whose average is Nonzeros / Rows.
 
 **Table D1. The matrices of the Williams and Bell-Garland set.** One row per matrix: its domain (FEM is the finite
-element method ([S75][s75]), QCD quantum chromodynamics ([S79][s79])), its numbers of rows and nonzeros, and the average
+element method ([S74][s74]), QCD quantum chromodynamics ([S78][s78])), its numbers of rows and nonzeros, and the average
 and the maximum row length; a row is a segment, and the nonzeros are the input size.
 
 | Matrix | Domain | Rows | Nonzeros | Row length: avg / max |
@@ -1201,7 +1201,7 @@ and the maximum row length; a row is a segment, and the nonzeros are the input s
 
 The counts are those of the CSR form: the stored entries including explicit zeros (the "Pattern Entries" of the
 collection page; its "Nonzeros" is smaller for `pwtk`, `rma10` and `shipsec1`), with symmetric matrices expanded to both
-triangles. Merrill and Garland ([S67][s67]) use the whole collection instead, several thousand matrices, at the cost of
+triangles. Merrill and Garland ([S66][s66]) use the whole collection instead, several thousand matrices, at the cost of
 benchmark time.
 
 For this proposal, the set matters as a collection of length distributions rather than of matrices. Its matrices range
@@ -1210,7 +1210,7 @@ from practically one length to wide spreads with very long rows; Table E2 groups
 ### D.4 Real graphs (SNAP)
 
 The Stanford Large Network Dataset Collection (SNAP) ([S5][s5]) provides social, web, communication and road networks
-whose degree distributions ([S69][s69]) are heavy-tailed and often modelled by power laws ([S62][s62]): most rows are
+whose degree distributions ([S68][s68]) are heavy-tailed and often modelled by power laws ([S61][s61]): most rows are
 short, some are empty, and a few rows have hundreds to tens of thousands of entries. Several SNAP graphs are also part
 of SuiteSparse (group `SNAP`), for example:
 
@@ -1225,10 +1225,10 @@ numbering of SuiteSparse, in which 40,715 of the empty rows of web-Google are un
 ### D.5 Real workloads in the CUB benchmarks
 
 In 2026 the CUB team studied the data of the benchmarks of `DeviceSegmentedReduce` and `DeviceSegmentedSort`
-([S80][s80], [S46][s46]). It converted SuiteSparse matrices to segment offsets and analysed 261 of them ([S81][s81]).
+([S79][s79], [S46][s46]). It converted SuiteSparse matrices to segment offsets and analysed 261 of them ([S80][s80]).
 For segmented reduction it took the SuiteSparse matrices of its segmented sort benchmarks and five customer workloads of
-the cuDF library (libcudf) ([S82][s82]). It set out to characterise the segment sizes ([S83][s83]) (the shares of empty
-and single-entry rows, the Gini coefficient ([S84][s84]), the entropy ([S85][s85])) and compared the times on inputs
+the cuDF library (libcudf) ([S81][s81]). It set out to characterise the segment sizes ([S82][s82]) (the shares of empty
+and single-entry rows, the Gini coefficient ([S83][s83]), the entropy ([S84][s84])) and compared the times on inputs
 generated from fitted parametric distributions with the times on the real ones. The team judged the difference too
 large, most of all for segmented sort (for segmented reduction the distributions were acceptable only with a high
 tolerance), and stores the actual segment sizes ([S46][s46], [S47][s47]). Its data, harness and results are internal;
@@ -1236,8 +1236,8 @@ only the plans and the conclusions are public.
 
 ### D.6 Synthetic power-law graphs (R-MAT, Graph500)
 
-R-MAT ([S59][s59]) and the Kronecker generator of Graph500 ([S64][s64]) produce power-law graphs from a few parameters,
-at any scale and without external data; a Zipf or Pareto distribution ([S62][s62]) with an exponent and a cap does the
+R-MAT ([S58][s58]) and the Kronecker generator of Graph500 ([S63][s63]) produce power-law graphs from a few parameters,
+at any scale and without external data; a Zipf or Pareto distribution ([S61][s61]) with an exponent and a cap does the
 same for segment lengths alone. All of them reproduce the skew of real graphs, but not their exact structure.
 
 ### D.7 Data sources and their users
@@ -1253,12 +1253,12 @@ SpMV or graph algorithms on other hardware and are not directly comparable.
 
 | Source | Link | Content | Used, for example, by |
 |---|---|---|---|
-| SuiteSparse Matrix Collection ([S4][s4]) | https://sparse.tamu.edu (files also on the mirror https://www.cise.ufl.edu/research/sparse/) | about 2,900 sparse matrices from science and engineering, plus graphs mirrored from other collections | Williams et al. ([S6][s6]), Bell and Garland ([S7][s7]), ModernGPU ([S76][s76]), Merrill and Garland (CUB SpMV) ([S67][s67]), CSR5 ([S65][s65]), the benchmarks of Ginkgo through its `ssget` tool ([S71][s71]) |
-| SNAP ([S5][s5]) | https://snap.stanford.edu/data | social, web, citation, communication, road and collaboration networks | graph analytics literature, Gunrock ([S68][s68]); many SNAP graphs are mirrored in SuiteSparse (group `SNAP`) |
-| Laboratory for Web Algorithmics (LAW) ([S60][s60]) | https://law.di.unimi.it/datasets.php | large web and social crawls (e.g. `uk-2002`, `sk-2005`) | GAP Benchmark Suite (`sk-2005`) ([S66][s66]); several LAW graphs are mirrored in SuiteSparse (group `LAW`) |
-| DIMACS Implementation Challenges, 9th and 10th ([S63][s63]) | https://sparse.tamu.edu/DIMACS10 (the 10th challenge graphs in SuiteSparse, e.g. `road_usa`; original site https://sites.cc.gatech.edu/dimacs10/) | road networks, meshes, clustering and partitioning instances | GAP Benchmark Suite (the road network of the USA from the 9th challenge) ([S66][s66]) |
-| Graph500 Kronecker generator ([S64][s64]) | https://graph500.org | synthetic power-law graphs of any scale, R-MAT style ([S59][s59]) | the Graph500 ranking, GAP Benchmark Suite (`kron`) ([S66][s66]) |
-| Matrix Market ([S57][s57]) | https://math.nist.gov/MatrixMarket | an older matrix collection and the coordinate file format used by SuiteSparse | most sparse libraries; the conversion of this proposal |
+| SuiteSparse Matrix Collection ([S4][s4]) | https://sparse.tamu.edu (files also on the mirror https://www.cise.ufl.edu/research/sparse/) | about 2,900 sparse matrices from science and engineering, plus graphs mirrored from other collections | Williams et al. ([S6][s6]), Bell and Garland ([S7][s7]), ModernGPU ([S75][s75]), Merrill and Garland (CUB SpMV) ([S66][s66]), CSR5 ([S64][s64]), the benchmarks of Ginkgo through its `ssget` tool ([S70][s70]) |
+| SNAP ([S5][s5]) | https://snap.stanford.edu/data | social, web, citation, communication, road and collaboration networks | graph analytics literature, Gunrock ([S67][s67]); many SNAP graphs are mirrored in SuiteSparse (group `SNAP`) |
+| Laboratory for Web Algorithmics (LAW) ([S59][s59]) | https://law.di.unimi.it/datasets.php | large web and social crawls (e.g. `uk-2002`, `sk-2005`) | GAP Benchmark Suite (`sk-2005`) ([S65][s65]); several LAW graphs are mirrored in SuiteSparse (group `LAW`) |
+| DIMACS Implementation Challenges, 9th and 10th ([S62][s62]) | https://sparse.tamu.edu/DIMACS10 (the 10th challenge graphs in SuiteSparse, e.g. `road_usa`; original site https://sites.cc.gatech.edu/dimacs10/) | road networks, meshes, clustering and partitioning instances | GAP Benchmark Suite (the road network of the USA from the 9th challenge) ([S65][s65]) |
+| Graph500 Kronecker generator ([S63][s63]) | https://graph500.org | synthetic power-law graphs of any scale, R-MAT style ([S58][s58]) | the Graph500 ranking, GAP Benchmark Suite (`kron`) ([S65][s65]) |
+| Matrix Market ([S56][s56]) | https://math.nist.gov/MatrixMarket | an older matrix collection and the coordinate file format used by SuiteSparse | most sparse libraries; the conversion of this proposal |
 
 ### D.8 How the libraries measure segmented reduction
 
@@ -1271,10 +1271,10 @@ sample, the state of the caches, when it stops, and which memory traffic it coun
 
 | Harness | Timer | Calls per sample | Caches | Stop | Traffic counted |
 |---|---|---|---|---|---|
-| NVBench (CUB) ([S95][s95]) | CUDA events, blocking kernel | 1 (cold measurement); also a batch of calls run back to back | cold (L2 flushed by writing a buffer of its size) | relative standard deviation below 0.5 %, or a stable measurement, or a timeout | values and results, and the offsets for variable sizes |
-| primbench (rocPRIM now) ([S96][s96]) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default (a buffer of 256 MiB written) | coefficient of variation below 1 %, or a timeout | values |
-| Google Benchmark (rocPRIM before the move to primbench) ([S97][s97]) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
-| ModernGPU 1.1 ([S77][s77]) | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
+| NVBench (CUB) ([S94][s94]) | CUDA events, blocking kernel | 1 (cold measurement); also a batch of calls run back to back | cold (L2 flushed by writing a buffer of its size) | relative standard deviation below 0.5 %, or a stable measurement, or a timeout | values and results, and the offsets for variable sizes |
+| primbench (rocPRIM now) ([S95][s95]) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default (a buffer of 256 MiB written) | coefficient of variation below 1 %, or a timeout | values |
+| Google Benchmark (rocPRIM before the move to primbench) ([S96][s96]) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
+| ModernGPU 1.1 ([S76][s76]) | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
 | oneDPL | host steady clock | 1, synchronous | warm or cold (a buffer of 40 times the cache written; reading it instead is proposed, see F.1; a third mode regenerates the input, not used here) | a target time after warm-up | none (time only; the report adds the effective bandwidth, see Appendix F) |
 
 Two differences matter most for a comparison with oneDPL. A batch or a loop of calls queued in one stream hides most of
@@ -1329,11 +1329,11 @@ with the lengths drawn from a few distributions (like the benchmarks reviewed in
 reason about, but they miss the irregular shapes of real data. Offset-defined segments describe any ragged structure:
 ragged tensors, groups and clusters, rows of sparse matrices and neighbourhoods of graph vertices, which are among the
 uses found in the survey of #2902. Sparse matrices and graphs are well represented in real data collections and can
-serve as examples of real irregular length distributions: in their CSR form ([S58][s58], [S74][s74]), the row offsets
+serve as examples of real irregular length distributions: in their CSR form ([S57][s57], [S73][s73]), the row offsets
 are exactly the offsets of this algorithm, and a row sum or a vertex degree computation is a segmented reduction over
-them. They have nearly uniform rows (finite element meshes ([S75][s75])), heavy-tailed rows (web and social graphs
-([S62][s62])), and empty rows: isolated vertices, which have no edges ([S69][s69]), and rows without nonzeros in
-structurally singular matrices ([S61][s61]). The other uses of segmented reduction are covered by generated layouts of
+them. They have nearly uniform rows (finite element meshes ([S74][s74])), heavy-tailed rows (web and social graphs
+([S61][s61])), and empty rows: isolated vertices, which have no edges ([S68][s68]), and rows without nonzeros in
+structurally singular matrices ([S60][s60]). The other uses of segmented reduction are covered by generated layouts of
 their documented shapes.
 
 For example, the matrix
@@ -1365,7 +1365,7 @@ oneapi::dpl::reduce_by_segment(policy, values, values + 5, sums, 3, row_offsets,
 A sparse matrix-vector product `y = A * x` reduces the products `values[k] * x[columns[k]]` over the same segments, and
 in a graph stored in this form a row is the neighbourhood of a vertex. A benchmark needs only the row offsets: they
 define the segments, while the values can be generated. The data collections store the matrices as lists of entries (the
-Matrix Market coordinate format ([S57][s57])); the conversion described in Appendix B builds the row offsets from them.
+Matrix Market coordinate format ([S56][s56])); the conversion described in Appendix B builds the row offsets from them.
 
 The benchmarks should represent what applications run. A use counts as important when a source documents it: an
 application, a library or a benchmark that calls a segmented reduction, or the same computation, on data of a known
@@ -1385,15 +1385,15 @@ of Table E1:
 | Domain | Use | Family of lengths | A segment is | Sizes | Sources |
 |---|---|---|---|---|---|
 | Array libraries, linear programming | batched sums over a short last axis; columns of network-flow linear programs | fixed length | 1 or 2 elements | 2<sup>24</sup> elements of length 1; 2<sup>20</sup> and 2,000,000 of length 2 | ([S2][s2], [S3][s3], [S12][s12]) |
-| Recommender systems | embedding bags of the MLPerf recommendation benchmark | fixed length | the lookups of one feature, constant lengths 1 to 100 | one batch of 65,536 samples: 14,024,704 elements | ([S89][s89], [S11][s11]) |
+| Recommender systems | embedding bags of the MLPerf recommendation benchmark | fixed length | the lookups of one feature, constant lengths 1 to 100 | one batch of 65,536 samples: 14,024,704 elements | ([S88][s88], [S11][s11]) |
 | Solvers of partial differential equations (PDE) | a 7-point 3D stencil | fixed length | a row of 7 elements | about 10<sup>6</sup> rows | ([S7][s7]) |
 | Language models | argmax over the vocabulary | fixed length | a row of the output, 32,000 or 128,256 elements | 64 rows | ([S25][s25]) |
 | Molecular dynamics | neighbour lists | narrow | the atoms within the neighbour-list distance of an atom (cutoff plus skin): mean 752 (the full list, twice the half list of the log), cv 0.03 | 2<sup>24</sup> elements | ([S9][s9]) |
-| High-energy physics | particle-flow candidates, muons and electrons per collision event, summed per event as ragged arrays (such sums run as segmented reductions in Awkward Array) | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, cv 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | 2<sup>26</sup> elements (about 42,000 events) for particle-flow candidates; 2<sup>18</sup> elements for muons and electrons | ([S10][s10], [S8][s8], [S101][s101]) |
-| Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | moderate spread; small inputs (the other two) | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | 2<sup>20</sup>; 816 (32 molecules of 25.5 atoms); 6,574 elements (the last one computed for this proposal; the sources give 1,024 seeds and a fan-out of 10) | ([S90][s90], [S99][s99], [S94][s94], [S102][s102], [S70][s70], [S103][s103], [S104][s104]) |
-| Circuit simulation | rows of circuit matrices | heavy tail | a row; in the source matrices a heavy tail up to 10<sup>5</sup> times the average, beyond the 16 reference inputs | 2<sup>24</sup> elements, two exponents (2.1 and 2.65) | ([S92][s92], [S93][s93]) |
-| Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed, after the capacity factors of up to 11 that the MegaBlocks study cites) | 524,288 and 2<sup>20</sup> tokens for 64 experts; 2<sup>26</sup> and 503,316,480 for 256 | ([S72][s72], [S100][s100], [S73][s73]) |
-| Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | ([S91][s91]) |
+| High-energy physics | particle-flow candidates, muons and electrons per collision event, summed per event as ragged arrays (such sums run as segmented reductions in Awkward Array) | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, cv 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | 2<sup>26</sup> elements (about 42,000 events) for particle-flow candidates; 2<sup>18</sup> elements for muons and electrons | ([S10][s10], [S8][s8], [S100][s100]) |
+| Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | moderate spread; small inputs (the other two) | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | 2<sup>20</sup>; 816 (32 molecules of 25.5 atoms); 6,574 elements (the last one computed for this proposal; the sources give 1,024 seeds and a fan-out of 10) | ([S89][s89], [S98][s98], [S93][s93], [S101][s101], [S69][s69], [S102][s102], [S103][s103]) |
+| Circuit simulation | rows of circuit matrices | heavy tail | a row; in the source matrices a heavy tail up to 10<sup>5</sup> times the average, beyond the 16 reference inputs | 2<sup>24</sup> elements, two exponents (2.1 and 2.65) | ([S91][s91], [S92][s92]) |
+| Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed, after the capacity factors of up to 11 that the MegaBlocks study cites) | 524,288 and 2<sup>20</sup> tokens for 64 experts; 2<sup>26</sup> and 503,316,480 for 256 | ([S71][s71], [S99][s99], [S72][s72]) |
+| Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | ([S90][s90]) |
 
 The 16 reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other kind
 of important data: finite element models, a wind tunnel, lattice quantum chromodynamics, a protein, an epidemic model,
@@ -1476,7 +1476,7 @@ at the scale of the application:
 - **Sequencing reads.** FastQC computes the mean quality of every read over its bases ([S16][s16]), and the sequencer
   gives reads of 50, 100, 150 and 300 bases ([S17][s17]); 65,536 reads per call is our choice.
 - **Quadrature points of finite elements.** MFEM computes the error of every element by a sum over its quadrature points
-  ([S98][s98]); the bake-off problems of CEED use `q = p + 2` points per direction, i.e. 64, 512 and 1,000 points per
+  ([S97][s97]); the bake-off problems of CEED use `q = p + 2` points per direction, i.e. 64, 512 and 1,000 points per
   hexahedron for the orders 2, 6 and 8, and their benchmark script runs up to 2<sup>18</sup>, 2<sup>13</sup> and
   2<sup>12</sup> elements on one process at these orders ([S18][s18], [S19][s19]).
 
@@ -1501,12 +1501,12 @@ share of empty segments, and where the longest segments lie.
 
 | Data and segments | Segments | Mean | Max / mean | Elements in the longest 1 % | Empty | Placement of the longest segments | Source |
 |---|---|---|---|---|---|---|---|
-| ASIC_680k (circuit matrix), rows | 682,862 | 5.67 | 69,712 | 24.3 % | 0 | - | ([S92][s92]) |
-| Circuit5M (circuit matrix), rows | 5,558,326 | 10.7 | about 1.2 x 10<sup>5</sup> | 20 rows of at least 10<sup>5</sup> elements hold at least 12.9 % | not published | - | ([S93][s93]) |
-| lp_osa_60 (linear program), rows | 10,280 | 137 | 1,266 | 82.8 % | 0 | about 80 % of the top 1 % rows lie in the last tenth of the rows | ([S92][s92]) |
-| com-Youtube (social graph), degrees | 1,134,890 | 5.27 | 5,461 | 36.5 % | 0 | about 80 % of the top 0.1 % vertices lie in the first tenth of the ids | ([S105][s105]) |
-| web-Google (web graph), in-degrees | 875,713 | 5.83 | 1,085 | 28.6 % | 18.4 % | - | ([S91][s91]) |
-| ogbn-arxiv (citation graph), in-degrees | 169,343 | 6.89 | 1,910 | 39.9 % | 36.6 % | - | ([S106][s106]) |
+| ASIC_680k (circuit matrix), rows | 682,862 | 5.67 | 69,712 | 24.3 % | 0 | - | ([S91][s91]) |
+| Circuit5M (circuit matrix), rows | 5,558,326 | 10.7 | about 1.2 x 10<sup>5</sup> | 20 rows of at least 10<sup>5</sup> elements hold at least 12.9 % | not published | - | ([S92][s92]) |
+| lp_osa_60 (linear program), rows | 10,280 | 137 | 1,266 | 82.8 % | 0 | about 80 % of the top 1 % rows lie in the last tenth of the rows | ([S91][s91]) |
+| com-Youtube (social graph), degrees | 1,134,890 | 5.27 | 5,461 | 36.5 % | 0 | about 80 % of the top 0.1 % vertices lie in the first tenth of the ids | ([S104][s104]) |
+| web-Google (web graph), in-degrees | 875,713 | 5.83 | 1,085 | 28.6 % | 18.4 % | - | ([S90][s90]) |
+| ogbn-arxiv (citation graph), in-degrees | 169,343 | 6.89 | 1,910 | 39.9 % | 36.6 % | - | ([S105][s105]) |
 
 **A mixture of fixed lengths.** The embedding bags of the MLPerf recommendation benchmark (Table E1) mix fixed lengths:
 its 26 features have the constant lengths 1 (11 features), 2 (2 features), 3 (3 features), 5, 6 (2 features), 7, 8, 9,
@@ -1514,7 +1514,7 @@ its 26 features have the constant lengths 1 (11 features), 2 (2 features), 3 (3 
 samples gives 1,703,936 segments and 14,024,704 elements, and the segments of a feature form one run. As an extended
 layout of the offsets benchmark this is the exact-weight histogram
 `1:11,2:2,3:3,5:1,6:2,7:1,8:1,9:1,10:1,12:1,27:1,100:1` with the segments grouped by length, an ordering beyond shuffle
-and cluster_zero (Section 4.3). ([S89][s89], [S11][s11])
+and cluster_zero (Section 4.3). ([S88][s88], [S11][s11])
 
 ## Appendix F. Measurement methodology in detail
 
@@ -1541,7 +1541,7 @@ CUB rule of F.5, are descriptive only (Section 6.1).
 - **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
   harness, which before every call goes through a buffer 40 times the size of the cache that the GPU reports (on the
   host, a buffer of 4 MB per core, at most 256 MB), with the aim of flushing the last-level cache, as NVBench
-  ([S95][s95]) and primbench ([S96][s96]) flush it by default; the flush aims to make every call read its input from
+  ([S94][s94]) and primbench ([S95][s95]) flush it by default; the flush aims to make every call read its input from
   memory, whatever the size of that cache, but it does not guarantee that every access misses. The existing harness
   writes the buffer; this RFC proposes to read it instead, a change of the harness that is not merged yet. A flush that
   writes, as NVBench and primbench do (a memset of a buffer of the size of the L2 cache, or of 256 MiB), leaves the
@@ -1987,119 +1987,117 @@ choices in this RFC are proposals.
   4096](https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/27d67f1b5f57dc0953326b2601d68371d40ea8da/config.json);
   [DeepSeek-V3,
   7168](https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/e815299b0bcbac849fa540c768ef21845365c9eb/config.json).
-- **S56.** [Llama-3-8B model configuration, hidden and vocabulary
-  dimensions](https://huggingface.co/NousResearch/Meta-Llama-3-8B/raw/315b20096dc791d381d514deb5f8bd9c8d6d3061/config.json)
-- **S57.** R. F. Boisvert, R. Pozo, K. Remington, R. F. Barrett and J. J. Dongarra. [Matrix Market: A Web Resource for
+- **S56.** R. F. Boisvert, R. Pozo, K. Remington, R. F. Barrett and J. J. Dongarra. [Matrix Market: A Web Resource for
   Test Matrix Collections](https://math.nist.gov/MatrixMarket). In: Quality of Numerical Software, Chapman & Hall, 1997.
-- **S58.** Y. Saad. [Iterative Methods for Sparse Linear Systems](https://doi.org/10.1137/1.9780898718003). 2nd ed.,
+- **S57.** Y. Saad. [Iterative Methods for Sparse Linear Systems](https://doi.org/10.1137/1.9780898718003). 2nd ed.,
   SIAM, 2003, Chapter 3 (storage schemes of sparse matrices).
-- **S59.** D. Chakrabarti, Y. Zhan and C. Faloutsos. [R-MAT: A Recursive Model for Graph
+- **S58.** D. Chakrabarti, Y. Zhan and C. Faloutsos. [R-MAT: A Recursive Model for Graph
   Mining](https://doi.org/10.1137/1.9781611972740.43). Proceedings of the SIAM International Conference on Data
   Mining, 2004.
-- **S60.** P. Boldi and S. Vigna. [The WebGraph Framework I: Compression
+- **S59.** P. Boldi and S. Vigna. [The WebGraph Framework I: Compression
   Techniques](https://doi.org/10.1145/988672.988752). Proceedings of WWW'04, 2004.
-- **S61.** T. A. Davis. [Direct Methods for Sparse Linear Systems](https://doi.org/10.1137/1.9780898718881). SIAM, 2006
+- **S60.** T. A. Davis. [Direct Methods for Sparse Linear Systems](https://doi.org/10.1137/1.9780898718881). SIAM, 2006
   (structural rank and structurally singular matrices).
-- **S62.** A. Clauset, C. R. Shalizi and M. E. J. Newman. [Power-Law Distributions in Empirical
+- **S61.** A. Clauset, C. R. Shalizi and M. E. J. Newman. [Power-Law Distributions in Empirical
   Data](https://doi.org/10.1137/070710111). SIAM Review 51(4), 2009 (power laws, Zipf and Pareto distributions, heavy
   tails, the maximum likelihood fit with a lower bound).
-- <a id="s63"></a>**S63.** C. Demetrescu, A. V. Goldberg and D. S. Johnson (eds.). *The Shortest Path Problem: Ninth
+- <a id="s62"></a>**S62.** C. Demetrescu, A. V. Goldberg and D. S. Johnson (eds.). *The Shortest Path Problem: Ninth
   DIMACS Implementation Challenge.* DIMACS Series in Discrete Mathematics and Theoretical Computer Science 74,
   AMS, 2009. <https://doi.org/10.1090/dimacs/074>; D. A. Bader, H. Meyerhenke, P. Sanders and D. Wagner (eds.). *Graph
   Partitioning and Graph Clustering: Tenth DIMACS Implementation Challenge.* Contemporary Mathematics 588, AMS, 2013.
   <https://doi.org/10.1090/conm/588>
-- **S64.** R. C. Murphy, K. B. Wheeler, B. W. Barrett and J. A. Ang. [Introducing the Graph 500](https://graph500.org).
+- **S63.** R. C. Murphy, K. B. Wheeler, B. W. Barrett and J. A. Ang. [Introducing the Graph 500](https://graph500.org).
   Cray User Group, 2010.
-- **S65.** W. Liu and B. Vinter. [CSR5: An Efficient Storage Format for Cross-Platform Sparse Matrix-Vector
+- **S64.** W. Liu and B. Vinter. [CSR5: An Efficient Storage Format for Cross-Platform Sparse Matrix-Vector
   Multiplication](https://doi.org/10.1145/2751205.2751209). Proceedings of ICS'15, 2015.
-- <a id="s66"></a>**S66.** S. Beamer, K. Asanovic and D. Patterson. *The GAP Benchmark Suite.* arXiv:1508.03619, 2015.
+- <a id="s65"></a>**S65.** S. Beamer, K. Asanovic and D. Patterson. *The GAP Benchmark Suite.* arXiv:1508.03619, 2015.
   <https://arxiv.org/abs/1508.03619>, <https://github.com/sbeamer/gapbs>
-- <a id="s67"></a>**S67.** D. Merrill and M. Garland. *Merge-Based Parallel Sparse Matrix-Vector Multiplication.*
+- <a id="s66"></a>**S66.** D. Merrill and M. Garland. *Merge-Based Parallel Sparse Matrix-Vector Multiplication.*
   Proceedings of SC'16, 2016. <https://doi.org/10.1109/SC.2016.57>, abstract and preprint:
   <https://github.com/dumerrill/merge-spmv>
-- <a id="s68"></a>**S68.** Y. Wang, A. Davidson, Y. Pan, Y. Wu, A. Riffel and J. D. Owens. *Gunrock: A High-Performance
+- <a id="s67"></a>**S67.** Y. Wang, A. Davidson, Y. Pan, Y. Wu, A. Riffel and J. D. Owens. *Gunrock: A High-Performance
   Graph Processing Library on the GPU.* Proceedings of PPoPP'16, 2016. <https://doi.org/10.1145/2851141.2851145>,
   <https://github.com/gunrock/gunrock>
-- <a id="s69"></a>**S69.** R. Diestel. *Graph Theory.* 5th ed., Springer, 2017, Chapter 1 (the degree of a vertex; a
+- <a id="s68"></a>**S68.** R. Diestel. *Graph Theory.* 5th ed., Springer, 2017, Chapter 1 (the degree of a vertex; a
   vertex of degree 0 is isolated). <https://doi.org/10.1007/978-3-662-53622-3>. Also: *Degree (graph theory).*
   Wikipedia. <https://en.wikipedia.org/wiki/Degree_(graph_theory)>
-- **S70.** W. L. Hamilton, R. Ying and J. Leskovec. [Inductive Representation Learning on Large
+- **S69.** W. L. Hamilton, R. Ying and J. Leskovec. [Inductive Representation Learning on Large
   Graphs](https://arxiv.org/abs/1706.02216). Advances in Neural Information Processing Systems 30, 2017 (GraphSAGE).
-- <a id="s71"></a>**S71.** H. Anzt et al. *Ginkgo: A Modern Linear Operator Algebra Framework for High Performance
+- <a id="s70"></a>**S70.** H. Anzt et al. *Ginkgo: A Modern Linear Operator Algebra Framework for High Performance
   Computing.* ACM Transactions on Mathematical Software 48(1), 2022. <https://doi.org/10.1145/3480935>,
   <https://github.com/ginkgo-project/ginkgo>, `ssget`: <https://github.com/ginkgo-project/ssget>
-- **S72.** T. Gale, D. Narayanan, C. Young and M. Zaharia. [MegaBlocks: Efficient Sparse Training with
+- **S71.** T. Gale, D. Narayanan, C. Young and M. Zaharia. [MegaBlocks: Efficient Sparse Training with
   Mixture-of-Experts](https://arxiv.org/abs/2211.15841). arXiv:2211.15841, 2022.
-- **S73.** DeepSeek-AI et al. [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437). arXiv:2412.19437, 2024.
-- **S74.** [Sparse matrix: Compressed sparse
+- **S72.** DeepSeek-AI et al. [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437). arXiv:2412.19437, 2024.
+- **S73.** [Sparse matrix: Compressed sparse
   row](https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29). Wikipedia.
-- **S75.** [Finite element method](https://en.wikipedia.org/wiki/Finite_element_method). Wikipedia.
-- <a id="s76"></a>**S76.** S. Baxter. *ModernGPU.* NVIDIA Research. <https://github.com/moderngpu/moderngpu> (version
+- **S74.** [Finite element method](https://en.wikipedia.org/wiki/Finite_element_method). Wikipedia.
+- <a id="s75"></a>**S75.** S. Baxter. *ModernGPU.* NVIDIA Research. <https://github.com/moderngpu/moderngpu> (version
   1.1: `benchmarksegreduce`, `benchmarkspmvcsr`); segmented reduction: <https://moderngpu.github.io/segreduce.html>
-- <a id="s77"></a>**S77.** S. Baxter. *ModernGPU 1.1: segmented reduction benchmark and timer.*
+- <a id="s76"></a>**S76.** S. Baxter. *ModernGPU 1.1: segmented reduction benchmark and timer.*
   <https://github.com/moderngpu/moderngpu/blob/4cddabe1201a325fc630ed4ce718583d35658f8e/benchmarksegreduce/benchmarksegreduce.cu>,
   <https://github.com/moderngpu/moderngpu/blob/4cddabe1201a325fc630ed4ce718583d35658f8e/src/mgpucontext.cu>
-- **S78.** NVIDIA. [CCCL: CUB device-wide segmented reduction and its benchmarks](https://github.com/NVIDIA/cccl).
+- **S77.** NVIDIA. [CCCL: CUB device-wide segmented reduction and its benchmarks](https://github.com/NVIDIA/cccl).
   (`cub/benchmarks/bench/segmented_reduce`).
-- **S79.** [Quantum chromodynamics](https://en.wikipedia.org/wiki/Quantum_chromodynamics). Wikipedia.
-- **S80.** NVIDIA CCCL issue #11250. [[FEA]: collect segmented reduce
+- **S78.** [Quantum chromodynamics](https://en.wikipedia.org/wiki/Quantum_chromodynamics). Wikipedia.
+- **S79.** NVIDIA CCCL issue #11250. [[FEA]: collect segmented reduce
   benchmarks](https://github.com/NVIDIA/cccl/issues/11250). 2026.
-- **S81.** NVIDIA CCCL issue #11024. [[FEA]: Add SuiteSparse Matrix Market workloads for segmented
+- **S80.** NVIDIA CCCL issue #11024. [[FEA]: Add SuiteSparse Matrix Market workloads for segmented
   reduce](https://github.com/NVIDIA/cccl/issues/11024). 2026.
-- **S82.** NVIDIA CCCL issue #11313. [[FEA]: Collect representative DeviceSegmentedReduce
+- **S81.** NVIDIA CCCL issue #11313. [[FEA]: Collect representative DeviceSegmentedReduce
   workloads](https://github.com/NVIDIA/cccl/issues/11313). 2026.
-- **S83.** NVIDIA CCCL issue #11315. [[SPIKE]: Characterize real segmented-workload
+- **S82.** NVIDIA CCCL issue #11315. [[SPIKE]: Characterize real segmented-workload
   distributions](https://github.com/NVIDIA/cccl/issues/11315). 2026.
-- **S84.** [Gini coefficient](https://en.wikipedia.org/wiki/Gini_coefficient). Wikipedia.
-- **S85.** [Entropy (information theory)](https://en.wikipedia.org/wiki/Entropy_(information_theory)). Wikipedia.
-- **S86.** [Percentile](https://en.wikipedia.org/wiki/Percentile). Wikipedia.
-- **S87.** [Coefficient of variation](https://en.wikipedia.org/wiki/Coefficient_of_variation). Wikipedia.
-- **S88.** [Spearman's rank correlation
+- **S83.** [Gini coefficient](https://en.wikipedia.org/wiki/Gini_coefficient). Wikipedia.
+- **S84.** [Entropy (information theory)](https://en.wikipedia.org/wiki/Entropy_(information_theory)). Wikipedia.
+- **S85.** [Percentile](https://en.wikipedia.org/wiki/Percentile). Wikipedia.
+- **S86.** [Coefficient of variation](https://en.wikipedia.org/wiki/Coefficient_of_variation). Wikipedia.
+- **S87.** [Spearman's rank correlation
   coefficient](https://en.wikipedia.org/wiki/Spearman%27s_rank_correlation_coefficient). Wikipedia.
-- **S89.** MLCommons. [DLRM-DCNv2 benchmark (retired),
+- **S88.** MLCommons. [DLRM-DCNv2 benchmark (retired),
   README](https://github.com/mlcommons/training/blob/e309244f7f81ecb00da434cae98355a73fc50ff0/retired_benchmarks/recommendation_v2/torchrec_dlrm/README.MD).
-- **S90.** GraphSAGE project. [Protein-protein interaction graph (ppi.zip)](http://snap.stanford.edu/graphsage/ppi.zip).
-- **S91.** SNAP. [web-Google: Google web graph](https://snap.stanford.edu/data/web-Google.html).
-- **S92.** [SuiteSparse Matrix Collection, University of Florida mirror: matrices ASIC_680k and
+- **S89.** GraphSAGE project. [Protein-protein interaction graph (ppi.zip)](http://snap.stanford.edu/graphsage/ppi.zip).
+- **S90.** SNAP. [web-Google: Google web graph](https://snap.stanford.edu/data/web-Google.html).
+- **S91.** [SuiteSparse Matrix Collection, University of Florida mirror: matrices ASIC_680k and
   lp_osa_60](https://www.cise.ufl.edu/research/sparse/MM/). (`MM/<group>/<name>.tar.gz`).
-- **S93.** D. Merrill. [merge-spmv
+- **S92.** D. Merrill. [merge-spmv
   README](https://github.com/dumerrill/merge-spmv/blob/18895571ce9af960ee207dae541b0ffc701ea4bb/README.md) (statistics
   of Circuit5M).
-- **S94.** Open Graph Benchmark. [Molecule example
+- **S93.** Open Graph Benchmark. [Molecule example
   main_pyg.py](https://github.com/snap-stanford/ogb/blob/61e9784ca76edeaa6e259ba0f836099608ff0586/examples/graphproppred/mol/main_pyg.py#L76).
-- <a id="s95"></a>**S95.** NVIDIA. *NVBench.* Stopping criterion, noise and timeout:
+- <a id="s94"></a>**S94.** NVIDIA. *NVBench.* Stopping criterion, noise and timeout:
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/docs/cli_help.md>; cold measurement
   with the L2 flush and the blocking kernel:
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cu>,
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cuh>; the
   flush of the L2 cache, a memset of a buffer of its size:
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/l2flush.cuh#L46-L74>
-- <a id="s96"></a>**S96.** AMD. *primbench*, the benchmark library of rocPRIM (directory `shared/primbench` of the
+- <a id="s95"></a>**S95.** AMD. *primbench*, the benchmark library of rocPRIM (directory `shared/primbench` of the
   rocm-libraries repository).
   <https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/README.md>; the
   flush of the cache, a memset of a buffer of 256 MiB by default:
   <https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/primbench.hpp#L83-L84>,
   <https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/primbench.hpp#L2355-L2364>
-- **S97.** AMD. [rocPRIM
+- **S96.** AMD. [rocPRIM
   benchmarks](https://github.com/ROCm/rocPRIM/blob/rocm-6.4.0/benchmark/benchmark_device_segmented_reduce.cpp) (Google
   Benchmark) at the tag `rocm-6.4.0`, e.g. the segmented reduction benchmark.
-- **S98.** MFEM. [The errors per element of a grid
+- **S97.** MFEM. [The errors per element of a grid
   function](https://github.com/mfem/mfem/blob/1d76b9947f2bf1aa95025573d9c2b9a3eb0de157/fem/gridfunc.cpp)
   (`ComputeElementLpErrors`).
-- **S99.** J. Zhang, X. Shi, J. Xie, H. Ma, I. King and D.-Y. Yeung. [GaAN: Gated Attention Networks for Learning on
+- **S98.** J. Zhang, X. Shi, J. Xie, H. Ma, I. King and D.-Y. Yeung. [GaAN: Gated Attention Networks for Learning on
   Large and Spatiotemporal Graphs](https://arxiv.org/abs/1803.07294). arXiv:1803.07294, 2018.
-- **S100.** N. Muennighoff et al. [OLMoE: Open Mixture-of-Experts Language Models](https://arxiv.org/abs/2409.02060).
+- **S99.** N. Muennighoff et al. [OLMoE: Open Mixture-of-Experts Language Models](https://arxiv.org/abs/2409.02060).
   arXiv:2409.02060, 2024.
-- **S101.** I. Osborne and M. Goyal. [Advancing Awkward Arrays for High-Performance CPU and GPU
+- **S100.** I. Osborne and M. Goyal. [Advancing Awkward Arrays for High-Performance CPU and GPU
   Processing](https://arxiv.org/abs/2607.28145). arXiv:2607.28145, 2026.
-- **S102.** Open Graph Benchmark. [Graph property prediction](https://ogb.stanford.edu/docs/graphprop/) (ogbg-molhiv).
-- **S103.** PyTorch Geometric.
+- **S101.** Open Graph Benchmark. [Graph property prediction](https://ogb.stanford.edu/docs/graphprop/) (ogbg-molhiv).
+- **S102.** PyTorch Geometric.
   [examples/reddit.py](https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/reddit.py#L21-L26).
-- **S104.** PyTorch Geometric.
+- **S103.** PyTorch Geometric.
   [examples/ogbn_train.py](https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/ogbn_train.py#L47-L53).
-- **S105.** SNAP. [com-Youtube: Youtube social network and ground-truth
+- **S104.** SNAP. [com-Youtube: Youtube social network and ground-truth
   communities](https://snap.stanford.edu/data/com-Youtube.html).
-- **S106.** Open Graph Benchmark. [Node property prediction](https://ogb.stanford.edu/docs/nodeprop/) (ogbn-arxiv).
+- **S105.** Open Graph Benchmark. [Node property prediction](https://ogb.stanford.edu/docs/nodeprop/) (ogbn-arxiv).
 
 [s1]: https://github.com/uxlfoundation/oneDPL/blob/11039f5f1809dff27e4d8cde5dddd5a8eabd3bf9/rfcs/proposed/segmented_reduce/usage_pattern_study.md
 [s2]: https://github.com/cupy/cupy/issues/8092
@@ -2156,54 +2154,53 @@ choices in this RFC are proposals.
 [s53]: https://datasets-server.huggingface.co/statistics?dataset=philipphager/MSLR-WEB10k&config=default&split=train
 [s54]: https://github.com/IBM/aihwkit/blob/b5aeea78859a4a028975519e154088d3ae0efeaf/src/rpucuda/cuda/maximizer.cu#L331-L360
 [s55]: #s55
-[s56]: https://huggingface.co/NousResearch/Meta-Llama-3-8B/raw/315b20096dc791d381d514deb5f8bd9c8d6d3061/config.json
-[s57]: https://math.nist.gov/MatrixMarket
-[s58]: https://doi.org/10.1137/1.9780898718003
-[s59]: https://doi.org/10.1137/1.9781611972740.43
-[s60]: https://doi.org/10.1145/988672.988752
-[s61]: https://doi.org/10.1137/1.9780898718881
-[s62]: https://doi.org/10.1137/070710111
-[s63]: #s63
-[s64]: https://graph500.org
-[s65]: https://doi.org/10.1145/2751205.2751209
+[s56]: https://math.nist.gov/MatrixMarket
+[s57]: https://doi.org/10.1137/1.9780898718003
+[s58]: https://doi.org/10.1137/1.9781611972740.43
+[s59]: https://doi.org/10.1145/988672.988752
+[s60]: https://doi.org/10.1137/1.9780898718881
+[s61]: https://doi.org/10.1137/070710111
+[s62]: #s62
+[s63]: https://graph500.org
+[s64]: https://doi.org/10.1145/2751205.2751209
+[s65]: #s65
 [s66]: #s66
 [s67]: #s67
 [s68]: #s68
-[s69]: #s69
-[s70]: https://arxiv.org/abs/1706.02216
-[s71]: #s71
-[s72]: https://arxiv.org/abs/2211.15841
-[s73]: https://arxiv.org/abs/2412.19437
-[s74]: https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29
-[s75]: https://en.wikipedia.org/wiki/Finite_element_method
+[s69]: https://arxiv.org/abs/1706.02216
+[s70]: #s70
+[s71]: https://arxiv.org/abs/2211.15841
+[s72]: https://arxiv.org/abs/2412.19437
+[s73]: https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29
+[s74]: https://en.wikipedia.org/wiki/Finite_element_method
+[s75]: #s75
 [s76]: #s76
-[s77]: #s77
-[s78]: https://github.com/NVIDIA/cccl
-[s79]: https://en.wikipedia.org/wiki/Quantum_chromodynamics
-[s80]: https://github.com/NVIDIA/cccl/issues/11250
-[s81]: https://github.com/NVIDIA/cccl/issues/11024
-[s82]: https://github.com/NVIDIA/cccl/issues/11313
-[s83]: https://github.com/NVIDIA/cccl/issues/11315
-[s84]: https://en.wikipedia.org/wiki/Gini_coefficient
-[s85]: https://en.wikipedia.org/wiki/Entropy_(information_theory)
-[s86]: https://en.wikipedia.org/wiki/Percentile
-[s87]: https://en.wikipedia.org/wiki/Coefficient_of_variation
-[s88]: https://en.wikipedia.org/wiki/Spearman%27s_rank_correlation_coefficient
-[s89]: https://github.com/mlcommons/training/blob/e309244f7f81ecb00da434cae98355a73fc50ff0/retired_benchmarks/recommendation_v2/torchrec_dlrm/README.MD
-[s90]: http://snap.stanford.edu/graphsage/ppi.zip
-[s91]: https://snap.stanford.edu/data/web-Google.html
-[s92]: https://www.cise.ufl.edu/research/sparse/MM/
-[s93]: https://github.com/dumerrill/merge-spmv/blob/18895571ce9af960ee207dae541b0ffc701ea4bb/README.md
-[s94]: https://github.com/snap-stanford/ogb/blob/61e9784ca76edeaa6e259ba0f836099608ff0586/examples/graphproppred/mol/main_pyg.py#L76
+[s77]: https://github.com/NVIDIA/cccl
+[s78]: https://en.wikipedia.org/wiki/Quantum_chromodynamics
+[s79]: https://github.com/NVIDIA/cccl/issues/11250
+[s80]: https://github.com/NVIDIA/cccl/issues/11024
+[s81]: https://github.com/NVIDIA/cccl/issues/11313
+[s82]: https://github.com/NVIDIA/cccl/issues/11315
+[s83]: https://en.wikipedia.org/wiki/Gini_coefficient
+[s84]: https://en.wikipedia.org/wiki/Entropy_(information_theory)
+[s85]: https://en.wikipedia.org/wiki/Percentile
+[s86]: https://en.wikipedia.org/wiki/Coefficient_of_variation
+[s87]: https://en.wikipedia.org/wiki/Spearman%27s_rank_correlation_coefficient
+[s88]: https://github.com/mlcommons/training/blob/e309244f7f81ecb00da434cae98355a73fc50ff0/retired_benchmarks/recommendation_v2/torchrec_dlrm/README.MD
+[s89]: http://snap.stanford.edu/graphsage/ppi.zip
+[s90]: https://snap.stanford.edu/data/web-Google.html
+[s91]: https://www.cise.ufl.edu/research/sparse/MM/
+[s92]: https://github.com/dumerrill/merge-spmv/blob/18895571ce9af960ee207dae541b0ffc701ea4bb/README.md
+[s93]: https://github.com/snap-stanford/ogb/blob/61e9784ca76edeaa6e259ba0f836099608ff0586/examples/graphproppred/mol/main_pyg.py#L76
+[s94]: #s94
 [s95]: #s95
-[s96]: #s96
-[s97]: https://github.com/ROCm/rocPRIM/blob/rocm-6.4.0/benchmark/benchmark_device_segmented_reduce.cpp
-[s98]: https://github.com/mfem/mfem/blob/1d76b9947f2bf1aa95025573d9c2b9a3eb0de157/fem/gridfunc.cpp
-[s99]: https://arxiv.org/abs/1803.07294
-[s100]: https://arxiv.org/abs/2409.02060
-[s101]: https://arxiv.org/abs/2607.28145
-[s102]: https://ogb.stanford.edu/docs/graphprop/
-[s103]: https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/reddit.py#L21-L26
-[s104]: https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/ogbn_train.py#L47-L53
-[s105]: https://snap.stanford.edu/data/com-Youtube.html
-[s106]: https://ogb.stanford.edu/docs/nodeprop/
+[s96]: https://github.com/ROCm/rocPRIM/blob/rocm-6.4.0/benchmark/benchmark_device_segmented_reduce.cpp
+[s97]: https://github.com/mfem/mfem/blob/1d76b9947f2bf1aa95025573d9c2b9a3eb0de157/fem/gridfunc.cpp
+[s98]: https://arxiv.org/abs/1803.07294
+[s99]: https://arxiv.org/abs/2409.02060
+[s100]: https://arxiv.org/abs/2607.28145
+[s101]: https://ogb.stanford.edu/docs/graphprop/
+[s102]: https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/reddit.py#L21-L26
+[s103]: https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/ogbn_train.py#L47-L53
+[s104]: https://snap.stanford.edu/data/com-Youtube.html
+[s105]: https://ogb.stanford.edu/docs/nodeprop/
