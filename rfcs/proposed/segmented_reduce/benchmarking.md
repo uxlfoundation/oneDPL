@@ -382,10 +382,9 @@ candidates until measured.
 ## 3. Generator requirements
 
 The segment generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
-nonnegative lengths, including the special case of equal lengths. The fixed-length benchmark needs only L and M and does
-not invoke the segment generator. Separate input controls from computed diagnostics. The following table specifies the
-offsets generator controls; fixed-length configuration is described in Section 3.4. The design is a proposal motivated
-by the evidence in Section 2.
+nonnegative lengths, including the special case of equal lengths. Separate input controls from computed diagnostics. The
+following table specifies the offsets generator controls; fixed-length configuration is described in Section 3.4. The
+design is a proposal motivated by the evidence in Section 2.
 
 | Control | Empirical motivation | Initial choice |
 |---|---|---|
@@ -558,10 +557,10 @@ Appendix C gives complete proposed configuration files for the core sets, `segme
 `segment_regions_fixed_core.txt`, the core subsets of the two files above.
 
 For example, `len=4,8,16 m=1024,4096` expands to six fixed benchmark points. The fixed-length executable does not
-generate lengths or offsets, even for validation of its own regular layout. Compare the two overloads by passing the
-same L/M pair to the offsets benchmark as a constant-length shape, generating `offset[i] = i*L` before timing. Use the
-same values and operation. An implicit offset iterator, if supported, is a distinct comparator. No fixed-length
-generator or separate descriptor-building API is required.
+generate lengths or offsets, even for validation of its own regular layout or for hashing. Compare the two overloads by
+passing the same L/M pair to the offsets benchmark as a constant-length shape, generating `offset[i] = i*L` before
+timing. Use the same values and operation. An implicit offset iterator, if supported, is a distinct comparator. No
+fixed-length generator or separate descriptor-building API is required.
 
 ### 3.5 Reproducibility and integration
 
@@ -573,8 +572,7 @@ output segments belong in API-specific correctness/boundary tests according to t
 Record generator version and ordered-length hash for offsets, and a canonical (L,M) identifier for fixed points. Record
 N, M, mean, CV, extrema, zero share, longest zero run, segment and element histograms and concentration as applicable;
 fixed statistics are analytical. Record the value seed separately from layout seed. Identical values and logical
-boundaries are mandatory for A/B and cross-overload comparisons. The fixed-length benchmark must not allocate an offset
-array merely for hashing or validation.
+boundaries are mandatory for A/B and cross-overload comparisons.
 
 Reuse the region files (the configuration files of the benchmarks, `segment_regions*.txt`), the runner option `-g`,
 `segment_generator.hpp` and `seggen` of the prototype (Section 3.6) where practical. Refactor common parsing/expansion
@@ -1051,7 +1049,7 @@ Observations:
   length and the size are swept separately.
 - **Spread and empty segments.** Half of the inputs are much narrower than the uniform distribution `[1, 2 * avg]`,
   whose CV is about 0.58: eight have a CV of at most 0.27, three practically a single length. Thirteen inputs have no
-  empty segments; the two SNAP graphs have 11 to 19 % of them, in short runs, and `cop20k_A` has 17.6 % in one run.
+  empty segments; the other three are described in Section 2.6.
 - **Heavy tails.** Four inputs (`scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M`) have a maximum of 60 to
   1,500 times the average; a maximum likelihood fit of a power law ([S61][s61]) to the lengths of at least 10 gives
   exponents from about 2 to 3.4 (a rough estimate). The Gini coefficient tells what share of the elements the long
@@ -1061,10 +1059,8 @@ Observations:
   neighboring rows are alike, and low (at most 0.23) for `mac_econ_fwd500`, `mc2depi`, `scircuit` and `web-Google`; a
   layout with independently drawn lengths has a correlation near zero.
 - **What the statistics set.** They set the ranges of the generated layouts, but not weights by frequency of use, which
-  the collections do not give. The times of inputs generated from fitted distributions alone were judged too far from
-  the real ones, most of all for segmented sort (for segmented reduction they were acceptable only with a high
-  tolerance) ([S46][s46], [S47][s47]), so the placement of the lengths and the correlation of neighboring lengths matter
-  as well (Sections 2.5 and 2.6, Appendix G).
+  the collections do not give. Fitted distributions alone were judged insufficient (Section 2.5, Appendix D.5), so the
+  placement of the lengths and the correlation of neighboring lengths matter as well (Sections 2.5 and 2.6, Appendix G).
 
 **Table A3. Correlation of neighboring lengths of the reference inputs.** One row per input, in the order of Table A1;
 "one length" means that all segments have the same length, so there is no correlation.
@@ -1182,8 +1178,7 @@ validation and for runs on demand, so the second option suffices and no data rep
 ## Appendix C. Proposed configuration files
 
 Proposed configuration files for the two benchmarks, using the illustrative syntax of Section 3.4: the offsets core of
-Section 4.1, the fixed-length core of Section 4.2 and three extended application anchors. The syntax is not yet checked
-by the parser.
+Section 4.1, the fixed-length core of Section 4.2 and three extended application anchors.
 
 `segment_regions_core.txt` (offsets benchmark, 30 points):
 
@@ -1365,10 +1360,10 @@ sample, the state of the caches, when it stops, and which memory traffic it coun
 Two differences matter most for a comparison with oneDPL. A batch or a loop of calls queued in one stream hides most of
 the fixed cost of a call, because the launch of each call overlaps with the work of the previous one, while oneDPL and
 the NVBench samples include this cost. A cold cache also gives longer times than a warm one for inputs that fit into the
-cache, and a flush that writes its buffer, as these three cold harnesses do, adds to the next call the write-back of the
-modified lines it leaves in the cache, so the cold times also depend on how the cache is flushed and on its size. The
-numbers of different harnesses are therefore comparable only on large inputs, unless the same harness runs both
-libraries, as it does for the CUB counterpart of the oneDPL benchmarks.
+cache, and a flush that writes its buffer, as these three cold harnesses do, adds a write-back cost to the next call
+(F.1), so the cold times also depend on how the cache is flushed and on its size. The numbers of different harnesses are
+therefore comparable only on large inputs, unless the same harness runs both libraries, as it does for the CUB
+counterpart of the oneDPL benchmarks.
 
 ### D.9 Summary
 
@@ -1489,10 +1484,10 @@ matrices are listed in Table D1, and the two graphs of Table D2 are a web and a 
 ### E.2 Families of segment lengths
 
 This section describes the shapes of the segment lengths over all the uses; the statistics of the 16 reference inputs,
-which set the ranges of the generated layouts, are in Appendix A. These families describe the data; the reporting
-families of the benchmarks are those of Sections 4.1 and 4.2, and Section 2.2 regroups the same data into classes by
-statistics, so that e.g. `rail4284` and the degrees of the PPI graph are in its heavy-tail class; its heavy-tail and
-extreme-tail classes together correspond to the family "heavy tail with hubs" below (Table 3).
+which set the ranges of the generated layouts, are in Appendix A. These families describe the data; Table 3 relates them
+to the reporting families of Sections 4.1 and 4.2 and to the classes of Section 2.2, in which e.g. `rail4284` and the
+degrees of the PPI graph are in the heavy-tail class, and whose heavy-tail and extreme-tail classes together correspond
+to the family "heavy tail with hubs" below.
 
 Two kinds of data were analyzed: the 16 reference inputs described in Appendix A, and the documented uses of segmented
 reductions in applications, from the survey of #2902 and the sources of Table E1. Their segment lengths fall into a few
@@ -1658,12 +1653,10 @@ class.
 ## Appendix F. Measurement methodology in detail
 
 This appendix details the measurement and judging methods behind Sections 5 and 6; where it and Sections 5-6 differ,
-Sections 5-6 apply. Sections 5 and 6 define the required initial protocol. The statistical procedure of F.5 and F.7 is
-an optional candidate for future automation: it does not impose acceptance gates or mandatory A/A rounds on the initial
-implementation, and its thresholds are provisional until they are validated (Section 6.2). Where F.5 and F.7 say that a
-run includes something, that a mean must not exceed a bound or that a result fails the change, they describe this
-candidate procedure, not a requirement of this RFC. Cross-device comparisons, including the normalization of F.3 and the
-CUB rule of F.5, are descriptive only (Section 6.1).
+Sections 5-6 apply. The statistical procedure of F.5 and F.7 is an optional candidate for future automation: it does not
+impose acceptance gates or mandatory A/A rounds on the initial implementation, and its thresholds are provisional until
+they are validated (Section 6.2). Where F.5 and F.7 say that a run includes something, that a mean must not exceed a
+bound or that a result fails the change, they describe this candidate procedure, not a requirement of this RFC.
 
 ### F.1 Measurement protocol
 
@@ -1675,8 +1668,7 @@ CUB rule of F.5, are descriptive only (Section 6.1).
   take about 3 s unless a bound is reached. The existing harness reports as the result of the run the median of all its
   calls but the first, i.e. of the last four warm-up calls and the timed ones, together with the mean and the spread;
   the number of calls that the CSV reports (the column `trial`) is the number of these calls, i.e. 4 plus the timed
-  calls. The target estimator excludes all warm-up calls from the reported latency statistics and from the timed sample
-  count (Section 5).
+  calls. The target estimator is that of Section 5.
 - **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
   harness, which before every call goes through a buffer 40 times the size of the cache that the GPU reports (on the
   host, a buffer of 4 MB per core, at most 256 MB), with the aim of flushing the last-level cache, as NVBench
@@ -1696,10 +1688,8 @@ CUB rule of F.5, are descriptive only (Section 6.1).
 - **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
   the input size and the number of offsets fit into 32 bits, as in most CSR data, else of the type `SEGTYPE` (default
   `std::size_t`); the CSV records the width (`offset_bits`).
-- **Included and excluded.** As described in F.2, the compilation of the kernels and the transfers of the data between
-  the host and the device are excluded. All host-side and device-side work within the algorithm call is included: its
-  preparation on the host, its allocations (for the CUB counterpart, see F.2), the launches and the reads back to the
-  host of the small values that the algorithm needs there. The benchmark setup outside the call is excluded.
+- **Included and excluded.** As defined in Section 5, with the reasons in F.2; the reads back to the host are those of
+  the small values that the algorithm needs there.
 - **Why.** Other harnesses hide the fixed cost with batches of calls; single synchronous calls keep the fixed cost,
   which dominates small inputs. The harnesses of CUB and rocPRIM measure the cold state by default (Table D4; NVBench
   also adds a batch of calls run back to back). The cold state reduces the dependence of the times on the sizes of the
@@ -1746,13 +1736,11 @@ the call stays in the cache. Both are approximate: the ideal call `R(B)` profits
 a GPU reading and computing overlap, so a part of the work costs no extra time. Neither enters a rule.
 
 The cold state of F.1 aims to take one difference of the GPUs out of the raw times: the size of the last-level cache. A
-pair of devices may differ in it several times over; in the warm state an input that fits into the cache of one GPU but
-not of the other is read from the cache on the first and from memory on the second, so its times compare the caches
-rather than the code. In the cold state every call is meant to read its input from memory on both, so the comparison
-depends less on the sizes of their caches, provided that the flush leaves no modified lines in the cache (F.1).
-Otherwise the call also writes them back, which takes longer the larger the cache. The speed of the memory and the fixed
-cost of a call stay in the raw times, and the normalization above separates the first. This does not make the devices
-directly comparable.
+pair of devices may differ in it several times over, so the warm times compare the caches rather than the code (F.1,
+Why). In the cold state every call is meant to read its input from memory on both, so the comparison depends less on the
+sizes of their caches, provided that the flush leaves no modified lines in the cache (F.1). The speed of the memory and
+the fixed cost of a call stay in the raw times, and the normalization above separates the first. This does not make the
+devices directly comparable.
 
 ### F.4 Metrics and reporting
 
@@ -1839,12 +1827,12 @@ of the speedups `S = T_old / T_new` of Section 6; cache modes, devices and overl
   timeout that recurs, or a failed verification), whatever the new version does there, the change does not fail through
   that point: the whole point is excluded from every rule and leaves the means, and the report lists it. The number of
   samples of a version of a point is the number of its timed calls, without the warm-up calls, the smallest over its
-  runs in the rounds of the A/B run, the re-measurement included. If either version has fewer than 10 samples, the point
-  is remeasured with a suitable time budget or reported as inconclusive; a regression is not inferred from the sample
-  count alone. The report lists these points. The driver of the A/B run starts every run itself, with the benchmark
-  binary and its configuration of the point, or with the runner on a configuration of one point, in a data directory of
-  its own for every run, because the runner erases the earlier files of the benchmark in its data directory; with the
-  runner it passes `-e`, so that a failed or skipped run shows in the exit status, and `-t 600`.
+  runs in the rounds of the A/B run, the re-measurement included. If either version has fewer than 10 samples, the rule
+  of Section 5 applies: the point is remeasured or reported as inconclusive. The report lists these points. The driver
+  of the A/B run starts every run itself, with the benchmark binary and its configuration of the point, or with the
+  runner on a configuration of one point, in a data directory of its own for every run, because the runner erases the
+  earlier files of the benchmark in its data directory; with the runner it passes `-e`, so that a failed or skipped run
+  shows in the exit status, and `-t 600`.
 - **CUB.** This comparison is descriptive only (Section 6.1); the rule below belongs to the candidate procedure. A core
   point is slower than CUB when its time exceeds that of CUB on the paired device by more than `delta_i`. A change must
   not make slower than CUB a core point that was not slower before. The status of a point changes when `t_new > (1 +
@@ -1852,15 +1840,14 @@ of the speedups `S = T_old / T_new` of Section 6; cache modes, devices and overl
   `t_new` are the medians of the times of the old and the new version over the rounds of the point and `t_CUB` is the
   cold time of the point on the paired device, measured by the same protocol. The number of such points therefore does
   not grow through a significant slowdown. The status depends on the pair of devices, so it is a tripwire, not a
-  property of the code, and CUB is an external reference, not a universal acceptance threshold. The CUB times lack the
-  allocation of the temporary memory (see F.2); a point without a CUB time (not measured, e.g. at its full size, a
-  failure of CUB, no paired device or a layout hash different from that of the oneDPL result) is not judged by this
-  rule, and the report lists it. Points that have a CUB time, where the time of the new version, the median over its
-  rounds, is at least 2x that of CUB, are critical and are addressed first; this mark does not enter the verdict, and
-  the points with `n` < 2<sup>16</sup> are exempt from it, because their time in oneDPL includes the allocation of the
-  temporary memory, which that of CUB does not. The status rule has no such exemption, because it needs a significant
-  slowdown of the new version, which the allocation in the time of oneDPL does not cause (it is the same in both
-  versions).
+  property of the code (Section 5.1). The CUB times lack the allocation of the temporary memory (see F.2); a point
+  without a CUB time (not measured, e.g. at its full size, a failure of CUB, no paired device or a layout hash different
+  from that of the oneDPL result) is not judged by this rule, and the report lists it. Points that have a CUB time,
+  where the time of the new version, the median over its rounds, is at least 2x that of CUB, are critical and are
+  addressed first; this mark does not enter the verdict, and the points with `n` < 2<sup>16</sup> are exempt from it,
+  because their time in oneDPL includes the allocation of the temporary memory, which that of CUB does not. The status
+  rule has no such exemption, because it needs a significant slowdown of the new version, which the allocation in the
+  time of oneDPL does not cause (it is the same in both versions).
 - **Other points.** The other points (the extended sweeps and the other uses) are diagnostic: they are reported, do not
   enter the means and are not bound by the rules of this procedure; a doubtful result on a layout derived from a
   reference input is checked on its real file on demand (Appendix B).
@@ -1889,11 +1876,10 @@ of the speedups `S = T_old / T_new` of Section 6; cache modes, devices and overl
 
 - **Protocol.** The protocol of F.1, with a device execution policy: cold by default and also warm as a separate
   diagnostic, the same harness and the same values, so that the fixed-length overloads, the offsets overload and CUB
-  read identical inputs; the fixed-length benchmark takes `len` and `m` from its configuration and generates no
-  segments, and the offsets overload reads the same layout as the offsets `i * L` (Section 3.4). As for the offsets,
-  `num_segments` and `segment_length` are passed in 32 bits when the input size fits into 32 bits, else in 64 bits; the
-  CSV records the width. The benchmark verifies its result as `reduce_by_segment_offsets` does (the same reference,
-  tolerance and NaN rule; the reference sums the segments of the layout).
+  read identical inputs, laid out as described in Section 3.4. As for the offsets, `num_segments` and `segment_length`
+  are passed in 32 bits when the input size fits into 32 bits, else in 64 bits; the CSV records the width. The benchmark
+  verifies its result as `reduce_by_segment_offsets` does (the same reference, tolerance and NaN rule; the reference
+  sums the segments of the layout).
 - **Comparisons.** The fixed-length overload is compared with the offsets overload on the same layout, by running the
   benchmark of the offsets overload on the same fixed-length configuration; this shows what the known length gains and
   how much the offsets overload loses on segments of one length. Where available, it is also compared with the
