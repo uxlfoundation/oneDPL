@@ -137,13 +137,17 @@ G](#appendix-g-the-cop20k_a-ordering-experiment) describes the `cop20k_A` orderi
 
 ### 2.1 Reference layouts
 
-<a id="table-1"></a>Table 1 gives the summary statistics of 16 reference inputs: the 13 real matrices and the generated
-dense matrix (`dense2`) of the SpMV matrix set of Williams et al. and Bell and Garland, and two SNAP graphs. The
-statistics are computed from the row lengths of the original files ([Appendix B](#appendix-b-real-data-files)). A CSR
-row length or graph degree is interpreted as a segment length. Mean, percentiles and CV include empty segments. CV is
-the standard deviation divided by the mean. ([S6][s6], [S7][s7], [S4][s4], [S5][s5]) [Appendix
+[Table 1](#table-1) gives the summary statistics of 16 reference inputs: the 13 real matrices and the generated dense
+matrix (`dense2`) of the SpMV matrix set of Williams et al. and Bell and Garland, and two SNAP graphs. The statistics
+are computed from the row lengths of the original files ([Appendix B](#appendix-b-real-data-files)). A CSR row length or
+graph degree is interpreted as a segment length. Mean, percentiles and CV include empty segments. CV is the standard
+deviation divided by the mean. ([S6][s6], [S7][s7], [S4][s4], [S5][s5]) [Appendix
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) gives the full statistics (Tables
 [A1](#table-a1) and [A2](#table-a2)) and distributions (Figures [A1](#figure-a1) and [A2](#figure-a2)).
+
+<a id="table-1"></a>**Table 1. Summary statistics of the reference inputs.** One row per input: the input size N in
+millions of elements, the number of segments M, and the mean, the median, the 99th percentile, the maximum and the CV of
+the segment lengths.
 
 | Reference input | N (million) | M | Mean | Median | P99 | Max | CV |
 |---|---:|---:|---:|---:|---:|---:|---:|
