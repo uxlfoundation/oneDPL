@@ -29,7 +29,7 @@ length are independent. The regular fixed-length case has `N = M * L`.
 The [usage study in #2902](https://github.com/uxlfoundation/oneDPL/pull/2902) identifies actual library call sites,
 operations and types. Section 2 characterizes layouts from matrices, graphs and other applications. Neither establishes
 the frequency of these workloads in production. A mathematical reduction pattern is not necessarily a call to a library
-algorithm. [S1][s1]
+algorithm. ([S1][s1])
 
 **Evidence policy.** Source tags identify the exact study, dataset, issue or code location used for a claim. A source
 may be (a) observed layout, (b) documented benchmark, (c) application configuration or derived computational pattern, or
@@ -56,7 +56,7 @@ Table 1 gives the summary statistics of 16 reference inputs: the 13 real matrice
 (`dense2`) of the SpMV matrix set of Williams et al. and Bell and Garland, and two SNAP graphs. The statistics are
 computed from the row lengths of the original files (Appendix B). A CSR row length or graph degree is interpreted as a
 segment length. Mean, percentiles and CV include empty segments. CV is the standard deviation divided by the mean.
-[S6][s6] [S7][s7] [S4][s4] [S5][s5]
+([S6][s6], [S7][s7], [S4][s4], [S5][s5])
 
 | Reference input | N (million) | M | Mean | Median | P99 | Max | CV |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -79,7 +79,7 @@ segment length. Mean, percentiles and CV include empty segments. CV is the stand
 
 ![Reference length ranges](figures/reference_length_ranges.svg)
 
-*Figure 1. Median, P99 and maximum from Table 1, on a logarithmic length axis. [S4][s4] [S5][s5] These are summary
+*Figure 1. Median, P99 and maximum from Table 1, on a logarithmic length axis. ([S4][s4], [S5][s5]) These are summary
 statistics, not reconstructed distributions. See the histograms (Figure A1) and CCDFs (Figure A2) of Appendix A for the
 full distributions.*
 
@@ -95,14 +95,14 @@ variation within a bin. See the CCDFs of Appendix A (Figure A2) for the unaggreg
 
 Regular conf5 and narrow pwtk motivate fixed and bounded-uniform primitives. rma10 motivates a wider distribution;
 webbase-1M motivates independent controls over tail lengths and weights. These examples characterize layouts, not the
-frequencies of library calls. [S4][s4] [S5][s5]
+frequencies of library calls. ([S4][s4], [S5][s5])
 
 <!-- pagebreak -->
 ### 2.3 Spread and concentration
 
 ![Reference length variability](figures/reference_cv.svg)
 
-*Figure 3. Observed CV. The dashed line marks the approximate CV of a broad uniform distribution. [S4][s4] [S5][s5]*
+*Figure 3. Observed CV. The dashed line marks the approximate CV of a broad uniform distribution. ([S4][s4], [S5][s5])*
 
 | Observation | Consequence for the benchmark |
 |---|---|
@@ -112,9 +112,9 @@ frequencies of library calls. [S4][s4] [S5][s5]
 | Four inputs have max/mean about 60-1500 | Include short, skewed layouts and an extreme but sparse tail. |
 | rail4284 has mean 2634 and median 1159 | Include long segments and low segment counts. |
 
-All numerical observations in the preceding table are calculated from the reference inputs of Table 1. [S4][s4] [S5][s5]
-The reference sample is not a frequency-weighted survey. In particular, eight narrow inputs do not imply that half of
-all calls use narrow distributions. A fitted distribution is also not a performance model.
+All numerical observations in the preceding table are calculated from the reference inputs of Table 1. ([S4][s4],
+[S5][s5]) The reference sample is not a frequency-weighted survey. In particular, eight narrow inputs do not imply that
+half of all calls use narrow distributions. A fitted distribution is also not a performance model.
 
 <!-- pagebreak -->
 ### 2.4 Segment shares and element shares
@@ -124,12 +124,12 @@ The two describe different costs. Empty segments contribute to the first, but no
 
 ![Reference element shares](figures/reference_element_shares.svg)
 
-*Figure 4. Selected element shares of the reference inputs (Figure A1). [S4][s4] [S5][s5] Rounded values below 1% are
+*Figure 4. Selected element shares of the reference inputs (Figure A1). ([S4][s4], [S5][s5]) Rounded values below 1% are
 omitted.*
 
 In `webbase-1M`, 91.6% of segments have length 1-3, yet they hold only 61.5% of the elements; lengths 1024-4095 hold
 5.2%. In `soc-LiveJournal1`, most segments are shorter than 16, while about 71% of elements belong to lengths 16-255. In
-`rail4284`, approximately 65% of elements belong to lengths 4096-65535. [S4][s4] [S5][s5]
+`rail4284`, approximately 65% of elements belong to lengths 4096-65535. ([S4][s4], [S5][s5])
 
 The offsets generator therefore needs to control both the number of tail segments and their lengths. Mean and CV alone
 cannot determine element concentration or the number of segments at a particular scale. Report segment and element
@@ -142,7 +142,7 @@ reported statistic for all references).
 [#11317](https://github.com/NVIDIA/cccl/issues/11317) investigated whether fitted distributions could replace original
 segment sizes. They concluded that modeled performance differed too much and that histograms saved little space.
 Segmented reduction was more amenable to fitting than segmented sort, but only with a high tolerance; detailed
-measurements are not public in the cited issues. [S46][s46] [S47][s47]
+measurements are not public in the cited issues. ([S46][s46], [S47][s47])
 
 For oneDPL, synthetic layouts serve a different purpose: controlled experiments that isolate a characteristic. Real
 layouts remain necessary to validate coverage. No fitted twin is required for every reference input, and a statistical
@@ -157,12 +157,12 @@ match is not proof of a performance match.
 | web-Google | 19.3% | 9 |
 | soc-LiveJournal1 | 11.1% | 84 |
 
-The other 13 reference inputs have no empty segments. [S4][s4] [S5][s5] The object counts of one CMS NanoAOD file show
-about 83% empty electron segments and a mean length of 0.21, so M may substantially exceed N. [S8][s8]
+The other 13 reference inputs have no empty segments. ([S4][s4], [S5][s5]) The object counts of one CMS NanoAOD file
+show about 83% empty electron segments and a mean length of 0.21, so M may substantially exceed N. ([S8][s8])
 
 ![Reference empty segment placement](figures/reference_empty_order.svg)
 
-*Figure 5. Empty share and longest zero run of the reference inputs. [S4][s4] [S5][s5]*
+*Figure 5. Empty share and longest zero run of the reference inputs. ([S4][s4], [S5][s5])*
 
 In a prototype experiment, the offsets implementation was approximately an order of magnitude slower on `cop20k_A` than
 on other inputs of the same size. With the same row lengths shuffled, or without its empty rows, it ran at the speed of
@@ -185,20 +185,20 @@ configurations and code-path conditions. It does not imply measured production c
 
 | Application / computation | Documented L | Evidence and mapping |
 |---|---:|---|
-| CuPy batched axis sums | 1, 2, 4, 8, 16, and larger powers of two | Published [CuPy sweep][cupy] at N = 2^24; [CCCL #921][small-sum] reports L=2, M=1,000,000 using CUB. [S2][s2] [S3][s3] |
-| Network-flow LP; stencil; bilinear regridding | 2; 3, 5, 7, 9, 27; 4 | Matrix column/row or grid-neighbour contributions; mathematical layouts. [S12][s12] [S7][s7] [S13][s13] |
-| DLRM embedding bags | 1-100 | Per-feature bag lengths; mixed features may have different lengths and then belong to the offsets benchmark. [S11][s11] |
-| Lattice QCD sparse matrix | 39 | Actual `conf5_4-8x8-05` has 49,152 rows, all length 39; observed layout. [S4][s4] |
-| E3SM / ERA5 | 72, 137 | Vertical sums; E3SM configuration has 21,600 columns; ERA5 has 137 model levels. Logical sizes, not measured GPU launches. [S14][s14] [S15][s15] |
-| DNA sequencing / FastQC | 50, 100, 150, 300 | Per-read mean quality; supported read lengths. M=65,536 is a proposed batch, not a measured call. [S16][s16] [S17][s17] |
-| FEM quadrature / CEED | 64, 512, 1000 | 4^3, 8^3, 10^3 quadrature points per hexahedron; documented benchmark configurations. [S18][s18] [S19][s19] |
-| JIDT; IBM AIHWKit | 500, 1000, 2000, 4000; up to 512 | JIDT benchmark has 151 segments; AIHWKit block size from code/configuration. Both have library reduction call sites in #2902. [S1][s1] [S20][s20] [S21][s21] [S22][s22] [S54][s54] |
-| MindSpore | >=1024 | Source-code condition for the investigated fixed-row path; not a measured distribution of L. [S1][s1] [S23][s23] |
-| LLM normalization | 512, 768, 1536, 1600, 3584, 4096, 4608, 5120, 7168, 8192 | Model dimensions; e.g. Llama-3-8B hidden size 4096. May be fused, so evidence of a computation pattern, not necessarily a library call. [S24][s24] [S26][s26] [S55][s55] |
-| LLM vocabulary argmax | 30522, 32000, 50257, 128256, 151936, 256000 | One row of logits per token; argmax call sites in #2902, model sizes from the model configurations. Sum is a layout proxy, not the same operation. [S1][s1] [S25][s25] [S56][s56] |
-| Lattice QCD slices / correlators | 110592, 262144, 442368 | Grid geometry and SIMULATeQCD configurations; CUB/hipCUB call sites in #2902. [S1][s1] [S27][s27] [S28][s28] |
-| DiffDVR; dynamic embeddings | 131072; 196608 | Image pixels and buckets per table in documented configurations. [S1][s1] [S33][s33] [S34][s34] |
-| Airbender trace columns | 2^20-2^23; representative L=2^22 | Library finite-field reductions, possibly strided or chunked. A contiguous float sum is only a layout proxy. [S1][s1] [S29][s29] [S30][s30] |
+| CuPy batched axis sums | 1, 2, 4, 8, 16, and larger powers of two | Published [CuPy sweep][cupy] at N = 2^24; [CCCL #921][small-sum] reports L=2, M=1,000,000 using CUB. ([S2][s2], [S3][s3]) |
+| Network-flow LP; stencil; bilinear regridding | 2; 3, 5, 7, 9, 27; 4 | Matrix column/row or grid-neighbour contributions; mathematical layouts. ([S12][s12], [S7][s7], [S13][s13]) |
+| DLRM embedding bags | 1-100 | Per-feature bag lengths; mixed features may have different lengths and then belong to the offsets benchmark. ([S11][s11]) |
+| Lattice QCD sparse matrix | 39 | Actual `conf5_4-8x8-05` has 49,152 rows, all length 39; observed layout. ([S4][s4]) |
+| E3SM / ERA5 | 72, 137 | Vertical sums; E3SM configuration has 21,600 columns; ERA5 has 137 model levels. Logical sizes, not measured GPU launches. ([S14][s14], [S15][s15]) |
+| DNA sequencing / FastQC | 50, 100, 150, 300 | Per-read mean quality; supported read lengths. M=65,536 is a proposed batch, not a measured call. ([S16][s16], [S17][s17]) |
+| FEM quadrature / CEED | 64, 512, 1000 | 4^3, 8^3, 10^3 quadrature points per hexahedron; documented benchmark configurations. ([S18][s18], [S19][s19]) |
+| JIDT; IBM AIHWKit | 500, 1000, 2000, 4000; up to 512 | JIDT benchmark has 151 segments; AIHWKit block size from code/configuration. Both have library reduction call sites in #2902. ([S1][s1], [S20][s20], [S21][s21], [S22][s22], [S54][s54]) |
+| MindSpore | >=1024 | Source-code condition for the investigated fixed-row path; not a measured distribution of L. ([S1][s1], [S23][s23]) |
+| LLM normalization | 512, 768, 1536, 1600, 3584, 4096, 4608, 5120, 7168, 8192 | Model dimensions; e.g. Llama-3-8B hidden size 4096. May be fused, so evidence of a computation pattern, not necessarily a library call. ([S24][s24], [S26][s26], [S55][s55]) |
+| LLM vocabulary argmax | 30522, 32000, 50257, 128256, 151936, 256000 | One row of logits per token; argmax call sites in #2902, model sizes from the model configurations. Sum is a layout proxy, not the same operation. ([S1][s1], [S25][s25], [S56][s56]) |
+| Lattice QCD slices / correlators | 110592, 262144, 442368 | Grid geometry and SIMULATeQCD configurations; CUB/hipCUB call sites in #2902. ([S1][s1], [S27][s27], [S28][s28]) |
+| DiffDVR; dynamic embeddings | 131072; 196608 | Image pixels and buckets per table in documented configurations. ([S1][s1], [S33][s33], [S34][s34]) |
+| Airbender trace columns | 2^20-2^23; representative L=2^22 | Library finite-field reductions, possibly strided or chunked. A contiguous float sum is only a layout proxy. ([S1][s1], [S29][s29], [S30][s30]) |
 
 Sources: the references of each row; [#2902, workload survey][usage]; [CuPy issue][cupy]; [CCCL issue][small-sum]. The
 table is a review of those sources, not a new independent measurement campaign.
@@ -206,7 +206,7 @@ table is a review of those sources, not a new independent measurement campaign.
 **A particularly strong benchmark anchor.** In CCCL #921 a user reported about 1927 us for the CUB-backed sum of one
 million length-2 segments versus 56.4 us for a direct pairwise addition. This historical result motivates L=2 and
 M=1,000,000; it is not a claim about current CUB. CuPy #8092 also provides an independently motivated fixed-N sweep. The
-real conf5 matrix gives a second exact (L,M) anchor without a synthetic fit. [S2][s2] [S3][s3] [S4][s4]
+real conf5 matrix gives a second exact (L,M) anchor without a synthetic fit. ([S2][s2], [S3][s3], [S4][s4])
 
 The numerical lengths fall into several orders of magnitude, with many non-powers of two. This supports three
 complementary selections: application anchors, a logarithmic sweep to reveal trends, and nearby boundary lengths to
@@ -222,13 +222,13 @@ Each row distinguishes the evidence and its consequence for the proposed benchma
 
 | Application / evidence | Reported dimensions or property | Consequence for coverage |
 |---|---|---|
-| XGBoost ranking groups | Approx. N=20M, M=6000; median 2992, max 25360. Alternate: N=723412, M=6000; median 110, max 809. Custom tuple reduction. [S1][s1] [S35][s35] [S52][s52] [S53][s53] | Long and moderately long skewed segments, non-arithmetic accumulators. |
-| CatBoost / Adult dataset | N=32561; 2-42 groups depending on feature. Native-country max 29170, median 55; max/N ~89.6% (derived). Dispatch mean >=600. [S1][s1] [S36][s36] [S37][s37] | Motivates a dominant-segment stress case; dataset statistics do not prove a specific GPU launch. |
-| GraphBLAST / soc-orkut | N ~210M, M ~3M, mean ~70, max ~27500. Benchmark dataset. [S1][s1] [S38][s38] [S39][s39] [S40][s40] | Larger heavy-tailed offsets layouts. |
-| GraphBLAST / road_usa | N ~58M, M ~24M, mean ~2.4, max 9. Benchmark dataset. [S1][s1] [S38][s38] [S39][s39] [S41][s41] | Many short segments, high output and metadata traffic. |
-| TensorFlow | Mean >=512 for the examined path, actual N/M unknown. [S1][s1] [S42][s42] [S43][s43] | Cover intermediate/long regimes, not a claim about their frequency. |
-| JIDT | L=500-4000, M=151, float sum in a documented benchmark. [S1][s1] [S20][s20] [S21][s21] | Extended fixed-length anchors with modest M. |
-| Dynamic embeddings | Survey derives L=13108, M=10, N=131080; int32 to int64. Equal-length benchmark layout, although the API accepts offsets. [S1][s1] [S31][s31] [S32][s32] | Extended equal-layout comparison and widening workload; preserve derivation as reported by #2902. |
+| XGBoost ranking groups | Approx. N=20M, M=6000; median 2992, max 25360. Alternate: N=723412, M=6000; median 110, max 809. Custom tuple reduction. ([S1][s1], [S35][s35], [S52][s52], [S53][s53]) | Long and moderately long skewed segments, non-arithmetic accumulators. |
+| CatBoost / Adult dataset | N=32561; 2-42 groups depending on feature. Native-country max 29170, median 55; max/N ~89.6% (derived). Dispatch mean >=600. ([S1][s1], [S36][s36], [S37][s37]) | Motivates a dominant-segment stress case; dataset statistics do not prove a specific GPU launch. |
+| GraphBLAST / soc-orkut | N ~210M, M ~3M, mean ~70, max ~27500. Benchmark dataset. ([S1][s1], [S38][s38], [S39][s39], [S40][s40]) | Larger heavy-tailed offsets layouts. |
+| GraphBLAST / road_usa | N ~58M, M ~24M, mean ~2.4, max 9. Benchmark dataset. ([S1][s1], [S38][s38], [S39][s39], [S41][s41]) | Many short segments, high output and metadata traffic. |
+| TensorFlow | Mean >=512 for the examined path, actual N/M unknown. ([S1][s1], [S42][s42], [S43][s43]) | Cover intermediate/long regimes, not a claim about their frequency. |
+| JIDT | L=500-4000, M=151, float sum in a documented benchmark. ([S1][s1], [S20][s20], [S21][s21]) | Extended fixed-length anchors with modest M. |
+| Dynamic embeddings | Survey derives L=13108, M=10, N=131080; int32 to int64. Equal-length benchmark layout, although the API accepts offsets. ([S1][s1], [S31][s31], [S32][s32]) | Extended equal-layout comparison and widening workload; preserve derivation as reported by #2902. |
 
 Do not infer runtime distributions from dispatch conditions. Do not assign production weights using repository stars or
 estimated launch counts; exclude test-only/dead paths as evidence of production demand. See the #2902 survey for
@@ -246,12 +246,12 @@ by the evidence in Section 2.
 
 | Control | Empirical motivation | Initial choice |
 |---|---|---|
-| `N` | Reference input sizes span about 1M-69M [S4][s4] [S5][s5] | 2^16 and 2^24, plus small and memory-limited cases; larger extended points |
-| `M` or target mean | Means span 3-2634, and below 1 in event data [S4][s4] [S5][s5] [S8][s8] | Core means 0.25, 2, 4, 64, 1024, 4096; extended logarithmic sweep |
-| `fixed(L)` | Regular and nearly regular layouts [S4][s4] | Exact length |
-| `uniform(a,b)` | Narrow and moderate spread [S4][s4] | At mean 64, [48,80] and [1,127]; at 1024, [768,1280] |
-| `histogram(length:weight)` | Zeros, multiple length scales, and long tails [S4][s4] [S5][s5] | Named exact-weight presets; vary weights and lengths in extended tests |
-| `dominant_share` | A few segments may contain most elements [S5][s5] [S1][s1] [S37][s37] | 90% in one segment; extended 50%, 99% |
+| `N` | Reference input sizes span about 1M-69M ([S4][s4], [S5][s5]) | 2^16 and 2^24, plus small and memory-limited cases; larger extended points |
+| `M` or target mean | Means span 3-2634, and below 1 in event data ([S4][s4], [S5][s5], [S8][s8]) | Core means 0.25, 2, 4, 64, 1024, 4096; extended logarithmic sweep |
+| `fixed(L)` | Regular and nearly regular layouts ([S4][s4]) | Exact length |
+| `uniform(a,b)` | Narrow and moderate spread ([S4][s4]) | At mean 64, [48,80] and [1,127]; at 1024, [768,1280] |
+| `histogram(length:weight)` | Zeros, multiple length scales, and long tails ([S4][s4], [S5][s5]) | Named exact-weight presets; vary weights and lengths in extended tests |
+| `dominant_share` | A few segments may contain most elements ([S5][s5], [S1][s1], [S37][s37]) | 90% in one segment; extended 50%, 99% |
 | `order` | Equal histograms can have different runtimes (Section 2.6) | Shuffle, cluster zeros; other orderings only if justified |
 | `seed` | Reproducible permutation and sampling | Fixed core seed, extra seeds on demand |
 
@@ -263,17 +263,17 @@ For a discrete uniform distribution on [a,b], the mean is `(a+b)/2` and the vari
 distribution [768,1280] has mean 1024 and population CV 0.145. It fills the gap between means 64 and 4096 and is
 motivated by the molecular-dynamics neighbour lists of the LAMMPS rhodopsin benchmark and the particle-flow candidates
 per CMS collision event (means 752 and 1606, CV 0.03 and 0.18 respectively). It is a representative intermediate scale,
-not a fit to either example. [S9][s9] [S10][s10]
+not a fit to either example. ([S9][s9], [S10][s10])
 
 An empty share of 3/16 = 18.75% lies within the observed 11.1-19.3% range and allows exact counts. The high-empty model
-uses 13/16 = 81.25% and mean 0.25, close to the observed CMS example, not an exact fit. [S4][s4] [S5][s5] [S8][s8]
+uses 13/16 = 81.25% and mean 0.25, close to the observed CMS example, not an exact fit. ([S4][s4], [S5][s5], [S8][s8])
 Encode zeros as histogram weights, not a redundant independent API parameter.
 
 The short-tail model covers max/mean = 96, near the lower end of the observed long-tail regime. A sparse extreme-tail
 model covers 1500, near the upper end, and has CV 8.31, close to the reported 8.16 of webbase-1M. Its other statistics
 need not match that dataset. The 90% dominant-segment case is a stress point motivated by the connected components of
 `web-Google` (97.73% of the vertices in one component), not by the frequency of such cases. The CatBoost dataset example
-in Section 2.8 supplies another concentration anchor (approximately 89.6%). [S4][s4] [S5][s5] [S1][s1] [S37][s37]
+in Section 2.8 supplies another concentration anchor (approximately 89.6%). ([S4][s4], [S5][s5], [S1][s1], [S37][s37])
 
 All preset values and analytical statistics below are proposed/derived, not empirical fit results. The selected N values
 are engineering starting points that bracket many observed sizes and expose overhead versus throughput; 2^16 is smaller
@@ -382,7 +382,7 @@ generator or separate descriptor-building API is required.
 Check positive L and M for the regular fixed suite, checked N=M*L, offset count M+1 for offsets points, index ranges,
 memory limits and representability before allocation. Cases such as L=0, M=0, incomplete final segments and excess
 output segments belong in API-specific correctness/boundary tests according to the agreed semantics of RFC #2848
-[S48][s48], not silently rounded regular measurements.
+([S48][s48]), not silently rounded regular measurements.
 
 Record generator version and ordered-length hash for offsets, and a canonical (L,M) identifier for fixed points. Record
 N, M, mean, CV, extrema, zero share, longest zero run, segment and element histograms and concentration as applicable;
@@ -460,24 +460,24 @@ choose a shared divisible N or report the exact N=M*L; never silently truncate a
 
 | L | Small M | Large / anchor M | Basis for inclusion |
 |---:|---:|---:|---|
-| 1 | 64 | 16,777,216 | CuPy sweep; minimal reduction work per output [S2][s2] |
-| 2 | 64 | 1,000,000 | Exact published CCCL #921 reproducer [S3][s3] |
-| 7 | 64 | 1,048,576 | 3D stencil length; representative grid size [S7][s7] |
-| 32 | 64 | 524,288 | CuPy power-of-two sweep; scale/alignment reference [S2][s2] |
-| 39 | 64 | 49,152 | Exact conf5 matrix layout [S4][s4] |
-| 150 | 64 | 65,536 | Sequencing reads; proposed batch size [S16][s16] [S17][s17] |
-| 512 | 64 | 8,192 | Quadrature / AIHWKit scale; CEED benchmark size [S1][s1] [S18][s18] [S19][s19] [S22][s22] |
-| 1024 | 64 | 16,384 | MindSpore path condition and intermediate sweep point [S1][s1] [S23][s23] [S2][s2] |
-| 4096 | 64 | 2,048 | LLM normalization; model dimension, representative token batch [S24][s24] [S26][s26] [S55][s55] |
-| 32000 | 1 | 64 | Vocabulary-sized rows; illustrative batches [S25][s25] |
-| 128256 | 1 | 64 | Larger vocabulary; illustrative batches [S25][s25] |
-| 4194304 | 1 | 4 | Trace-column scale; memory-bounded stress points [S1][s1] [S29][s29] [S30][s30] |
+| 1 | 64 | 16,777,216 | CuPy sweep; minimal reduction work per output ([S2][s2]) |
+| 2 | 64 | 1,000,000 | Exact published CCCL #921 reproducer ([S3][s3]) |
+| 7 | 64 | 1,048,576 | 3D stencil length; representative grid size ([S7][s7]) |
+| 32 | 64 | 524,288 | CuPy power-of-two sweep; scale/alignment reference ([S2][s2]) |
+| 39 | 64 | 49,152 | Exact conf5 matrix layout ([S4][s4]) |
+| 150 | 64 | 65,536 | Sequencing reads; proposed batch size ([S16][s16], [S17][s17]) |
+| 512 | 64 | 8,192 | Quadrature / AIHWKit scale; CEED benchmark size ([S1][s1], [S18][s18], [S19][s19], [S22][s22]) |
+| 1024 | 64 | 16,384 | MindSpore path condition and intermediate sweep point ([S1][s1], [S23][s23], [S2][s2]) |
+| 4096 | 64 | 2,048 | LLM normalization; model dimension, representative token batch ([S24][s24], [S26][s26], [S55][s55]) |
+| 32000 | 1 | 64 | Vocabulary-sized rows; illustrative batches ([S25][s25]) |
+| 128256 | 1 | 64 | Larger vocabulary; illustrative batches ([S25][s25]) |
+| 4194304 | 1 | 4 | Trace-column scale; memory-bounded stress points ([S1][s1], [S29][s29], [S30][s30]) |
 
 **24 fixed-length core points.** The exact documented anchors are the CuPy sweep at L=1 and 32, the CCCL L=2 reproducer,
 conf5, and the CEED L=512 benchmark configuration; other M values are representative choices or application-scale
-configurations, not measured production calls. [S2][s2] [S3][s3] [S4][s4] [S19][s19] L=1024 is a code-path threshold,
-not evidence that this exact length dominates. The very long Airbender points deliberately use fewer columns than the
-cited 12-192-column proof tree; a larger point at M=12 or 96 is extended and memory-gated. The vocabulary and
+configurations, not measured production calls. ([S2][s2], [S3][s3], [S4][s4], [S19][s19]) L=1024 is a code-path
+threshold, not evidence that this exact length dominates. The very long Airbender points deliberately use fewer columns
+than the cited 12-192-column proof tree; a larger point at M=12 or 96 is extended and memory-gated. The vocabulary and
 normalization cases establish layouts, not the use of sum in those applications.
 
 ![Fixed-length workload parameter space](figures/fixed_parameter_space.svg)
@@ -495,12 +495,12 @@ thresholds.
 
 | Additional axis | Reason |
 |---|---|
-| Mean / N sweeps | Cover transition regions and reference sizes up to 69M; add larger GraphBLAST-scale points if memory permits. [S4][s4] [S5][s5] [S1][s1] [S38][s38] |
-| Fixed-length sweeps and application anchors | L=2^0..2^22 at fixed N; fixed-L M sweeps; boundary triplets; E3SM (72,21600), JIDT (500/1000/2000/4000,151), L=137,768,1536,8192, dynamic embeddings (13108,10), and larger QCD/trace layouts, subject to budget. [S14][s14] [S15][s15] [S24][s24] [S55][s55] [S1][s1] [S21][s21] [S32][s32] |
+| Mean / N sweeps | Cover transition regions and reference sizes up to 69M; add larger GraphBLAST-scale points if memory permits. ([S4][s4], [S5][s5], [S1][s1], [S38][s38]) |
+| Fixed-length sweeps and application anchors | L=2^0..2^22 at fixed N; fixed-L M sweeps; boundary triplets; E3SM (72,21600), JIDT (500/1000/2000/4000,151), L=137,768,1536,8192, dynamic embeddings (13108,10), and larger QCD/trace layouts, subject to budget. ([S14][s14], [S15][s15], [S24][s24], [S55][s55], [S1][s1], [S21][s21], [S32][s32]) |
 | Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500 only when justified |
 | Empty fraction and order | Include ~12%, ~18%, ~83%; finite zero runs, grouped long segments, neighbour correlation |
 | Real layouts | Run original reference sequences; retain data checksums and licensing/provenance |
-| Type / operation | Selected mixed precision, wider types and nontrivial operations motivated by #2902. [S1][s1] |
+| Type / operation | Selected mixed precision, wider types and nontrivial operations motivated by #2902. ([S1][s1]) |
 
 No requirement to implement every optional control up front. Start with fixed, uniform, histogram, dominant-segment and
 two orderings. Add further primitives only if real-data validation reveals missing behavior. Avoid Latin hypercube
@@ -539,10 +539,10 @@ support, not a Cartesian product with the 54 core layouts.
 
 | Evidence from #2902 | Proposed type / operation coverage |
 |---|---|
-| TensorFlow and PyTorch: FP16, BF16, float, double; TensorFlow widening to float. [S1][s1] [S42][s42] [S44][s44] | float and double sum; supported half/BF16 to float accumulation. |
-| Dynamic embeddings: int32 to int64; Digital Twin Brain: uint8 to uint32. [S1][s1] [S31][s31] | Widening integer sum, where the overload supports it. |
-| XGBoost custom tuple; CuMesh float3; Grid objects up to 256 bytes. [S1][s1] [S35][s35] [S45][s45] [S27][s27] | Associative custom 16-32 byte accumulator; larger 64-256 byte cases as extended stress tests, subject to device-copyability and API constraints. |
-| CuPy, TensorFlow, CatBoost, AIMET: sum, min/max or product; OneFlow/AITemplate/Jittor arg reductions. [S1][s1] [S42][s42] [S36][s36] | min/max and product with controlled values; optional associative argmax pair (defined tie policy) only if supported. |
+| TensorFlow and PyTorch: FP16, BF16, float, double; TensorFlow widening to float. ([S1][s1], [S42][s42], [S44][s44]) | float and double sum; supported half/BF16 to float accumulation. |
+| Dynamic embeddings: int32 to int64; Digital Twin Brain: uint8 to uint32. ([S1][s1], [S31][s31]) | Widening integer sum, where the overload supports it. |
+| XGBoost custom tuple; CuMesh float3; Grid objects up to 256 bytes. ([S1][s1], [S35][s35], [S45][s45], [S27][s27]) | Associative custom 16-32 byte accumulator; larger 64-256 byte cases as extended stress tests, subject to device-copyability and API constraints. |
+| CuPy, TensorFlow, CatBoost, AIMET: sum, min/max or product; OneFlow/AITemplate/Jittor arg reductions. ([S1][s1], [S42][s42], [S36][s36]) | min/max and product with controlled values; optional associative argmax pair (defined tie policy) only if supported. |
 
 Use a few representative layouts per overload: short and long regular layouts for fixed length; short, heavy-tail and
 dominant-segment layouts for offsets. Select meaningful type/operation pairs (not every combination), include arithmetic
@@ -555,7 +555,7 @@ require implementation validation. Additional type/operation configurations are 
 For CUB, query and allocate caller-managed temporary storage outside the timed interval and reuse it; oneDPL internal
 allocations remain included in its public API timing. Document the API-contract difference and optionally measure CUB
 allocation-inclusive latency separately. For the fixed-length overloads, the CUB counterpart is its fixed-size segmented
-reduction, with its own benchmark [S51][s51]. CUB is a useful external reference on the same NVIDIA device, not a
+reduction, with its own benchmark ([S51][s51]). CUB is a useful external reference on the same NVIDIA device, not a
 universal acceptance threshold across different hardware. Do not mix host-completion timings with kernel-only event
 timings. Key-based comparisons require equivalent layouts; ordinary key-based reduction cannot represent empty segments.
 
@@ -610,7 +610,7 @@ are proposed, not a validated CI budget or a claim of optimal coverage.
 
 ### 6.3 Sensitivity and redundancy study
 
-Use selected implementation variants (e.g. PRs [S49][s49] and [S50][s50]) as controlled perturbations (e.g. scalar
+Use selected implementation variants (e.g. PRs [S49][s49] and ([S50][s50])) as controlled perturbations (e.g. scalar
 instead of vectorized loads, different flat decomposition, or alternate per-segment parallelism). Compare each
 applicable variant to the same baseline on the same device, using matched layouts and repeated A/B measurements. The
 table is a template, not measured results; populate it with the percentage change in latency and uncertainty, or N/A if
@@ -663,8 +663,8 @@ cross-device normalization can be separate proposals.
 **Figure A1. Shares of the segments and of the elements by segment length.** One panel per reference input: the bars are
 the shares of the segments by range of lengths and, left of them, of the empty segments, and the line is the share of
 the elements; the vertical axis gives both shares in percent. Opened on its own in a browser ([the figure
-file](figures/segment_lengths_hist.svg)), the figure shows the values of the bar or the point under the mouse. [S4][s4]
-[S5][s5]
+file](figures/segment_lengths_hist.svg)), the figure shows the values of the bar or the point under the mouse.
+([S4][s4], [S5][s5])
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/segment_lengths_hist_dark.svg">
@@ -674,7 +674,7 @@ file](figures/segment_lengths_hist.svg)), the figure shows the values of the bar
 **Figure A2. The lengths of the non-empty segments, as the share of the segments with a length of at least x.** One
 panel per reference input, in the same order, on logarithmic axes: the blue curve is the input, the grey curves are the
 other inputs for comparison. Opened on its own in a browser ([the figure file](figures/segment_lengths_ccdf.svg)), the
-figure shows the share at the point of the curve under the mouse. [S4][s4] [S5][s5]
+figure shows the share at the point of the curve under the mouse. ([S4][s4], [S5][s5])
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/segment_lengths_ccdf_dark.svg">
@@ -720,7 +720,7 @@ Two options are considered:
   script and the manifest, pinned by the submodule commit, so every run uses the same data. It requires hosting a new
   repository and a review of the licences of the third-party data (the SuiteSparse Matrix Collection is distributed
   under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and asks for a citation of the papers of the
-  collection [S4][s4]; the terms of the SNAP datasets must be checked).
+  collection ([S4][s4]); the terms of the SNAP datasets must be checked).
 - **Download on the benchmark machine with a persistent cache.** The runner downloads the archives once per machine,
   verifies their checksums and converts them. It needs no new repository, but depends on the availability of the
   external servers on the first run of every machine.
