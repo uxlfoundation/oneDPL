@@ -63,7 +63,7 @@ Table of contents:
   - [E.3 Uses of segments of one length](#e3-uses-of-segments-of-one-length)
   - [E.4 Concentration and placement of long segments in further
     data](#e4-concentration-and-placement-of-long-segments-in-further-data)
-  - [E.5 Catalog of the real distributions](#e5-catalog-of-the-real-distributions)
+  - [E.5 Catalog of the reference distributions](#e5-catalog-of-the-reference-distributions)
 - [Appendix F. Measurement methodology in detail](#appendix-f-measurement-methodology-in-detail)
   - [F.1 Measurement protocol](#f1-measurement-protocol)
   - [F.2 What the time of a call consists of](#f2-what-the-time-of-a-call-consists-of)
@@ -179,24 +179,26 @@ pointer.*
 <!-- pagebreak -->
 ### 2.2 Representative distributions
 
-The representative distributions are derived from all 39 real distributions of variable length that this document
-describes with statistics: the 16 reference inputs ([Table 1](#table-1)), the further data of [Table E4](#table-e4), the
-uses of [Table E1](#table-e1) and the call sites of [Section 2.8](#28-additional-evidence-from-library-call-sites-2902).
-[Table E5](#table-e5) lists them with the same statistics: the mean, CV, max/mean, the share of empty segments and the
-share of the elements in the longest segment. The statistics of 34 of them are computed from the public data; those of
-the other five are published or derived from published values.
+The representative distributions are derived from all 39 reference distributions and application-derived layouts that
+this document describes with statistics: the 16 reference inputs ([Table 1](#table-1)), the further data of [Table
+E4](#table-e4), the uses of [Table E1](#table-e1) and the call sites of [Section
+2.8](#28-additional-evidence-from-library-call-sites-2902). [Table E5](#table-e5) lists them with the same statistics:
+the mean, CV, max/mean, the share of empty segments and the share of the elements in the longest segment. Of the 39, 37
+are observed data, one is generated (`dense2`) and one is a model (the half neighbor lists of molecular dynamics). The
+statistics of 34 of them are computed from the public data; those of the other five are published or derived from
+published values.
 
 The distributions fall into seven classes, separated at gaps in these statistics ([Table 2](#table-2)). Within a class,
 the typical member is its medoid: the distribution with the smallest total distance to the other members, measured on
-the logarithms of the mean and of max/mean, the share of empty segments and the share of the longest segment. Two of
-these choices are close and depend on how the statistics are scaled: in the narrow class `cant` is almost as central as
-`shipsec1`, and in the heavy-tail class `scircuit` takes the place of the PPI graph under other scalings. The classes,
-their ranges and the presets do not depend on which member is named typical. The range gives the members with the
-smallest and the largest value of the statistic that defines the class. The criteria are applied in the order dominant
-segment, mostly empty, extreme tail, heavy tail, one length, narrow, moderate spread; a distribution without a published
-CV is classed by max/mean alone.
+the logarithms of the mean and of max/mean, the share of empty segments and the share of the longest segment ([Appendix
+E.5](#e5-catalog-of-the-reference-distributions) gives the exact distance). Two of these choices are close and depend on
+how the statistics are scaled: in the narrow class `cant` is almost as central as `shipsec1`, and in the heavy-tail
+class `scircuit` takes the place of the PPI graph under other scalings. The classes, their ranges and the presets do not
+depend on which member is named typical. The range gives the members with the smallest and the largest value of the
+statistic that defines the class. The criteria are applied in the order dominant segment, mostly empty, extreme tail,
+heavy tail, one length, narrow, moderate spread; a distribution without a published CV is classed by max/mean alone.
 
-<a id="table-2"></a>**Table 2. Classes of the real distributions.** One row per class: its criterion, the number of
+<a id="table-2"></a>**Table 2. Classes of the reference distributions.** One row per class: its criterion, the number of
 known distributions in it, its typical member, the range over its members, and the presets of the core ([Section
 4.2](#42-offset-based-segments)) that cover it.
 
@@ -666,7 +668,7 @@ this probes both limited and abundant inter-segment parallelism. Include fixed_1
 set if a matched spread comparison is needed. [Table E2](#table-e2) maps the families of real data to these presets.
 
 The same shapes are grouped in four ways in this document, each for its own purpose: the classes of [Section
-2.2](#22-representative-distributions) group the real distributions by their statistics, the families of [Table
+2.2](#22-representative-distributions) group the reference distributions by their statistics, the families of [Table
 E2](#table-e2) group the real data by where it occurs, the reporting families above group the presets, and the rows of
 the template of [Section 6.3](#63-sensitivity-and-redundancy-study) combine reporting families. [Table 3](#table-3)
 relates the four.
@@ -894,43 +896,54 @@ family. The per-family result and worst regression expose that tradeoff.
 The validation target is **coverage of performance behavior**, not a requirement for a synthetic point to match the
 absolute runtime of a particular real layout. A similar A/B response on a few implementations is evidence, not proof of
 universal equivalence. The coverage is considered validated, and the core can be finalized ([Section
-6.5](#65-proposed-decision)), when the setup checks of step 1 pass and, for the implementation changes of steps 3 and 4,
-every original reference layout whose old/new ratio differs from 1 by more than the spread of its repeated measurements
-has a core point of one of its families ([Table E2](#table-e2)) whose ratio differs from 1 in the same direction. A
-reference layout without such a point shows a regime that the core misses and leads to step 5. The criterion is
-qualitative by design: it compares the directions of the responses, not their sizes.
+6.5](#65-proposed-decision)), when the setup checks of step 1 pass and the following holds for the implementation
+changes of steps 3 and 4. For each practically significant performance regression observed on a reference workload, at
+least one relevant core point should exhibit a regression that is distinguishable from measurement noise and
+sufficiently large to trigger investigation. Exact agreement in the magnitude of the regression is not required.
+Validate this property across several relevant implementation changes and devices. Treat inconclusive measurements as
+insufficient evidence of coverage. A core point is relevant when it belongs to one of the families of the reference
+workload ([Table E2](#table-e2)). A reference workload without such a point shows a regime that the core misses and
+leads to step 5. This is a requirement on the validation of the coverage, not an automated acceptance gate; the
+regression policy of [Section 6.1](#61-regression-policy) is unchanged.
+
+**Fixed-length core.** Validate the fixed-length core independently using documented (L, M) anchors and selected length,
+segment-count and boundary sweeps. Verify that the core detects practically meaningful performance responses to
+applicable implementation variants, including vectorization and alternative mappings of work-items, sub-groups and
+work-groups to segments. No increase of the core is required before the results of this validation are available.
 
 **Sufficiency argument.** That the 54 points are sufficient cannot be proved: sufficiency is relative to the real data
 and to the implementations considered, and a future implementation may change its behavior between two core points. The
 proposal therefore states the claim, gives the part of the argument that can be checked before any measurement, and
 names the known gaps.
 
-- **Claim.** The core is sufficient for a set of real inputs and a set of implementation changes when every change that
-  alters the time of one of the real inputs by more than the spread of its repeated measurements also alters, in the
-  same direction, the time of a core point (the criterion above). Measurements can refute this claim; they cannot
-  establish it for all implementations.
+- **Claim.** The core is sufficient for a set of reference workloads and a set of implementation changes when, for each
+  practically significant regression that a change causes on a reference workload, at least one relevant core point
+  exhibits a regression that is distinguishable from measurement noise and sufficiently large to trigger investigation
+  (the criterion above). Measurements can refute this claim; they cannot establish it for all implementations.
 - **Coverage by design.** Each of the five workload properties of [Section 1](#1-motivation-and-scope) is varied by at
-  least one matched comparison of [Section 4.1](#41-controlled-comparisons). Each of the seven classes of real
+  least one matched comparison of [Section 4.1](#41-controlled-comparisons). Each of the seven classes of reference
   distributions has a preset that represents it by the statistic that defines the class ([Table 2](#table-2)). Each
   reporting family of the fixed-length benchmark has core points at two numbers of segments ([Section
   4.3](#43-fixed-length-segments-parameters-and-core-selection)). [Table 4](#table-4) compares the ranges of the
   statistics.
 - **Empirical check.** The validation above and the sensitivity study of [Section
   6.3](#63-sensitivity-and-redundancy-study) test the claim on the reference inputs and on several implementation
-  variants.
+  variants, and for the fixed-length core on its documented anchors and sweeps.
 
-<a id="table-4"></a>**Table 4. Ranges of the statistics: the real distributions and the core presets.** One row per
-statistic: its range over the 39 real distributions of [Table E5](#table-e5) (for the input size, over the 16 reference
-inputs of [Table 1](#table-1)), its range over the presets of the offsets core, and the real distributions outside the
-range of the presets.
+<a id="table-4"></a>**Table 4. Ranges of the statistics: the reference distributions and the core presets.** One row per
+statistic: its range over the 39 reference distributions of [Table E5](#table-e5) (for the input size, over the 16
+reference inputs of [Table 1](#table-1)), its range over the presets of the offsets core, and the reference
+distributions outside the range of the presets. A dominant segment and a tail of several rare long segments stress
+different behavior, so max/mean is compared for the layouts without a dominant segment, and a dominant segment by its
+share of the elements.
 
-| Statistic | Real distributions | Core presets | Outside the presets |
+| Statistic | Reference distributions | Core presets | Outside the presets |
 |---|---|---|---|
 | Mean length | 0.03 to 2,634 | 0.25 to 4,096 | three mostly-empty collections (0.03 to 0.21) |
-| Max / mean | 1 to about 120,000 | 1 to 1,500; 0.9 M for the one long segment of giant | five distributions of the extreme-tail class ([Section 2.2](#22-representative-distributions)) |
+| Max / mean, layouts without a dominant segment | 1 to about 120,000 | 1 to 1,500 | five distributions of the extreme-tail class ([Section 2.2](#22-representative-distributions)) |
 | Share of empty segments | 0 to 96.7 % | 0 to 81.25 % | three mostly-empty collections (83.0 % to 96.7 %) |
-| Share of the longest segment | up to 97.7 % | up to 90 % | the connected components of web-Google |
-| Input size N | about 1.9 to 69 million | 1,024; 2<sup>16</sup> to 2<sup>24</sup> | the reference inputs above 2<sup>24</sup> elements |
+| Share of the longest segment, layouts with a dominant segment | 89.6 % to 97.7 % | 90 % | the connected components of web-Google (97.7 %) |
+| Input size N | about 0.96 to 69 million | 1,024; 2<sup>16</sup> to 2<sup>24</sup> | `soc-LiveJournal1` (69 million) |
 
 The argument leaves these gaps; each is closed, in part or in full, outside the core:
 
@@ -938,7 +951,8 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
   lower edge of their classes, whose members reach 96.7 % and 97.7 %. The extended values, a dominant share of 99 %
   ([Section 3](#3-generator-requirements)) and other empty shares ([Section 4.4](#44-extended-and-real-data-coverage)),
   reach further, but not to 96.7 % of empty segments.
-- **Tails beyond max/mean 1500.** The extended point with a longer tail ([Section
+- **Tails beyond max/mean 1500.** The large max/mean of giant comes from its one dominant segment and does not cover a
+  tail of several rare long segments. The extended point with a longer tail ([Section
   4.4](#44-extended-and-real-data-coverage)).
 - **Placement of the lengths.** The core controls only the placement of the empty segments, by the matched ordering
   pair. It does not reproduce the block structure of real inputs ([Section 2.5](#25-limits-of-synthetic-modeling)) or
@@ -984,6 +998,20 @@ variant is not applicable.
 | Heavy / extreme tail | TBD | TBD | TBD | TBD |
 | Empty / clustered | TBD | TBD | TBD | TBD |
 | Dominant segment | TBD | TBD | TBD | TBD |
+
+For the fixed-length overloads the variants and the regimes in which they are expected to respond are the following;
+this table is a template too. These are experimental regimes, not prescribed dispatch thresholds.
+
+| Implementation variant | Relevant parameters and regimes |
+|---|---|
+| Scalar versus vectorized loads | L, alignment and vectorization boundaries |
+| Work-item per segment | Short L, large M |
+| Sub-group per segment | Intermediate L |
+| Work-group per segment | Intermediate and long L |
+| Several work-groups per segment | Very long L, limited M |
+
+Compare the applicable variants against a common baseline, as for the offsets overload, and use the extended workloads
+([Section 4.4](#44-extended-and-real-data-coverage)) to investigate any missed behavior.
 
 Run at point level, not just family averages. Retain the per-point response vector, noise estimates and actual path
 selected. A point adds value when it exposes a practically important response or regression missed by other points.
@@ -1699,15 +1727,21 @@ run. As an extended layout of the offsets benchmark this is the exact-weight his
 `1:11,2:2,3:3,5:1,6:2,7:1,8:1,9:1,10:1,12:1,27:1,100:1` with the segments grouped by length, an ordering beyond shuffle
 and cluster_zero ([Section 4.4](#44-extended-and-real-data-coverage)). ([S88][s88], [S11][s11])
 
-### E.5 Catalog of the real distributions
+### E.5 Catalog of the reference distributions
 
-[Table E5](#table-e5) lists the 39 real distributions of variable length behind [Section
-2.2](#22-representative-distributions), with their classes. The statistics are computed from the public data, except for
-Circuit5M, the XGBoost and CatBoost groups and the two GraphBLAST graphs, whose values are published or derived from
-published values. The longest segment is given as its share of the elements.
+[Table E5](#table-e5) lists the 39 reference distributions and application-derived layouts behind [Section
+2.2](#22-representative-distributions), with their classes. Thirty-seven of them are observed data; `dense2` is
+generated, and the half neighbor lists of LAMMPS are a model that stores each pair at the atom with the lower id. The
+statistics are computed from the public data, except for Circuit5M, the XGBoost and CatBoost groups and the two
+GraphBLAST graphs, whose values are published or derived from published values. The longest segment is given as its
+share of the elements. The typical member of a class in [Table 2](#table-2) is its medoid: the member with the smallest
+sum of Euclidean distances to the other members of its class, between the vectors `(log10(mean), log10(max/mean), 3 * e,
+0.5 * log10(max(s, 1e-6)))`, where `e` is the share of empty segments, taken as 0 where it is not published, and `s` is
+the share of the elements in the longest segment. The weights 3 and 0.5 are a choice that brings the four features to
+comparable ranges.
 
-<a id="table-e5"></a>**Table E5. The real distributions and their classes.** One row per distribution, by class and by
-max/mean within a class.
+<a id="table-e5"></a>**Table E5. The reference distributions and their classes.** One row per distribution, by class and
+by max/mean within a class.
 
 | Distribution | Segments | Mean | CV | Max / mean | Empty | Longest segment | Class | Source |
 |---|---:|---:|---:|---:|---:|---:|---|---|
