@@ -1098,7 +1098,7 @@ struct __early_exit_find_or
     _Pred __pred;
 
     // Each iteration's matches are collected in a std::uint32_t bit mask.
-    static_assert(__vector_size <= std::numeric_limits<std::uint32_t>::digits);
+    static_assert(__vector_size <= 32);
 
     // staged element values or their addresses in registers
     template <typename _SubscriptType, std::size_t __n>
@@ -1220,13 +1220,6 @@ struct __early_exit_find_or
             constexpr bool __backward = __is_backward_tag(__brick_tag);
             const std::size_t __vector_iters =
                 oneapi::dpl::__internal::__dpl_ceiling_div(__iters_per_work_item, __vector_size);
-            const std::size_t __stride = __iteration_data_size * __vector_size;
-
-            // Base index of the __vector_size consecutive elements this item checks on iteration __i.
-            auto __iter_base = [=](std::size_t __i) {
-                const std::size_t __band = __backward ? __vector_iters - 1 - __i : __i;
-                return __global_id * __vector_size + __band * __stride;
-            };
             // Record the first hit (or last if backward) within the vector of elements starting at __base.
             auto __record = [&](std::size_t __base, std::uint32_t __hits) {
                 if (__hits == 0)
@@ -1234,15 +1227,11 @@ struct __early_exit_find_or
                 std::size_t __hit_offset = 0;
                 // The offset is ignored for __parallel_or, so skip its calculation
                 if constexpr (!std::is_same_v<_BrickTag, __parallel_or_tag>)
-                {
-                    constexpr std::size_t __hits_bits = std::numeric_limits<std::uint32_t>::digits;
-                    __hit_offset = __backward ? __hits_bits - 1 - sycl::clz(__hits) : sycl::ctz(__hits);
-                }
+                    __hit_offset = __backward ? 31 - sycl::clz(__hits) : sycl::ctz(__hits);
                 _BrickTag::__save_state_to(__found_local, __base + __hit_offset);
                 return true;
             };
-            auto __check_vector = [&](std::size_t __i) {
-                const std::size_t __base = __iter_base(__i);
+            auto __check_vector = [&](std::size_t __base) {
                 std::uint32_t __hits = 0;
                 // First load the blocks into registers
                 auto __tuple_of_blocks = __load_blocks(__base, __rngs...);
@@ -1257,24 +1246,22 @@ struct __early_exit_find_or
                 return __record(__base, __hits);
             };
             // When the vector is partially out of bounds, we cannot preload a vector into registers
-            auto __check_vector_guarded = [&](std::size_t __i) {
-                const std::size_t __base = __iter_base(__i);
+            auto __check_tail = [&](std::size_t __base) {
                 std::uint32_t __hits = 0;
-                for (std::size_t __j = 0; __j < __vector_size; ++__j)
-                {
-                    const std::size_t __idx = __base + __j;
-                    __hits |= std::uint32_t{__idx < __source_data_size && __pred(__idx, __rngs...)} << __j;
-                }
+                for (std::size_t __j = 0; __base + __j < __source_data_size; ++__j)
+                    __hits |= std::uint32_t{__pred(__base + __j, __rngs...)} << __j;
                 return __record(__base, __hits);
             };
 
             bool __something_was_found = false;
             for (std::size_t __i = 0; !__something_was_found && __i < __vector_iters; ++__i)
             {
-                if (__iter_base(__i) + __vector_size - 1 < __source_data_size)
-                    __something_was_found = __check_vector(__i);
+                const std::size_t __iter_idx = __backward ? __vector_iters - 1 - __i : __i;
+                const std::size_t __base = __vector_size * (__global_id + __iter_idx * __iteration_data_size);
+                if (__base + __vector_size - 1 < __source_data_size)
+                    __something_was_found = __check_vector(__base);
                 else
-                    __something_was_found = __check_vector_guarded(__i);
+                    __something_was_found = __check_tail(__base);
                 __something_was_found = __dpl_sycl::__any_of_group(__item.get_sub_group(), __something_was_found);
             }
         }
