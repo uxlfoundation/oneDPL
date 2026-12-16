@@ -1773,7 +1773,7 @@ choices in this RFC are proposals.
   <https://github.com/gunrock/gunrock>
 - <a id="s69"></a>**S69.** R. Diestel. *Graph Theory.* 5th ed., Springer, 2017, Chapter 1 (the degree of a vertex; a
   vertex of degree 0 is isolated). <https://doi.org/10.1007/978-3-662-53622-3>. Also: *Degree (graph theory).*
-  Wikipedia. <https://en.wikipedia.org/wiki/Degree_>(graph_theory)
+  Wikipedia. <https://en.wikipedia.org/wiki/Degree_(graph_theory)>
 - **S70.** W. L. Hamilton, R. Ying and J. Leskovec. [Inductive Representation Learning on Large
   Graphs](https://arxiv.org/abs/1706.02216). Advances in Neural Information Processing Systems 30, 2017 (GraphSAGE).
 - <a id="s71"></a>**S71.** H. Anzt et al. *Ginkgo: A Modern Linear Operator Algebra Framework for High Performance
@@ -1802,7 +1802,7 @@ choices in this RFC are proposals.
 - **S83.** NVIDIA CCCL issue #11315. [[SPIKE]: Characterize real segmented-workload
   distributions](https://github.com/NVIDIA/cccl/issues/11315). 2026.
 - **S84.** [Gini coefficient](https://en.wikipedia.org/wiki/Gini_coefficient). Wikipedia.
-- **S85.** [Entropy (information theory)](https://en.wikipedia.org/wiki/Entropy_). Wikipedia. (information_theory).
+- **S85.** [Entropy (information theory)](https://en.wikipedia.org/wiki/Entropy_(information_theory)). Wikipedia.
 - **S86.** [Percentile](https://en.wikipedia.org/wiki/Percentile). Wikipedia.
 - **S87.** [Coefficient of variation](https://en.wikipedia.org/wiki/Coefficient_of_variation). Wikipedia.
 - **S88.** [Spearman's rank correlation
@@ -1822,8 +1822,8 @@ choices in this RFC are proposals.
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/docs/cli_help.md>; cold measurement
   with the L2 flush and the blocking kernel:
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cu>,
-  <<https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cu>h>;
-  the flush of the L2 cache, a memset of a buffer of its size:
+  <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cuh>; the
+  flush of the L2 cache, a memset of a buffer of its size:
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/l2flush.cuh#L46-L74>
 - <a id="s96"></a>**S96.** AMD. *primbench*, the benchmark library of rocPRIM (directory `shared/primbench` of the
   rocm-libraries repository).
@@ -1922,7 +1922,7 @@ choices in this RFC are proposals.
 [s82]: https://github.com/NVIDIA/cccl/issues/11313
 [s83]: https://github.com/NVIDIA/cccl/issues/11315
 [s84]: https://en.wikipedia.org/wiki/Gini_coefficient
-[s85]: https://en.wikipedia.org/wiki/Entropy_
+[s85]: https://en.wikipedia.org/wiki/Entropy_(information_theory)
 [s86]: https://en.wikipedia.org/wiki/Percentile
 [s87]: https://en.wikipedia.org/wiki/Coefficient_of_variation
 [s88]: https://en.wikipedia.org/wiki/Spearman%27s_rank_correlation_coefficient
