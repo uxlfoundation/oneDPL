@@ -2,6 +2,47 @@
 
 **Separate offset and fixed-length benchmarks**
 
+Table of contents:
+
+- [1. Motivation and scope](#1-motivation-and-scope)
+  - [Decisions requested](#decisions-requested)
+- [2. Observed segment-length distributions](#2-observed-segment-length-distributions)
+  - [2.1 Reference layouts](#21-reference-layouts)
+  - [2.2 Representative distributions](#22-representative-distributions)
+  - [2.3 Spread and concentration](#23-spread-and-concentration)
+  - [2.4 Segment shares and element shares](#24-segment-shares-and-element-shares)
+  - [2.5 Limits of synthetic modeling](#25-limits-of-synthetic-modeling)
+  - [2.6 Empty segments and ordering](#26-empty-segments-and-ordering)
+  - [2.7 Fixed-length workloads in practice](#27-fixed-length-workloads-in-practice)
+  - [2.8 Additional evidence from library call sites (#2902)](#28-additional-evidence-from-library-call-sites-2902)
+- [3. Generator requirements](#3-generator-requirements)
+  - [3.1 Numerical calibration](#31-numerical-calibration)
+  - [3.2 Exact synthetic presets and diagnostics](#32-exact-synthetic-presets-and-diagnostics)
+  - [3.3 Offsets generator contract](#33-offsets-generator-contract)
+  - [3.4 Two benchmarks, shared configuration infrastructure](#34-two-benchmarks-shared-configuration-infrastructure)
+  - [3.5 Reproducibility and integration](#35-reproducibility-and-integration)
+- [4. Proposed core benchmark inputs](#4-proposed-core-benchmark-inputs)
+  - [Controlled comparisons](#controlled-comparisons)
+  - [4.1 Offset-based segments](#41-offset-based-segments)
+  - [4.2 Fixed-length segments: parameters and core selection](#42-fixed-length-segments-parameters-and-core-selection)
+  - [4.3 Extended and real-data coverage](#43-extended-and-real-data-coverage)
+- [5. Measurement methodology](#5-measurement-methodology)
+  - [5.1 Types and operations: a separate benchmark axis](#51-types-and-operations-a-separate-benchmark-axis)
+- [6. Evaluation and adoption](#6-evaluation-and-adoption)
+  - [6.1 Regression policy](#61-regression-policy)
+  - [6.2 Validate coverage before finalizing the core](#62-validate-coverage-before-finalizing-the-core)
+  - [6.3 Sensitivity and redundancy study](#63-sensitivity-and-redundancy-study)
+  - [6.4 Compare suite cost fairly](#64-compare-suite-cost-fairly)
+  - [6.5 Proposed decision](#65-proposed-decision)
+- [Appendix A. Full segment-length distributions of the reference
+  inputs](#appendix-a-full-segment-length-distributions-of-the-reference-inputs)
+- [Appendix B. Real data files](#appendix-b-real-data-files)
+  - [B.1 File format of the segments](#b1-file-format-of-the-segments)
+  - [B.2 Preparation of the data, step by step](#b2-preparation-of-the-data-step-by-step)
+  - [B.3 Delivery of the data](#b3-delivery-of-the-data)
+- [Appendix C. Proposed configuration files](#appendix-c-proposed-configuration-files)
+- [References and provenance](#references-and-provenance)
+
 ## 1. Motivation and scope
 
 The goal is to detect performance regressions and evaluate implementation choices for the offset-based and fixed-length
