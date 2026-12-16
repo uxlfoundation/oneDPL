@@ -1139,18 +1139,18 @@ struct __early_exit_find_or
         return _BlockType{{_BlockType::__stage(__rng[__base + __j])...}};
     }
 
-    // With __rng2[__i] being __rng1[__i + 1], loads __rng1's block and the last element of __rng2's, and builds
+    // With __rng2[__i] being __rng1[__i + 1], stages __rng1's block plus the last element of __rng2's, and builds
     // both blocks from those registers.
     template <typename _Range1, typename _Range2, std::size_t... __j>
     static auto
     __load_adjacent_pair(const _Range1& __rng1, const _Range2& __rng2, std::size_t __base, std::index_sequence<__j...>)
     {
+        static_assert(std::is_same_v<decltype(__rng1[__base]), decltype(__rng2[__base])>);
         constexpr std::size_t __n = sizeof...(__j);
-        auto __elem_block = __load_elems(__rng1, __base, std::index_sequence<__j...>{});
-        using _BlockType = decltype(__elem_block);
-        const auto __last = _BlockType::__stage(__rng2[__base + __n - 1]);
-        auto __shifted_item = [&](std::size_t __idx) { return __idx < __n ? __elem_block.__elems[__idx] : __last; };
-        return std::make_tuple(__elem_block, _BlockType{{__shifted_item(__j + 1)...}});
+        using _BlockType = __staged_block<decltype(__rng1[__base]), __n>;
+        const std::array<typename _BlockType::_StagedItemType, __n + 1> __items{
+            _BlockType::__stage(__rng1[__base + __j])..., _BlockType::__stage(__rng2[__base + __n - 1])};
+        return std::make_tuple(_BlockType{{__items[__j]...}}, _BlockType{{__items[__j + 1]...}});
     }
 
     // One iteration's block of every range, in registers.
