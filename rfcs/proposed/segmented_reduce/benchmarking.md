@@ -16,6 +16,7 @@ Table of contents:
   - [2.7 Fixed-length workloads in practice](#27-fixed-length-workloads-in-practice)
   - [2.8 Additional evidence from library call sites (#2902)](#28-additional-evidence-from-library-call-sites-2902)
 - [3. Generator requirements](#3-generator-requirements)
+  - [Options for the benchmark data](#options-for-the-benchmark-data)
   - [3.1 Numerical calibration](#31-numerical-calibration)
   - [3.2 Exact synthetic presets and diagnostics](#32-exact-synthetic-presets-and-diagnostics)
   - [3.3 Offsets generator contract](#33-offsets-generator-contract)
@@ -35,6 +36,7 @@ Table of contents:
   - [6.3 Sensitivity and redundancy study](#63-sensitivity-and-redundancy-study)
   - [6.4 Suite cost](#64-suite-cost)
   - [6.5 Proposed decision](#65-proposed-decision)
+- [7. Open questions](#7-open-questions)
 - [Appendix A. Statistics and full distributions of the reference
   inputs](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs)
   - [A.1 Statistics of the reference inputs](#a1-statistics-of-the-reference-inputs)
@@ -222,6 +224,15 @@ segment sizes. They concluded that modeled performance differed too much and tha
 Segmented reduction was more amenable to fitting than segmented sort, but only with a high tolerance; detailed
 measurements are not public in the cited issues. ([S46][s46], [S47][s47])
 
+A check on the prototype points the same way. For each of the 16 reference inputs a synthetic copy was fitted to the
+histogram of the segment lengths by powers of two (at most 1.3 % of the segments of a copy fall into another bucket), to
+the share and the placement of the empty and of the long segments, and to the correlation of the lengths of neighbouring
+segments. With the median times of each copy and of its original measured in the same rounds on one GPU, twelve copies
+were close to their originals, while the copies of `rail4284`, `rma10`, `soc-LiveJournal1` and `webbase-1M` differed
+from their originals beyond the noise of the runs. These four inputs have a block structure (rows that repeat in blocks,
+or related rows that lie together), which such statistics do not capture. A fitted copy is therefore only a coarse
+substitute for its real layout. This is a preliminary prototype observation.
+
 For oneDPL, synthetic layouts serve a different purpose: controlled experiments that isolate a characteristic. Real
 layouts remain necessary to validate coverage. No fitted synthetic copy of every reference input is required, and a
 statistical match is not proof of a performance match.
@@ -249,8 +260,8 @@ the other inputs; with the lengths sorted it was slow again. `cop20k_A` has all 
 contiguous run, while `web-Google` and `soc-LiveJournal1` have more empty rows, scattered, and were fast. Generators
 that draw the lengths independently practically never produce such a run. This is evidence of sensitivity to ordering in
 that implementation, not a universal penalty. A matched pair should preserve every length and change only placement.
-Appendix G describes the experiment. Longest zero run is a useful diagnostic; neighbour correlation and long-segment
-clustering are additional hypotheses for extended experiments.
+Appendix G describes the experiment. Longest zero run is a useful diagnostic; neighbour correlation (Table A3) and
+long-segment clustering are additional hypotheses for extended experiments.
 
 ### 2.7 Fixed-length workloads in practice
 
@@ -335,6 +346,24 @@ by the evidence in Section 2.
 | `order` | Equal histograms can have different runtimes (Section 2.6) | Shuffle, cluster zeros; other orderings only if justified |
 | `seed` | Reproducible permutation and sampling | Fixed core seed, extra seeds on demand |
 
+### Options for the benchmark data
+
+Four ways to provide the segment layouts were considered, against five criteria: the data represent documented uses; a
+layout is reproducible on every machine; any size can be measured; no data have to be delivered to the benchmark
+machines; and oneDPL and CUB can be given identical inputs.
+
+| Option | Strengths | Weaknesses | Verdict |
+|---|---|---|---|
+| Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs (Section 2.5) | not required; the presets isolate one characteristic each instead (Section 3.2) |
+| Real files: the row offsets of matrices and graphs from public collections | real shapes, the common practice of the SpMV literature (Appendix D) | one size per file, hundreds of MB to download and convert, few kinds of applications | not in the routine suite; used to validate the coverage and on demand (Appendix B) |
+| Recorded workloads of applications, as planned for the CUB benchmarks (D.5) | the exact data of the users | not public | not available |
+| A generator of segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
+
+Only the generator meets all five criteria: a layout is defined by one line of text that includes its seed, the same
+description works for 2^16 and for 2^28 elements, nothing has to be downloaded, converted or stored, and the CUB
+counterpart of the benchmark is built on the same harness and the same generator. It shares the weakness of any
+synthetic data: its times need not equal those of real inputs, so the real files stay the reference (Section 6.2).
+
 ### 3.1 Numerical calibration
 
 For a discrete uniform distribution on [a,b], the mean is `(a+b)/2` and the variance is `((b-a+1)^2-1)/12`. At mean 64,
@@ -416,6 +445,15 @@ benchmark builds, independently of the compiler and standard library implementat
 and permutation algorithm, and verify equality using a canonical layout hash, computed over a serialization that does
 not depend on the width of the offset type. The fixed-length benchmark uses the canonical (L, M) identifier and does not
 materialize offsets.
+
+The prototype generator shows what this takes. The oneDPL and the CUB benchmarks are built by different compilers, and
+the fast floating-point models of some compilers contract a multiply and an add into one fused operation whatever the
+pragmas of the generator say. Steps with real numbers must therefore keep a fixed order of operations and use only
+correctly rounded operations, or the generator must use integer arithmetic only, which the primitives of this section
+allow: the lengths are scaled to the sum N in exact integer arithmetic, so that every length is the floor or the ceiling
+of its exact share. In the prototype, an independent Python implementation of the generator and builds with several
+compilers gave byte-identical layouts; a self-check compares the hashes of a set of test layouts with built-in values,
+and the runner skips the generated layouts when the check fails. The CUDA build has not been checked yet.
 
 Use complementary pairs for symmetric uniforms (even M in selected points), exact integer histogram counts for the core,
 and a rounded dominant length with remaining elements distributed evenly. Reject incompatible counts rather than
@@ -556,6 +594,22 @@ maps the families of real data to these presets.
 
 <!-- pagebreak -->
 ### 4.2 Fixed-length segments: parameters and core selection
+
+On a layout whose segments all have one length, a call of a fixed-length overload differs from a call of the offsets
+overload in three ways:
+
+- **No offsets are read.** The call moves `(M + 1) * sizeof(offset_type)` fewer bytes than the offsets overload
+  (`B_fixed` and `B_offsets` of F.4); for L = 1 with `float` values and 32-bit offsets `B_fixed` is two thirds of
+  `B_offsets`.
+- **The bounds of a segment are computed from its index,** so no work-item has to search for the segment of an element,
+  and all segments have the same length, so the work of the segments is balanced.
+- **The mapping can be chosen on the host,** before the launch, from M and L. RFC #2848 names four mappings: a
+  work-item, a sub-group, a work-group or several work-groups per segment ([S48][s48]). The fixed-size overload of CUB
+  has the same four: a thread, a warp or a block per segment, and for a segment of at least the tile of a block two
+  passes with several blocks per segment ([S51][s51]).
+
+The benchmark therefore covers lengths for every mapping and compares the fixed-length overloads with the offsets
+overload on the same layouts, which shows what the known length gains.
 
 Use `L` and `M` as independent controls. `N=M*L` is derived. L controls the work per output and opportunities for
 intra-segment parallelism; M controls the number of independent reductions and output work. Changing M at fixed L
@@ -744,6 +798,12 @@ Measure actual elapsed suite cost, including preparation, cache eviction and rep
 exceeded, reduce or rotate secondary points while preserving every family and the matched ordering pair. The 54 points
 are proposed, not a validated CI budget or a claim of optimal coverage.
 
+Validate a numerical threshold of Appendix F before it is used as a gate: take the distribution of the noise from A/A
+runs on every device; run a change without effect about 20 times, its new version being a rebuild of the old one, not
+the same binary, with at most one run failing, and report the observed share of failing runs with its interval; and run
+artificial slowdowns of 2, 5 and 10 %, stating before the runs the share that has to be detected. Both shares are
+counted on the final verdict, after the re-measurement.
+
 ### 6.3 Sensitivity and redundancy study
 
 Use selected implementation variants (e.g. PRs [S49][s49] and [S50][s50]) as controlled perturbations (e.g. scalar
@@ -790,6 +850,29 @@ RFC; the configuration syntax of Section 3.4 and Appendix C is illustrative and 
 Finalize the core only after generator checks, baseline measurements and validation on original layouts. Advanced
 fitting, exhaustive sweeps, detailed statistical gating and cross-device normalization stay out of the initial proposal
 and can be separate proposals.
+
+## 7. Open questions
+
+- Whether the real files of Appendix B should become part of the suite for runs on demand, with the review of the
+  licences of the SuiteSparse and SNAP data for their download on the benchmark machines.
+- What to drop first if the measured cost on a device exceeds the budget, e.g. the warm pass or secondary points
+  (Section 6.2).
+- How often to repeat the A/A run that gives the noise of a point, e.g. after a change of the device driver, the runtime
+  or the compiler, and what a local check does on a device without an A/A run.
+- Which changes need an A/B run, e.g. whether a change of a component shared with other algorithms does, and who starts
+  it.
+- Who reviews a change of the core, since a new core point or a changed size changes the baseline of every later A/B
+  run, and who maintains the list of the comparable devices for the CUB comparison.
+- Whether to compare periodically with a fixed reference version, so that changes accepted one by one with a small loss
+  in a family do not add up unseen.
+- Whether to extend the reference inputs beyond the Williams and Bell-Garland matrices, e.g. to a sample of the
+  SuiteSparse collection, or to the whole collection as Merrill and Garland do ([S67][s67]).
+- Whether the same layouts should also drive the benchmarks of the host policies.
+- Whether to take the values of the real inputs from the matrices instead of generating them: for a sum of
+  floating-point values this is not expected to change the performance, but for operations whose work depends on the
+  values (e.g. the minimum with its position) it may.
+- Whether to keep the mixture of experts among the uses (Table E1): its segments are documented, but no reached call of
+  a segmented reduction was found for it, and its load imbalance is an assumption.
 
 [usage]: https://github.com/uxlfoundation/oneDPL/pull/2902
 [cupy]: https://github.com/cupy/cupy/issues/8092
@@ -879,11 +962,37 @@ Observations:
   1,500 times the average; a maximum likelihood fit of a power law ([S62][s62]) to the lengths of at least 10 gives
   exponents from about 2 to 3.4 (a rough estimate). The Gini coefficient tells how much of the elements the long
   segments hold: `webbase-1M` has an extreme maximum but a moderate Gini (0.35), `soc-LiveJournal1` a high one (0.72).
+- **Neighbouring lengths.** Table A3 gives the correlation of neighbouring lengths, i.e. the correlation coefficient of
+  each length with the next one. It is high (0.72 to 0.93) for the finite element and similar matrices, whose
+  neighbouring rows are alike, and low (at most 0.23) for `mac_econ_fwd500`, `mc2depi`, `scircuit` and `web-Google`; a
+  layout with independently drawn lengths has a correlation near zero.
 - **What the statistics set.** They set the ranges of the generated layouts, but not weights by frequency of use, which
   the collections do not give. The times of inputs generated from fitted distributions alone were judged too far from
   the real ones, most of all for segmented sort (for segmented reduction they were acceptable only with a high
   tolerance) ([S46][s46], [S47][s47]), so the placement of the lengths and the correlation of neighbouring lengths
-  matter as well (Section 2.6, Appendix G).
+  matter as well (Sections 2.5 and 2.6, Appendix G).
+
+**Table A3. Correlation of neighbouring lengths of the reference inputs.** One row per input, in the order of Table A1;
+"one length" means that all segments have the same length, so there is no correlation.
+
+| Input | Correlation of neighbouring lengths |
+|---|---|
+| dense2 | one length |
+| conf5_4-8x8-05 | one length |
+| mc2depi | 0.16 |
+| pwtk | 0.92 |
+| shipsec1 | 0.88 |
+| cant | 0.89 |
+| consph | 0.72 |
+| pdb1HYS | 0.92 |
+| rma10 | 0.85 |
+| cop20k_A | 0.93 |
+| mac_econ_fwd500 | 0.04 |
+| scircuit | 0.23 |
+| web-Google | 0.04 |
+| rail4284 | 0.55 |
+| soc-LiveJournal1 | 0.39 |
+| webbase-1M | 0.50 |
 
 ### A.2 Full distributions
 
@@ -1270,10 +1379,10 @@ of Table E1:
 | Solvers of partial differential equations (PDE) | a 7-point 3D stencil | fixed length | a row of 7 elements | about `10^6` rows | ([S7][s7]) |
 | Language models | argmax over the vocabulary | fixed length | a row of the output, 32,000 or 128,256 elements | 64 rows | ([S25][s25]) |
 | Molecular dynamics | neighbour lists | narrow | the atoms within the neighbour-list distance of an atom (cutoff plus skin): mean 752 (the full list, twice the half list of the log), cv 0.03 | `2^24` elements | ([S9][s9]) |
-| High-energy physics | particle-flow candidates, muons and electrons per collision event | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, cv 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | `2^26` elements (about 42,000 events) for particle-flow candidates; `2^18` elements for muons and electrons | ([S10][s10], [S8][s8]) |
-| Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | moderate spread; small inputs (the other two) | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | `2^20`; 816; 6,574 elements (the last one computed for this proposal; the sources give 1,024 seeds and a fan-out of 10) | ([S90][s90], [S94][s94], [S70][s70]) |
+| High-energy physics | particle-flow candidates, muons and electrons per collision event, summed per event as ragged arrays (such sums run as segmented reductions in Awkward Array) | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, cv 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | `2^26` elements (about 42,000 events) for particle-flow candidates; `2^18` elements for muons and electrons | ([S10][s10], [S8][s8], [S101][s101]) |
+| Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | moderate spread; small inputs (the other two) | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | `2^20`; 816 (32 molecules of 25.5 atoms); 6,574 elements (the last one computed for this proposal; the sources give 1,024 seeds and a fan-out of 10) | ([S90][s90], [S99][s99], [S94][s94], [S102][s102], [S70][s70], [S103][s103], [S104][s104]) |
 | Circuit simulation | rows of circuit matrices | heavy tail | a row; in the source matrices a heavy tail up to `10^5` times the average, beyond the 16 reference inputs | `2^24` elements, two exponents (2.1 and 2.65) | ([S92][s92], [S93][s93]) |
-| Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed) | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | ([S72][s72], [S73][s73]) |
+| Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed, after the capacity factors of up to 11 that the MegaBlocks study cites) | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | ([S72][s72], [S100][s100], [S73][s73]) |
 | Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | ([S91][s91]) |
 
 The 16 reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other kind
@@ -1703,8 +1812,9 @@ choices in this RFC are proposals.
 - **S7.** [Bell and Garland, Efficient Sparse Matrix-Vector Multiplication on CUDA, NVIDIA Technical Report NVR-2008-004
   (the matrix set; 3-, 5-, 7-, 9- and 27-point stencils)](https://www.nvidia.com/docs/IO/66889/nvr-2008-004.pdf)
 - **S8.** [CMS Open Data NanoAOD (SingleMuon Run2016H): objects per event](https://opendata.cern.ch/record/30563)
-- **S9.** [LAMMPS rhodopsin benchmark
-  data](https://github.com/lammps/lammps/blob/298d74992c38296279a7d13cf96c0a706dd4eca6/bench/data.rhodo)
+- <a id="s9"></a>**S9.** LAMMPS rhodopsin benchmark: [the
+  log](https://raw.githubusercontent.com/lammps/lammps/298d74992c38296279a7d13cf96c0a706dd4eca6/bench/log.15Jul25.rhodo.fixed.g++.1);
+  [the data](https://github.com/lammps/lammps/blob/298d74992c38296279a7d13cf96c0a706dd4eca6/bench/data.rhodo).
 - **S10.** [CMS Open Data PFNano (SingleMuon Run2016G): particle-flow candidates per
   event](https://opendata.cern.ch/record/31313)
 - **S11.** [MLCommons DLRM-DCNv2 multi-hot feature
@@ -1800,8 +1910,12 @@ choices in this RFC are proposals.
 - **S48.** [oneDPL segmented reduction API RFC #2848](https://github.com/uxlfoundation/oneDPL/pull/2848)
 - **S49.** [oneDPL offsets implementation PR #2875](https://github.com/uxlfoundation/oneDPL/pull/2875)
 - **S50.** [oneDPL fixed-length implementation PR #2951](https://github.com/uxlfoundation/oneDPL/pull/2951)
-- **S51.** [NVIDIA CCCL: the benchmark of the fixed-size segmented reduction of
-  CUB](https://github.com/NVIDIA/cccl/blob/93f95c1a51762bb7814611e9ce6533cbb38c8a55/cub/benchmarks/bench/segmented_reduce/fixed_size_base.cuh)
+- <a id="s51"></a>**S51.** NVIDIA CCCL, the fixed-size segmented reduction of CUB: [the
+  benchmark](https://github.com/NVIDIA/cccl/blob/93f95c1a51762bb7814611e9ce6533cbb38c8a55/cub/benchmarks/bench/segmented_reduce/fixed_size_base.cuh);
+  [the mappings (a thread, a warp or a block per
+  segment)](https://github.com/NVIDIA/cccl/blob/afde9a4f81883a2efb2fe4b8b7a11a107e4d205a/cub/cub/device/dispatch/kernels/kernel_segmented_reduce.cuh);
+  [the two passes for long
+  segments](https://github.com/NVIDIA/cccl/blob/c74fcd9013d0cda846eb650d2afe396704dc1cf9/cub/cub/device/dispatch/dispatch_segmented_reduce.cuh).
 - **S52.** [XGBoost ranking group
   configuration](https://github.com/dmlc/xgboost/blob/d3fbc502938b0f466df73471860c1620b7cc3c08/src/common/ranking_utils.cu#L158-L168)
 - **S53.** [MSLR-WEB10k statistics cited
@@ -1931,6 +2045,17 @@ choices in this RFC are proposals.
 - **S98.** MFEM. [The errors per element of a grid
   function](https://github.com/mfem/mfem/blob/1d76b9947f2bf1aa95025573d9c2b9a3eb0de157/fem/gridfunc.cpp)
   (`ComputeElementLpErrors`).
+- **S99.** J. Zhang, X. Shi, J. Xie, H. Ma, I. King and D.-Y. Yeung. [GaAN: Gated Attention Networks for Learning on
+  Large and Spatiotemporal Graphs](https://arxiv.org/abs/1803.07294). arXiv:1803.07294, 2018.
+- **S100.** N. Muennighoff et al. [OLMoE: Open Mixture-of-Experts Language Models](https://arxiv.org/abs/2409.02060).
+  arXiv:2409.02060, 2024.
+- **S101.** I. Osborne and M. Goyal. [Advancing Awkward Arrays for High-Performance CPU and GPU
+  Processing](https://arxiv.org/abs/2607.28145). arXiv:2607.28145, 2026.
+- **S102.** Open Graph Benchmark. [Graph property prediction](https://ogb.stanford.edu/docs/graphprop/) (ogbg-molhiv).
+- **S103.** PyTorch Geometric.
+  [examples/reddit.py](https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/reddit.py#L21-L26).
+- **S104.** PyTorch Geometric.
+  [examples/ogbn_train.py](https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/ogbn_train.py#L47-L53).
 
 [s1]: https://github.com/uxlfoundation/oneDPL/blob/11039f5f1809dff27e4d8cde5dddd5a8eabd3bf9/rfcs/proposed/segmented_reduce/usage_pattern_study.md
 [s2]: https://github.com/cupy/cupy/issues/8092
@@ -1940,7 +2065,7 @@ choices in this RFC are proposals.
 [s6]: https://doi.org/10.1145/1362622.1362674
 [s7]: https://www.nvidia.com/docs/IO/66889/nvr-2008-004.pdf
 [s8]: https://opendata.cern.ch/record/30563
-[s9]: https://github.com/lammps/lammps/blob/298d74992c38296279a7d13cf96c0a706dd4eca6/bench/data.rhodo
+[s9]: #s9
 [s10]: https://opendata.cern.ch/record/31313
 [s11]: https://github.com/mlcommons/training/blob/e309244f7f81ecb00da434cae98355a73fc50ff0/retired_benchmarks/recommendation_v2/torchrec_dlrm/multi_hot.py
 [s12]: #s12
@@ -1982,7 +2107,7 @@ choices in this RFC are proposals.
 [s48]: https://github.com/uxlfoundation/oneDPL/pull/2848
 [s49]: https://github.com/uxlfoundation/oneDPL/pull/2875
 [s50]: https://github.com/uxlfoundation/oneDPL/pull/2951
-[s51]: https://github.com/NVIDIA/cccl/blob/93f95c1a51762bb7814611e9ce6533cbb38c8a55/cub/benchmarks/bench/segmented_reduce/fixed_size_base.cuh
+[s51]: #s51
 [s52]: https://github.com/dmlc/xgboost/blob/d3fbc502938b0f466df73471860c1620b7cc3c08/src/common/ranking_utils.cu#L158-L168
 [s53]: https://datasets-server.huggingface.co/statistics?dataset=philipphager/MSLR-WEB10k&config=default&split=train
 [s54]: https://github.com/IBM/aihwkit/blob/b5aeea78859a4a028975519e154088d3ae0efeaf/src/rpucuda/cuda/maximizer.cu#L331-L360
@@ -2030,3 +2155,9 @@ choices in this RFC are proposals.
 [s96]: #s96
 [s97]: https://github.com/ROCm/rocPRIM/blob/rocm-6.4.0/benchmark/benchmark_device_segmented_reduce.cpp
 [s98]: https://github.com/mfem/mfem/blob/1d76b9947f2bf1aa95025573d9c2b9a3eb0de157/fem/gridfunc.cpp
+[s99]: https://arxiv.org/abs/1803.07294
+[s100]: https://arxiv.org/abs/2409.02060
+[s101]: https://arxiv.org/abs/2607.28145
+[s102]: https://ogb.stanford.edu/docs/graphprop/
+[s103]: https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/reddit.py#L21-L26
+[s104]: https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/ogbn_train.py#L47-L53
