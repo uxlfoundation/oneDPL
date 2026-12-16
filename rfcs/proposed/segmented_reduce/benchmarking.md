@@ -961,9 +961,9 @@ validation and for runs on demand, so the second option suffices and no data rep
 
 ## Appendix C. Proposed configuration files
 
-A proposed example of complete configuration files for the generator, in the illustrative syntax of Section 3.4: the
-offsets core of Section 4.1, the fixed-length core of Section 4.2 and three extended application anchors. The syntax is
-not yet checked by the parser.
+Proposed configuration files for the two benchmarks, using the illustrative syntax of Section 3.4: the offsets core of
+Section 4.1, the fixed-length core of Section 4.2 and three extended application anchors. The syntax is not yet checked
+by the parser.
 
 `segment_regions_core.txt` (offsets benchmark, 30 points):
 
@@ -1326,9 +1326,10 @@ with sizes at the scale of the application:
   `hidden_states.pow(2).mean(-1)`, and DeepSeek-V3 also normalizes its latent queries and keys and values over 1,536 and
   512 elements ([S24][s24]); the hidden sizes of models with an RMSNorm or a LayerNorm are 768 (GPT-2 and BERT-base,
   LayerNorm), 1,600 (GPT-2 XL), 3,584 (Qwen2.5-7B, Gemma-2-9B), 4,096 (Llama-2-7B, Llama-3-8B, Mistral-7B), 4,608
-  (Gemma-2-27B), 5,120 (Llama-2-13B), 7,168 (DeepSeek-V3) and 8,192 (Llama-2-70B, Llama-3-70B) ([S55][s55]). A call
-  takes 2,048 tokens, the smallest of the defaults of `max_num_batched_tokens` that vLLM sets on GPUs (2,048, 8,192 and
-  16,384, by the use, the memory and the kind of the device) ([S26][s26]).
+  (Gemma-2-27B), 5,120 (Llama-2-13B), 7,168 (DeepSeek-V3) and 8,192 (Llama-2-70B, Llama-3-70B) ([S55][s55]). A call is
+  taken to process 2,048 tokens, a representative benchmark size motivated by the smallest of the defaults of
+  `max_num_batched_tokens` that vLLM sets on GPUs (2,048, 8,192 and 16,384, by the use, the memory and the kind of the
+  device) ([S26][s26]); it is not a confirmed size of every RMSNorm call.
 - **Vertical columns of climate models.** The atmosphere of E3SM integrates the precipitable water of every column by a
   sum over its levels (the 72 levels of one configuration of E3SM), on the 21,600 columns of the `ne30np4.pg2` grid
   ([S14][s14]); the IFS and ERA5 have 137 model levels and vertical integrals among their parameters, on the 1,440
@@ -1341,10 +1342,11 @@ with sizes at the scale of the application:
   process at these orders ([S18][s18], [S19][s19]).
 
 **Real data.** A layout of one length is set by `m` and `L` alone, so a layout with the `m` and `L` of a documented use
-reproduces it exactly, not as a fit; real files add only their values, which do not change the time of a sum. Of the 15
-real reference inputs, only `conf5_4-8x8-05` has rows of one length; the other lattice-QCD matrices of its group, e.g.
-`conf5_0-4x4-10` and `conf6_0-4x4-30` with 3,072 rows and `conf6_0-8x8-30` with 49,152 rows, also have 39 entries in
-every row ([S4][s4]); `mc2depi` (cv 0.02) and the others do not, and the 16th, `dense2`, is generated.
+reproduces it exactly, not as a fit, and a separate real-layout file is not needed for this purpose; an effect of the
+values themselves on the performance is not excluded in general. Of the 15 real reference inputs, only `conf5_4-8x8-05`
+has rows of one length; the other lattice-QCD matrices of its group, e.g. `conf5_0-4x4-10` and `conf6_0-4x4-30` with
+3,072 rows and `conf6_0-8x8-30` with 49,152 rows, also have 39 entries in every row ([S4][s4]); `mc2depi` (cv 0.02) and
+the others do not, and the 16th, `dense2`, is generated.
 
 ## Appendix F. Measurement methodology in detail
 
@@ -1625,11 +1627,11 @@ devices and overloads are not combined.
 
 ## Appendix G. The cop20k_A ordering experiment
 
-A prototype of the offsets implementation ([S49][s49]) was run on the 16 reference inputs (Appendix B) besides synthetic
-layouts. On one of them, `cop20k_A`, it was about an order of magnitude slower on a GPU than on the other inputs of the
-same size; the CPU device was not affected, nor was the earlier implementation of the algorithm. The synthetic layouts
-of the time, like those of the ModernGPU and CUB benchmarks (Appendix D), draw the lengths independently and did not
-show the effect.
+This is a preliminary prototype observation. A prototype of the offsets implementation ([S49][s49]) was run on the 16
+reference inputs (Appendix B) besides synthetic layouts. On one of them, `cop20k_A`, it was about an order of magnitude
+slower on a GPU than on the other inputs of the same size; the CPU device was not affected, nor was the earlier
+implementation of the algorithm. The synthetic layouts of the time, like those of the ModernGPU and CUB benchmarks
+(Appendix D), draw the lengths independently and did not show the effect.
 
 **Variants.** To separate the distribution of the lengths from their placement, the input was run in four variants with
 the same elements: the original order of the rows; the same row lengths shuffled; the same row lengths sorted; and the
@@ -1641,7 +1643,7 @@ sorted, it was slow again. The cause was therefore not the distribution of the l
 synthetic check with one run of R empty segments among short ones, R from 0 to about one million, reproduced the effect:
 the time grew in proportion to R. The implementation was then changed to skip a long run of empty segments: it searches
 the end of the run near its start and writes the initial values of the run with wide stores. After the change the time
-no longer depends on the length of the run.
+no longer depended on the length of the run in the studied range, R up to about one million.
 
 **Lessons.** Generators that draw the lengths independently practically never produce such a run, so the benchmarks need
 controls of the placement (the matched ordering pair and the clustered zeros of Section 3) and the real inputs as a
