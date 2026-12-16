@@ -69,7 +69,8 @@ test(Value value, Hit hit, Miss miss)
         test_size<invoke_on_all_policies, T>(n, value, hit, miss);
 #if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
     // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
-    test_size<invoke_on_all_hetero_policies, T>(find_test_device_n, value, hit, miss);
+    for (std::size_t n : find_test_device_sizes)
+        test_size<invoke_on_all_hetero_policies, T>(n, value, hit, miss);
 #endif
 }
 

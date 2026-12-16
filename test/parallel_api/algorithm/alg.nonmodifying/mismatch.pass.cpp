@@ -103,6 +103,10 @@ test_size(std::size_t size)
             Invoke<26>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin(), in2.end());
             Invoke<27>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin());
             in2[size - 1] = in[size - 1];
+
+            // Sequences of different lengths: the search covers the shorter one
+            Invoke<28>()(test_mismatch<T>(), in.begin(), in.end() - 1, in2.begin(), in2.end());
+            Invoke<29>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin(), in2.end() - 1);
         }
 
         const size_t min_size = 3;
@@ -176,7 +180,8 @@ test_mismatch_by_type()
         test_size<invoke_on_all_policies, T>(size);
 #if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
     // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
-    test_size<invoke_on_all_hetero_policies, T>(find_test_device_n);
+    for (std::size_t n : find_test_device_sizes)
+        test_size<invoke_on_all_hetero_policies, T>(n);
 #endif
 }
 

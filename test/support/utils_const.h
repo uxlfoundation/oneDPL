@@ -49,9 +49,11 @@ constexpr std::size_t scan_test_max_n_cpu = 32000;
 constexpr std::size_t scan_test_set_max_n_cpu = 24000;
 constexpr std::size_t scan_test_unique_max_n_cpu = 32000;
 
-// Size for find / any_of style tests on device policies: exceeds the SYCL backend's single work-group path and is not
-// a multiple of the vectorized search width.
-constexpr std::size_t find_test_device_n = (std::size_t{1} << 18) + 37;
+// Sizes for find / any_of style tests on device policies: exceed the SYCL backend's single work-group path and leave
+// every final vector length of the vectorized search (1, 2, 3 and none modulo 4).
+constexpr std::size_t find_test_device_sizes[] = {(std::size_t{1} << 18) + 37, (std::size_t{1} << 18) + 38,
+                                                  (std::size_t{1} << 18) + 39, (std::size_t{1} << 18) + 40};
+constexpr std::size_t find_test_device_max_n = find_test_device_sizes[3];
 
 inline std::size_t
 get_scan_test_max_n()
