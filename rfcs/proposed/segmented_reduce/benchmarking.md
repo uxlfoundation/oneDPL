@@ -1633,6 +1633,11 @@ slower on a GPU than on the other inputs of the same size; the CPU device was no
 implementation of the algorithm. The synthetic layouts of the time, like those of the ModernGPU and CUB benchmarks
 (Appendix D), draw the lengths independently and did not show the effect.
 
+**Method.** The times were medians of repeated calls in the oneDPL benchmark harness (Section 5, F.1), on the real files
+of Appendix B and on synthetic layouts of 100,000 segments of lengths 1 to 40 with one run of R empty segments placed at
+20 % of the input, on a GPU and on the CPU device. The prototype was the implementation of PR #2875 at that time
+([S49][s49]); the change that removed the effect is part of the same pull request.
+
 **Variants.** To separate the distribution of the lengths from their placement, the input was run in four variants with
 the same elements: the original order of the rows; the same row lengths shuffled; the same row lengths sorted; and the
 rows without the empty ones. Shuffled, or without its empty rows, the input ran at the speed of the other inputs;
