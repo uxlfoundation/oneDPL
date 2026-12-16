@@ -896,6 +896,56 @@ has a core point of one of its families ([Table E2](#table-e2)) whose ratio diff
 reference layout without such a point shows a regime that the core misses and leads to step 5. The criterion is
 qualitative by design: it compares the directions of the responses, not their sizes.
 
+**Sufficiency argument.** That the 54 points are sufficient cannot be proved: sufficiency is relative to the real data
+and to the implementations considered, and a future implementation may change its behavior between two core points. The
+proposal therefore states the claim, gives the part of the argument that can be checked before any measurement, and
+names the known gaps.
+
+- **Claim.** The core is sufficient for a set of real inputs and a set of implementation changes when every change that
+  alters the time of one of the real inputs by more than the spread of its repeated measurements also alters, in the
+  same direction, the time of a core point (the criterion above). Measurements can refute this claim; they cannot
+  establish it for all implementations.
+- **Coverage by design.** Each of the five workload properties of [Section 1](#1-motivation-and-scope) is varied by at
+  least one matched comparison of [Section 4](#4-proposed-core-benchmark-inputs) ([Controlled
+  comparisons](#controlled-comparisons)). Each of the seven classes of real distributions has a preset that represents
+  it by the statistic that defines the class ([Table 2](#table-2)). Each reporting family of the fixed-length benchmark
+  has core points at two numbers of segments ([Section 4.2](#42-fixed-length-segments-parameters-and-core-selection)).
+  [Table 4](#table-4) compares the ranges of the statistics.
+- **Empirical check.** The validation above and the sensitivity study of [Section
+  6.3](#63-sensitivity-and-redundancy-study) test the claim on the reference inputs and on several implementation
+  variants.
+
+<a id="table-4"></a>**Table 4. Ranges of the statistics: the real distributions and the core presets.** One row per
+statistic: its range over the 39 real distributions of [Table E5](#table-e5) (for the input size, over the 16 reference
+inputs of [Table 1](#table-1)), its range over the presets of the offsets core, and the real distributions outside the
+range of the presets.
+
+| Statistic | Real distributions | Core presets | Outside the presets |
+|---|---|---|---|
+| Mean length | 0.03 to 2,634 | 0.25 to 4,096 | three mostly-empty collections (0.03 to 0.21) |
+| Max / mean | 1 to about 120,000 | 1 to 1,500; 0.9 M for the one long segment of giant | five distributions of the extreme-tail class ([Section 2.2](#22-representative-distributions)) |
+| Share of empty segments | 0 to 96.7 % | 0 to 81.25 % | three mostly-empty collections (83.0 % to 96.7 %) |
+| Share of the longest segment | up to 97.7 % | up to 90 % | the connected components of web-Google |
+| Input size N | about 1.9 to 69 million | 1,024; 2<sup>16</sup> to 2<sup>24</sup> | the reference inputs above 2<sup>24</sup> elements |
+
+The argument leaves these gaps; each is closed, in part or in full, outside the core:
+
+- **The edges of two classes.** The presets mostly_empty (81.25 % empty) and giant (90 % in one segment) lie at the
+  lower edge of their classes, whose members reach 96.7 % and 97.7 %. The extended values, a dominant share of 99 %
+  ([Section 3](#3-generator-requirements)) and other empty shares ([Section 4.3](#43-extended-and-real-data-coverage)),
+  reach further, but not to 96.7 % of empty segments.
+- **Tails beyond max/mean 1500.** The extended point with a longer tail ([Section
+  4.3](#43-extended-and-real-data-coverage)).
+- **Placement of the lengths.** The core controls only the placement of the empty segments, by the matched ordering
+  pair. It does not reproduce the block structure of real inputs ([Section 2.5](#25-limits-of-synthetic-modeling)) or
+  the correlation of neighboring lengths ([Table A3](#table-a3)); these are covered by the real files ([Appendix
+  B](#appendix-b-real-data-files)) and by the extended orderings ([Section 4.3](#43-extended-and-real-data-coverage)).
+- **Combinations of properties.** The presets vary one property at a time, around the means 4 and 64. A heavy tail
+  together with empty segments, as in `web-Google`, or a long mean together with a tail, as in `rail4284`, occurs only
+  in the real files.
+- **Values between the core points.** The presets are run at two sizes each, and no preset has a mean between 64 and
+  1024; the sweeps of the extended set fill these intervals ([Section 4.3](#43-extended-and-real-data-coverage)).
+
 | Execution mode | Purpose |
 |---|---|
 | Core | 54 initial configurations (30 offsets, 24 fixed), for routine regression checks once cost is validated |
@@ -2002,10 +2052,10 @@ ModernGPU and CUB benchmarks ([Appendix D](#appendix-d-review-of-existing-benchm
 lengths independently and did not show the effect.
 
 **Method.** The times were medians of repeated calls in the oneDPL benchmark harness ([Section
-5](#5-measurement-methodology), F.1), on the real files of [Appendix B](#appendix-b-real-data-files) and on synthetic
-layouts of 100,000 segments of lengths 1 to 40 with one run of R empty segments placed at 20 % of the input, on a GPU
-and on the CPU device. The prototype was the implementation of PR #2875 at that time ([S49][s49]); the change that
-removed the effect is part of the same pull request.
+5](#5-measurement-methodology), [F.1](#f1-measurement-protocol)), on the real files of [Appendix
+B](#appendix-b-real-data-files) and on synthetic layouts of 100,000 segments of lengths 1 to 40 with one run of R empty
+segments placed at 20 % of the input, on a GPU and on the CPU device. The prototype was the implementation of PR #2875
+at that time ([S49][s49]); the change that removed the effect is part of the same pull request.
 
 **Variants.** To separate the distribution of the lengths from their placement, the input was run in four variants with
 the same elements: the original order of the rows; the same row lengths shuffled; the same row lengths sorted; and the
