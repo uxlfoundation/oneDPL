@@ -403,6 +403,12 @@ sequence may be loaded as a source instead of synthesized.
 | Implementation independence | No dependency on dispatch thresholds, subgroup width or algorithm internals |
 | Diagnostics | Record realized statistics and both histograms; undefined ratios marked N/A |
 
+The same specification, layout seed and generator version must produce identical logical offsets in the oneDPL and CUB
+benchmark builds, independently of the compiler and standard library implementation. Specify the random-number mapping
+and permutation algorithm, and verify equality using a canonical layout hash, computed over a serialization that does
+not depend on the width of the offset type. The fixed-length benchmark uses the canonical (L, M) identifier and does not
+materialize offsets.
+
 Use complementary pairs for symmetric uniforms (even M in selected points), exact integer histogram counts for the core,
 and a rounded dominant length with remaining elements distributed evenly. Reject incompatible counts rather than
 silently change the last segment. For `cluster_zero`, start from the shuffled layout and stably move all zeros into one
