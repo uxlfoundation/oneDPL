@@ -34,13 +34,39 @@ Table of contents:
   - [6.3 Sensitivity and redundancy study](#63-sensitivity-and-redundancy-study)
   - [6.4 Compare suite cost fairly](#64-compare-suite-cost-fairly)
   - [6.5 Proposed decision](#65-proposed-decision)
-- [Appendix A. Full segment-length distributions of the reference
-  inputs](#appendix-a-full-segment-length-distributions-of-the-reference-inputs)
+- [Appendix A. Statistics and full distributions of the reference
+  inputs](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs)
+  - [A.1 Statistics of the reference inputs](#a1-statistics-of-the-reference-inputs)
+  - [A.2 Full distributions](#a2-full-distributions)
 - [Appendix B. Real data files](#appendix-b-real-data-files)
   - [B.1 File format of the segments](#b1-file-format-of-the-segments)
   - [B.2 Preparation of the data, step by step](#b2-preparation-of-the-data-step-by-step)
   - [B.3 Delivery of the data](#b3-delivery-of-the-data)
 - [Appendix C. Proposed configuration files](#appendix-c-proposed-configuration-files)
+- [Appendix D. Review of existing benchmarks of segmented
+  reduction](#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)
+  - [D.1 Uniform lengths with a swept average (ModernGPU)](#d1-uniform-lengths-with-a-swept-average-moderngpu)
+  - [D.2 Fixed and bounded-uniform lengths (CUB)](#d2-fixed-and-bounded-uniform-lengths-cub)
+  - [D.3 Real sparse matrices (SpMV literature)](#d3-real-sparse-matrices-spmv-literature)
+  - [D.4 Real graphs (SNAP)](#d4-real-graphs-snap)
+  - [D.5 Real workloads in the CUB benchmarks](#d5-real-workloads-in-the-cub-benchmarks)
+  - [D.6 Synthetic power-law graphs (R-MAT, Graph500)](#d6-synthetic-power-law-graphs-r-mat-graph500)
+  - [D.7 Data sources and their users](#d7-data-sources-and-their-users)
+  - [D.8 How the libraries measure segmented reduction](#d8-how-the-libraries-measure-segmented-reduction)
+  - [D.9 Summary](#d9-summary)
+- [Appendix E. Real uses and their data](#appendix-e-real-uses-and-their-data)
+  - [E.1 Important uses and their data](#e1-important-uses-and-their-data)
+  - [E.2 Families of segment lengths](#e2-families-of-segment-lengths)
+  - [E.3 Uses of segments of one length](#e3-uses-of-segments-of-one-length)
+- [Appendix F. Measurement methodology in detail](#appendix-f-measurement-methodology-in-detail)
+  - [F.1 Measurement protocol](#f1-measurement-protocol)
+  - [F.2 What the time of a call consists of](#f2-what-the-time-of-a-call-consists-of)
+  - [F.3 Normalization of the times across devices](#f3-normalization-of-the-times-across-devices)
+  - [F.4 Metrics and reporting](#f4-metrics-and-reporting)
+  - [F.5 How results are judged](#f5-how-results-are-judged)
+  - [F.6 Measurement of the fixed-length overloads](#f6-measurement-of-the-fixed-length-overloads)
+  - [F.7 Judging the fixed-length overloads](#f7-judging-the-fixed-length-overloads)
+- [Appendix G. The cop20k_A ordering experiment](#appendix-g-the-cop20k_a-ordering-experiment)
 - [References and provenance](#references-and-provenance)
 
 ## 1. Motivation and scope
@@ -85,8 +111,13 @@ are included where available. No production trace or GPU measurement was newly c
   configuration infrastructure.
 - Approve the initial benchmark matrix and a common measurement protocol, subject to validation of coverage and suite
   cost.
-- Retain the full original workload study, distributions and real-data preparation instructions as supporting material.
-  Keep advanced fitting, exhaustive sweeps and statistical gating out of the initial core proposal.
+- Retain the workload study, the distributions and the real-data preparation instructions as supporting material in the
+  appendices. Keep advanced fitting, exhaustive sweeps and statistical gating out of the initial core proposal.
+
+The appendices keep the supporting studies: Appendix A gives the full statistics and distributions of the reference
+inputs, Appendix B the preparation of the real data files, Appendix C the proposed configuration files, Appendix D
+reviews the existing benchmarks of segmented reduction, Appendix E the real uses and their data, Appendix F details the
+measurement methodology, and Appendix G describes the `cop20k_A` ordering experiment.
 
 <!-- pagebreak -->
 ## 2. Observed segment-length distributions
@@ -97,7 +128,8 @@ Table 1 gives the summary statistics of 16 reference inputs: the 13 real matrice
 (`dense2`) of the SpMV matrix set of Williams et al. and Bell and Garland, and two SNAP graphs. The statistics are
 computed from the row lengths of the original files (Appendix B). A CSR row length or graph degree is interpreted as a
 segment length. Mean, percentiles and CV include empty segments. CV is the standard deviation divided by the mean.
-([S6][s6], [S7][s7], [S4][s4], [S5][s5])
+([S6][s6], [S7][s7], [S4][s4], [S5][s5]) Appendix A gives the full statistics (Tables A1 and A2) and distributions
+(Figures A1 and A2).
 
 | Reference input | N (million) | M | Mean | Median | P99 | Max | CV |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -215,8 +247,8 @@ the other inputs; with the lengths sorted it was slow again. `cop20k_A` has all 
 contiguous run, while `web-Google` and `soc-LiveJournal1` have more empty rows, scattered, and were fast. Generators
 that draw the lengths independently practically never produce such a run. This is evidence of sensitivity to ordering in
 that implementation, not a universal penalty. A matched pair should preserve every length and change only placement.
-Longest zero run is a useful diagnostic; neighbour correlation and long-segment clustering are additional hypotheses for
-extended experiments.
+Appendix G describes the experiment. Longest zero run is a useful diagnostic; neighbour correlation and long-segment
+clustering are additional hypotheses for extended experiments.
 
 ### 2.7 Fixed-length workloads in practice
 
@@ -263,7 +295,8 @@ Partial or empty trailing segments are separate boundary cases, not the regular 
 
 The survey [#2902][usage] complements the layout study rather than replacing it. The table transcribes selected reported
 configurations or estimates; it does not claim that a real application made a single call with exactly these dimensions.
-Each row distinguishes the evidence and its consequence for the proposed benchmark.
+Each row distinguishes the evidence and its consequence for the proposed benchmark. Appendix E gives the uses and their
+data in more detail.
 
 | Application / evidence | Reported dimensions or property | Consequence for coverage |
 |---|---|---|
@@ -556,7 +589,8 @@ sampling in the core. The real-data files (Appendix B) and the existing region f
 ## 5. Measurement methodology
 
 Measure **one completed algorithm call** on device-resident data. This includes the cost visible to the caller, rather
-than only the throughput of the main kernel.
+than only the throughput of the main kernel. Appendix F details the methodology; where they differ, this section
+applies.
 
 | Decision | Rationale |
 |---|---|
@@ -704,18 +738,115 @@ cross-device normalization can be separate proposals.
 
 
 <!-- pagebreak -->
-## Appendix A. Full segment-length distributions of the reference inputs
+## Appendix A. Statistics and full distributions of the reference inputs
 
-**Figure A1. Shares of the segments and of the elements by segment length.** One panel per reference input: the bars are
-the shares of the segments by range of lengths and, left of them, of the empty segments, and the line is the share of
-the elements; the vertical axis gives both shares in percent. Opened on its own in a browser ([the figure
-file](figures/segment_lengths_hist.svg?raw=true)), the figure shows the values of the bar or the point under the mouse.
-([S4][s4], [S5][s5])
+### A.1 Statistics of the reference inputs
+
+All values are computed from the row lengths of the real files (Appendix B). Table A1 gives the distribution of the
+lengths over the segments, Table A2 the share of the elements by segment length, and the observations after them set the
+ranges of the generated layouts.
+
+The columns of Table A1 that need an explanation:
+
+- The percentiles ([S86][s86]) are over all segments, including the empty ones; where a percentile falls between two
+  neighbouring values, the higher one is taken (no interpolation).
+- cv is the coefficient of variation ([S87][s87]) of the length: the standard deviation divided by the average.
+- Gini is the Gini coefficient ([S84][s84]) of the lengths: 0 when all segments have the same length, close to 1 when a
+  few segments hold most of the elements.
+- "Length 1" is the share of the segments of one element.
+- "Longest empty run" is the largest number of consecutive empty segments.
+
+**Table A1. Distribution of the segment lengths of the reference inputs.** One row per input, sorted by cv; the columns
+that need an explanation are explained above.
+
+| Input | Elements | Segments | Length: avg | p10 / p50 / p90 / p99 | max | cv | Gini | Length 1 | Empty segments | Longest empty run |
+|---|---|---|---|---|---|---|---|---|---|---|
+| dense2 | 4,000,000 | 2,000 | 2,000 | 2,000 / 2,000 / 2,000 / 2,000 | 2,000 | 0.00 | 0.00 | 0 | 0 | 0 |
+| conf5_4-8x8-05 | 1,916,928 | 49,152 | 39.0 | 39 / 39 / 39 / 39 | 39 | 0.00 | 0.00 | 0 | 0 | 0 |
+| mc2depi | 2,100,225 | 525,825 | 4.0 | 4 / 4 / 4 / 4 | 4 | 0.02 | 0.00 | 0 | 0 | 0 |
+| pwtk | 11,634,424 | 217,918 | 53.4 | 54 / 54 / 54 / 66 | 180 | 0.09 | 0.02 | 0 | 0 | 0 |
+| shipsec1 | 7,813,404 | 140,874 | 55.5 | 36 / 54 / 72 / 90 | 102 | 0.20 | 0.09 | 0 | 0 | 0 |
+| cant | 4,007,383 | 62,451 | 64.2 | 49 / 74 / 76 / 76 | 78 | 0.22 | 0.11 | 0.4 % | 0 | 0 |
+| consph | 6,010,480 | 83,334 | 72.1 | 45 / 81 / 81 / 81 | 81 | 0.26 | 0.10 | 4.4 % | 0 | 0 |
+| pdb1HYS | 4,344,765 | 36,417 | 119 | 75 / 123 / 156 / 177 | 204 | 0.27 | 0.15 | 0 | 0 | 0 |
+| rma10 | 2,374,001 | 46,835 | 50.7 | 22 / 46 / 100 / 115 | 145 | 0.55 | 0.30 | 0 | 0 | 0 |
+| cop20k_A | 2,624,331 | 121,192 | 21.7 | 0 / 23 / 45 / 55 | 81 | 0.64 | 0.33 | 0 | 21,349 (17.6 %) | 21,349 |
+| mac_econ_fwd500 | 1,273,389 | 206,500 | 6.2 | 3 / 5 / 10 / 24 | 44 | 0.72 | 0.33 | <0.1 % | 0 | 0 |
+| scircuit | 958,936 | 170,998 | 5.6 | 3 / 5 / 8 / 22 | 353 | 0.78 | 0.25 | <0.1 % | 0 | 0 |
+| web-Google | 5,105,039 | 916,428 | 5.6 | 0 / 3 / 14 / 23 | 456 | 1.18 | 0.57 | 14.0 % | 176,974 (19.3 %) | 9 |
+| rail4284 | 11,284,032 | 4,284 | 2,634 | 88 / 1,159 / 6,987 / 19,700 | 56,182 | 1.60 | 0.65 | 0 | 0 | 0 |
+| soc-LiveJournal1 | 68,993,773 | 4,847,571 | 14.2 | 0 / 4 / 36 / 142 | 20,293 | 2.54 | 0.72 | 18.9 % | 539,119 (11.1 %) | 84 |
+| webbase-1M | 3,105,536 | 1,000,005 | 3.1 | 2 / 2 / 3 / 17 | 4,700 | 8.16 | 0.35 | 0.6 % | 0 | 0 |
+
+The time of a segmented reduction depends on both its elements and its segments ([S67][s67], [S76][s76]). Every element
+is read and combined, and every segment adds work of its own: at least reading its bounds and writing its result, and
+often more, depending on how the implementation handles segments of different lengths. On top of that, every call has a
+fixed cost. How much each part weighs differs between implementations and inputs, so the statistics describe both the
+segments and the elements: Table A1 describes the segments, and Table A2 shows how the elements are spread over the
+segments of different lengths, as the share of the elements, in percent, that lie in the segments of each length range.
+
+**Table A2. Share of the elements by segment length, in percent.** One row per input, in the order of Table A1; a column
+is a range of segment lengths (K is 1,024, and each range ends one below the start of the next), and a cell is the share
+of the elements of the input that lie in segments of that range; an empty cell is zero, and <1 is below one percent.
+
+| Input | 1-3 | 4-15 | 16-63 | 64-255 | 256-1K | 1K-4K | 4K-16K | 16K-64K |
+|---|---|---|---|---|---|---|---|---|
+| dense2 |  |  |  |  |  | 100 |  |  |
+| conf5_4-8x8-05 |  |  | 100 |  |  |  |  |  |
+| mc2depi | <1 | 100 |  |  |  |  |  |  |
+| pwtk | <1 | <1 | 98 | 2 |  |  |  |  |
+| shipsec1 |  |  | 75 | 25 |  |  |  |  |
+| cant | <1 |  | 30 | 70 |  |  |  |  |
+| consph | <1 |  | 9 | 91 |  |  |  |  |
+| pdb1HYS |  |  | 3 | 97 |  |  |  |  |
+| rma10 |  | <1 | 53 | 47 |  |  |  |  |
+| cop20k_A |  | 2 | 96 | 1 |  |  |  |  |
+| mac_econ_fwd500 | 13 | 69 | 17 |  |  |  |  |  |
+| scircuit | 5 | 85 | 9 | 1 | <1 |  |  |  |
+| web-Google | 10 | 61 | 28 | 1 | <1 |  |  |  |
+| rail4284 | <1 | <1 | <1 | 1 | 6 | 28 | 49 | 16 |
+| soc-LiveJournal1 | 4 | 17 | 41 | 30 | 8 | <1 | <1 | <1 |
+| webbase-1M | 61 | 13 | 8 | 9 | 3 | 5 | <1 |  |
+
+Observations:
+
+- **Averages and sizes.** The averages range from 3 to about 2,600, five of them below 10, and the input sizes from
+  about 1 million to 69 million elements; the rank correlation ([S88][s88]) between the two is moderate (0.45), so the
+  length and the size are swept separately.
+- **Spread and empty segments.** Half of the inputs are much narrower than the uniform distribution `[1, 2 * avg]`,
+  whose cv is about 0.58: eight have a cv of at most 0.27, three practically a single length. Thirteen inputs have no
+  empty segments; the two SNAP graphs have 11 to 19 % of them, in short runs, and `cop20k_A` has 17.6 % in one run.
+- **Heavy tails.** Four inputs (`scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M`) have a maximum of 60 to
+  1,500 times the average; a maximum likelihood fit of a power law ([S62][s62]) to the lengths of at least 10 gives
+  exponents from about 2 to 3.4 (a rough estimate). The Gini coefficient tells how much of the elements the long
+  segments hold: `webbase-1M` has an extreme maximum but a moderate Gini (0.35), `soc-LiveJournal1` a high one (0.72).
+- **What the statistics set.** They set the ranges of the generated layouts, but not weights by frequency of use, which
+  the collections do not give. The times of inputs generated from fitted distributions alone were judged too far from
+  the real ones, most of all for segmented sort (for segmented reduction they were acceptable only with a high
+  tolerance) ([S46][s46], [S47][s47]), so the placement of the lengths and the correlation of neighbouring lengths
+  matter as well (Section 2.6, Appendix G).
+
+### A.2 Full distributions
+
+**Figure A1. Shares of the segments and of the elements by segment length.** One panel per reference input, in the order
+of Table A1: the bars are the shares of the segments in the ranges of lengths of Table A2 and, left of them, of the
+empty segments (Table A1), and the line is the share of the elements (Table A2); the vertical axis gives both shares in
+percent. Opened on its own in a browser ([the figure file](figures/segment_lengths_hist.svg?raw=true)), the figure shows
+the values of the bar or the point under the mouse. ([S4][s4], [S5][s5])
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/segment_lengths_hist_dark.svg">
   <img alt="Sixteen small charts, one per reference input: the shares of the segments and of the elements by segment length" src="figures/segment_lengths_hist.svg">
 </picture>
+
+Where the bars and the line peak in the same range, the elements are spread over the lengths like the segments, as for
+the fixed and narrow lengths of the first eight panels (the inputs with cv up to 0.27). Where the line lies to the right
+of the bars, a few long segments hold a large share of the elements, and these elements dominate the work of reading the
+data: in `webbase-1M`, 91.6 % of the segments are 1 to 3 elements long but hold only 61.5 % of the elements, while the
+segments of 1K to 4K elements, too few to show as bars, hold 5.2 %; in `soc-LiveJournal1` most segments are shorter than
+16, but most elements lie in segments of 16 to 255; in `rail4284` the segments peak at 1K to 4K and the elements at 4K
+to 16K. The leftmost bar is the share of the empty segments (17.6 % in `cop20k_A`, 11 to 19 % in the two SNAP graphs):
+they hold no elements, but each still costs the work of a segment.
 
 **Figure A2. The lengths of the non-empty segments, as the share of the segments with a length of at least x.** One
 panel per reference input, in the same order, on logarithmic axes: the blue curve is the input, the grey curves are the
@@ -727,6 +858,15 @@ file](figures/segment_lengths_ccdf.svg?raw=true)), the figure shows the share at
   <source media="(prefers-color-scheme: dark)" srcset="figures/segment_lengths_ccdf_dark.svg">
   <img alt="Sixteen small charts, one per reference input: the share of the non-empty segments with a length of at least x, on logarithmic axes" src="figures/segment_lengths_ccdf.svg">
 </picture>
+
+Every curve starts at 1, since every non-empty segment has a length of at least 1, and ends at the longest segment of
+the input. A vertical drop means that all segments have about one length: 2,000 in `dense2`, 39 in `conf5_4-8x8-05`, 4
+in `mc2depi`. A steep fall after a plateau means narrow lengths, as in the finite element matrices. A long straight
+decline on these logarithmic axes is a power-law tail, as in `scircuit`, `web-Google` and `soc-LiveJournal1`; its slope
+is `-(alpha - 1)`, where `alpha` is the exponent of a power-law tail, estimated in the observations of A.1. The height
+of a curve at a length is the share of the segments at least that long: in `soc-LiveJournal1`, 1.1 % of the non-empty
+segments have 142 elements or more, and the longest has 20,293. `rail4284` lies far to the right: most of its segments
+are long, and `webbase-1M` falls sharply at the shortest lengths but keeps a thin tail up to 4,700.
 
 ## Appendix B. Real data files
 
@@ -834,6 +974,617 @@ embedding: len=13108 m=10
 e3sm: len=72 m=21600
 ```
 
+## Appendix D. Review of existing benchmarks of segmented reduction
+
+This appendix reviews which data the libraries and the literature use to benchmark segmented reductions and SpMV, where
+these data come from, and how the libraries measure the time.
+
+### D.1 Uniform lengths with a swept average (ModernGPU)
+
+ModernGPU ([S76][s76]) draws the lengths uniformly from `[1, 2 * avg]`; one series fixes the average at 500 and varies
+the input size, the other fixes the input size at 20 million elements and sweeps the average over 10, 20, 50, ...,
+500,000 ([S77][s77]). Its code also supports empty segments, but the benchmark program does not run them.
+
+### D.2 Fixed and bounded-uniform lengths (CUB)
+
+The CUB benchmarks of the CUDA Core Compute Libraries (CCCL) ([S78][s78]) measure `cub::DeviceSegmentedReduce` with
+fixed segments of `2^0..2^16` elements and with lengths uniform in `[1, MaxSegmentSize]` for `MaxSegmentSize =
+2^1..2^16`, on `2^16..2^28` elements: a wide range of lengths, but no skew and no empty segments.
+
+### D.3 Real sparse matrices (SpMV literature)
+
+Williams et al. ([S6][s6]) selected 14 matrices with diverse row structures for SpMV on multicore platforms; Bell and
+Garland ([S7][s7]) adopted the same set for GPUs, and ModernGPU ([S76][s76]) uses it in its SpMV benchmark of the
+Compressed Sparse Row (CSR) format. All of them (except a generated dense 2,000 x 2,000 matrix) come from the University
+of Florida Sparse Matrix Collection, now the SuiteSparse Matrix Collection ([S4][s4]). In terms of this algorithm, a row
+is a segment: "Rows" is the number of segments, "Nonzeros" is the input size, and "Row length" is the segment length,
+whose average is Nonzeros / Rows.
+
+**Table D1. The matrices of the Williams and Bell-Garland set.** One row per matrix: its domain (FEM is the finite
+element method ([S75][s75]), QCD quantum chromodynamics ([S79][s79])), its numbers of rows and nonzeros, and the average
+and the maximum row length; a row is a segment, and the nonzeros are the input size.
+
+| Matrix | Domain | Rows | Nonzeros | Row length: avg / max |
+|---|---|---|---|---|
+| dense2 | dense (generated) | 2,000 | 4,000,000 | 2,000 / 2,000 |
+| pdb1HYS | protein | 36,417 | 4,344,765 | 119 / 204 |
+| consph | FEM, spheres | 83,334 | 6,010,480 | 72 / 81 |
+| cant | FEM, cantilever | 62,451 | 4,007,383 | 64 / 78 |
+| pwtk | wind tunnel | 217,918 | 11,634,424 | 53 / 180 |
+| rma10 | FEM, harbor | 46,835 | 2,374,001 | 51 / 145 |
+| conf5_4-8x8-05 | QCD | 49,152 | 1,916,928 | 39 / 39 |
+| shipsec1 | FEM, ship | 140,874 | 7,813,404 | 55 / 102 |
+| mac_econ_fwd500 | economics | 206,500 | 1,273,389 | 6 / 44 |
+| mc2depi | epidemiology | 525,825 | 2,100,225 | 4 / 4 |
+| cop20k_A | FEM, accelerator | 121,192 | 2,624,331 | 22 / 81, 21,349 empty rows |
+| scircuit | circuit | 170,998 | 958,936 | 6 / 353 |
+| webbase-1M | web graph | 1,000,005 | 3,105,536 | 3 / 4,700 |
+| rail4284 | linear programming | 4,284 | 11,284,032 | 2,634 / 56,182 |
+
+The counts are those of the CSR form: the stored entries including explicit zeros (the "Pattern Entries" of the
+collection page; its "Nonzeros" is smaller for `pwtk`, `rma10` and `shipsec1`), with symmetric matrices expanded to both
+triangles. Merrill and Garland ([S67][s67]) use the whole collection instead, several thousand matrices, at the cost of
+benchmark time.
+
+For this proposal, the set matters as a collection of length distributions rather than of matrices. Its matrices range
+from practically one length to wide spreads with very long rows; Table E2 groups them into families of lengths.
+
+### D.4 Real graphs (SNAP)
+
+The Stanford Large Network Dataset Collection (SNAP) ([S5][s5]) provides social, web, communication and road networks
+whose degree distributions ([S69][s69]) are heavy-tailed and often modelled by power laws ([S62][s62]): most rows are
+short, some are empty, and a few rows have hundreds to tens of thousands of entries. Several SNAP graphs are also part
+of SuiteSparse (group `SNAP`), for example:
+
+**Table D2. Two SNAP graphs.** One row per graph, as in Table D1, with the number of empty rows. The rows follow the
+numbering of SuiteSparse, in which 40,715 of the empty rows of web-Google are unused ids; SNAP lists 875,713 nodes.
+
+| Graph | Rows | Nonzeros | Row length: avg / max | Empty rows |
+|---|---|---|---|---|
+| web-Google | 916,428 | 5,105,039 | 6 / 456 | 176,974 |
+| soc-LiveJournal1 | 4,847,571 | 68,993,773 | 14 / 20,293 | 539,119 |
+
+### D.5 Real workloads in the CUB benchmarks
+
+In 2026 the CUB team studied the data of the benchmarks of `DeviceSegmentedReduce` and `DeviceSegmentedSort`
+([S80][s80], [S46][s46]). It converted SuiteSparse matrices to segment offsets and analysed 261 of them ([S81][s81]).
+For segmented reduction it took the SuiteSparse matrices of its segmented sort benchmarks and five customer workloads of
+the cuDF library (libcudf) ([S82][s82]). It set out to characterise the segment sizes ([S83][s83]) (the shares of empty
+and single-entry rows, the Gini coefficient ([S84][s84]), the entropy ([S85][s85])) and compared the times on inputs
+generated from fitted parametric distributions with the times on the real ones. The team judged the difference too
+large, most of all for segmented sort (for segmented reduction the distributions were acceptable only with a high
+tolerance), and stores the actual segment sizes ([S46][s46], [S47][s47]). Its data, harness and results are internal;
+only the plans and the conclusions are public.
+
+### D.6 Synthetic power-law graphs (R-MAT, Graph500)
+
+R-MAT ([S59][s59]) and the Kronecker generator of Graph500 ([S64][s64]) produce power-law graphs from a few parameters,
+at any scale and without external data; a Zipf or Pareto distribution ([S62][s62]) with an exponent and a cap does the
+same for segment lengths alone. All of them reproduce the skew of real graphs, but not their exact structure.
+
+### D.7 Data sources and their users
+
+Sparse and graph libraries take their real inputs from a few sources, listed below with their users. Of these sources
+the subsections above use only SuiteSparse and SNAP as inputs. LAW and DIMACS would be extensions of the reference
+inputs (not proposed here), Graph500 is a generator, and Matrix Market is the file format of the conversion. Inputs
+common in the literature let the oneDPL results be related to the known results for the same inputs and let other
+libraries, such as CUB or ModernGPU, run on exactly the same segments; the published numbers themselves are mostly for
+SpMV or graph algorithms on other hardware and are not directly comparable.
+
+**Table D3. Sources of matrices and graphs.** One row per source: where to get it, what it contains and who uses it.
+
+| Source | Link | Content | Used, for example, by |
+|---|---|---|---|
+| SuiteSparse Matrix Collection ([S4][s4]) | https://sparse.tamu.edu (files also on the mirror https://www.cise.ufl.edu/research/sparse/) | about 2,900 sparse matrices from science and engineering, plus graphs mirrored from other collections | Williams et al. ([S6][s6]), Bell and Garland ([S7][s7]), ModernGPU ([S76][s76]), Merrill and Garland (CUB SpMV) ([S67][s67]), CSR5 ([S65][s65]), the benchmarks of Ginkgo through its `ssget` tool ([S71][s71]) |
+| SNAP ([S5][s5]) | https://snap.stanford.edu/data | social, web, citation, communication, road and collaboration networks | graph analytics literature, Gunrock ([S68][s68]); many SNAP graphs are mirrored in SuiteSparse (group `SNAP`) |
+| Laboratory for Web Algorithmics (LAW) ([S60][s60]) | https://law.di.unimi.it/datasets.php | large web and social crawls (e.g. `uk-2002`, `sk-2005`) | GAP Benchmark Suite (`sk-2005`) ([S66][s66]); several LAW graphs are mirrored in SuiteSparse (group `LAW`) |
+| DIMACS Implementation Challenges, 9th and 10th ([S63][s63]) | https://sparse.tamu.edu/DIMACS10 (the 10th challenge graphs in SuiteSparse, e.g. `road_usa`; original site https://sites.cc.gatech.edu/dimacs10/) | road networks, meshes, clustering and partitioning instances | GAP Benchmark Suite (the road network of the USA from the 9th challenge) ([S66][s66]) |
+| Graph500 Kronecker generator ([S64][s64]) | https://graph500.org | synthetic power-law graphs of any scale, R-MAT style ([S59][s59]) | the Graph500 ranking, GAP Benchmark Suite (`kron`) ([S66][s66]) |
+| Matrix Market ([S57][s57]) | https://math.nist.gov/MatrixMarket | an older matrix collection and the coordinate file format used by SuiteSparse | most sparse libraries; the conversion of this proposal |
+
+### D.8 How the libraries measure segmented reduction
+
+The libraries above measure their segmented reductions with different benchmark harnesses. The harnesses differ in what
+they time, in the state of the caches, and in when they stop, so the numbers of two libraries are comparable only where
+these choices agree. The table compares the harnesses whose code is open.
+
+**Table D4. Benchmark harnesses of the libraries.** One row per harness: how it times a call, how many calls make one
+sample, the state of the caches, when it stops, and which memory traffic it counts in the reported bandwidth.
+
+| Harness | Timer | Calls per sample | Caches | Stop | Traffic counted |
+|---|---|---|---|---|---|
+| NVBench (CUB) ([S95][s95]) | CUDA events, blocking kernel | 1 | cold (L2 flushed by writing a buffer of its size) | relative standard deviation below 0.5 %, or a stable measurement, or a timeout | values and results, and the offsets for variable sizes |
+| primbench (rocPRIM now) ([S96][s96]) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default (a buffer of 256 MiB written) | coefficient of variation below 1 %, or a timeout | values |
+| Google Benchmark (rocPRIM before the move to primbench) ([S97][s97]) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
+| ModernGPU 1.1 ([S77][s77]) | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
+| oneDPL | host steady clock | 1, synchronous | warm or cold (a buffer of 40 times the cache written, to be read instead, see Section 5; a third mode regenerates the input, not used here) | a target time after warm-up | none (time only; the report adds the effective bandwidth, see Appendix F) |
+
+Two differences matter most for a comparison with oneDPL. A batch or a loop of calls queued in one stream hides most of
+the fixed cost of a call, because the launch of each call overlaps with the work of the previous one, while oneDPL and
+the NVBench samples include this cost. A cold cache also gives longer times than a warm one for inputs that fit into the
+cache, and a flush that writes its buffer, as these three cold harnesses do, adds to the next call the write-back of the
+modified lines it leaves in the cache, so the cold times also depend on how the cache is flushed and on its size. The
+numbers of different harnesses are therefore comparable only on large inputs, unless the same harness runs both
+libraries, as it does for the CUB counterpart of the oneDPL benchmarks.
+
+### D.9 Summary
+
+The table below compares the approaches reviewed above: whether they reproduce skewed distributions and empty segments,
+whether they need external data, and who uses them.
+
+**Table D5. The reviewed approaches to the data.** One row per approach: whether it covers skewed lengths and empty
+segments, whether it needs external data, and who uses it.
+
+| Approach | Covers skew | Empty segments | External data | Used by |
+|---|---|---|---|---|
+| Uniform, swept average | no | supported, not run | no | ModernGPU |
+| Fixed / bounded uniform | no | no | no | CUB benchmarks |
+| Real matrices (Williams / Bell-Garland set) | partly | one matrix | yes, about 260 MB of archives for the 13 matrices (see Appendix B) | SpMV literature, ModernGPU |
+| Real graphs (SNAP) | yes | yes | yes, from tens to hundreds of MB | graph analytics literature |
+| Real workloads (CUB) | yes | yes | yes, not public | CUB benchmarks (planned) |
+| Power-law generators | yes | yes | no | Graph500 |
+
+For oneDPL this means:
+
+- None of the benchmarks of segmented reduction reviewed in this appendix covers skewed lengths yet (ModernGPU runs the
+  real matrices only in its SpMV benchmark, and the real workloads of CUB are planned): the segmented-reduction
+  benchmarks use fixed or uniform lengths. Skewed lengths and empty segments come with the real matrices and graphs of
+  the SpMV and graph literature or with graph generators such as Graph500.
+- Real data are common practice for irregular segments, but they come in a few fixed sizes and have to be downloaded.
+- The CUB team found the times of inputs drawn from fitted distributions too far from those of real data, most of all
+  for segmented sort, and for segmented reduction acceptable only with a high tolerance (see [D.5 Real workloads in the
+  CUB benchmarks](#d5-real-workloads-in-the-cub-benchmarks)): a benchmark needs more than the distribution of the
+  lengths.
+- The harnesses differ in what they count: a batch or a loop of calls hides the fixed cost of a call, and a cold cache
+  lengthens the times of the inputs that fit into the cache; numbers of different harnesses are comparable only on large
+  inputs or when one harness runs both libraries.
+
+## Appendix E. Real uses and their data
+
+This appendix collects the documented uses of segmented reductions, the families of their segment lengths and the uses
+of segments of one length; the library call-site survey of #2902 ([S1][s1]) complements it.
+
+### E.1 Important uses and their data
+
+The oneDPL benchmarks used so far generate the segments synthetically, with the lengths drawn from a few distributions
+(like the benchmarks reviewed in Appendix D). Such regimes are easy to reason about, but they miss the irregular shapes
+of real data. Offset-defined segments describe any ragged structure: ragged tensors, groups and clusters, rows of sparse
+matrices and neighbourhoods of graph vertices, which are among the uses found in the survey of #2902. Sparse matrices
+and graphs are well represented in real data collections and can serve as examples of real irregular length
+distributions: in their CSR form ([S58][s58], [S74][s74]), the row offsets are exactly the offsets of this algorithm,
+and a row sum or a vertex degree computation is a segmented reduction over them. They have nearly uniform rows (finite
+element meshes ([S75][s75])), heavy-tailed rows (web and social graphs ([S62][s62])), and empty rows: isolated vertices,
+which have no edges ([S69][s69]), and rows without nonzeros in structurally singular matrices ([S61][s61]). The other
+uses of segmented reduction are covered by generated layouts of their documented shapes.
+
+For example, the matrix
+
+```
+    | 1 0 2 0 |
+A = | 0 0 0 0 |
+    | 3 4 0 5 |
+```
+
+is stored in the CSR form as three arrays: the nonzeros row by row, the column of each of them (counted from 0), and the
+offsets at which the rows start. Row 0 has 1 in column 0 and 2 in column 2, row 1 has no nonzeros, and row 2 has 3, 4
+and 5 in columns 0, 1 and 3:
+
+```
+values      = [1, 2, 3, 4, 5]
+columns     = [0, 2, 0, 1, 3]
+row_offsets = [0, 2, 2, 5]    // row r is values[row_offsets[r] .. row_offsets[r + 1])
+```
+
+The row sums are the segmented reduction of `values` with `row_offsets` as the offsets. The segment lengths are the row
+lengths 2, 0 and 3, and the empty row gets the initial value:
+
+```cpp
+oneapi::dpl::reduce_by_segment(policy, values, values + 5, sums, 3, row_offsets, 0);
+// sums = [1 + 2, 0, 3 + 4 + 5] = [3, 0, 12]
+```
+
+A sparse matrix-vector product `y = A * x` reduces the products `values[k] * x[columns[k]]` over the same segments, and
+in a graph stored in this form a row is the neighbourhood of a vertex. A benchmark needs only the row offsets: they
+define the segments, while the values can be generated. The data collections store the matrices as lists of entries (the
+Matrix Market coordinate format ([S57][s57])); the conversion described in Appendix B builds the row offsets from them.
+
+The benchmarks should represent what applications run. A use counts as important when a source documents it: an
+application, a library or a benchmark that calls a segmented reduction, or the same computation, on data of a known
+kind, so that the shape of its segments can be taken from the source, and its sizes too or, where the source gives none,
+chosen at the scale of the application. Where a source documents the use but not a parameter of the shape (the load
+imbalance of a mixture of experts), the parameter is marked as an assumption in Table E1. The mixture of experts is
+documented by the shape of its segments only: the studies give the tokens per expert, but the only call of a segmented
+reduction on them that was found, in the backward pass of an index operation of MegaBlocks, is never reached from its
+layers; it is kept for its few giant segments. The survey of #2902 and the sources of Table E1 give such uses in machine
+learning, high-energy physics, molecular simulation, numerical solvers, graph analytics, circuit simulation, linear
+programming, climate modelling and genomics. Every family of lengths of Table E2 has at least one of the documented uses
+of Table E1:
+
+**Table E1. The documented uses.** One row per domain: the use, its family of lengths, what a segment is, its sizes
+(those of the source where it gives them, else chosen at its scale) and the main sources.
+
+| Domain | Use | Family of lengths | A segment is | Sizes | Sources |
+|---|---|---|---|---|---|
+| Array libraries, linear programming | batched sums over a short last axis; columns of network-flow linear programs | fixed length | 1 or 2 elements | `2^24` elements of length 1; `2^20` and 2,000,000 of length 2 | ([S2][s2], [S3][s3], [S12][s12]) |
+| Recommender systems | embedding bags of the MLPerf recommendation benchmark | fixed length | the lookups of one feature, constant lengths 1 to 100 | one batch of 65,536 samples: 14,024,704 elements | ([S89][s89], [S11][s11]) |
+| Solvers of partial differential equations (PDE) | a 7-point 3D stencil | fixed length | a row of 7 elements | about `10^6` rows | ([S7][s7]) |
+| Language models | argmax over the vocabulary | fixed length | a row of the output, 32,000 or 128,256 elements | 64 rows | ([S25][s25]) |
+| Molecular dynamics | neighbour lists | narrow | the atoms within the neighbour-list distance of an atom (cutoff plus skin): mean 752 (the full list, twice the half list of the log), cv 0.03 | `2^24` elements | ([S9][s9]) |
+| High-energy physics | particle-flow candidates, muons and electrons per collision event | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, cv 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | `2^26` elements (about 42,000 events) for particle-flow candidates; `2^18` elements for muons and electrons | ([S10][s10], [S8][s8]) |
+| Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | lognormal; small inputs (the other two) | the neighbours of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbours of a seed | `2^20`; 816; 6,574 elements (the last one computed for this proposal; the sources give 1,024 seeds and a fan-out of 10) | ([S90][s90], [S94][s94], [S70][s70]) |
+| Circuit simulation | rows of circuit matrices | heavy tail | a row; in the source matrices a heavy tail up to `10^5` times the average, beyond the 16 reference inputs | `2^24` elements, two exponents (2.1 and 2.65) | ([S92][s92], [S93][s93]) |
+| Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed) | 524,288 and `2^20` tokens for 64 experts; `2^26` and 503,316,480 for 256 | ([S72][s72], [S73][s73]) |
+| Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | ([S91][s91]) |
+
+The 16 reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other kind
+of important data: finite element models, a wind tunnel, lattice quantum chromodynamics, a protein, an epidemic model,
+economics, a linear program, a circuit, web and social graphs and a dense matrix. They are not tied to one application,
+but they show the irregular shapes of real data and are the reference for the generated layouts; the domains of the
+matrices are listed in Table D1, and the two graphs of Table D2 are a web and a social network.
+
+### E.2 Families of segment lengths
+
+This section describes the shapes of the segment lengths over all the uses; the statistics of the 16 reference inputs,
+which set the ranges of the generated layouts, are in Appendix A.
+
+Two kinds of data were analysed: the 16 reference inputs described in Appendix A, and the documented uses of segmented
+reductions in applications, from the survey of #2902 and the sources of Table E1. Their segment lengths fall into a few
+families:
+
+**Table E2. Families of segment lengths.** One row per family: the domains and examples where it occurs, the reference
+inputs that have it, and how the generator of the proposal produces it.
+
+| Family | Domains and examples | Reference inputs | Generated as |
+|---|---|---|---|
+| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow linear programs), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model, normalization layers of language models, vertical columns of climate models, sequencing reads and quadrature points of finite elements | `dense2`, `conf5_4-8x8-05`, `mc2depi` (practically one length) | a fixed `len`; embedding bags as a discrete histogram of lengths 1 to 100 with equal lengths grouped together |
+| Narrow | neighbour lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (cv 0.09 to 0.27) | uniform in narrow bounds or lognormal with a small sigma |
+| Moderate or lognormal spread | degrees of a protein interaction graph of graph learning (median 15, average 28.3, maximum 721) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (cv 0.55 to 0.72) | lognormal |
+| Heavy tail with hubs, maximum 60 to 1,500 times the average | web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | truncated power law, exponents 2 to 3.2 (among them 2.1 and 2.65) |
+| Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) | a discrete histogram with a share of empty segments |
+| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | lognormal or power law with the top segments holding a given share |
+| Small inputs, one call of up to a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none | lognormal or uniform at the size of the source |
+
+Table E1 uses the short names fixed length, narrow, lognormal, heavy tail, many empty, few giant and small inputs for
+these families.
+
+Each family stresses a different part of the cost of a call: short and empty segments the work per segment, heavy tails
+and giant segments the balance of the work, long fixed segments the reading of the data, small inputs the fixed cost of
+the call. The collections and the survey show which families occur, but not how often, so every family is considered on
+its own, without weights by frequency. The average length follows the input size only loosely (see Appendix A), so the
+two are swept separately.
+
+### E.3 Uses of segments of one length
+
+A length is important when a documented use has it: an application, a library or a benchmark that reduces segments of
+that length, with a source for `L` and for the number of segments or the input size; where the source gives no number of
+segments, it is chosen at the scale of the application. No synthetic sweep of the length is run: the documented lengths
+span 1 to 4,194,304. Table E3 groups them by the class of the length, which suggests the mapping. The bounds of the
+classes are approximate: they depend on the sizes of the sub-groups and the work-groups of the device and on the number
+of elements a work-item reads, and an implementation may switch elsewhere; the classes only make sure that every mapping
+has documented uses.
+
+**Table E3. Documented uses of segments of one length, by class of length.** One row per class: the mapping it suggests,
+the uses with their lengths, and the range of the number of segments over the points.
+
+| Length `L` | Mapping | Uses (lengths) | Segments `m` |
+|---|---|---|---|
+| 1 to 32 | a work-item per segment, or several segments per sub-group | batched sums over a short last axis (1 to 16); columns of network-flow linear programs (2); bilinear regridding (4); stencil rows (3 to 27); embedding features (1 to 27); the cuDF example (25) | 400 to 16,777,216 |
+| 33 to 1,024 | a sub-group or a work-group per segment | rows of lattice-QCD matrices (39); vertical columns of climate models (72, 137); sequencing reads (50 to 300); quadrature points of finite elements (64 to 1,000); embedding features (100); normalization layers of language models (512, 768); trials of an information-theory toolkit (500, 1,000); tiles of an analog-hardware simulator (512); the classes of an image classifier (1,000) | 1 to 1,048,576 |
+| 1,025 to 65,536 | a work-group per segment | normalization layers of language models (1,536 to 8,192); argmax over vocabularies (30,522 to 50,257); trials (2,000, 4,000); the dense matrix `dense2` (2,000) | 1 to 2,048 |
+| above 65,536 | several work-groups per segment | argmax over vocabularies (128,256 to 256,000); slices and correlators of lattice QCD (110,592 to 442,368); an image and an embedding table as one segment (131,072, 196,608); trace columns of a prover (4,194,304) | 1 to 512 |
+
+The uses of Table E1 and of the survey of #2902 do not cover long rows in many segments (normalization layers of 1,536
+to 8,192 elements) and lengths of 33 to 1,024 (normalization layers of 512 and 768 elements, vertical columns,
+sequencing reads, quadrature points); the following uses fill these cases, with sources for the number of segments or
+with sizes at the scale of the application:
+
+- **Normalization layers of language models.** The RMSNorm of the Llama models reduces every token over the hidden size,
+  `hidden_states.pow(2).mean(-1)`, and DeepSeek-V3 also normalizes its latent queries and keys and values over 1,536 and
+  512 elements ([S24][s24]); the hidden sizes of models with an RMSNorm or a LayerNorm are 768 (GPT-2 and BERT-base,
+  LayerNorm), 1,600 (GPT-2 XL), 3,584 (Qwen2.5-7B, Gemma-2-9B), 4,096 (Llama-2-7B, Llama-3-8B, Mistral-7B), 4,608
+  (Gemma-2-27B), 5,120 (Llama-2-13B), 7,168 (DeepSeek-V3) and 8,192 (Llama-2-70B, Llama-3-70B) ([S55][s55]). A call
+  takes 2,048 tokens, the smallest of the defaults of `max_num_batched_tokens` that vLLM sets on GPUs (2,048, 8,192 and
+  16,384, by the use, the memory and the kind of the device) ([S26][s26]).
+- **Vertical columns of climate models.** The atmosphere of E3SM integrates the precipitable water of every column by a
+  sum over its levels (the 72 levels of one configuration of E3SM), on the 21,600 columns of the `ne30np4.pg2` grid
+  ([S14][s14]); the IFS and ERA5 have 137 model levels and vertical integrals among their parameters, on the 1,440
+  longitudes and 721 latitudes (from -90 deg to +90 deg) of the 0.25 deg grid of ERA5 ([S15][s15]).
+- **Sequencing reads.** FastQC computes the mean quality of every read over its bases ([S16][s16]), and the sequencer
+  gives reads of 50, 100, 150 and 300 bases ([S17][s17]); 65,536 reads per call is our choice.
+- **Quadrature points of finite elements.** MFEM computes the error of every element by a sum over its quadrature points
+  ([S98][s98]); the bake-off problems of CEED use `q = p + 2` points per direction, i.e. 64, 512 and 1,000 points per
+  hexahedron for the orders 2, 6 and 8, and their benchmark script runs up to `2^18`, `2^13` and `2^12` elements on one
+  process at these orders ([S18][s18], [S19][s19]).
+
+**Real data.** A layout of one length is set by `m` and `L` alone, so a layout with the `m` and `L` of a documented use
+reproduces it exactly, not as a fit; real files add only their values, which do not change the time of a sum. Of the 15
+real reference inputs, only `conf5_4-8x8-05` has rows of one length; the other lattice-QCD matrices of its group, e.g.
+`conf5_0-4x4-10` and `conf6_0-4x4-30` with 3,072 rows and `conf6_0-8x8-30` with 49,152 rows, also have 39 entries in
+every row ([S4][s4]); `mc2depi` (cv 0.02) and the others do not, and the 16th, `dense2`, is generated.
+
+## Appendix F. Measurement methodology in detail
+
+This appendix details the measurement and judging methods behind Sections 5 and 6; where it and Sections 5-6 differ,
+Sections 5-6 apply. The rules of F.5 and F.7 are a candidate statistical procedure whose thresholds are provisional
+until they are validated (Section 6.2); in line with Section 6.1, they inform the reviewers' assessment and are not a
+universal numerical gate from the start.
+
+### F.1 Measurement protocol
+
+- **Timer.** Every call is timed on the host and waits for its completion, so its time includes the fixed cost of the
+  call.
+- **Repetitions.** One run of a point is one process: 5 warm-up calls (`WARMUP_ITERS`), then a number of timed calls
+  that is fixed once, after the warm-up: the target time (3 s, `TARGET_BENCHMARK_TIME`) divided by the mean time of the
+  warm-up calls 2 to 5, but at least 1 and at most the option `-i` of the runner (default 100), so that the timed calls
+  take about 3 s unless a bound is reached. The existing harness reports as the result of the run the median of all its
+  calls but the first, i.e. of the last four warm-up calls and the timed ones, together with the mean and the spread;
+  the number of calls that the CSV reports (the column `trial`) is the number of these calls, i.e. 4 plus the timed
+  calls. The target estimator excludes the warm-up samples from the reported median (Section 5).
+- **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
+  harness, which reads a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per
+  core, at most 256 MB) before every call, with the aim of flushing the last-level cache, as NVBench ([S95][s95]) and
+  primbench ([S96][s96]) flush it by default; the flush is meant to make every call read its input from memory, whatever
+  the size of that cache, but it does not guarantee that every access misses. The flush only reads. A flush that writes,
+  as NVBench and primbench do (a memset of a buffer of the size of the L2 cache, or of 256 MiB), leaves the cache full
+  of modified lines, and the measured call pays for writing them back to memory while it reads its input, for up to the
+  size of the cache: a cost that grows with the cache and would bring back into the cold times the difference of the
+  caches that the cold state aims to remove (F.3). The lines that a read leaves are clean, and replacing them costs
+  nothing. The warm state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input that fits into the cache there between
+  the calls, as in an application that calls the algorithm repeatedly on the same data; for an input larger than the
+  cache both states read from memory and give about the same times (whether an input is larger than the cache depends on
+  the device). A third build, `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not used here.
+  The rules of F.5 use the cold times; the warm times are only reported, as a separate diagnostic.
+- **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
+  the input size and the number of offsets fit into 32 bits, as in most CSR data, else of the type `SEGTYPE` (default
+  `std::size_t`); the CSV records the width (`offset_bits`).
+- **Included and excluded.** As described in F.2, the compilation of the kernels and the transfers of the data between
+  the host and the device are excluded; the preparation on the host, the allocations (for the CUB counterpart, see
+  there), the launches and the reads back to the host of the small values that the algorithm needs there are included.
+- **Why.** Other harnesses hide the fixed cost by batches of calls; single synchronous calls keep the fixed cost, which
+  dominates small inputs. The harnesses of CUB and rocPRIM measure the cold state by default (Table D4; NVBench also
+  adds a batch of calls run back to back), and the cold state reduces the dependence of the times on the sizes of the
+  last-level caches of different devices: a warm input somewhat larger than the cache of one device but not of the other
+  is read from memory on the first and from the cache on the second, and near the size of the cache the warm time
+  depends on which part of the input stays there between the calls, so it changes with the order of the reads, not only
+  with the work. The warm state shows repeated calls on the same data.
+
+### F.2 What the time of a call consists of
+
+The time of a call consists of a fixed part (the preparation on the host, the allocation of temporary memory, the kernel
+launches, the reads back to the host and the wait for the completion), the reading of the data, from the last-level
+cache or from memory, and the computations, which overlap with the reading. The benchmarks measure all of these. They
+exclude the compilation of the kernels, which the warm-up calls pay, because it is paid once per application and depends
+on the compiler and on the caching of the compiled kernels rather than on the algorithm; and they exclude the transfers
+of the data between the host and the device, by keeping the input in the memory of the device, because they depend on
+where the application keeps its data and any implementation would pay the same for them. The CUB counterpart takes its
+temporary memory from the caller, as the interface of CUB lets an application do, and the benchmark allocates it once,
+outside the timed call, so the times of CUB lack this part of the fixed cost.
+
+### F.3 Normalization of the times across devices
+
+oneDPL and CUB run on different GPUs, so their raw times compare both the code and the GPU. Decisions use the raw times
+(F.5); next to them the report may show two numbers that separate the speed of the memory of a GPU from the work of the
+code:
+
+```
+T_norm = T - R(B) + R_ref(B)        E = R(B) / T
+```
+
+- `T` is the measured time of a call of oneDPL, the median of a run (F.5 writes it `t_old` or `t_new`, by the version).
+- `B = n * sizeof(value) + (m + 1) * sizeof(offset) + m * sizeof(result)` is the number of bytes the call reads and
+  writes.
+- `R(B)` is the time of an ideal call on the GPU on which oneDPL runs that only moves `B` bytes: one kernel that does
+  nothing but read and write them, timed like `T` in the same run, so that it includes the fixed cost of a call.
+- `R_ref(B)` is the same on the paired device, the NVIDIA GPU of a comparable class on which the CUB counterpart runs.
+
+The normalized time `T_norm` replaces what even an ideal call needs on the GPU on which oneDPL runs with what it needs
+on the paired device, so what is left is the extra work of the code of oneDPL: more kernels, waits, computations; it is
+compared with the time of the CUB counterpart on the paired device. The efficiency `E` needs no paired device: 1 means
+that the call is as fast as moving its bytes once, 0.5 that it takes twice as long; it can exceed 1 when the input of
+the call stays in the cache. Both are approximate: the ideal call `R(B)` profits from the caches of its own GPU, and on
+a GPU reading and computing overlap, so a part of the work costs no extra time. Neither enters a rule.
+
+The cold state of F.1 aims to take one difference of the GPUs out of the raw times: the size of the last-level cache. A
+pair of devices may differ in it several times over; in the warm state an input that fits into the cache of one GPU but
+not of the other is read from the cache on the first and from memory on the second, so its times compare the caches
+rather than the code. In the cold state every call is meant to read its input from memory on both, so the comparison
+depends less on the sizes of their caches, provided that the flush leaves no modified lines in the cache (F.1):
+otherwise the call also writes them back, which takes longer the larger the cache; the speed of the memory and the fixed
+cost of a call stay in the raw times, and the normalization above separates the first. This does not make the devices
+directly comparable.
+
+### F.4 Metrics and reporting
+
+For every point and device the benchmark reports the median time, the number of calls, the number of segments, the width
+of the offsets, the version of the generator and the layout hash (Section 3.5). The report adds the effective bandwidth
+`B / T` (`B` is defined in F.3) and the ratio to the key-based `reduce_by_segment` on the same segments. The report may
+also give the normalized time and the efficiency of F.3, the ratio to CUB, the warm times, the estimates of the points
+and the thresholds `delta_i` of F.5.
+
+The key-based `reduce_by_segment` cannot express empty segments, so on inputs with empty rows it produces fewer results
+and is excluded from the comparison there.
+
+### F.5 How results are judged
+
+Results are judged against the old version of oneDPL, the merge base of the change (for the first version of the
+fixed-length overloads, the offsets overload; see F.7), on the same device: on the core points by the geometric means
+per family and over the set, and on every point of the core by a bound on a single point. The items below define the
+rounds and the estimate of a point, these bounds, the re-measurement, the handling of failures, the comparison with CUB,
+the other points, where the rules apply, and the reasons for the bounds. A ratio here is new / old, so the geometric
+mean `G` below is the inverse of the geometric mean of the speedups `S = T_old / T_new` of Section 6; cache modes,
+devices and overloads are not combined.
+
+- **Rounds and a point.** A change is measured in at least 6 rounds, in pairs (an even number of rounds). A round runs
+  every point once with the old and once with the new version, each run in its own process: the points in a new random
+  order in every round, all drawn from one fixed seed, which the report prints, and the two versions of a point back to
+  back, the old one first in one round of a pair and the new one first in the other. Both versions are built with the
+  same compiler and options from the same benchmark sources, generator and configuration files, so that only the oneDPL
+  headers differ (for the first version of the fixed-length overloads, whose old version is the offsets overload, the
+  two versions are two benchmarks of the same headers, run on the same layouts), and run on the same device in the same
+  job. The estimate of a point `i` is the median of its ratios new / old over its `r_i` rounds (at least 6, and 6 more
+  after a re-measurement). The point is significantly slower when at least `ceil(0.8 * r_i)` of its ratios (5 of 6
+  rounds) exceed `1 + delta_i`, with `delta_i = max(3 %, 3 * sigma_i)`. `sigma_i` is the sample standard deviation of
+  `ln(t_old / t_old')`, the logarithm of the ratio of the two runs of the old version (`t_old` and `t_old'`) of a round,
+  over at least 10 rounds of an A/A run of the point by the same scheme, in which the old version is run against itself;
+  for small `sigma_i` it equals the relative noise of a ratio. Every A/B run includes the A/A run of the core points;
+  the other points, which have none, take `delta_i = 3 %`, which only decides whether the report calls a point
+  significantly slower. When `sigma_i` of a core point exceeds 5 %, the A/A run of that point is repeated in new rounds
+  (at least 10), at most twice, and `sigma_i` is taken from the last repetition alone; until the repetition ends the
+  verdict of the device is not final. If `sigma_i` is still above 5 % after two repetitions, or if its old version fails
+  in the A/A run but not in the A/B rounds, so that `sigma_i` is undefined, the point is not judged on this device: it
+  leaves the means and the CUB rule, stays bound by the 10 % rule, takes `delta_i = 3 %` for the report, and the report
+  lists it as a candidate for a review of the core. If the old version fails in the A/B rounds too, the rule of Failures
+  applies. The significantly slower points are reported; the rules below decide, some of them through this test.
+- **A family.** The geometric mean `G` of the estimates over the core points of each family must not exceed 1.02 by more
+  than its noise: with logarithms, `ln(G) <= ln(1.02) + 3 * sqrt(sum(pi/2 * sigma_i^2 / r_i)) / p` for its `p` points
+  that are still in the means, `pi/2 * sigma_i^2 / r_i` being the asymptotic variance, for normal noise, of the median
+  of the `r_i` logarithms of the ratios of point `i`; the errors of different points are taken as independent. So a loss
+  in one family is not hidden by gains in the others.
+- **The set.** The geometric mean of the estimates over the core points of an overload must not exceed 1.00 by more than
+  its noise, computed in the same way, with `p` the number of core points that are still in the means (all of them when
+  none has left). The families count in proportion to their numbers of points, and the bound per family protects the
+  families with few points. A family or the set with no point left in the means is not judged, and the report lists it.
+  The report gives, for the set and for every family, the number of its core points that are still in the means.
+- **Any single point (the 10 % rule).** No point of the core, at any of its sizes, may be more than 10 % slower than in
+  the old version: a point breaks the rule when at least `ceil(0.8 * r_i)` of its ratios exceed 1.10, which puts its
+  estimate above 1.10 too. The report lists the worst point, the 90th percentile of the estimates of these points (the
+  higher neighbouring value, no interpolation, as in Table A1) and the number of significantly slower points.
+- **Re-measurement.** All rules are first evaluated on the rounds measured. The points named by the failed rules, i.e.
+  every point that breaks the 10 % rule, every core point of a family or of the set that fails, and every point whose
+  CUB status changed, are measured once more in 6 new rounds, which are added to their earlier ones (`r_i = 12` when the
+  first measurement had 6 rounds); then all rules are evaluated again, and this verdict is final.
+- **Failures.** A crash or a timeout of either version on any point is run once more, right after the failure, and the
+  repeat takes the place of the failed run in its round; a failed verification is not repeated (a benchmark reports a
+  failed verification by the message `FAILED` that it prints to the standard error before it aborts, so the driver of
+  the A/B run tells it from a crash by that message, not by the exit status). A failure of the new version that recurs,
+  or a failed verification of it, fails the change. The report lists every failure, also one that did not recur. A
+  timeout is a process that runs longer than 600 s (the option `-t` of the runner); the verification of
+  `reduce_by_segment_offsets` compares every sum with a reference summed in `long double` within a relative 10^-3, which
+  assumes that long sums are formed from partial sums combined in a tree, as parallel implementations do (the input
+  values are not negative, so a sum has no cancellation, and an empty segment must give exactly the initial value), and
+  fails on a NaN or an infinity. If the old version fails on a point (a crash or a timeout that recurs, or a failed
+  verification), whatever the new version does there, the change does not fail through that point: the whole point is
+  excluded from every rule and leaves the means, and the report lists it. The number of calls of a version of a point is
+  the smallest over its runs in the rounds of the A/B run, the re-measurement included, and counts the four warm-up
+  calls. If the old version has fewer than 10 calls, the point is excluded from every rule and leaves the means, like a
+  point whose old version failed; if the old version has at least 10 and the new one fewer, the point fails the change:
+  the change made it too slow to be measured as before. The report lists both cases. The driver of the A/B run starts
+  every run itself, with the benchmark binary and its configuration of the point, or with the runner on a configuration
+  of one point, in a data directory of its own for every run, because the runner erases the earlier files of the
+  benchmark in its data directory; with the runner it passes `-e`, so that a failed or skipped run shows in the exit
+  status, and `-t 600`.
+- **CUB.** A core point is slower than CUB when its time exceeds that of CUB on the paired device by more than
+  `delta_i`. A change must not make slower than CUB a core point that was not slower before: the status of a point
+  changes when `t_new > (1 + delta_i) * t_CUB` and `t_old <= (1 + delta_i) * t_CUB` and the point is significantly
+  slower, where `t_old` and `t_new` are the medians of the times of the old and the new version over the rounds of the
+  point and `t_CUB` is the cold time of the point on the paired device, measured by the same protocol; the number of
+  such points therefore does not grow through a significant slowdown. The status depends on the pair of devices, so it
+  is a tripwire, not a property of the code, and CUB is an external reference, not a universal acceptance threshold. The
+  CUB times lack the allocation of the temporary memory (see F.2); a point without a CUB time (not measured, e.g. at its
+  full size, a failure of CUB, no paired device or a layout hash different from that of the oneDPL result) is not judged
+  by this rule, and the report lists it. Points that have a CUB time, where the time of the new version, the median over
+  its rounds, is at least 2x that of CUB, are critical and are addressed first; this mark does not enter the verdict,
+  and the points with `n < 2^16` are exempt from it, because their time in oneDPL includes the allocation of the
+  temporary memory, which that of CUB does not. The status rule has no such exemption, because it needs a significant
+  slowdown of the new version, which the allocation in the time of oneDPL does not cause (it is the same in both
+  versions).
+- **Other points.** The other points (the extended sweeps and the other uses) do not enter the means; they are bound
+  only by the 10 % rule, and a doubtful result is checked on its real file on demand (Appendix B). The sweep is
+  reported, not judged.
+- **Where the rules apply.** The rules apply in the A/B run of a change of the algorithm, on every device of the run,
+  and in the local checks: a change that breaks a bound on any device needs a reason that the reviewers accept. A
+  comparison of runs of the same code, taken at different times, finds regressions that come from other changes, such as
+  the compiler, the runtime or shared code, and does not judge a change; its list of points more than 10 % slower is
+  informative, with no noise rule: it triggers a look, not a verdict. A local check is advisory: it uses a stored
+  `sigma` and does not replace the A/B run.
+- **Why these bounds.** 3 % is the floor of `delta_i`: it equals `3 * sigma_i` for `sigma_i = 1 %`, a quiet point; `3 *
+  sigma_i` widens it for a noisier one. The bounds on the means, 1.02 for a family and 1.00 for the set, are tighter
+  than the 10 % bound for one point because a mean of several points is less noisy. The allowance for the noise of a
+  mean keeps a change without effect from failing by noise; a family of one point gets the allowance of one point. 10 %
+  for one point is above the noise of a point with `sigma_i` up to 5 %, and the rule needs at least `ceil(0.8 * r_i)` of
+  the ratios above 1.10, so a confirmed loss of that size is real. A gap of 2x to CUB is too large for tuning and points
+  to a structural problem. These thresholds are provisional until they are validated (Section 6.2).
+
+### F.6 Measurement of the fixed-length overloads
+
+- **Protocol.** The protocol of F.1, with the device policy: cold by default and also warm as a separate diagnostic, the
+  same harness, generator and values, so that the fixed-length overloads, the offsets overload and CUB read identical
+  inputs. As for the offsets, `num_segments` and `segment_length` are passed in 32 bits when the input size fits into 32
+  bits, else in 64 bits; the CSV records the width. The benchmark verifies its result as `reduce_by_segment_offsets`
+  does (the same reference, tolerance and NaN rule; the reference sums the segments of the layout).
+- **Comparisons.** The fixed-length overload is compared with the offsets overload on the same layout, by running the
+  benchmark of the offsets overload on the same fixed-length configuration; this shows what the known length gains and
+  how much the offsets overload loses on segments of one length. Where available, it is also compared with the
+  fixed-size `cub::DeviceSegmentedReduce::Reduce(..., num_segments, segment_size, ...)` on the paired device. CUB has
+  this overload since CCCL 3.1, so the CUB counterpart needs CCCL 3.1 or later; CUB takes a 64-bit count and an `int`
+  length ([S51][s51]). The own benchmark of this overload in CUB runs the lengths `2^0` to `2^16` at `2^16` to `2^28`
+  elements, one call per sample, and counts the same bytes, the input and the results ([S51][s51]); its numbers are
+  comparable with ours only with the caveats of any comparison between different harnesses.
+- **One segment.** On the points with `m = 1` the call is also compared with `oneapi::dpl::reduce` over the whole input,
+  the `reduce` benchmark of the suite on the same size: a call with one segment is a full reduction and should not be
+  slower than it. The ratio is reported, not judged.
+- **Metrics.** The effective bandwidth is `B_fixed / T`, and the normalization of F.3 uses `B_fixed` in place of `B`.
+- **Not benchmarked.** Every point has `n = m * L`. A last segment that crosses the end of the input, segments beyond
+  it, `num_segments <= 0`, `segment_length < 0` and `segment_length == 0` follow the semantics of the RFC (the rules for
+  the types and negative values of `num_segments` and `segment_length`, and for bounding the input and negative offsets)
+  and are checked by the tests of the implementation, not by these benchmarks; their cost is a few comparisons on the
+  host.
+
+### F.7 Judging the fixed-length overloads
+
+- **The rules.** The rules of F.5 apply with the core points of the fixed-length benchmark as the core. Every A/B run of
+  the fixed-length benchmarks includes the A/A run of their core points. The other points take `delta_i = 3 %`. All core
+  points of this benchmark are judged as one set, so the bound on the set (1.00, stricter than the 1.02 of a family) is
+  the mean bound that decides for the later versions; the CUB rule and the 2x mark apply to the core points that have a
+  CUB time; the other points are bound by the 10 % rule. The length classes are not bounded separately when they have
+  too few core points for a mean of their own; a loss in one class shows in the mean of the set, and a loss of one point
+  beyond 10 % is caught by the 10 % rule.
+- **The first version.** The first device version of these overloads has no old version: the offsets overload takes the
+  place of the old version in every rule that needs one: the rounds, the call count, the failures, the re-measurement,
+  the 10 % rule and the CUB rule (`t_old` is the median time of the offsets overload on the same layouts). `sigma_i`
+  comes from the A/A run of the offsets overload, the old version, on the core points; the rules of the A/A run apply
+  unchanged, including an old version that fails in it. The first version is accepted when no rule of Failures fails it
+  (a crash or a timeout that recurs, a failed verification, or fewer than 10 calls where the offsets overload has at
+  least 10), it is significantly slower than the offsets overload on none of the core points (the test of Rounds and a
+  point in F.5), and it breaks the 10 % rule on no point, a core point included; this covers the CUB rule, whose change
+  of status needs a significant slowdown. A core point that is significantly slower than the offsets overload, and every
+  point that breaks the 10 % rule, is measured once more in 6 new rounds, the tests are applied again to the 12 rounds,
+  and this verdict is final. A core point that is not judged on this device is bound by the 10 % rule only. The 2x mark
+  against CUB is reported as for the later versions, on the core points that have a CUB time. The mean bounds do not
+  apply to the first version. The later versions are judged against their old version, by all the rules.
+- **Runs.** The A/B run of the first version also measures the offsets overload on the points of the benchmark, as its
+  old version; that of a later version does not measure it.
+- **Results.** They have the form of those of the offsets benchmark, with the widths of `num_segments` and
+  `segment_length` in place of that of the offsets; the report gives, on every point where both were measured, the ratio
+  of the time of the fixed-length overload to that of the offsets overload (the same direction as new / old).
+
+## Appendix G. The cop20k_A ordering experiment
+
+A prototype of the offsets implementation ([S49][s49]) was run on the 16 reference inputs (Appendix B) besides synthetic
+layouts. On one of them, `cop20k_A`, it was about an order of magnitude slower on a GPU than on the other inputs of the
+same size; the CPU device was not affected, nor was the earlier implementation of the algorithm. The synthetic layouts
+of the time, like those of the ModernGPU and CUB benchmarks (Appendix D), draw the lengths independently and did not
+show the effect.
+
+**Variants.** To separate the distribution of the lengths from their placement, the input was run in four variants with
+the same elements: the original order of the rows; the same row lengths shuffled; the same row lengths sorted; and the
+rows without the empty ones. Shuffled, or without its empty rows, the input ran at the speed of the other inputs;
+sorted, it was slow again. The cause was therefore not the distribution of the lengths but their placement.
+
+**Cause.** `cop20k_A` has all of its 21,349 empty rows (17.6 %) in one contiguous run (Table A1, "Longest empty run").
+`web-Google` and `soc-LiveJournal1` have more empty rows, but in short runs (at most 9 and 84), and were fast. A
+synthetic check with one run of R empty segments among short ones, R from 0 to about one million, reproduced the effect:
+the time grew in proportion to R. The implementation was then changed to skip a long run of empty segments: it searches
+the end of the run near its start and writes the initial values of the run with wide stores. After the change the time
+no longer depends on the length of the run.
+
+**Lessons.** Generators that draw the lengths independently practically never produce such a run, so the benchmarks need
+controls of the placement (the matched ordering pair and the clustered zeros of Section 3) and the real inputs as a
+check of the coverage (Section 6.2). This is also why studies of sparse matrix-vector multiplication use real matrices
+besides synthetic inputs: the Williams and Bell-Garland set is used by ModernGPU, CUSP, CSR5 and Merrill and Garland
+(Appendix D). Once a pattern like this is found, it can be turned into a cheap synthetic layout, here a long run of
+empty segments; the real data mainly serves to discover such cases.
+
 <!-- pagebreak -->
 ## References and provenance
 
@@ -848,8 +1599,11 @@ choices in this RFC are proposals.
   AI-assisted secondary survey of library call sites and workload information.
 - **S2.** [CuPy #8092: fixed-N power-of-two sweep](https://github.com/cupy/cupy/issues/8092)
 - **S3.** [CCCL #921: one million length-2 sums, historical measurements](https://github.com/NVIDIA/cccl/issues/921)
-- **S4.** [SuiteSparse Matrix Collection (reference matrix origin)](https://sparse.tamu.edu)
-- **S5.** [SNAP graph datasets](https://snap.stanford.edu/data)
+- <a id="s4"></a>**S4.** T. A. Davis and Y. Hu, The University of Florida Sparse Matrix Collection, ACM Transactions on
+  Mathematical Software 38(1), 2011: [the paper](https://doi.org/10.1145/2049662.2049663); [the SuiteSparse Matrix
+  Collection](https://sparse.tamu.edu).
+- **S5.** [J. Leskovec and A. Krevl, SNAP Datasets: Stanford Large Network Dataset Collection,
+  2014](https://snap.stanford.edu/data)
 - **S6.** [Williams et al., Optimization of Sparse Matrix-Vector Multiplication on Emerging Multicore Platforms, SC07
   (the matrix set)](https://doi.org/10.1145/1362622.1362674)
 - **S7.** [Bell and Garland, Efficient Sparse Matrix-Vector Multiplication on CUDA, NVIDIA Technical Report NVR-2008-004
@@ -875,7 +1629,9 @@ choices in this RFC are proposals.
   `ne30np4.pg2`](https://github.com/E3SM-Project/E3SM/blob/f4552203b85f148b0c1c9c5831c5d9b45b7622e2/components/eam/bld/config_files/horiz_grid.xml#L53).
 - <a id="s15"></a>**S15.** ECMWF: [L137 model level
   definitions](https://confluence.ecmwf.int/display/UDOC/L137+model+level+definitions); [ERA5 data documentation
-  (vertical integrals)](https://confluence.ecmwf.int/display/CKB/ERA5%3A+data+documentation).
+  (vertical integrals)](https://confluence.ecmwf.int/display/CKB/ERA5%3A+data+documentation); [ERA5: What is the spatial
+  reference (1,440 points of longitude at 0.25
+  deg)](https://confluence.ecmwf.int/display/CKB/ERA5%3A+What+is+the+spatial+reference).
 - **S16.** [FastQC per-read mean quality
   implementation](https://github.com/s-andrews/FastQC/blob/fb935dbae29b6d262471b3c80cf81340f3ed3fd3/uk/ac/babraham/FastQC/Modules/PerSequenceQualityScores.java#L93-L104)
 - **S17.** [Illumina NovaSeq X supported read
@@ -904,8 +1660,10 @@ choices in this RFC are proposals.
   128256](https://huggingface.co/NousResearch/Meta-Llama-3-8B/raw/315b20096dc791d381d514deb5f8bd9c8d6d3061/config.json);
   [Qwen2.5, 151936](https://huggingface.co/Qwen/Qwen2.5-0.5B/raw/060db6499f32faf8b98477b0a26969ef7d8b9987/config.json);
   [Gemma-2, 256000](https://huggingface.co/unsloth/gemma-2-9b/raw/9145841c83add11c48155cd7bb87d8656703f997/config.json).
-- **S26.** [vLLM `DEFAULT_MAX_NUM_BATCHED_TOKENS = 2048`, the default of
-  `max_num_batched_tokens`](https://github.com/vllm-project/vllm/blob/5fc22b6b6bee85ad159fc6d760948651d77573f2/vllm/config/scheduler.py)
+- <a id="s26"></a>**S26.** vLLM: [`DEFAULT_MAX_NUM_BATCHED_TOKENS = 2048`, the default of
+  `max_num_batched_tokens`](https://github.com/vllm-project/vllm/blob/5fc22b6b6bee85ad159fc6d760948651d77573f2/vllm/config/scheduler.py);
+  [the defaults by usage and
+  device](https://github.com/vllm-project/vllm/blob/05a3e0ef245f1fcea2514a23544726722d639a7b/vllm/engine/arg_utils.py#L3020-L3119).
 - **S27.** [Grid lattice slice reduction call
   site](https://github.com/paboyle/Grid/blob/3232b438f2cf729e515c185e2dbf29d7cc276bb7/Grid/lattice/Lattice_slicesum_core.h#L44-L93)
 - **S28.** [RBC and UKQCD, Domain wall QCD with physical quark masses (48^3 x 96 and 64^3 x 128
@@ -959,22 +1717,131 @@ choices in this RFC are proposals.
 - <a id="s55"></a>**S55.** Model hidden sizes: [GPT-2,
   768](https://huggingface.co/openai-community/gpt2/raw/607a30d783dfa663caf39e06633721c8d4cfcd7e/config.json); [GPT-2
   XL, 1600](https://huggingface.co/openai-community/gpt2-xl/raw/15ea56dee5df4983c59b2538573817e1667135e2/config.json);
+  [BERT-base,
+  768](https://huggingface.co/google-bert/bert-base-uncased/raw/86b5e0934494bd15c9632b12f734a8a67f723594/config.json);
   [Qwen2.5-7B, 3584](https://huggingface.co/Qwen/Qwen2.5-7B/raw/d149729398750b98c0af14eb82c78cfe92750796/config.json);
+  [Gemma-2-9B,
+  3584](https://huggingface.co/unsloth/gemma-2-9b/raw/9145841c83add11c48155cd7bb87d8656703f997/config.json);
   [Gemma-2-27B,
   4608](https://huggingface.co/unsloth/gemma-2-27b/raw/ae96b425538ec2e31f9111dbe83f4a705f1eacaa/config.json);
+  [Llama-2-7B,
+  4096](https://huggingface.co/NousResearch/Llama-2-7b-hf/raw/8efe6c9b93655b934e27bd9981e3ec13e55aee9d/config.json);
   [Llama-2-13B,
   5120](https://huggingface.co/NousResearch/Llama-2-13b-hf/raw/4b54e9fdd2ebd8db0901d37b98d3a53bbfaa4503/config.json);
-  [DeepSeek-V3,
-  7168](https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/e815299b0bcbac849fa540c768ef21845365c9eb/config.json);
   [Llama-2-70B,
-  8192](https://huggingface.co/NousResearch/Llama-2-70b-hf/raw/d955dd853c3a2e520ba165462ae3208e7ddbe1e7/config.json).
+  8192](https://huggingface.co/NousResearch/Llama-2-70b-hf/raw/d955dd853c3a2e520ba165462ae3208e7ddbe1e7/config.json);
+  [Llama-3-8B,
+  4096](https://huggingface.co/NousResearch/Meta-Llama-3-8B/raw/315b20096dc791d381d514deb5f8bd9c8d6d3061/config.json);
+  [Llama-3-70B,
+  8192](https://huggingface.co/NousResearch/Meta-Llama-3-70B/raw/fdbf133d993d2b8157e518bfc8bc4570b2d31c45/config.json);
+  [Mistral-7B,
+  4096](https://huggingface.co/mistralai/Mistral-7B-v0.1/raw/27d67f1b5f57dc0953326b2601d68371d40ea8da/config.json);
+  [DeepSeek-V3,
+  7168](https://huggingface.co/deepseek-ai/DeepSeek-V3/raw/e815299b0bcbac849fa540c768ef21845365c9eb/config.json).
 - **S56.** [Llama-3-8B model configuration, hidden and vocabulary
   dimensions](https://huggingface.co/NousResearch/Meta-Llama-3-8B/raw/315b20096dc791d381d514deb5f8bd9c8d6d3061/config.json)
+- **S57.** R. F. Boisvert, R. Pozo, K. Remington, R. F. Barrett and J. J. Dongarra. [Matrix Market: A Web Resource for
+  Test Matrix Collections](https://math.nist.gov/MatrixMarket). In: Quality of Numerical Software, Chapman & Hall, 1997.
+- **S58.** Y. Saad. [Iterative Methods for Sparse Linear Systems](https://doi.org/10.1137/1.9780898718003). 2nd ed.,
+  SIAM, 2003, Chapter 3 (storage schemes of sparse matrices).
+- **S59.** D. Chakrabarti, Y. Zhan and C. Faloutsos. [R-MAT: A Recursive Model for Graph
+  Mining](https://doi.org/10.1137/1.9781611972740.43). Proceedings of the SIAM International Conference on Data
+  Mining, 2004.
+- **S60.** P. Boldi and S. Vigna. [The WebGraph Framework I: Compression
+  Techniques](https://doi.org/10.1145/988672.988752). Proceedings of WWW'04, 2004.
+- **S61.** T. A. Davis. [Direct Methods for Sparse Linear Systems](https://doi.org/10.1137/1.9780898718881). SIAM, 2006
+  (structural rank and structurally singular matrices).
+- **S62.** A. Clauset, C. R. Shalizi and M. E. J. Newman. [Power-Law Distributions in Empirical
+  Data](https://doi.org/10.1137/070710111). SIAM Review 51(4), 2009 (power laws, Zipf and Pareto distributions, heavy
+  tails, the maximum likelihood fit with a lower bound).
+- <a id="s63"></a>**S63.** C. Demetrescu, A. V. Goldberg and D. S. Johnson (eds.). *The Shortest Path Problem: Ninth
+  DIMACS Implementation Challenge.* DIMACS Series in Discrete Mathematics and Theoretical Computer Science 74,
+  AMS, 2009. <https://doi.org/10.1090/dimacs/074>; D. A. Bader, H. Meyerhenke, P. Sanders and D. Wagner (eds.). *Graph
+  Partitioning and Graph Clustering: Tenth DIMACS Implementation Challenge.* Contemporary Mathematics 588, AMS, 2013.
+  <https://doi.org/10.1090/conm/588>
+- **S64.** R. C. Murphy, K. B. Wheeler, B. W. Barrett and J. A. Ang. [Introducing the Graph 500](https://graph500.org).
+  Cray User Group, 2010.
+- **S65.** W. Liu and B. Vinter. [CSR5: An Efficient Storage Format for Cross-Platform Sparse Matrix-Vector
+  Multiplication](https://doi.org/10.1145/2751205.2751209). Proceedings of ICS'15, 2015.
+- <a id="s66"></a>**S66.** S. Beamer, K. Asanovic and D. Patterson. *The GAP Benchmark Suite.* arXiv:1508.03619, 2015.
+  <https://arxiv.org/abs/1508.03619>, <https://github.com/sbeamer/gapbs>
+- <a id="s67"></a>**S67.** D. Merrill and M. Garland. *Merge-Based Parallel Sparse Matrix-Vector Multiplication.*
+  Proceedings of SC'16, 2016. <https://doi.org/10.1109/SC.2016.57>, abstract and preprint:
+  <https://github.com/dumerrill/merge-spmv>
+- <a id="s68"></a>**S68.** Y. Wang, A. Davidson, Y. Pan, Y. Wu, A. Riffel and J. D. Owens. *Gunrock: A High-Performance
+  Graph Processing Library on the GPU.* Proceedings of PPoPP'16, 2016. <https://doi.org/10.1145/2851141.2851145>,
+  <https://github.com/gunrock/gunrock>
+- <a id="s69"></a>**S69.** R. Diestel. *Graph Theory.* 5th ed., Springer, 2017, Chapter 1 (the degree of a vertex; a
+  vertex of degree 0 is isolated). <https://doi.org/10.1007/978-3-662-53622-3>. Also: *Degree (graph theory).*
+  Wikipedia. <https://en.wikipedia.org/wiki/Degree_>(graph_theory)
+- **S70.** W. L. Hamilton, R. Ying and J. Leskovec. [Inductive Representation Learning on Large
+  Graphs](https://arxiv.org/abs/1706.02216). Advances in Neural Information Processing Systems 30, 2017 (GraphSAGE).
+- <a id="s71"></a>**S71.** H. Anzt et al. *Ginkgo: A Modern Linear Operator Algebra Framework for High Performance
+  Computing.* ACM Transactions on Mathematical Software 48(1), 2022. <https://doi.org/10.1145/3480935>,
+  <https://github.com/ginkgo-project/ginkgo>, `ssget`: <https://github.com/ginkgo-project/ssget>
+- **S72.** T. Gale, D. Narayanan, C. Young and M. Zaharia. [MegaBlocks: Efficient Sparse Training with
+  Mixture-of-Experts](https://arxiv.org/abs/2211.15841). arXiv:2211.15841, 2022.
+- **S73.** DeepSeek-AI et al. [DeepSeek-V3 Technical Report](https://arxiv.org/abs/2412.19437). arXiv:2412.19437, 2024.
+- **S74.** [Sparse matrix: Compressed sparse
+  row](https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29). Wikipedia.
+- **S75.** [Finite element method](https://en.wikipedia.org/wiki/Finite_element_method). Wikipedia.
+- <a id="s76"></a>**S76.** S. Baxter. *ModernGPU.* NVIDIA Research. <https://github.com/moderngpu/moderngpu> (version
+  1.1: `benchmarksegreduce`, `benchmarkspmvcsr`); segmented reduction: <https://moderngpu.github.io/segreduce.html>
+- <a id="s77"></a>**S77.** S. Baxter. *ModernGPU 1.1: segmented reduction benchmark and timer.*
+  <https://github.com/moderngpu/moderngpu/blob/4cddabe1201a325fc630ed4ce718583d35658f8e/benchmarksegreduce/benchmarksegreduce.cu>,
+  <https://github.com/moderngpu/moderngpu/blob/4cddabe1201a325fc630ed4ce718583d35658f8e/src/mgpucontext.cu>
+- **S78.** NVIDIA. [CCCL: CUB device-wide segmented reduction and its benchmarks](https://github.com/NVIDIA/cccl).
+  (`cub/benchmarks/bench/segmented_reduce`).
+- **S79.** [Quantum chromodynamics](https://en.wikipedia.org/wiki/Quantum_chromodynamics). Wikipedia.
+- **S80.** NVIDIA CCCL issue #11250. [[FEA]: collect segmented reduce
+  benchmarks](https://github.com/NVIDIA/cccl/issues/11250). 2026.
+- **S81.** NVIDIA CCCL issue #11024. [[FEA]: Add SuiteSparse Matrix Market workloads for segmented
+  reduce](https://github.com/NVIDIA/cccl/issues/11024). 2026.
+- **S82.** NVIDIA CCCL issue #11313. [[FEA]: Collect representative DeviceSegmentedReduce
+  workloads](https://github.com/NVIDIA/cccl/issues/11313). 2026.
+- **S83.** NVIDIA CCCL issue #11315. [[SPIKE]: Characterize real segmented-workload
+  distributions](https://github.com/NVIDIA/cccl/issues/11315). 2026.
+- **S84.** [Gini coefficient](https://en.wikipedia.org/wiki/Gini_coefficient). Wikipedia.
+- **S85.** [Entropy (information theory)](https://en.wikipedia.org/wiki/Entropy_). Wikipedia. (information_theory).
+- **S86.** [Percentile](https://en.wikipedia.org/wiki/Percentile). Wikipedia.
+- **S87.** [Coefficient of variation](https://en.wikipedia.org/wiki/Coefficient_of_variation). Wikipedia.
+- **S88.** [Spearman's rank correlation
+  coefficient](https://en.wikipedia.org/wiki/Spearman%27s_rank_correlation_coefficient). Wikipedia.
+- **S89.** MLCommons. [DLRM-DCNv2 benchmark (retired),
+  README](https://github.com/mlcommons/training/blob/e309244f7f81ecb00da434cae98355a73fc50ff0/retired_benchmarks/recommendation_v2/torchrec_dlrm/README.MD).
+- **S90.** GraphSAGE project. [Protein-protein interaction graph (ppi.zip)](http://snap.stanford.edu/graphsage/ppi.zip).
+- **S91.** SNAP. [web-Google: Google web graph](https://snap.stanford.edu/data/web-Google.html).
+- **S92.** [SuiteSparse Matrix Collection, University of Florida mirror: matrices ASIC_680k and
+  lp_osa_60](https://www.cise.ufl.edu/research/sparse/MM/). (`MM/<group>/<name>.tar.gz`).
+- **S93.** D. Merrill. [merge-spmv
+  README](https://github.com/dumerrill/merge-spmv/blob/18895571ce9af960ee207dae541b0ffc701ea4bb/README.md) (statistics
+  of Circuit5M).
+- **S94.** Open Graph Benchmark. [Molecule example
+  main_pyg.py](https://github.com/snap-stanford/ogb/blob/61e9784ca76edeaa6e259ba0f836099608ff0586/examples/graphproppred/mol/main_pyg.py#L76).
+- <a id="s95"></a>**S95.** NVIDIA. *NVBench.* Stopping criterion, noise and timeout:
+  <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/docs/cli_help.md>; cold measurement
+  with the L2 flush and the blocking kernel:
+  <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cu>,
+  <<https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cu>h>;
+  the flush of the L2 cache, a memset of a buffer of its size:
+  <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/l2flush.cuh#L46-L74>
+- <a id="s96"></a>**S96.** AMD. *primbench*, the benchmark library of rocPRIM (directory `shared/primbench` of the
+  rocm-libraries repository).
+  <https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/README.md>; the
+  flush of the cache, a memset of a buffer of 256 MiB by default:
+  <https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/primbench.hpp#L83-L84>,
+  <https://github.com/ROCm/rocm-libraries/blob/4c9884839ab5f59e3b44aa8b5520df0a9ef13a0d/shared/primbench/primbench.hpp#L2355-L2364>
+- **S97.** AMD. [rocPRIM
+  benchmarks](https://github.com/ROCm/rocPRIM/blob/rocm-6.4.0/benchmark/benchmark_device_segmented_reduce.cpp) (Google
+  Benchmark) at the tag `rocm-6.4.0`, e.g. the segmented reduction benchmark.
+- **S98.** MFEM. [The errors per element of a grid
+  function](https://github.com/mfem/mfem/blob/1d76b9947f2bf1aa95025573d9c2b9a3eb0de157/fem/gridfunc.cpp)
+  (`ComputeElementLpErrors`).
 
 [s1]: https://github.com/uxlfoundation/oneDPL/blob/11039f5f1809dff27e4d8cde5dddd5a8eabd3bf9/rfcs/proposed/segmented_reduce/usage_pattern_study.md
 [s2]: https://github.com/cupy/cupy/issues/8092
 [s3]: https://github.com/NVIDIA/cccl/issues/921
-[s4]: https://sparse.tamu.edu
+[s4]: #s4
 [s5]: https://snap.stanford.edu/data
 [s6]: https://doi.org/10.1145/1362622.1362674
 [s7]: https://www.nvidia.com/docs/IO/66889/nvr-2008-004.pdf
@@ -996,7 +1863,7 @@ choices in this RFC are proposals.
 [s23]: https://github.com/mindspore-ai/mindspore/blob/bd3c5dd1236bb5f2199b7f5ac2f2e6452879128f/mindspore/ccsrc/plugin/device/gpu/kernel/cuda_impl/cuda_ops/reduce_impl.cu#L638-L665
 [s24]: #s24
 [s25]: #s25
-[s26]: https://github.com/vllm-project/vllm/blob/5fc22b6b6bee85ad159fc6d760948651d77573f2/vllm/config/scheduler.py
+[s26]: #s26
 [s27]: https://github.com/paboyle/Grid/blob/3232b438f2cf729e515c185e2dbf29d7cc276bb7/Grid/lattice/Lattice_slicesum_core.h#L44-L93
 [s28]: https://arxiv.org/abs/1411.7017
 [s29]: https://github.com/matter-labs/zksync-airbender/blob/6ec4ea725d654c5e4fd3a122d571ca37804f9abd/gpu_prover/native/ops_cub/device_reduce.cu#L35-L49
@@ -1027,3 +1894,45 @@ choices in this RFC are proposals.
 [s54]: https://github.com/IBM/aihwkit/blob/b5aeea78859a4a028975519e154088d3ae0efeaf/src/rpucuda/cuda/maximizer.cu#L331-L360
 [s55]: #s55
 [s56]: https://huggingface.co/NousResearch/Meta-Llama-3-8B/raw/315b20096dc791d381d514deb5f8bd9c8d6d3061/config.json
+[s57]: https://math.nist.gov/MatrixMarket
+[s58]: https://doi.org/10.1137/1.9780898718003
+[s59]: https://doi.org/10.1137/1.9781611972740.43
+[s60]: https://doi.org/10.1145/988672.988752
+[s61]: https://doi.org/10.1137/1.9780898718881
+[s62]: https://doi.org/10.1137/070710111
+[s63]: #s63
+[s64]: https://graph500.org
+[s65]: https://doi.org/10.1145/2751205.2751209
+[s66]: #s66
+[s67]: #s67
+[s68]: #s68
+[s69]: #s69
+[s70]: https://arxiv.org/abs/1706.02216
+[s71]: #s71
+[s72]: https://arxiv.org/abs/2211.15841
+[s73]: https://arxiv.org/abs/2412.19437
+[s74]: https://en.wikipedia.org/wiki/Sparse_matrix#Compressed_sparse_row_%28CSR,_CRS_or_Yale_format%29
+[s75]: https://en.wikipedia.org/wiki/Finite_element_method
+[s76]: #s76
+[s77]: #s77
+[s78]: https://github.com/NVIDIA/cccl
+[s79]: https://en.wikipedia.org/wiki/Quantum_chromodynamics
+[s80]: https://github.com/NVIDIA/cccl/issues/11250
+[s81]: https://github.com/NVIDIA/cccl/issues/11024
+[s82]: https://github.com/NVIDIA/cccl/issues/11313
+[s83]: https://github.com/NVIDIA/cccl/issues/11315
+[s84]: https://en.wikipedia.org/wiki/Gini_coefficient
+[s85]: https://en.wikipedia.org/wiki/Entropy_
+[s86]: https://en.wikipedia.org/wiki/Percentile
+[s87]: https://en.wikipedia.org/wiki/Coefficient_of_variation
+[s88]: https://en.wikipedia.org/wiki/Spearman%27s_rank_correlation_coefficient
+[s89]: https://github.com/mlcommons/training/blob/e309244f7f81ecb00da434cae98355a73fc50ff0/retired_benchmarks/recommendation_v2/torchrec_dlrm/README.MD
+[s90]: http://snap.stanford.edu/graphsage/ppi.zip
+[s91]: https://snap.stanford.edu/data/web-Google.html
+[s92]: https://www.cise.ufl.edu/research/sparse/MM/
+[s93]: https://github.com/dumerrill/merge-spmv/blob/18895571ce9af960ee207dae541b0ffc701ea4bb/README.md
+[s94]: https://github.com/snap-stanford/ogb/blob/61e9784ca76edeaa6e259ba0f836099608ff0586/examples/graphproppred/mol/main_pyg.py#L76
+[s95]: #s95
+[s96]: #s96
+[s97]: https://github.com/ROCm/rocPRIM/blob/rocm-6.4.0/benchmark/benchmark_device_segmented_reduce.cpp
+[s98]: https://github.com/mfem/mfem/blob/1d76b9947f2bf1aa95025573d9c2b9a3eb0de157/fem/gridfunc.cpp
