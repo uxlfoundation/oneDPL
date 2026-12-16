@@ -61,6 +61,8 @@ Table of contents:
   - [E.1 Important uses and their data](#e1-important-uses-and-their-data)
   - [E.2 Families of segment lengths](#e2-families-of-segment-lengths)
   - [E.3 Uses of segments of one length](#e3-uses-of-segments-of-one-length)
+  - [E.4 Concentration and placement of long segments in further
+    data](#e4-concentration-and-placement-of-long-segments-in-further-data)
 - [Appendix F. Measurement methodology in detail](#appendix-f-measurement-methodology-in-detail)
   - [F.1 Measurement protocol](#f1-measurement-protocol)
   - [F.2 What the time of a call consists of](#f2-what-the-time-of-a-call-consists-of)
@@ -247,7 +249,10 @@ statistical match is not proof of a performance match.
 | soc-LiveJournal1 | 11.1% | 84 |
 
 The other 13 reference inputs have no empty segments. ([S4][s4], [S5][s5]) The object counts of one CMS NanoAOD file
-show about 83% empty electron segments and a mean length of 0.21, so M may substantially exceed N. ([S8][s8])
+show about 83% empty electron segments and a mean length of 0.21, so M may substantially exceed N. The other collections
+of that file range from 0.2 % empty segments (jets, mean 3.8) and 0.7 % (muons, mean 1.27) to 92.2 % (fat jets) and 96.7
+% (FSR photons, mean 0.033), and 36.6 % of the vertices of the citation graph ogbn-arxiv have no incoming edge (Table
+E4). ([S8][s8], [S106][s106])
 
 ![Reference empty segment placement](figures/reference_empty_order.svg)
 
@@ -261,7 +266,10 @@ contiguous run, while `web-Google` and `soc-LiveJournal1` have more empty rows, 
 that draw the lengths independently practically never produce such a run. This is evidence of sensitivity to ordering in
 that implementation, not a universal penalty. A matched pair should preserve every length and change only placement.
 Appendix G describes the experiment. Longest zero run is a useful diagnostic; neighbour correlation (Table A3) and
-long-segment clustering are additional hypotheses for extended experiments.
+long-segment clustering (Table E4) are additional hypotheses for extended experiments. Lengths can also follow a trend
+along the index: in a half neighbour list of the LAMMPS rhodopsin benchmark that stores each pair at the atom with the
+lower id (a model, not the binned half list of LAMMPS), the mean length falls from 560 in the first tenth of the atoms
+to 72 in the last, at an overall mean of 376. ([S9][s9])
 
 ### 2.7 Fixed-length workloads in practice
 
@@ -1479,6 +1487,35 @@ has rows of one length; the other lattice-QCD matrices of its group, e.g. `conf5
 3,072 rows and `conf6_0-8x8-30` with 49,152 rows, also have 39 entries in every row ([S4][s4]); `mc2depi` (cv 0.02) and
 the others do not, and the 16th, `dense2`, is generated.
 
+### E.4 Concentration and placement of long segments in further data
+
+Table E4 gives the concentration of the elements and the placement of the long segments in real data beyond the 16
+reference inputs. The values are computed from the public files, except those of Circuit5M, which are derived from its
+published histogram of row lengths. They back the tail presets and `dominant_share` (Section 3.1) with real maxima and
+concentrations, the empty shares of Section 2.6, and the orderings: the long segments of real data are often not placed
+at random, but gathered at one end of the index.
+
+**Table E4. Concentration and placement of long segments in further real data.** One row per data set: the number of
+segments, the mean length, the maximum over the mean, the share of the elements in the longest 1 % of the segments, the
+share of empty segments, and where the longest segments lie.
+
+| Data and segments | Segments | Mean | Max / mean | Elements in the longest 1 % | Empty | Placement of the longest segments | Source |
+|---|---|---|---|---|---|---|---|
+| ASIC_680k (circuit matrix), rows | 682,862 | 5.67 | 69,712 | 24.3 % | 0 | - | ([S92][s92]) |
+| Circuit5M (circuit matrix), rows | 5,558,326 | 10.7 | about 1.2 x 10<sup>5</sup> | 20 rows of at least 10<sup>5</sup> elements hold at least 12.9 % | not published | - | ([S93][s93]) |
+| lp_osa_60 (linear program), rows | 10,280 | 137 | 1,266 | 82.8 % | 0 | about 80 % of the top 1 % rows lie in the last tenth of the rows | ([S92][s92]) |
+| com-Youtube (social graph), degrees | 1,134,890 | 5.27 | 5,461 | 36.5 % | 0 | about 80 % of the top 0.1 % vertices lie in the first tenth of the ids | ([S105][s105]) |
+| web-Google (web graph), in-degrees | 875,713 | 5.83 | 1,085 | 28.6 % | 18.4 % | - | ([S91][s91]) |
+| ogbn-arxiv (citation graph), in-degrees | 169,343 | 6.89 | 1,910 | 39.9 % | 36.6 % | - | ([S106][s106]) |
+
+**A mixture of fixed lengths.** The embedding bags of the MLPerf recommendation benchmark (Table E1) mix fixed lengths:
+its 26 features have the constant lengths 1 (11 features), 2 (2 features), 3 (3 features), 5, 6 (2 features), 7, 8, 9,
+10, 12, 27 and 100, in all 214 lookups per sample, 46.7 % of them in the feature of length 100. A global batch of 65,536
+samples gives 1,703,936 segments and 14,024,704 elements, and the segments of a feature form one run. As an extended
+layout of the offsets benchmark this is the exact-weight histogram
+`1:11,2:2,3:3,5:1,6:2,7:1,8:1,9:1,10:1,12:1,27:1,100:1` with the segments grouped by length, an ordering beyond shuffle
+and cluster_zero (Section 4.3). ([S89][s89], [S11][s11])
+
 ## Appendix F. Measurement methodology in detail
 
 This appendix details the measurement and judging methods behind Sections 5 and 6; where it and Sections 5-6 differ,
@@ -2060,6 +2097,9 @@ choices in this RFC are proposals.
   [examples/reddit.py](https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/reddit.py#L21-L26).
 - **S104.** PyTorch Geometric.
   [examples/ogbn_train.py](https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/ogbn_train.py#L47-L53).
+- **S105.** SNAP. [com-Youtube: Youtube social network and ground-truth
+  communities](https://snap.stanford.edu/data/com-Youtube.html).
+- **S106.** Open Graph Benchmark. [Node property prediction](https://ogb.stanford.edu/docs/nodeprop/) (ogbn-arxiv).
 
 [s1]: https://github.com/uxlfoundation/oneDPL/blob/11039f5f1809dff27e4d8cde5dddd5a8eabd3bf9/rfcs/proposed/segmented_reduce/usage_pattern_study.md
 [s2]: https://github.com/cupy/cupy/issues/8092
@@ -2165,3 +2205,5 @@ choices in this RFC are proposals.
 [s102]: https://ogb.stanford.edu/docs/graphprop/
 [s103]: https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/reddit.py#L21-L26
 [s104]: https://github.com/pyg-team/pytorch_geometric/blob/d1f2f8642387b6e0563d6aee227c39130746c738/examples/ogbn_train.py#L47-L53
+[s105]: https://snap.stanford.edu/data/com-Youtube.html
+[s106]: https://ogb.stanford.edu/docs/nodeprop/
