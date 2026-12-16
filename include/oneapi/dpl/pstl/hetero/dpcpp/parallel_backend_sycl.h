@@ -1316,7 +1316,8 @@ struct __parallel_find_or_nd_range_tuner
         if (__rng_n <= __wgroup_size_limit * 32)
             return {/*__n_groups=*/1, __wgroup_size_limit};
 
-        // For vectorized kernels, we must limit the work-group size to 512, to avoid excessive register usage on GPUs.
+        // Vectorized kernels limit the work-group size to 512 to avoid excessive register usage on GPUs. On CPU,
+        // the cap provides some benefit as well, but this path is not optimized for CPU targets.
         const std::size_t __wgroup_size =
             __vectorized ? std::min<std::size_t>(__wgroup_size_limit, 512) : __wgroup_size_limit;
         const std::size_t __group_count_scale =
