@@ -715,11 +715,12 @@ The primitives are built by these rules:
 
 ### 3.5 Two benchmarks, shared configuration infrastructure
 
-The offset-based and fixed-length overloads have separate benchmark executables or registrations, each with its own
-parameter file. They share parsing, parameter expansion, size checks, value generation, correctness checking, timing and
-reporting. They do **not** share a runtime mode that selects how the segments are produced: each benchmark has one way
-only. The fixed-length benchmark obtains `len` and `m` directly from its configuration and computes `n = len * m` with
-checked multiplication. It allocates no segment metadata.
+The offset-based and fixed-length overloads have separate benchmarks: separate executables, or separate registrations in
+one executable, each with its own configuration file. The two benchmarks share parsing, parameter expansion, size
+checks, value generation, correctness checking, timing and reporting. They do **not** share a runtime mode that selects
+how the segments are produced: each benchmark has one way only. The fixed-length benchmark takes `len` and `m` directly
+from its configuration and computes `n = len * m` with a multiplication that is checked for overflow. It allocates no
+array of offsets or lengths.
 
 <a id="table-12"></a>**Table 12. Responsibilities of the two benchmarks.** One row per responsibility: how the offsets
 benchmark and the fixed-length benchmark handle it.
@@ -730,13 +731,17 @@ benchmark and the fixed-length benchmark handle it.
 | Parameters | N, M or the target mean length (M compatible with the distribution), the distribution of the lengths, the order, the layout seed | L and M; N is not a parameter, it is computed as N = L * M |
 | Parameter expansion / validation | Shared infrastructure | Shared infrastructure |
 | Segment generation | `segment_generator.hpp` creates explicit offsets | Not used |
-| Algorithm input | Values, M+1 offsets | Values and fixed length L; M from validated point |
-| Reporting | Measured layout statistics and hash | Analytical statistics and canonical (L,M) ID |
+| Algorithm input | Values, M+1 offsets | Values and the fixed length L; M is taken from the validated point |
+| Reporting | Realized statistics of the layout and its hash | Statistics computed from L and M, and the canonical identifier (L, M) |
 
-Keep the common infrastructure distinct from the offsets generator. Neither file needs `mode`, and neither benchmark
-needs a runtime mode switch. The standalone `seggen` utility (a command-line front end of the generator) is for offsets
-only; no `--mode` parameter is needed. A shared point-expansion helper may be used independently of `seggen` for fixed
-files. Reject unsupported fields rather than silently ignoring them.
+Rules for the shared infrastructure:
+
+- **Separate from the generator.** Keep the common infrastructure distinct from the offsets generator.
+- **No mode.** Neither configuration file needs a `mode` field. The standalone `seggen` utility (a command-line front
+  end of the generator) is for offsets only, so it needs no `--mode` parameter either.
+- **Fixed files.** A shared helper that expands a line into points may be used for the fixed files independently of
+  `seggen`.
+- **Unsupported fields.** Reject unsupported fields rather than silently ignoring them.
 
 Illustrative configuration syntax (not a claim about the existing parser):
 
@@ -754,17 +759,22 @@ fixed_2: len=2 m=64,1000000
 fixed_4096: len=4096 m=64,2048
 ```
 
+A line stands for all combinations of the listed values. For example, `len=4,8,16 m=1024,4096` expands to six points of
+the fixed-length benchmark.
+
 [Appendix C](#appendix-c-proposed-configuration-files) gives complete proposed configuration files for the core sets,
 `segment_regions_core.txt` and `segment_regions_fixed_core.txt`, the core subsets of the two files above.
 
-For example, `len=4,8,16 m=1024,4096` expands to six fixed benchmark points.
+Rules for the fixed-length benchmark:
 
 - **No generation.** The fixed-length executable does not generate lengths or offsets, even for validation of its own
   regular layout or for hashing.
-- **Comparing the two overloads.** Compare the two overloads by passing the same L/M pair to the offsets benchmark as a
-  constant-length shape, generating `offset[i] = i*L` before timing. Use the same values and operation.
-- **Implicit offset iterator.** An implicit offset iterator, if supported, is a distinct comparator.
-- **Not required.** No fixed-length generator or separate descriptor-building API is required.
+- **Comparing the two overloads.** To compare the two overloads, give the same pair (L, M) to the offsets benchmark as a
+  layout of one length; it builds `offset[i] = i*L` before the timing. Use the same values and the same operation.
+- **Implicit offset iterator.** Offsets that an iterator computes on the fly (`i*L`) instead of reading them from an
+  array, if the offsets overload supports them, are a third variant of the comparison and replace neither of the two.
+- **Not required.** The fixed-length benchmark needs no generator and no separate API that builds a description of the
+  segments.
 
 ### 3.6 Reproducibility and integration
 
