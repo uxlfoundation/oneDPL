@@ -744,7 +744,7 @@ Rules for the shared infrastructure:
   `seggen`.
 - **Unsupported fields.** Reject unsupported fields rather than silently ignoring them.
 
-Examples of configurations, in an illustrative syntax:
+Examples of configurations:
 
 ```text
 # segment_regions.txt (offsets benchmark)
@@ -1682,7 +1682,7 @@ What this means for the oneDPL benchmarks:
 
 ## Appendix C. Proposed configuration files
 
-Proposed configuration files for the two benchmarks, using the illustrative syntax of [Section
+Proposed configuration files for the two benchmarks, in the syntax of the examples of [Section
 3.5](#35-two-benchmarks-shared-configuration-infrastructure): the offsets core of [Section
 4.2](#42-offset-based-segments), the fixed-length core of [Section
 4.3](#43-fixed-length-segments-parameters-and-core-selection) and three extended application anchors.
