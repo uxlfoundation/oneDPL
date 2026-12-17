@@ -985,8 +985,8 @@ Core points are a compact initial subset, not the Cartesian product of these axe
 - **Anchors and powers of two.** An application anchor is a pair (L, M) taken from a documented use; its length is often
   not a power of two (7, 39, 150, 32,000 and 128,256 in the core). Lengths that are powers of two are added as a regular
   scale, on which the results of different lengths can be compared.
-- **Boundary experiments.** They are device-independent stress tests, not copies of dispatch thresholds from PR #2951
-  ([S50][s50]).
+- **Boundary experiments.** They are device-independent stress tests, not copies of the dispatch thresholds of an
+  implementation.
 - **Non-power-of-two L in a fixed-N comparison.** Either choose an N that every compared L divides, or report the exact
   N=M*L of every point; never silently truncate a segment.
 - **Sources of the anchors.** [Appendix E.3](#e3-uses-of-segments-of-one-length) lists the documented uses behind the
@@ -1381,9 +1381,9 @@ its re-measurement ([Appendix F.5](#f5-how-results-are-judged)).
 
 This study answers two questions: do the core points respond to a change of the implementation (sensitivity), and do
 some points always respond alike, so that one of them could be dropped (redundancy)? To answer them, use selected
-implementation variants (e.g. PRs [S49][s49] and [S50][s50]) as controlled perturbations, i.e. deliberate changes of a
-known kind: e.g. scalar instead of vectorized loads, another way to split the input among the work-items, or another
-mapping of the segments to work-items, sub-groups and work-groups.
+implementation variants as controlled perturbations, i.e. deliberate changes of a known kind: e.g. scalar instead of
+vectorized loads, another way to split the input among the work-items, or another mapping of the segments to work-items,
+sub-groups and work-groups.
 
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
@@ -2622,13 +2622,13 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
   4.3](#43-fixed-length-segments-parameters-and-core-selection) (short, medium, long) are reported separately, but not
   bounded separately when they have too few core points for a mean of their own; a loss in one family shows in the mean
   of the set, and a loss of one point beyond 10 % is caught by the 10 % rule.
-- **The first version.** The first implementation of these overloads for device policies has no old version: the offsets
-  overload takes the place of the old version in every rule that needs one, namely the rounds, the number of timed calls
-  (Too few samples), the failures, the re-measurement, the 10 % rule and the CUB rule (`t_old` is the median time of the
-  offsets overload on the same layouts). `sigma_i` comes from the A/A run of the offsets overload, the old version, on
-  the core points; the rules of the A/A run apply unchanged, including an old version that fails in it. Under this
-  candidate procedure the first version passes when no rule of Failures fails it (a crash or a timeout that recurs, or a
-  failed verification; too few timed calls make a point inconclusive, see Failures in
+- **The first version.** The first implementation of these overloads for device policies ([S50][s50]) has no old
+  version: the offsets overload takes the place of the old version in every rule that needs one, namely the rounds, the
+  number of timed calls (Too few samples), the failures, the re-measurement, the 10 % rule and the CUB rule (`t_old` is
+  the median time of the offsets overload on the same layouts). `sigma_i` comes from the A/A run of the offsets
+  overload, the old version, on the core points; the rules of the A/A run apply unchanged, including an old version that
+  fails in it. Under this candidate procedure the first version passes when no rule of Failures fails it (a crash or a
+  timeout that recurs, or a failed verification; too few timed calls make a point inconclusive, see Failures in
   [F.5](#f5-how-results-are-judged)), it is significantly slower than the offsets overload on none of the core points
   (the test of Rounds and a point in [F.5](#f5-how-results-are-judged)), and it breaks the 10 % rule on no point, a core
   point included. This covers the CUB rule, whose change of status needs a significant slowdown. A core point that is
