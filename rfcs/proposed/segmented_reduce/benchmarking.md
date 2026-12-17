@@ -84,10 +84,13 @@ should cover the important ways in which real workloads differ, without trying t
 possible distribution.
 
 **Proposal in brief.** Use observed segment-length distributions to identify workload characteristics, generate a small
-set of controlled synthetic layouts, and validate their coverage against original reference layouts. Use completed-call
-latency (the time on the host from the call until it has completed) as the primary metric; report performance per
-workload and per family (a group of similar layouts, [Section 4.2](#42-offset-based-segments)) as well as overall. Keep
-the suite independent of the current implementation and its dispatch thresholds.
+set of controlled synthetic layouts, and validate their coverage against original reference layouts. The layouts of the
+offsets benchmark come from an offsets generator: a part of the benchmark that builds the offsets of a layout from a
+one-line description with a seed, so that no data files are needed and oneDPL and CUB get the same segments ([Section
+3](#3-generator-requirements)). The fixed-length benchmark needs no generator: its layout is given by L and M. Use
+completed-call latency (the time on the host from the call until it has completed) as the primary metric; report
+performance per workload and per family (a group of similar layouts, [Section 4.2](#42-offset-based-segments)) as well
+as overall. Keep the suite independent of the current implementation and its dispatch thresholds.
 
 For a contiguous partition, `N` is the input size, `M` the number of segments, and `L[i]` the length of segment `i`. The
 lengths are nonnegative integers, `sum(L) = N`, and their mean is `N/M` for `M > 0`. Only two of `N`, `M`, and mean
@@ -118,7 +121,7 @@ of the offsets implementation ([S49][s49]).
 
 ### 1.1 Decisions requested
 
-- Approve two independent benchmarks, a segment generator only for the offsets overload, and shared benchmark
+- Approve two independent benchmarks, an offsets generator for the offsets overload only, and shared benchmark
   configuration infrastructure.
 - Approve the initial benchmark matrix and a common measurement protocol, subject to validation of coverage and suite
   cost.
@@ -434,7 +437,7 @@ candidates until measured.
 <!-- pagebreak -->
 ## 3. Generator requirements
 
-The segment generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
+The offsets generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
 nonnegative lengths, including the special case of equal lengths. Separate input controls from computed diagnostics. The
 following table specifies the offsets generator controls; fixed-length configuration is described in [Section
 3.5](#35-two-benchmarks-shared-configuration-infrastructure). The design is a proposal motivated by the evidence in
@@ -1075,7 +1078,7 @@ preparation and baselines before fixing the budget.
 
 ### 6.5 Proposed decision
 
-Approve two independent benchmarks with separate parameter files, the segment generator only for the offsets overload,
+Approve two independent benchmarks with separate parameter files, the offsets generator for the offsets overload only,
 and the shared benchmark configuration infrastructure. Approve the initial benchmark matrix ([Section
 4](#4-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common measurement
 protocol (Sections [5](#5-measurement-methodology) and [6](#6-evaluation-and-adoption)), subject to validation of
