@@ -727,7 +727,7 @@ benchmark and the fixed-length benchmark handle it.
 | Responsibility | Offsets benchmark | Fixed-length benchmark |
 |---|---|---|
 | Configuration file | `segment_regions.txt` | `segment_regions_fixed.txt` |
-| Parameters | N, compatible M or shape, placement, layout seed | L and M (N derived) |
+| Parameters | N, M or the target mean length (M compatible with the distribution), the distribution of the lengths, the order, the layout seed | L and M; N is not a parameter, it is computed as N = L * M |
 | Parameter expansion / validation | Shared infrastructure | Shared infrastructure |
 | Segment generation | `segment_generator.hpp` creates explicit offsets | Not used |
 | Algorithm input | Values, M+1 offsets | Values and fixed length L; M from validated point |
