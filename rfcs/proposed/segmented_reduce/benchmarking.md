@@ -1117,8 +1117,10 @@ Use the existing harness and document what it actually reports as the latency (i
   existing harness writes the buffer, and the change that reads it is not merged yet ([Appendix
   F.1](#f1-measurement-protocol)).
 - **What eviction does not do.** Cache eviction aims to remove the input from the cache and to keep the write-back of
-  modified lines out of the timed call; it does not guarantee a particular cache state or equal warm/cold times. Do not
-  claim that cache eviction guarantees every access misses or makes devices directly comparable.
+  modified lines out of the timed call; it does not guarantee a particular state of the cache, and it does not make the
+  cold and the warm times of an input larger than the cache equal: these are expected to be close, not equal ([Appendix
+  F.1](#f1-measurement-protocol)). Do not claim that cache eviction guarantees every access misses or makes devices
+  directly comparable.
 - **Excluded.** Benchmark setup, input generation, transfers, caller-managed allocations and cache preparation are
   excluded.
 - **Included.** All host-side and device-side work performed within the algorithm call is included.
