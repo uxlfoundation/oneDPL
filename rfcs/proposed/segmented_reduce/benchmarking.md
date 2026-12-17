@@ -1104,16 +1104,9 @@ Use the existing harness and document what it actually reports as the latency (i
   a separate diagnostic on selected points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)). The cache
   state of the primary measurements is one of the requested decisions ([Section 6.5](#65-proposed-decision)).
 - **Eviction.** The eviction is the flush of the cache before a cold call. Record its method and the size of its buffer,
-  finish it before the timing starts, and avoid the bias of the write-back of modified lines where possible (a flush
-  that writes leaves modified lines in the cache, and the timed call pays for writing them back to memory).
-- **Reading flush.** A flush that reads its buffer avoids that bias and is preferred, but it is not required: the
-  existing harness writes the buffer, and the change that reads it is not merged yet ([Appendix
-  F.1](#f1-measurement-protocol)).
-- **What eviction does not do.** Cache eviction aims to remove the input from the cache and to keep the write-back of
-  modified lines out of the timed call; it does not guarantee a particular state of the cache, and it does not make the
-  cold and the warm times of an input larger than the cache equal: these are expected to be close, not equal ([Appendix
-  F.1](#f1-measurement-protocol)). Do not claim that cache eviction guarantees every access misses or makes devices
-  directly comparable.
+  and finish it before the timing starts. A flush that reads its buffer is preferred to one that writes it, but it is
+  not required. [Appendix F.1](#f1-measurement-protocol) describes the flush, what it does not guarantee and why reading
+  is preferred.
 - **Excluded.** Benchmark setup, input generation, transfers, caller-managed allocations and cache preparation are
   excluded.
 - **Included.** All host-side and device-side work performed within the algorithm call is included.
@@ -1190,11 +1183,11 @@ For a family of k points, report the geometric mean `G = exp(sum(log(S_i)) / k)`
 - **Fixed-length overloads.** The short, medium and long reporting families of [Section
   4.3](#43-fixed-length-segments-parameters-and-core-selection).
 
-Report the following:
+The report of a change contains:
 
-- **Every point.**
+- **Every measured point.**
 - **The geometric mean of every family.**
-- **The overall geometric mean.** It gives equal weight to each core point within each overload.
+- **The overall geometric mean of each overload.** It gives equal weight to each core point of the overload.
 - **The largest individual slowdown.** It is `max(T_new/T_old - 1)`.
 
 Do not combine cache modes, devices or overloads into one score. The aggregate describes the chosen points; it is not
@@ -1213,7 +1206,8 @@ How a change is checked for a regression:
   or silently exclude it.
 - **Decide by review.** Start with reporting and reviewer assessment rather than a universal numerical gate (a threshold
   that accepts or rejects a change automatically). In the initial protocol, reviewers accept or reject a change on the
-  basis of the report described below, and no numerical bound decides automatically.
+  basis of the report described at the beginning of [Section 6](#6-evaluation-and-adoption), and no numerical bound
+  decides automatically.
 
 What is required:
 
@@ -1230,9 +1224,9 @@ Performance regressions are evaluated against the baseline on the same device. C
 descriptive only. Cross-device normalization (the scaling of the results of one device to another) is outside the scope
 of the initial proposal.
 
-The report of a change contains every measured workload, the geometric means per family and per overload for the core
-points, and the worst individual slowdown. Extended sweeps are diagnostic and do not enter the core aggregate or initial
-acceptance gates. Fixed-length families are reported separately even if no family-specific numerical gate is used.
+The report of a change is the one described at the beginning of [Section 6](#6-evaluation-and-adoption). Extended sweeps
+are diagnostic and do not enter the core aggregate or initial acceptance gates. Fixed-length families are reported
+separately even if no family-specific numerical gate is used.
 
 A gain in one family must not automatically compensate for a loss in another. For example, 1.30x on one family and 0.85x
 on another give a geometric mean of about 1.05x if equally weighted, despite a 17.6 % increase in time in the second
@@ -2343,7 +2337,8 @@ procedure, not a requirement of this RFC.
     and the warm state by default in a run started by hand. Which state the primary measurements of these two benchmarks
     use is one of the decisions requested ([Section 6.5](#65-proposed-decision)).
   - **What the flush guarantees.** The flush aims to make every call read its input from memory, whatever the size of
-    that cache, but it does not guarantee that every access misses.
+    that cache, but it does not guarantee a particular state of the cache or that every access misses, and it does not
+    make devices directly comparable.
   - **Read, not write.** The existing harness writes the buffer; this RFC proposes to read it instead, a change of the
     harness that is not merged yet. A flush that writes, as NVBench and primbench do (a memset of a buffer of the size
     of the L2 cache, or of 256 MiB), leaves the cache full of modified lines, and the measured call pays for writing
