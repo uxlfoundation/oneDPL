@@ -509,12 +509,7 @@ What this means for the oneDPL benchmarks:
 <!-- pagebreak -->
 ## 3. Offsets generator requirements
 
-The offsets generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
-nonnegative lengths, including the special case of equal lengths. Fixed-length configuration is described in [Section
-3.5](#35-two-benchmarks-shared-configuration-infrastructure). The design is a proposal motivated by the evidence in
-[Section 2](#2-observed-segment-length-distributions).
-
-In short, the offsets generator turns the description of a layout into the offsets that are passed to the algorithm:
+The offsets generator turns the description of a layout into the offsets that are passed to the algorithm:
 
 - **Input.** One benchmark point: the input size N, the number of segments M or the target mean length, the distribution
   of the lengths (one fixed length, a uniform range or a histogram, optionally with one dominant segment), the order of
@@ -524,6 +519,11 @@ In short, the offsets generator turns the description of a layout into the offse
   histograms).
 - **Reproducibility.** The same input always gives the same offsets, in the oneDPL and in the CUB build ([Section
   3.4](#34-offsets-generator-contract)).
+
+The offsets generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
+nonnegative lengths, including the special case of equal lengths. Fixed-length configuration is described in [Section
+3.5](#35-two-benchmarks-shared-configuration-infrastructure). The design is a proposal motivated by the evidence in
+[Section 2](#2-observed-segment-length-distributions).
 
 Keep the input controls separate from the computed diagnostics. [Table 8](#table-8) lists the controls of the offsets
 generator. For each control, it gives the empirical motivation and the initial choice.
