@@ -744,7 +744,7 @@ Rules for the shared infrastructure:
   `seggen`.
 - **Unsupported fields.** Reject unsupported fields rather than silently ignoring them.
 
-Examples of configurations:
+Examples of configurations of the offsets benchmark:
 
 ```text
 # segment_regions.txt (offsets benchmark)
@@ -753,18 +753,8 @@ fixed_4: n=2^17,2^24 len=4
 empty_pair: n=2^16,2^24 hist=0:3,64:10,128:3 order=shuffle,cluster_zero
 ```
 
-```text
-# segment_regions_fixed.txt (fixed-length benchmark)
-fixed_39: len=39 m=64,49152
-fixed_2: len=2 m=64,1000000
-fixed_4096: len=4096 m=64,2048
-```
-
-A line stands for all combinations of the listed values. For example, `len=4,8,16 m=1024,4096` expands to six points of
-the fixed-length benchmark.
-
-[Appendix C](#appendix-c-proposed-configuration-files) gives complete proposed configuration files for the core sets,
-`segment_regions_core.txt` and `segment_regions_fixed_core.txt`, the core subsets of the two files above.
+A line stands for all combinations of the listed values. For example, the line `empty_pair` above expands to four
+points: two values of `n` and two orders.
 
 Rules for the fixed-length benchmark:
 
@@ -776,6 +766,20 @@ Rules for the fixed-length benchmark:
   array, if the offsets overload supports them, are a third variant of the comparison and replace neither of the two.
 - **Not required.** The fixed-length benchmark needs no generator and no separate API that builds a description of the
   segments.
+
+Examples of configurations of the fixed-length benchmark:
+
+```text
+# segment_regions_fixed.txt (fixed-length benchmark)
+fixed_39: len=39 m=64,49152
+fixed_2: len=2 m=64,1000000
+fixed_4096: len=4096 m=64,2048
+```
+
+In the same way, `len=4,8,16 m=1024,4096` expands to six points of the fixed-length benchmark.
+
+[Appendix C](#appendix-c-proposed-configuration-files) gives complete proposed configuration files for the core sets,
+`segment_regions_core.txt` and `segment_regions_fixed_core.txt`, the core subsets of the two files above.
 
 ### 3.6 Reproducibility and integration
 
