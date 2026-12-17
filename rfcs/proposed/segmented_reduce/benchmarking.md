@@ -398,13 +398,13 @@ the first tenth of the atoms to 72 in the last, at an overall mean of 376. ([S9]
 
 ### 2.7 Fixed-length workloads in practice
 
-A regular fixed-length layout is a point mass at L. Within one call every segment has the same length; different calls
-or batches may use different L. The important question is which values of L and M to measure, not which distribution to
-fit.
+In a fixed-length layout every segment of a call has the same length L; different calls or batches may use different L.
+There is no distribution to fit, so the question is which values of L and M to measure.
 
-The sources of the following table document lengths from 1 to 4,194,304. [#2902][usage] additionally identifies library
-call sites. The table separates observed layouts, application-derived sizes, published benchmark configurations and
-code-path conditions. It does not imply measured production call frequencies.
+The table below lists the lengths that the sources document, from 1 to 4,194,304, and says for each what kind of
+evidence it is: an observed layout, a size derived from an application, a published benchmark configuration or a
+condition in the code. [#2902][usage] adds the library call sites. The table does not say how often these lengths occur
+in production.
 
 | Application / computation | Documented L | Evidence and mapping |
 |---|---:|---|
