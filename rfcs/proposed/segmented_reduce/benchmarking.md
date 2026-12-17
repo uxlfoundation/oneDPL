@@ -143,10 +143,11 @@ The appendices keep the supporting studies:
 ### 2.1 Reference layouts
 
 [Table 1](#table-1) gives the summary statistics of 16 reference inputs: the 13 real matrices and the generated dense
-matrix (`dense2`) of the SpMV matrix set of Williams et al. and Bell and Garland, and two SNAP graphs. The statistics
-are computed from the row lengths of the original files ([Appendix B](#appendix-b-real-data-files)). A CSR row length or
-graph degree is interpreted as a segment length. Mean, percentiles and CV include empty segments. CV is the standard
-deviation divided by the mean. ([S6][s6], [S7][s7], [S4][s4], [S5][s5]) [Appendix
+matrix (`dense2`) of the SpMV (sparse matrix-vector multiplication) matrix set of Williams et al. and Bell and Garland,
+and two graphs of the SNAP collection (Stanford Network Analysis Project). The statistics are computed from the row
+lengths of the original files ([Appendix B](#appendix-b-real-data-files)). A CSR (compressed sparse row) row length or
+graph degree is interpreted as a segment length. Mean, percentiles and CV (the coefficient of variation) include empty
+segments. CV is the standard deviation divided by the mean. ([S6][s6], [S7][s7], [S4][s4], [S5][s5]) [Appendix
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) gives the full statistics (Tables
 [A1](#table-a1) and [A2](#table-a2)) and distributions (Figures [A1](#figure-a1) and [A2](#figure-a2)).
 
@@ -176,10 +177,10 @@ the segment lengths.
 <a id="figure-1"></a>![Reference length ranges](figures/reference_length_ranges.svg)
 
 *Figure 1. Median, P99 and maximum from [Table 1](#table-1), on a logarithmic length axis. ([S4][s4], [S5][s5]) These
-are summary statistics, not reconstructed distributions. See the histograms ([Figure A1](#figure-a1)) and CCDFs ([Figure
-A2](#figure-a2)) of [Appendix A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) for the full
-distributions. [Open the figure](figures/reference_length_ranges.svg?raw=true) to see the value under the mouse
-pointer.*
+are summary statistics, not reconstructed distributions. See the histograms ([Figure A1](#figure-a1)) and the CCDFs, the
+complementary cumulative distribution functions ([Figure A2](#figure-a2)), of [Appendix
+A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) for the full distributions. [Open the
+figure](figures/reference_length_ranges.svg?raw=true) to see the value under the mouse pointer.*
 
 <!-- pagebreak -->
 ### 2.2 Classes of the reference distributions and their typical members
@@ -194,14 +195,15 @@ statistics of 34 of them are computed from the public data; those of the other f
 published values.
 
 The distributions fall into seven classes, separated at gaps in these statistics ([Table 2](#table-2)). Within a class,
-the typical member is its medoid: the distribution with the smallest total distance to the other members, measured on
-the logarithms of the mean and of max/mean, the share of empty segments and the share of the longest segment ([Appendix
-E.5](#e5-catalog-of-the-reference-distributions) gives the exact distance). Two of these choices are close and depend on
-how the statistics are scaled: in the narrow class `cant` is almost as central as `shipsec1`, and in the heavy-tail
-class `scircuit` takes the place of the PPI graph under other scalings. The classes, their ranges and the presets do not
-depend on which member is named typical. The range gives the members with the smallest and the largest value of the
-statistic that defines the class. The criteria are applied in the order dominant segment, mostly empty, extreme tail,
-heavy tail, one length, narrow, moderate spread; a distribution without a published CV is classed by max/mean alone.
+the typical member is its medoid (an actual member of the class, unlike an average): the distribution with the smallest
+total distance to the other members, measured on the logarithms of the mean and of max/mean, the share of empty segments
+and the share of the longest segment ([Appendix E.5](#e5-catalog-of-the-reference-distributions) gives the exact
+distance). Two of these choices are close and depend on how the statistics are scaled: in the narrow class `cant` is
+almost as central as `shipsec1`, and in the heavy-tail class `scircuit` takes the place of the PPI (protein-protein
+interaction) graph under other scalings. The classes, their ranges and the presets do not depend on which member is
+named typical. The range gives the members with the smallest and the largest value of the statistic that defines the
+class. The criteria are applied in the order dominant segment, mostly empty, extreme tail, heavy tail, one length,
+narrow, moderate spread; a distribution without a published CV is classed by max/mean alone.
 
 <a id="table-2"></a>**Table 2. Classes of the reference distributions.** One row per class: its criterion, the number of
 known distributions in it, its typical member, the range over its members, and the presets of the core ([Section
@@ -211,10 +213,10 @@ known distributions in it, its typical member, the range over its members, and t
 |---|---|---:|---|---|---|
 | One length | max/mean <= 1.1 and CV <= 0.03 | 4 | `conf5_4-8x8-05` (mean 39) | mean 4 (`mc2depi`) to 2000 (`dense2`) | fixed_2, fixed_4, fixed_64, fixed_4096 |
 | Narrow | max/mean < 4 and CV <= 0.3 | 7 | `shipsec1` (CV 0.20) | CV 0.09 (`pwtk`) to 0.27 (`pdb1HYS`) | narrow, narrow_1024 |
-| Moderate spread | max/mean < 20 | 9 | atoms per molecule of ogbg-molhiv (CV 0.47, max/mean 8.7) | max/mean 2.1 (half neighbor lists of molecular dynamics) to 12.1 (embedding bags of DLRM-DCNv2) | broad |
+| Moderate spread | max/mean < 20 | 9 | atoms per molecule of ogbg-molhiv (CV 0.47, max/mean 8.7) | max/mean 2.1 (half neighbor lists of molecular dynamics) to 12.1 (embedding bags of DLRM-DCNv2, a deep learning recommendation model) | broad |
 | Heavy tail | max/mean from 20 to 1000 | 5 | degrees of the PPI graph (CV 1.39, max/mean 25.5) | max/mean 21 (`rail4284`) to about 390 (soc-orkut) | heavy_tail (43), short_tail (96) |
 | Extreme tail | max/mean >= 1000 | 8 | degrees of com-Youtube (max/mean 5461) | max/mean 1085 (in-degrees of web-Google) to about 120,000 (Circuit5M) | extreme_tail (1500) |
-| Mostly empty | at least 50 % of the segments are empty | 4 | CMS fat jets per event (92.2 % empty) | 81.2 % (photons) to 96.7 % (FSR photons) | mostly_empty (81.25 %) |
+| Mostly empty | at least 50 % of the segments are empty | 4 | CMS (the Compact Muon Solenoid experiment) fat jets per event (92.2 % empty) | 81.2 % (photons) to 96.7 % (FSR, final-state radiation, photons) | mostly_empty (81.25 %) |
 | Dominant segment | one segment holds at least 50 % of the elements | 2 | connected components of web-Google (97.7 %) | 89.6 % (CatBoost groups) to 97.7 % | giant (90 %) |
 
 One further characteristic crosses the classes: five distributions have 11 % to 37 % of empty segments (`cop20k_A`,
@@ -355,13 +357,13 @@ code-path conditions. It does not imply measured production call frequencies.
 | CuPy batched axis sums | 1, 2, 4, 8, 16, and larger powers of two | Published [CuPy sweep][cupy] at N = 2<sup>24</sup>; [CCCL #921][small-sum] reports L=2, M=1,000,000 using CUB. ([S2][s2], [S3][s3]) |
 | Network-flow LP; stencil; bilinear regridding | 2; 3, 5, 7, 9, 27; 4 | Matrix column/row or grid-neighbor contributions; mathematical layouts. ([S12][s12], [S7][s7], [S13][s13]) |
 | DLRM embedding bags | 1-100 | Per-feature bag lengths; mixed features may have different lengths and then belong to the offsets benchmark. ([S11][s11]) |
-| Lattice QCD sparse matrix | 39 | Actual `conf5_4-8x8-05` has 49,152 rows, all length 39; observed layout. ([S4][s4]) |
-| E3SM / ERA5 | 72, 137 | Vertical sums; E3SM configuration has 21,600 columns; ERA5 has 137 model levels. Logical sizes, not measured GPU launches. ([S14][s14], [S15][s15]) |
+| Lattice QCD (quantum chromodynamics) sparse matrix | 39 | Actual `conf5_4-8x8-05` has 49,152 rows, all length 39; observed layout. ([S4][s4]) |
+| E3SM (Energy Exascale Earth System Model) / ERA5 (an ECMWF reanalysis) | 72, 137 | Vertical sums; E3SM configuration has 21,600 columns; ERA5 has 137 model levels. Logical sizes, not measured GPU launches. ([S14][s14], [S15][s15]) |
 | DNA sequencing / FastQC | 50, 100, 150, 300 | Per-read mean quality; supported read lengths. M=65,536 is a proposed batch, not a measured call. ([S16][s16], [S17][s17]) |
-| FEM quadrature / CEED | 64, 512, 1000 | 4<sup>3</sup>, 8<sup>3</sup>, 10<sup>3</sup> quadrature points per hexahedron; documented benchmark configurations. ([S18][s18], [S19][s19]) |
-| JIDT; IBM AIHWKit | 500, 1000, 2000, 4000; up to 512 | JIDT benchmark has 151 segments; AIHWKit block size from code/configuration. Both have library reduction call sites in #2902. ([S1][s1], [S20][s20], [S21][s21], [S22][s22], [S54][s54]) |
+| FEM (finite element method) quadrature / CEED (Center for Efficient Exascale Discretizations) | 64, 512, 1000 | 4<sup>3</sup>, 8<sup>3</sup>, 10<sup>3</sup> quadrature points per hexahedron; documented benchmark configurations. ([S18][s18], [S19][s19]) |
+| JIDT (Java Information Dynamics Toolkit); IBM AIHWKit | 500, 1000, 2000, 4000; up to 512 | JIDT benchmark has 151 segments; AIHWKit block size from code/configuration. Both have library reduction call sites in #2902. ([S1][s1], [S20][s20], [S21][s21], [S22][s22], [S54][s54]) |
 | MindSpore | >=1024 | Source-code condition for the investigated fixed-row path; not a measured distribution of L. ([S1][s1], [S23][s23]) |
-| LLM normalization | 512, 768, 1536, 1600, 3584, 4096, 4608, 5120, 7168, 8192 | Model dimensions; e.g. Llama-3-8B hidden size 4096. May be fused, so evidence of a computation pattern, not necessarily a library call. ([S24][s24], [S26][s26], [S55][s55]) |
+| LLM (large language model) normalization | 512, 768, 1536, 1600, 3584, 4096, 4608, 5120, 7168, 8192 | Model dimensions; e.g. Llama-3-8B hidden size 4096. May be fused, so evidence of a computation pattern, not necessarily a library call. ([S24][s24], [S26][s26], [S55][s55]) |
 | LLM vocabulary argmax | 30522, 32000, 50257, 128256, 151936, 256000 | One row of logits per token; argmax call sites in #2902, model sizes from the model configurations. Sum is a layout proxy, not the same operation. ([S1][s1], [S25][s25]) |
 | Lattice QCD slices / correlators | 110592, 262144, 442368 | Grid geometry and SIMULATeQCD configurations; CUB/hipCUB call sites in #2902. ([S1][s1], [S27][s27], [S28][s28]) |
 | DiffDVR; dynamic embeddings | 131072; 196608 | Image pixels, and the buckets of one table in the default configuration of the embedding benchmark (its configuration of 10 tables is in [Section 2.8](#28-additional-evidence-from-library-call-sites-2902)). ([S1][s1], [S33][s33], [S34][s34]) |
@@ -598,7 +600,8 @@ output segments belong in API-specific correctness/boundary tests according to t
 Record generator version and ordered-length hash for offsets, and a canonical (L,M) identifier for fixed points. Record
 N, M, mean, CV, extrema, zero share, longest zero run, segment and element histograms and concentration as applicable;
 fixed statistics are analytical. Record the value seed separately from layout seed. Identical values and logical
-boundaries are mandatory for A/B and cross-overload comparisons.
+boundaries are mandatory for A/B comparisons (the old and the new implementation on the same input) and for
+cross-overload comparisons.
 
 Reuse the region files (the configuration files of the benchmarks, `segment_regions*.txt`), the runner option `-g`,
 `segment_generator.hpp` and `seggen` of the prototype ([Section 3.7](#37-implementation-status)) where practical.
@@ -866,10 +869,11 @@ aggregate describes the selected coverage, not production-weighted performance.
 
 Use matched A/B runs with the same build and benchmark configuration, except for the implementation under test.
 Alternate old/new order across repetitions to reduce drift; remeasure suspicious or noisy points. Use repeated A/A runs
-to establish noise before setting an automatic pass/fail threshold. Report missing, failed or unstable cases explicitly;
-never count a missing result as a speedup or silently exclude it. Start with reporting and reviewer assessment rather
-than a universal numerical gate: in the initial protocol a change is accepted or rejected by its reviewers on the basis
-of the report described below, and no numerical bound decides automatically.
+(two runs of the same implementation) to establish noise before setting an automatic pass/fail threshold. Report
+missing, failed or unstable cases explicitly; never count a missing result as a speedup or silently exclude it. Start
+with reporting and reviewer assessment rather than a universal numerical gate: in the initial protocol a change is
+accepted or rejected by its reviewers on the basis of the report described below, and no numerical bound decides
+automatically.
 
 Sections [5](#5-measurement-methodology) and [6](#6-evaluation-and-adoption) define the required initial measurement and
 reporting protocol. The statistical procedure in [Appendix F](#appendix-f-measurement-methodology-in-detail) is an
