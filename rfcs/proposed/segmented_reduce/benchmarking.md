@@ -86,12 +86,12 @@ possible distribution.
 **Proposal in brief.** Use observed segment-length distributions to identify workload characteristics, generate a small
 set of controlled synthetic layouts, and validate their coverage; a check against the original reference layouts is
 optional. The layouts of the offsets benchmark come from an offsets generator: a part of the benchmark that builds the
-offsets of a layout from a one-line description with a seed, so that no data files are needed and oneDPL and CUB get the
-same segments ([Section 3](#3-offsets-generator-requirements)). The fixed-length benchmark needs no generator: its
-layout is given by L and M. Use completed-call latency (the time on the host from the call until it has completed) as
-the primary metric; report performance per workload and per family (a group of similar layouts, [Section
-4.2](#42-offset-based-segments)) as well as overall. Keep the suite independent of the current implementation and its
-dispatch thresholds.
+offsets of a layout from a one-line description with a seed (the number that starts its random-number generator: the
+same seed gives the same layout), so that no data files are needed and oneDPL and CUB get the same segments ([Section
+3](#3-offsets-generator-requirements)). The fixed-length benchmark needs no generator: its layout is given by L and M.
+Use completed-call latency (the time on the host from the call until it has completed) as the primary metric; report
+performance per workload and per family (a group of similar layouts, [Section 4.2](#42-offset-based-segments)) as well
+as overall. Keep the suite independent of the current implementation and its dispatch thresholds.
 
 For a contiguous partition, `N` is the input size, `M` the number of segments, and `L[i]` the length of segment `i`. The
 lengths are nonnegative integers, `sum(L) = N`, and their mean is `N/M` for `M > 0`. Only two of `N`, `M`, and mean
