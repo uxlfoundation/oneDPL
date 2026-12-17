@@ -572,8 +572,9 @@ Only the offsets generator meets criteria 2 to 5:
 
 It meets criterion 1 only in part. A generated layout reproduces what its parameters describe: the distribution of the
 lengths, the empty segments, the order and a dominant segment. Whatever else a real input has is lost. The offsets
-generator thus shares the weakness of any synthetic data: its times need not equal those of real inputs, so the real
-files stay the reference ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
+generator thus shares the weakness of any synthetic data: its times need not equal those of real inputs. This RFC
+therefore proposes to validate the core on the real files before it is finalized ([Section
+6.2](#62-validate-coverage-before-finalizing-the-core)).
 
 ### 3.2 Numerical calibration
 
