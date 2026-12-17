@@ -206,8 +206,10 @@ class. The criteria are applied in the order dominant segment, mostly empty, ext
 narrow, moderate spread; a distribution without a published CV is classed by max/mean alone.
 
 <a id="table-2"></a>**Table 2. Classes of the reference distributions.** One row per class: its criterion, the number of
-known distributions in it, its typical member, the range over its members, and the presets of the core ([Section
-4.2](#42-offset-based-segments)) that cover it.
+known distributions in it, its typical member, the range over its members, and the presets of the core that cover it. A
+preset is a named set of parameters of the generator ([Section 3.3](#33-exact-synthetic-presets-and-diagnostics)); the
+core is the small set of benchmark configurations for routine regression checks ([Section
+4](#4-proposed-core-benchmark-inputs), its presets in [Section 4.2](#42-offset-based-segments)).
 
 | Class | Criterion | Known distributions | Typical member | Range over the class | Core presets |
 |---|---|---:|---|---|---|
@@ -219,18 +221,25 @@ known distributions in it, its typical member, the range over its members, and t
 | Mostly empty | at least 50 % of the segments are empty | 4 | CMS (the Compact Muon Solenoid experiment) fat jets per event (92.2 % empty) | 81.2 % (photons) to 96.7 % (FSR, final-state radiation, photons) | mostly_empty (81.25 %) |
 | Dominant segment | one segment holds at least 50 % of the elements | 2 | connected components of web-Google (97.7 %) | 89.6 % (CatBoost groups) to 97.7 % | giant (90 %) |
 
-One further characteristic crosses the classes: five distributions have 11 % to 37 % of empty segments (`cop20k_A`,
-`web-Google`, `soc-LiveJournal1` and the in-degrees of web-Google and of ogbn-arxiv); the preset empty_pair covers it
-with 18.75 %. Every class has a preset of the core that represents it by the statistic that defines the class, and every
-shape among the presets of the core has real distributions behind it (the small-call points repeat two of the shapes at
-a small N). A preset does not reproduce the other statistics of the typical member, e.g. `broad` has max/mean 1.98 while
-the typical distribution of moderate spread has 8.7; whether the presets reproduce the performance behavior of the
-classes is the subject of the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core). One gap
-remains: five of the eight distributions with an extreme tail exceed the max/mean of extreme_tail (1500), `webbase-1M`
-marginally (1513) and four considerably, from 1910 up to about 120,000 for Circuit5M, and in ASIC_680k one segment holds
-10 % of the elements; this justifies an extended point with a longer tail ([Section
-4.4](#44-extended-and-real-data-coverage)). The classes describe shapes, not how often they occur: the counts are those
-of the distributions examined here, not frequencies of library calls.
+Remarks on [Table 2](#table-2):
+
+- **Empty segments cross the classes.** Five distributions have 11 % to 37 % of empty segments: `cop20k_A`,
+  `web-Google`, `soc-LiveJournal1` and the in-degrees of web-Google and of ogbn-arxiv. The preset empty_pair covers this
+  with 18.75 % of empty segments. [Figure 2](#figure-2) shows `web-Google` as an example of such an input, next to the
+  typical members of the seven classes.
+- **Classes and presets match in both directions.** Every class has a preset of the core that represents it by the
+  statistic that defines the class. Every shape among the presets of the core has real distributions behind it; the
+  small-call points repeat two of the shapes at a small N.
+- **A preset matches its class in one statistic only.** It does not reproduce the other statistics of the typical
+  member: `broad` has max/mean 1.98, while the typical distribution of moderate spread has 8.7. Whether the presets
+  reproduce the performance behavior of the classes is the subject of the validation of [Section
+  6.2](#62-validate-coverage-before-finalizing-the-core).
+- **One gap remains: the longest tails.** Five of the eight distributions with an extreme tail exceed the max/mean of
+  extreme_tail (1500): `webbase-1M` marginally (1513), and four considerably, from 1910 up to about 120,000 for
+  Circuit5M. In ASIC_680k one segment holds 10 % of the elements. This justifies an extended point with a longer tail
+  ([Section 4.4](#44-extended-and-real-data-coverage)).
+- **The classes describe shapes, not how often they occur.** The counts are those of the distributions examined here,
+  not frequencies of library calls.
 
 <a id="figure-2"></a>![Typical distributions of the classes](figures/significant_distributions.svg)
 
@@ -1055,8 +1064,7 @@ coverage and suite cost. Decide the cache state of the primary measurements: col
 syntax of [Section 3.5](#35-two-benchmarks-shared-configuration-infrastructure) and [Appendix
 C](#appendix-c-proposed-configuration-files) is illustrative and is fixed with the implementation. Finalize the core
 only after generator checks, baseline measurements and validation on original layouts. Advanced fitting, exhaustive
-sweeps, detailed statistical gating and cross-device normalization stay out of the initial proposal and can be separate
-proposals.
+sweeps and detailed statistical gating stay out of the initial proposal and can be separate proposals.
 
 ## 7. Open questions
 
@@ -1867,11 +1875,11 @@ outside the timed call, so the times of CUB lack this part of the fixed cost.
 
 ### F.3 Normalization of the times across devices
 
-This section is descriptive: cross-device normalization is outside the scope of the initial proposal (Sections
-[6.1](#61-regression-policy) and [6.5](#65-proposed-decision)), and nothing in it is required of the initial
-implementation. oneDPL and CUB run on different GPUs, so their raw times compare both the code and the GPU. Decisions
-use the raw times ([F.5](#f5-how-results-are-judged)); next to them the report may show two numbers that separate the
-speed of the memory of a GPU from the work of the code:
+This section is descriptive: cross-device normalization is outside the scope of the initial proposal ([Section
+6.1](#61-regression-policy)), and nothing in it is required of the initial implementation. oneDPL and CUB run on
+different GPUs, so their raw times compare both the code and the GPU. Decisions use the raw times
+([F.5](#f5-how-results-are-judged)); two numbers can separate the speed of the memory of a GPU from the work of the
+code:
 
 ```
 T_norm = T - R(B) + R_ref(B)        E = R(B) / T
@@ -1917,8 +1925,8 @@ B_fixed   = N * sizeof(input_type) + M * sizeof(output_type)
 
 Effective bandwidth is the logical input/output byte count divided by completed-call latency. It is not a measurement of
 actual device-memory traffic and excludes additional internal passes and temporary storage traffic. The report may also
-give the normalized time and the efficiency of [F.3](#f3-normalization-of-the-times-across-devices), the ratio to CUB,
-the warm times, the estimates of the points and the thresholds `delta_i` of [F.5](#f5-how-results-are-judged).
+give the ratio to CUB, the warm times, the estimates of the points and the thresholds `delta_i` of
+[F.5](#f5-how-results-are-judged).
 
 The key-based `reduce_by_segment` cannot express empty segments, so on inputs with empty rows it produces fewer results
 and is excluded from the comparison there.
