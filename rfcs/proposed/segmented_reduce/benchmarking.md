@@ -664,7 +664,7 @@ accepts it.
 |---|---|
 | Exact N and M | Offsets size M+1, nondecreasing, first 0, last N |
 | Exact histogram | Integer counts proportional to the weights; reject an M that is not a multiple of the sum of the weights |
-| Uniform | Bounds respected; exact mean where the lengths are generated in complementary pairs (see the rules below); report realized CV and extrema |
+| Uniform | Bounds respected after the scaling to N; report the realized CV and extrema |
 | Reproducibility | Same specification, layout seed and generator version yield the same ordered lengths and offsets |
 | Order independent of the lengths | Reordering preserves the multiset of the lengths, N and M |
 | Implementation independence | No dependency on dispatch thresholds, sub-group width or algorithm internals |
@@ -700,8 +700,9 @@ The prototype of the offsets generator shows what exact agreement takes:
 
 The primitives are built by these rules:
 
-- **Symmetric uniforms.** Generate the lengths of a symmetric uniform in complementary pairs, x and a + b - x for the
-  bounds a and b, so that the mean is exact. This needs an even M, which the selected points have.
+- **Uniforms.** Draw the lengths of a uniform independently within its bounds, then scale them to the sum N in integer
+  arithmetic, as described above, keeping every length within the bounds. The mean N/M is then exact; the realized CV is
+  reported.
 - **Histograms.** Use exact integer histogram counts for the core. Reject an M that is not a multiple of the sum of the
   weights rather than silently changing the last segment.
 - **Dominant segment.** The dominant segment gets `dominant_share * N` elements, rounded; the remaining elements are
@@ -1242,8 +1243,8 @@ names the known gaps.
 per statistic: its range over the 39 reference distributions of [Table E5](#table-e5) (for the input size, over the 16
 reference inputs of [Table 2](#table-2)), its range over the presets of the offsets core, and the reference
 distributions outside the range of the presets. A dominant segment and a tail of several rare long segments stress
-different behavior, so max/mean is compared for the layouts without a dominant segment, and a dominant segment by its
-share of the elements.
+different behavior. So max/mean is compared for the layouts without a dominant segment, and a dominant segment is
+compared by its share of the elements.
 
 | Statistic | Reference distributions | Core presets | Outside the presets |
 |---|---|---|---|
@@ -1799,7 +1800,7 @@ lengths.
 The Stanford Large Network Dataset Collection (SNAP) ([S5][s5]) provides social, web, communication and road networks
 whose degree distributions ([S68][s68]) are heavy-tailed and often modeled by power laws ([S61][s61]): most rows are
 short, some are empty, and a few rows have hundreds to tens of thousands of entries. Several SNAP graphs are also part
-of SuiteSparse (group `SNAP`), for example:
+of SuiteSparse (group `SNAP`); [Table D2](#table-d2) lists two of them.
 
 <a id="table-d2"></a>**Table D2. Two SNAP graphs.** One row per graph, as in [Table D1](#table-d1), with the number of
 empty rows. The rows follow the numbering of SuiteSparse, in which 40,715 of the empty rows of web-Google are unused
