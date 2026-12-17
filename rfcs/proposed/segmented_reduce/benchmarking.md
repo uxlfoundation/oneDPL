@@ -848,10 +848,18 @@ number of layout points.
 
 ## 4. Proposed core benchmark inputs
 
+This section proposes the inputs of the core: the comparisons that the core must allow ([Section
+4.1](#41-controlled-comparisons)), the points of the offsets benchmark ([Section 4.2](#42-offset-based-segments)) and of
+the fixed-length benchmark ([Section 4.3](#43-fixed-length-segments-parameters-and-core-selection)), and the optional
+coverage beyond the core ([Section 4.4](#44-extended-and-real-data-coverage)). The core has 54 points: 30 of the offsets
+benchmark and 24 of the fixed-length benchmark.
+
 ### 4.1 Controlled comparisons
 
-Choose matched pairs before adding more combinations. A change in one property may require compensating changes
-elsewhere; [Table 14](#table-14) states the actual invariants.
+A controlled comparison changes one property of the input and keeps the others, so that a difference of the times can be
+attributed to that property. Choose such matched pairs before adding more combinations. A change of one property may
+force a change of another: e.g. with more empty segments at the same N and M the other segments are longer. [Table
+14](#table-14) states for every question what is changed and what really stays constant.
 
 <a id="table-14"></a>**Table 14. Controlled comparisons.** One row per question: what is changed and what is held
 constant.
@@ -860,14 +868,14 @@ constant.
 |---|---|---|
 | Scale | N and M proportionally | Target mean and shape; exact multiset proportions for histograms |
 | Mean length | Mean and hence M | N and comparable shape, where feasible |
-| Spread | Fixed, narrow, broad at mean 64 | N, M, type, operation |
+| Spread | fixed_64, narrow, broad (mean 64) | N, M, type, operation |
 | Tail | fixed_4, short_tail, extreme_tail | N, M, mean 4 |
-| Empty fraction | fixed_64 versus empty_pair | N, M; positive lengths compensate for zeros |
-| Ordering | Shuffle versus cluster_zero | Exact length multiset, N, M; positive relative order |
-| Concentration | Giant versus fixed_64 | N, M; tail and spread also change |
+| Empty fraction | fixed_64 versus empty_pair | N, M; the non-empty segments are longer to make up for the empty ones |
+| Ordering | shuffle versus cluster_zero | Exact multiset of the lengths, N, M; the relative order of the non-empty segments |
+| Concentration | giant versus fixed_64 | N, M; tail and spread also change |
 
-The last comparison changes multiple correlated statistics; it does not isolate a causal effect of CV or max/mean. Use
-further matched histograms in extended experiments if separation is necessary.
+The last comparison, of the concentration, changes several correlated statistics at once, so it does not isolate the
+effect of CV or of max/mean. Use further matched histograms in extended experiments if separation is necessary.
 
 ### 4.2 Offset-based segments
 
@@ -893,12 +901,14 @@ the input sizes N at which they run.
 
 **30 offset-based points.** Notes on the choice of N and on reporting:
 
-- **Lower N for fixed_4, short_tail and extreme_tail.** The lower N is shared to enable matched comparisons. The preset
-  fixed_4 therefore joins the mean-length comparison of the regular presets only at N = 2<sup>24</sup>.
-- **Why 2<sup>17</sup>.** This lower N (2<sup>17</sup>) is chosen for exact extreme-tail weights: the histogram contains
-  32768 segments and 131072 elements per repetition. The largest length of extreme_tail remains 6000 as N grows; the
-  number of rare tail segments scales with M.
-- **Upper N of mostly_empty.** The mostly-empty upper N limits offset and output memory (M = 4N).
+- **Lower N for fixed_4, short_tail and extreme_tail.** These three presets share the lower N of 2<sup>17</sup>, so that
+  they can be compared with one another (the tail comparison of [Table 14](#table-14)). The preset fixed_4 therefore
+  joins the mean-length comparison of the regular presets only at N = 2<sup>24</sup>.
+- **Why 2<sup>17</sup>.** One repetition of the histogram of extreme_tail has 32768 segments and 131072 elements, so
+  2<sup>17</sup> is the smallest N at which its weights are exact. The largest length of extreme_tail remains 6000 as N
+  grows; the number of rare tail segments scales with M.
+- **Upper N of mostly_empty.** The upper N of mostly_empty is 2<sup>20</sup>, not 2<sup>24</sup>: with a mean of 0.25
+  the number of segments is M = 4N, and the smaller N limits the memory of the offsets and of the output.
 - **Small-call points.** Group the small-call points separately in reporting.
 - **Mean 1024.** For narrow_1024 (mean 1024), the smaller N gives 64 segments and the larger N gives 16384; this probes
   both limited and abundant inter-segment parallelism. Include fixed_1024 at the same sizes in the extended set if a
@@ -951,17 +961,19 @@ overload on the same layouts, which shows what the known length gains.
 
 Use `L` and `M` as independent controls. `N=M*L` is derived.
 
-- **L** controls the work per output and opportunities for intra-segment parallelism.
-- **M** controls the number of independent reductions and output work.
+- **L** controls the work per output element and the room for parallelism inside a segment.
+- **M** controls the number of independent reductions and the size of the output.
 - **Changing M at fixed L changes N as well.** A fixed-N sweep changes L and M together, so neither sweep alone isolates
   all effects.
+
+The points can be selected in four ways ([Table 17](#table-17)).
 
 <a id="table-17"></a>**Table 17. Ways to select fixed-length points.** One row per selection: the question it answers
 and how to run it.
 
 | Selection | What it answers | How to run |
 |---|---|---|
-| Application anchor | Are important documented layouts covered? | Use observed (L,M) where available; otherwise choose stated representative M. |
+| Application anchor | Are important documented layouts covered? | Use observed (L,M) where available; otherwise choose a representative M and state it. |
 | Fixed-N sweep | How do different segment lengths behave at the same input volume? | N=2<sup>16</sup> and 2<sup>24</sup>; L=2<sup>k</sup> for 0<=k<=22 where L divides N; M=N/L. |
 | Fixed-L sweep | How do parallelism and total work scale for a given segment length? | L selected from core; M=1, 4, 16, 64, 256, 1024, 4096, ... subject to memory and time budget. |
 | Boundary sweep | Do small changes in length cause performance cliffs? | L=2<sup>k</sup>-1, 2<sup>k</sup>, 2<sup>k</sup>+1 (e.g. 7/8/9, 31/32/33, 63/64/65, 255/256/257); hold M constant. |
@@ -972,8 +984,8 @@ Core points are a compact initial subset, not the Cartesian product of these axe
   scale reference.
 - **Boundary experiments.** They are device-independent stress tests, not copies of dispatch thresholds from PR #2951
   ([S50][s50]).
-- **Non-power-of-two L in a fixed-N comparison.** Either choose a shared divisible N or report the exact N=M*L; never
-  silently truncate a segment.
+- **Non-power-of-two L in a fixed-N comparison.** Either choose an N that every compared L divides, or report the exact
+  N=M*L of every point; never silently truncate a segment.
 - **Sources of the anchors.** [Appendix E.3](#e3-uses-of-segments-of-one-length) lists the documented uses behind the
   application anchors.
 
@@ -1000,10 +1012,13 @@ large or anchor number of segments M, and the basis for including it.
 - **Anchors and other M values.** The exact documented anchors are the CuPy sweep at L=1 and 32, the CCCL L=2
   reproducer, conf5, and the CEED L=512 benchmark configuration; other M values are representative choices or
   application-scale configurations, not measured production calls. ([S2][s2], [S3][s3], [S4][s4], [S19][s19])
-- **L=1024.** It is a code-path threshold, not evidence that this exact length dominates.
-- **Very long Airbender points.** They deliberately use fewer columns than the cited proof tree of 12 to 192 columns; a
-  larger point at M=12 or 96 is extended and memory-gated.
-- **Vocabulary and normalization cases.** They establish layouts, not the use of sum in those applications.
+- **L=1024.** It is the threshold of a code path (the MindSpore condition of [Table 18](#table-18)), not evidence that
+  this exact length is frequent.
+- **Points of L = 4,194,304.** These are trace columns of the Airbender prover. The points deliberately use fewer
+  columns (M = 1 and 4) than the cited proof tree of 12 to 192 columns; a larger point at M=12 or 96 belongs to the
+  extended set and is run only where the memory allows.
+- **Vocabulary and normalization cases.** They show that such layouts exist, not that those applications reduce them by
+  a sum.
 - **Small M of 64.** It is one value for all lengths up to 4096: like the 64 segments of the offsets points of mean 1024
   at N = 2<sup>16</sup> ([Section 4.2](#42-offset-based-segments)), it probes limited inter-segment parallelism. It is a
   chosen value, not a documented one.
@@ -1020,11 +1035,13 @@ figure](figures/fixed_parameter_space.svg?raw=true) to see the value under the m
 
 Compare the fixed-length results as follows:
 
-- **M=1.** Compare ordinary `reduce` where operation, initial value, data and timing contract are equivalent.
+- **M=1.** Compare with the ordinary `reduce` where the operation, the initial value, the data and what is timed are
+  equivalent.
 - **Fixed-length CUB.** Compare fixed-length oneDPL with fixed-length CUB where available.
-- **Offsets overload.** Compare fixed-length oneDPL with oneDPL offsets using identical logical boundaries; the
-  explicit-array baseline has additional metadata traffic by design.
-- **Implicit-offset comparators.** Report them separately.
+- **Offsets overload.** Compare the fixed-length overload of oneDPL with its offsets overload on identical segment
+  boundaries; the offsets overload reads the array of offsets in addition, by design.
+- **Offsets computed on the fly.** Runs of the offsets overload with offsets that an iterator computes ([Section
+  3.5](#35-two-benchmarks-shared-configuration-infrastructure)) are reported separately.
 - **Reporting families.** Group fixed results into short (L<=32), medium (32<L<=4096) and long (L>4096) reporting
   families; these are not dispatch thresholds.
 - **Why these bounds.** The bounds are chosen so that every family has several core points (8, 10 and 6 of the 24): 32
@@ -1036,25 +1053,28 @@ Compare the fixed-length results as follows:
 
 This subsection lists the axes that go beyond the core points of [Section 4.2](#42-offset-based-segments) and [Section
 4.3](#43-fixed-length-segments-parameters-and-core-selection). Each row of [Table 19](#table-19) names an additional
-axis and gives the reason for it or what it covers. These axes are optional: there is no requirement to implement every
-optional control up front.
+axis and gives the reason for it or what it covers. These axes are optional.
 
-<a id="table-19"></a>**Table 19. Extended coverage.** One row per additional axis: the reason for it.
+<a id="table-19"></a>**Table 19. Extended coverage.** One row per additional axis: what it covers and the reason for it.
 
-| Additional axis | Reason |
+| Additional axis | Content and reason |
 |---|---|
 | Mean / N sweeps | Cover transition regions and reference sizes up to 69M; add larger GraphBLAST-scale points if memory permits. ([S4][s4], [S5][s5], [S1][s1], [S38][s38]) |
 | Fixed-length sweeps and application anchors | L=2<sup>0</sup>..2<sup>22</sup> at fixed N; fixed-L M sweeps; boundary triplets; E3SM (L=72, M=21,600), JIDT (L=500/1000/2000/4000, M=151), L=137, 768, 1536, 8192, dynamic embeddings (L=13,108, M=10), and larger QCD/trace layouts, subject to budget. ([S14][s14], [S15][s15], [S24][s24], [S55][s55], [S1][s1], [S21][s21], [S32][s32]) |
 | Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500, which four real distributions exceed considerably ([Section 2.2](#22-classes-of-the-reference-distributions-and-their-typical-members)) |
-| Empty fraction and order | Include ~12 %, ~18 %, ~83 %; finite zero runs, grouped long segments, neighbor correlation |
-| Real layouts | Run original reference sequences; retain data checksums and licensing/provenance |
+| Empty fraction and order | Empty shares of about 12 %, 18 % and 83 %; runs of empty segments of a limited length, long segments placed together, correlated neighboring lengths |
+| Real layouts | Run the original reference layouts, loaded from files ([Appendix B.1](#b1-file-format-of-the-segments)); keep the checksums of the data and the records of their license and origin |
 | Type / operation | Selected mixed precision, wider types and nontrivial operations motivated by #2902. ([S1][s1]) |
 
-There is no requirement to implement every optional control up front. Start with fixed, uniform, histogram,
-dominant-segment and two orderings. Add further primitives only if real-data validation reveals missing behavior. Avoid
-Latin hypercube sampling (a scheme that spreads random sample points evenly over the parameter space) in the core. The
-real-data files ([Appendix B](#appendix-b-real-data-files)) and the region files of the prototype remain supporting
-material.
+How to proceed with the extended set:
+
+- **Start small.** There is no requirement to implement every optional control up front. Start with the primitives
+  fixed, uniform, histogram and dominant segment and with the two orderings.
+- **Add on evidence.** Add further primitives only if real-data validation reveals missing behavior.
+- **No random sampling in the core.** Avoid Latin hypercube sampling (a scheme that spreads random sample points evenly
+  over the parameter space) in the core.
+- **Supporting material.** The real-data files ([Appendix B](#appendix-b-real-data-files)) and the region files of the
+  prototype remain supporting material.
 
 ## 5. Measurement methodology
 
