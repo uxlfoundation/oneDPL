@@ -268,11 +268,14 @@ class of [Table 3](#table-3), and for `web-Google` as an input with some empty s
 precision. Bars and lines may not sum to exactly 100 % due to rounding. The bins do not resolve variation within a bin.
 [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the mouse pointer.*
 
-The classes of one length and of narrow lengths motivate the fixed and bounded-uniform primitives (the building blocks
-of the offsets generator, [Section 3](#3-offsets-generator-requirements)), and the class of moderate spread a wider
-uniform distribution. The two tail classes motivate independent controls over tail lengths and weights, and the classes
-with empty and dominant segments the histogram weight of length 0 and `dominant_share` (the share of the elements in one
-dominant segment).
+What this means for the oneDPL benchmarks:
+
+- **Regular lengths.** The classes of one length and of narrow lengths motivate the fixed and bounded-uniform primitives
+  (the building blocks of the offsets generator, [Section 3](#3-offsets-generator-requirements)), and the class of
+  moderate spread a wider uniform distribution.
+- **Tails.** The two tail classes motivate independent controls over tail lengths and weights.
+- **Empty and dominant segments.** The classes with empty and dominant segments motivate the histogram weight of length
+  0 and `dominant_share` (the share of the elements in one dominant segment).
 
 <!-- pagebreak -->
 ### 2.3 Spread and concentration
