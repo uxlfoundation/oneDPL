@@ -572,9 +572,11 @@ Only the offsets generator meets criteria 2 to 5:
 
 It meets criterion 1 only in part. A generated layout reproduces what its parameters describe: the distribution of the
 lengths, the empty segments, the order and a dominant segment. Whatever else a real input has is lost. The offsets
-generator thus shares the weakness of any synthetic data: its times need not equal those of real inputs. This RFC
-therefore proposes to validate the core on the real files before it is finalized ([Section
-6.2](#62-validate-coverage-before-finalizing-the-core)).
+generator thus shares the weakness of any synthetic data: its times need not equal those of real inputs. Real data are
+nevertheless not delivered to the benchmark machines for the routine suite, which runs generated layouts only. Instead,
+the offsets benchmark can load the offsets of a layout from a file, in the format in which the offsets generator writes
+its layouts ([Appendix B.1](#b1-file-format-of-the-segments)). A real layout can then be run where it is needed, e.g.
+for the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core).
 
 ### 3.2 Numerical calibration
 
@@ -1610,6 +1612,8 @@ Other facts about the files:
   reason the input is in the set, and the statistics of the rows: `m`, `nnz`, the number of empty rows, and the minimum,
   average, median, 99th percentile and maximum row length.
 - **Size.** The 16 segment files take about 68 MB together.
+- **Generated layouts.** The offsets generator utility is to write a generated layout in the same format, so that a
+  generated and a real layout are loaded in the same way.
 
 In the prototype, the benchmark selects a file through an environment variable (`ONEDPLBENCH_SEGMENTS_FILE`); the input
 size is then taken from the file. The same mechanism serves the key-based `reduce_by_segment`, whose keys are derived
