@@ -816,7 +816,8 @@ Integration into the existing suite:
   transfers, the allocations made by the benchmark and the verification against a reference take place outside the
   measured interval; the costs inside the algorithm stay included.
 - **Status of the details.** The implementation details of the prototype are outside this RFC; the configuration syntax
-  shown here is illustrative and is fixed with the implementation.
+  shown in [Section 3.5](#35-two-benchmarks-shared-configuration-infrastructure) is illustrative and is fixed with the
+  implementation.
 
 ### 3.7 Implementation status
 
