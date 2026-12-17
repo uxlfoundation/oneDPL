@@ -109,10 +109,9 @@ may be (a) observed layout, (b) documented benchmark, (c) application configurat
 (d) dispatch condition (the predicate selecting a code path). These are not interchangeable. All new presets, test
 counts, sweeps and acceptance rules in Sections [3](#3-generator-requirements)-[6](#6-evaluation-and-adoption) are
 proposals unless explicitly described as reported evidence; arithmetic derived from source values is labeled as
-such. #2902 is a secondary code/workload survey; its primary links are included where available. No production trace was
-collected. The prototype observations of Sections [2.5](#25-limits-of-synthetic-modeling) and
-[2.6](#26-empty-segments-and-ordering) and of [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) are earlier,
-preliminary measurements.
+such. #2902 is a secondary code/workload survey; its primary links are included where available. The prototype
+observations of Sections [2.5](#25-limits-of-synthetic-modeling) and [2.6](#26-empty-segments-and-ordering) and of
+[Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) are earlier, preliminary measurements.
 
 ### 1.1 Decisions requested
 
