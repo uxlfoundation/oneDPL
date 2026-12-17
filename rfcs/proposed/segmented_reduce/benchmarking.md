@@ -1190,13 +1190,18 @@ sorted by CV; the columns that need an explanation are explained above.
 | soc-LiveJournal1 | 68,993,773 | 4,847,571 | 14.2 | 0 / 4 / 36 / 142 | 20,293 | 2.54 | 0.72 | 18.9 % | 539,119 (11.1 %) | 84 |
 | webbase-1M | 3,105,536 | 1,000,005 | 3.1 | 2 / 2 / 3 / 17 | 4,700 | 8.16 | 0.35 | 0.6 % | 0 | 0 |
 
-The time of a segmented reduction depends on both its elements and its segments ([S66][s66], [S75][s75]). Every element
-is read and combined, and every segment adds work of its own: at least reading its bounds and writing its result, and
-often more, depending on how the implementation handles segments of different lengths. On top of that, every call has a
-fixed cost. How much each part weighs differs between implementations and inputs, so the statistics describe both the
-segments and the elements: [Table A1](#table-a1) describes the segments, and [Table A2](#table-a2) shows how the
-elements are spread over the segments of different lengths, as the share of the elements, in percent, that lie in the
-segments of each length range.
+The time of a segmented reduction depends on both its elements and its segments ([S66][s66], [S75][s75]). The cost has
+three parts:
+
+- **Elements.** Every element is read and combined.
+- **Segments.** Every segment adds work of its own: at least reading its bounds and writing its result, and often more,
+  depending on how the implementation handles segments of different lengths.
+- **Calls.** On top of that, every call has a fixed cost.
+
+How much each part weighs differs between implementations and inputs, so the statistics describe both the segments and
+the elements. [Table A1](#table-a1) describes the segments. [Table A2](#table-a2) shows how the elements are spread over
+the segments of different lengths, as the share of the elements, in percent, that lie in the segments of each length
+range.
 
 <a id="table-a2"></a>**Table A2. Share of the elements by segment length, in percent.** One row per input, in the order
 of [Table A1](#table-a1); a column is a range of segment lengths (K is 1,024, and each range ends one below the start of
@@ -1238,9 +1243,9 @@ Observations:
   coefficient of each length with the next one. It is high (0.72 to 0.93) for the finite-element and similar matrices,
   whose neighboring rows are alike, and low (at most 0.23) for `mac_econ_fwd500`, `mc2depi`, `scircuit` and
   `web-Google`; a layout with independently drawn lengths has a correlation near zero.
-- **What the statistics set.** They set the ranges of the generated layouts, but not weights by frequency of use, which
-  the collections do not give. Fitted distributions alone were judged insufficient ([Section
-  2.5](#25-limits-of-synthetic-modeling), [Appendix D.5](#d5-real-workloads-in-the-cub-benchmarks)), so the placement of
+- **What the statistics set.** They set the ranges of the generated layouts. They do not set weights by frequency of
+  use, which the collections do not give. Fitted distributions alone were judged insufficient ([Section
+  2.5](#25-limits-of-synthetic-modeling), [Appendix D.5](#d5-real-workloads-in-the-cub-benchmarks)). So the placement of
   the lengths and the correlation of neighboring lengths matter as well (Sections
   [2.5](#25-limits-of-synthetic-modeling) and [2.6](#26-empty-segments-and-ordering), [Appendix
   G](#appendix-g-the-cop20k_a-ordering-experiment)).
@@ -1269,6 +1274,11 @@ order of [Table A1](#table-a1); "one length" means that all segments have the sa
 
 ### A.2 Full distributions
 
+This section shows the full distributions behind [Table A1](#table-a1) and [Table A2](#table-a2), with one panel per
+reference input. [Figure A1](#figure-a1) shows the shares of the segments and of the elements by segment length. [Figure
+A2](#figure-a2) shows how many of the non-empty segments are at least as long as x, for each length x. The text after
+each figure explains how to read it.
+
 <a id="figure-a1"></a>**Figure A1. Shares of the segments and of the elements by segment length.** One panel per
 reference input, in the order of [Table A1](#table-a1): the bars are the shares of the segments in the ranges of lengths
 of [Table A2](#table-a2) and, left of them, of the empty segments ([Table A1](#table-a1)), and the line is the share of
@@ -1281,14 +1291,18 @@ under the mouse. ([S4][s4], [S5][s5])
   <img alt="Sixteen small charts, one per reference input: the shares of the segments and of the elements by segment length" src="figures/segment_lengths_hist.svg">
 </picture>
 
-Where the bars and the line peak in the same range, the elements are spread over the lengths like the segments, as for
-the fixed and narrow lengths of the first eight panels (the inputs with CV up to 0.27). Where the line lies to the right
-of the bars, a few long segments hold a large share of the elements, and these elements dominate the work of reading the
-data: in `webbase-1M`, 91.6 % of the segments are 1 to 3 elements long but hold only 61.5 % of the elements, while the
-segments of 1K to 4K elements, too few to show as bars, hold 5.2 %; in `soc-LiveJournal1` most segments are shorter than
-16, but most elements lie in segments of 16 to 255; in `rail4284` the segments peak at 1K to 4K and the elements at 4K
-to 16K. The leftmost bar is the share of the empty segments (17.6 % in `cop20k_A`, 11 to 19 % in the two SNAP graphs):
-they hold no elements, but each still costs the work of a segment.
+How to read [Figure A1](#figure-a1):
+
+- **Bars and line peak in the same range.** The elements are spread over the lengths like the segments, as for the fixed
+  and narrow lengths of the first eight panels (the inputs with CV up to 0.27).
+- **The line lies to the right of the bars.** A few long segments hold a large share of the elements, and these elements
+  dominate the work of reading the data. Examples:
+  - In `webbase-1M`, 91.6 % of the segments are 1 to 3 elements long but hold only 61.5 % of the elements, while the
+    segments of 1K to 4K elements, too few to show as bars, hold 5.2 %.
+  - In `soc-LiveJournal1`, most segments are shorter than 16, but most elements lie in segments of 16 to 255.
+  - In `rail4284`, the segments peak at 1K to 4K and the elements at 4K to 16K.
+- **The leftmost bar.** It is the share of the empty segments (17.6 % in `cop20k_A`, 11 to 19 % in the two SNAP graphs).
+  They hold no elements, but each still costs the work of a segment.
 
 <a id="figure-a2"></a>**Figure A2. The lengths of the non-empty segments, as the share of the segments with a length of
 at least x.** One panel per reference input, in the same order, on logarithmic axes: the blue curve is the input, the
@@ -1301,15 +1315,19 @@ file](figures/segment_lengths_ccdf.svg?raw=true)), the figure shows the share at
   <img alt="Sixteen small charts, one per reference input: the share of the non-empty segments with a length of at least x, on logarithmic axes" src="figures/segment_lengths_ccdf.svg">
 </picture>
 
-Every curve starts at 1, since every non-empty segment has a length of at least 1, and ends at the longest segment of
-the input. A vertical drop means that all segments have about one length: 2,000 in `dense2`, 39 in `conf5_4-8x8-05`, 4
-in `mc2depi`. A steep fall after a plateau means narrow lengths, as in the finite-element matrices. A long straight
-decline on these logarithmic axes is a power-law tail, as in `scircuit`, `web-Google` and `soc-LiveJournal1`; its slope
-is `-(alpha - 1)`, where `alpha` is the exponent of a power-law tail, estimated in the observations of
-[A.1](#a1-statistics-of-the-reference-inputs). The height of a curve at a length is the share of the segments at least
-that long: in `soc-LiveJournal1`, 1.1 % of the non-empty segments have 142 elements or more, and the longest has 20,293.
-`rail4284` lies far to the right: most of its segments are long, and `webbase-1M` falls sharply at the shortest lengths
-but keeps a thin tail up to 4,700.
+How to read [Figure A2](#figure-a2):
+
+- **Ends of a curve.** Every curve starts at 1, since every non-empty segment has a length of at least 1. It ends at the
+  longest segment of the input.
+- **A vertical drop.** All segments have about one length: 2,000 in `dense2`, 39 in `conf5_4-8x8-05`, 4 in `mc2depi`.
+- **A steep fall after a plateau.** The lengths are narrow, as in the finite-element matrices.
+- **A long straight decline.** On these logarithmic axes it is a power-law tail, as in `scircuit`, `web-Google` and
+  `soc-LiveJournal1`. Its slope is `-(alpha - 1)`, where `alpha` is the exponent of a power-law tail, estimated in the
+  observations of [A.1](#a1-statistics-of-the-reference-inputs).
+- **The height of a curve at a length.** It is the share of the segments at least that long: in `soc-LiveJournal1`,
+  1.1 % of the non-empty segments have 142 elements or more, and the longest has 20,293.
+- **Two special cases.** `rail4284` lies far to the right: most of its segments are long. `webbase-1M` falls sharply at
+  the shortest lengths but keeps a thin tail up to 4,700.
 
 ## Appendix B. Real data files
 
@@ -1320,13 +1338,23 @@ describes the file format of the segments, how the data are prepared, and how th
 
 ### B.1 File format of the segments
 
-A segments file is little-endian binary: the 8-byte magic `ONEDPLSG`, a `uint64` version (1), a `uint64` number of
-segments `m`, a `uint64` number of elements `nnz`, and `m + 1` `int64` offsets with `offsets[0] = 0` and `offsets[m] =
-nnz`. A conversion script produces it from the Matrix Market files of SuiteSparse, including the SNAP graphs mirrored
-there, and, optionally, from the edge lists of SNAP, expanding symmetric matrices to both triangles and keeping empty
-rows. A manifest records the source URL, the checksum of the source archive and of the result, the application and the
-reason the input is in the set, and the statistics of the rows: `m`, `nnz`, the number of empty rows, and the minimum,
-average, median, 99th percentile and maximum row length. The 16 segment files take about 68 MB together.
+A segments file is little-endian binary. It holds, in this order:
+
+- the 8-byte magic `ONEDPLSG`;
+- a `uint64` version (1);
+- a `uint64` number of segments `m`;
+- a `uint64` number of elements `nnz`;
+- `m + 1` `int64` offsets with `offsets[0] = 0` and `offsets[m] = nnz`.
+
+Other facts about the files:
+
+- **Conversion.** A conversion script produces the file from the Matrix Market files of SuiteSparse, including the SNAP
+  graphs mirrored there, and, optionally, from the edge lists of SNAP. It expands symmetric matrices to both triangles
+  and keeps empty rows.
+- **Manifest.** It records the source URL, the checksum of the source archive and of the result, the application and the
+  reason the input is in the set, and the statistics of the rows: `m`, `nnz`, the number of empty rows, and the minimum,
+  average, median, 99th percentile and maximum row length.
+- **Size.** The 16 segment files take about 68 MB together.
 
 In the prototype, the benchmark selects a file through an environment variable (`ONEDPLBENCH_SEGMENTS_FILE`); the input
 size is then taken from the file. The same mechanism serves the key-based `reduce_by_segment`, whose keys are derived
@@ -1335,12 +1363,17 @@ identical segments (the key-based version only on the inputs without empty rows)
 
 ### B.2 Preparation of the data, step by step
 
-A script prepares the data once. It downloads 15 archives: the 13 real matrices of the Williams and Bell-Garland set and
-the two SNAP graphs, from the SuiteSparse collection through its University of Florida mirror
-(`https://www.cise.ufl.edu/research/sparse/MM/<group>/<name>.tar.gz`; behind a proxy, `http_proxy` and `https_proxy`
-must be set), into a cache; verifies their checksums; converts every Matrix Market file into a segments file as above,
-with symmetric matrices expanded to both triangles and rows without entries giving empty segments; generates `dense2`,
-2,000 segments of 2,000 elements; and writes the manifest.
+A script prepares the data once. It runs these steps:
+
+1. It downloads 15 archives into a cache: the 13 real matrices of the Williams and Bell-Garland set and the two SNAP
+   graphs. The source is the SuiteSparse collection through its University of Florida mirror
+   (`https://www.cise.ufl.edu/research/sparse/MM/<group>/<name>.tar.gz`). Behind a proxy, `http_proxy` and `https_proxy`
+   must be set.
+2. It verifies their checksums.
+3. It converts every Matrix Market file into a segments file as above, with symmetric matrices expanded to both
+   triangles and rows without entries giving empty segments.
+4. It generates `dense2`, 2,000 segments of 2,000 elements.
+5. It writes the manifest.
 
 ### B.3 Delivery of the data
 
@@ -1355,10 +1388,16 @@ Two options are considered:
   verifies their checksums and converts them. It needs no new repository, but depends on the availability of the
   external servers on the first run of every machine.
 
-Downloading on every run is not proposed: the archives total about 0.5 GB, of which the 13 matrix archives take about
-260 MB and the two SNAP archives the rest, and an unavailable server would break the runs. (Converted, the 16 segment
-files take about 68 MB.) Since the routine suite runs only generated layouts, the files are needed only for the coverage
-validation and for runs on demand, so the second option suffices and no data repository is needed.
+Downloading on every run is not proposed, for two reasons:
+
+- **Size.** The archives total about 0.5 GB, of which the 13 matrix archives take about 260 MB and the two SNAP archives
+  the rest. (Converted, the 16 segment files take about 68 MB.)
+- **Availability.** An unavailable server would break the runs.
+
+What this means for the oneDPL benchmarks:
+
+- Since the routine suite runs only generated layouts, the files are needed only for the coverage validation and for
+  runs on demand. So the second option suffices and no data repository is needed.
 
 ## Appendix C. Proposed configuration files
 
@@ -1494,14 +1533,18 @@ ids; SNAP lists 875,713 nodes.
 ### D.5 Real workloads in the CUB benchmarks
 
 In 2026 the CUB team studied the data of the benchmarks of `DeviceSegmentedReduce` and `DeviceSegmentedSort`
-([S79][s79], [S46][s46]). It converted SuiteSparse matrices to segment offsets and analyzed 261 of them ([S80][s80]).
-For segmented reduction it took the SuiteSparse matrices of its segmented sort benchmarks and five customer workloads of
-the cuDF library (libcudf) ([S81][s81]). It set out to characterize the segment sizes (the shares of empty and
-single-entry rows, the Gini coefficient ([S83][s83]), the entropy ([S84][s84])) ([S82][s82]) and compared the times on
-inputs generated from fitted parametric distributions with the times on the real ones. The team judged the difference
-too large, most of all for segmented sort (for segmented reduction the distributions were acceptable only with a high
-tolerance), and stores the actual segment sizes ([S46][s46], [S47][s47]). Its data, harness and results are internal;
-only the plans and the conclusions are public.
+([S79][s79], [S46][s46]).
+
+- **Data.** It converted SuiteSparse matrices to segment offsets and analyzed 261 of them ([S80][s80]). For segmented
+  reduction it took the SuiteSparse matrices of its segmented sort benchmarks and five customer workloads of the cuDF
+  library (libcudf) ([S81][s81]).
+- **Method.** It set out to characterize the segment sizes (the shares of empty and single-entry rows, the Gini
+  coefficient ([S83][s83]), the entropy ([S84][s84])) ([S82][s82]). It compared the times on inputs generated from
+  fitted parametric distributions with the times on the real ones.
+- **Result.** The team judged the difference too large, most of all for segmented sort (for segmented reduction the
+  distributions were acceptable only with a high tolerance). It stores the actual segment sizes ([S46][s46],
+  [S47][s47]).
+- **Availability.** Its data, harness and results are internal; only the plans and the conclusions are public.
 
 ### D.6 Synthetic power-law graphs (R-MAT, Graph500)
 
@@ -1511,12 +1554,15 @@ same for segment lengths alone. All of them reproduce the skew of real graphs, b
 
 ### D.7 Data sources and their users
 
-Sparse and graph libraries take their real inputs from a few sources, listed below with their users. Of these sources
-the subsections above use only SuiteSparse and SNAP as inputs. LAW and DIMACS would be extensions of the reference
-inputs (not proposed here), Graph500 is a generator, and Matrix Market is the file format of the conversion. Inputs
-common in the literature let the oneDPL results be related to the known results for the same inputs and let other
-libraries, such as CUB or ModernGPU, run on exactly the same segments; the published numbers themselves are mostly for
-SpMV or graph algorithms on other hardware and are not directly comparable.
+Sparse and graph libraries take their real inputs from a few sources, listed below with their users.
+
+- **Sources used as inputs.** Of these sources the subsections above use only SuiteSparse and SNAP as inputs.
+- **Other roles.** LAW and DIMACS would be extensions of the reference inputs (not proposed here). Graph500 is a
+  generator. Matrix Market is the file format of the conversion.
+- **Why common inputs help.** Inputs common in the literature let the oneDPL results be related to the known results for
+  the same inputs. They also let other libraries, such as CUB or ModernGPU, run on exactly the same segments. The
+  published numbers themselves are mostly for SpMV or graph algorithms on other hardware and are not directly
+  comparable.
 
 <a id="table-d3"></a>**Table D3. Sources of matrices and graphs.** One row per source: where to get it, what it contains
 and who uses it.
@@ -1548,13 +1594,19 @@ bandwidth.
 | ModernGPU 1.1 ([S76][s76]) | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
 | oneDPL | host steady clock | 1, synchronous | warm or cold (a buffer of 40 times the cache written; reading it instead is proposed, see [F.1](#f1-measurement-protocol); a third mode regenerates the input, not used here) | a target time after warm-up | none (time only; the report adds the effective bandwidth, see [Appendix F](#appendix-f-measurement-methodology-in-detail)) |
 
-Two differences matter most for a comparison with oneDPL. A batch or a loop of calls queued in one stream hides most of
-the fixed cost of a call, because the launch of each call overlaps with the work of the previous one, while oneDPL and
-the NVBench samples include this cost. A cold cache also gives longer times than a warm one for inputs that fit into the
-cache, and a flush that writes its buffer, as these three cold harnesses do, adds a write-back cost to the next call
-([F.1](#f1-measurement-protocol)), so the cold times also depend on how the cache is flushed and on its size. The
-numbers of different harnesses are therefore comparable only on large inputs, unless the same harness runs both
-libraries, as it does for the CUB counterpart of the oneDPL benchmarks.
+Two differences matter most for a comparison with oneDPL:
+
+- **Batches hide the fixed cost.** A batch or a loop of calls queued in one stream hides most of the fixed cost of a
+  call, because the launch of each call overlaps with the work of the previous one. oneDPL and the NVBench samples
+  include this cost.
+- **Cold caches.** A cold cache gives longer times than a warm one for inputs that fit into the cache. A flush that
+  writes its buffer, as these three cold harnesses do, adds a write-back cost to the next call
+  ([F.1](#f1-measurement-protocol)). So the cold times also depend on how the cache is flushed and on its size.
+
+What this means for the oneDPL benchmarks:
+
+- The numbers of different harnesses are comparable only on large inputs, unless the same harness runs both libraries,
+  as it does for the CUB counterpart of the oneDPL benchmarks.
 
 ### D.9 Summary
 
@@ -1575,18 +1627,20 @@ lengths and empty segments, whether it needs external data, and who uses it.
 
 For oneDPL this means:
 
-- None of the benchmarks of segmented reduction reviewed in this appendix covers skewed lengths yet (ModernGPU runs the
-  real matrices only in its SpMV benchmark, and the real workloads of CUB are planned): the segmented-reduction
-  benchmarks use fixed or uniform lengths. Skewed lengths and empty segments come with the real matrices and graphs of
-  the SpMV and graph literature or with graph generators such as Graph500.
-- Real data are common practice for irregular segments, but they come in a few fixed sizes and have to be downloaded.
-- The CUB team found the times of inputs drawn from fitted distributions too far from those of real data, most of all
-  for segmented sort, and for segmented reduction acceptable only with a high tolerance (see [D.5 Real workloads in the
-  CUB benchmarks](#d5-real-workloads-in-the-cub-benchmarks)): a benchmark needs more than the distribution of the
-  lengths.
-- The harnesses differ in what they count: a batch or a loop of calls hides the fixed cost of a call, and a cold cache
-  lengthens the times of the inputs that fit into the cache; numbers of different harnesses are comparable only on large
-  inputs or when one harness runs both libraries.
+- **No benchmark covers skew yet.** None of the benchmarks of segmented reduction reviewed in this appendix covers
+  skewed lengths yet. ModernGPU runs the real matrices only in its SpMV benchmark, and the real workloads of CUB are
+  planned. The segmented-reduction benchmarks use fixed or uniform lengths.
+- **Where skew comes from.** Skewed lengths and empty segments come with the real matrices and graphs of the SpMV and
+  graph literature or with graph generators such as Graph500.
+- **Real data have costs.** Real data are common practice for irregular segments, but they come in a few fixed sizes and
+  have to be downloaded.
+- **Distributions of lengths are not enough.** The CUB team found the times of inputs drawn from fitted distributions
+  too far from those of real data, most of all for segmented sort, and for segmented reduction acceptable only with a
+  high tolerance (see [D.5 Real workloads in the CUB benchmarks](#d5-real-workloads-in-the-cub-benchmarks)). A benchmark
+  needs more than the distribution of the lengths.
+- **Harnesses differ.** They differ in what they count: a batch or a loop of calls hides the fixed cost of a call, and a
+  cold cache lengthens the times of the inputs that fit into the cache. Numbers of different harnesses are comparable
+  only on large inputs or when one harness runs both libraries.
 
 ## Appendix E. Real uses and their data
 
