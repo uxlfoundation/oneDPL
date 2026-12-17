@@ -1139,11 +1139,13 @@ Comparison rules:
 
 ### 5.1 Types and operations: a separate benchmark axis
 
-The [#2902 survey][usage] shows that layout coverage alone does not cover the variety of input, accumulation and result
-types. Keep the type and the operation in the settings of the benchmark, not in the offsets generator or in the
-configuration of the fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 21](#table-21)
-proposes extended cases; they depend on the support of the API and of the backend and are not combined with every one of
-the 54 core layouts.
+The core of [Section 4](#4-proposed-core-benchmark-inputs) varies only the layout of the segments. The [#2902
+survey][usage] shows that real uses also differ in the types of the input values, of the accumulator and of the result
+(e.g. `int32` values summed into `int64`) and in the operation. These form a separate axis of the benchmark. Keep the
+type and the operation in the settings of the benchmark, not in the offsets generator or in the configuration of the
+fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 21](#table-21) proposes extended
+cases; they depend on the support of the API and of the backend and are not combined with every one of the 54 core
+layouts.
 
 <a id="table-21"></a>**Table 21. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
 proposed coverage of types and operations.
