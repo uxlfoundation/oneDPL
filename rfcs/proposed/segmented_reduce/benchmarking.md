@@ -323,18 +323,22 @@ segment sizes. They concluded that modeled performance differed too much and tha
 Segmented reduction was more amenable to fitting than segmented sort, but only with a high tolerance; detailed
 measurements are not public in the cited issues. ([S46][s46], [S47][s47])
 
-A check on the prototype points the same way. For each of the 16 reference inputs a synthetic copy was fitted to the
-histogram of the segment lengths by powers of two (at most 1.3 % of the segments of a copy fall into another bucket), to
-the share and the placement of the empty and of the long segments, and to the correlation of the lengths of neighboring
-segments. With the median times of each copy and of its original measured in the same rounds on one GPU, twelve copies
-were close to their originals, while the copies of `rail4284`, `rma10`, `soc-LiveJournal1` and `webbase-1M` differed
-from their originals beyond the noise of the runs. These four inputs have a block structure (rows that repeat in blocks,
-or related rows that lie together), which such statistics do not capture. A fitted copy is therefore only a coarse
-substitute for its real layout. This is a preliminary prototype observation.
+A check on the prototype points the same way. For each of the 16 reference inputs a synthetic copy was fitted to three
+statistics of the input:
 
-For oneDPL, synthetic layouts serve a different purpose: controlled experiments that isolate a characteristic. Real
-layouts remain necessary to validate coverage. No fitted synthetic copy of every reference input is required, and a
-statistical match is not proof of a performance match.
+- the histogram of the segment lengths by powers of two (at most 1.3 % of the segments of a copy fall into another
+  bucket);
+- the share and the placement of the empty and of the long segments;
+- the correlation of the lengths of neighboring segments.
+
+Each copy and its original were timed in the same rounds on one GPU, and their median times were compared. Twelve copies
+were close to their originals. Four differed beyond the noise of the runs: `rail4284`, `rma10`, `soc-LiveJournal1` and
+`webbase-1M`. These inputs have a block structure (rows that repeat in blocks, or related rows that lie together), which
+the statistics above do not capture. This is a preliminary prototype observation.
+
+The conclusion for oneDPL: a fitted copy is only a coarse substitute for its real layout, and a statistical match is not
+proof of a performance match. So no fitted copy of every reference input is required. Synthetic layouts serve controlled
+experiments that isolate one characteristic, and real layouts remain necessary to validate the coverage.
 
 <!-- pagebreak -->
 ### 2.6 Empty segments and ordering
