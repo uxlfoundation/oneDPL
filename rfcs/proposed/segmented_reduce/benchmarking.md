@@ -1478,31 +1478,46 @@ This RFC asks for the following decisions.
 
 ## 7. Open questions
 
-- Whether the real files of [Appendix B](#appendix-b-real-data-files) should become part of the suite for runs on
-  demand, together with a review of the licenses of the SuiteSparse and SNAP data for downloading them to the benchmark
-  machines.
-- What to drop first if the measured cost on a device exceeds the budget, e.g. the warm pass or secondary points
-  ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
-- How often to repeat the A/A run that gives the noise of a point, e.g. after a change of the device driver, the runtime
-  or the compiler.
-- What a local check does on a device without an A/A run.
-- Which changes need an A/B run, e.g. whether a change of a component shared with other algorithms does, and who starts
-  it.
-- Who reviews a change of the core, since a new core point or a changed size changes the baseline of every later A/B
-  run.
-- Who maintains the list of the comparable devices for the CUB comparison.
-- Who runs the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core), and who decides that the
-  coverage is sufficient.
-- Whether to compare periodically with a fixed reference version, so that changes accepted one by one with a small loss
-  in a family do not add up unseen.
-- Whether to extend the reference inputs beyond the Williams and Bell-Garland matrices, e.g. to a sample of the
-  SuiteSparse collection, or to the whole collection as Merrill and Garland do ([S66][s66]).
-- Whether the same layouts should also drive the benchmarks of the host policies.
-- Whether to take the values of the real inputs from the matrices instead of generating them: for a sum of
-  floating-point values this is not expected to change the performance, but for operations whose work depends on the
-  values (e.g. the minimum with its position) it may.
-- Whether to keep the mixture of experts among the uses ([Table E1](#table-e1)): its segments are documented, but no
-  reached call of a segmented reduction was found for it, and its load imbalance is an assumption.
+This RFC leaves the following questions open. They are grouped by what they concern.
+
+Data and inputs:
+
+- **Real files on demand.** Whether the real files of [Appendix B](#appendix-b-real-data-files) should become part of
+  the suite for runs on demand. This needs a review of the licenses of the SuiteSparse and SNAP data, because the files
+  would be downloaded to the benchmark machines.
+- **More reference inputs.** Whether to extend the reference inputs beyond the Williams and Bell-Garland matrices, e.g.
+  to a sample of the SuiteSparse collection, or to the whole collection as Merrill and Garland do ([S66][s66]).
+- **Values of the real inputs.** Whether to take the values of the real inputs from the matrices instead of generating
+  them: for a sum of floating-point values this is not expected to change the performance, but for operations whose work
+  depends on the values (e.g. the minimum with its position) it may.
+- **Mixture of experts.** Whether to keep the mixture of experts among the uses ([Table E1](#table-e1)): its segments
+  are documented, but no call of a segmented reduction that is actually reached was found for it, and its load imbalance
+  is an assumption.
+- **Host policies.** Whether the same layouts should also be used in the benchmarks of the host policies (the execution
+  policies that run on the CPU).
+
+Cost:
+
+- **What to drop first.** What to drop first if the measured cost on a device exceeds the budget, e.g. the warm-cache
+  pass or the secondary points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
+
+Procedure:
+
+- **Repeating the A/A run.** How often to repeat the A/A run that gives the noise of a point, e.g. after a change of the
+  device driver, the runtime or the compiler.
+- **Local checks.** How a local check judges a change on a device that has no A/A run, i.e. no measured noise.
+- **Changes that need an A/B run.** Which changes need an A/B run, e.g. whether a change of a component shared with
+  other algorithms does, and who starts it.
+- **A fixed reference version.** Whether to compare periodically with a fixed reference version, so that changes
+  accepted one by one with a small loss in a family do not add up unseen.
+
+Responsibilities:
+
+- **Changes of the core.** Who reviews a change of the core, since a new core point or a changed size changes the
+  baseline of every later A/B run.
+- **Comparable devices.** Who maintains the list of the comparable devices for the CUB comparison.
+- **Validation.** Who runs the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core), and who
+  decides that the coverage is sufficient.
 
 [usage]: https://github.com/uxlfoundation/oneDPL/pull/2902
 [cupy]: https://github.com/cupy/cupy/issues/8092
