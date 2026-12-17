@@ -1299,9 +1299,8 @@ __find_or_vector_size()
     if constexpr (oneapi::dpl::unseq_backend::__find_or_brick_vectorizable<_Brick>::value &&
                   (__find_or_elems_stageable<_Ranges>() && ...))
     {
-        constexpr std::size_t __max_elem_size = std::max({__find_or_elem_load_size<_Ranges>()...});
-        constexpr std::size_t __max_bytes = 16;
-        return std::clamp<std::size_t>(__max_bytes / __max_elem_size, 1, 4);
+        // probe: vector size forced for every vectorizable call
+        return 4;
     }
 #endif
     return 1;
