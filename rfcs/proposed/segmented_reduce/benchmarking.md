@@ -84,13 +84,14 @@ should cover the important ways in which real workloads differ, without trying t
 possible distribution.
 
 **Proposal in brief.** Use observed segment-length distributions to identify workload characteristics, generate a small
-set of controlled synthetic layouts, and validate their coverage against original reference layouts. The layouts of the
-offsets benchmark come from an offsets generator: a part of the benchmark that builds the offsets of a layout from a
-one-line description with a seed, so that no data files are needed and oneDPL and CUB get the same segments ([Section
-3](#3-offsets-generator-requirements)). The fixed-length benchmark needs no generator: its layout is given by L and M.
-Use completed-call latency (the time on the host from the call until it has completed) as the primary metric; report
-performance per workload and per family (a group of similar layouts, [Section 4.2](#42-offset-based-segments)) as well
-as overall. Keep the suite independent of the current implementation and its dispatch thresholds.
+set of controlled synthetic layouts, and validate their coverage; a check against the original reference layouts is
+optional. The layouts of the offsets benchmark come from an offsets generator: a part of the benchmark that builds the
+offsets of a layout from a one-line description with a seed, so that no data files are needed and oneDPL and CUB get the
+same segments ([Section 3](#3-offsets-generator-requirements)). The fixed-length benchmark needs no generator: its
+layout is given by L and M. Use completed-call latency (the time on the host from the call until it has completed) as
+the primary metric; report performance per workload and per family (a group of similar layouts, [Section
+4.2](#42-offset-based-segments)) as well as overall. Keep the suite independent of the current implementation and its
+dispatch thresholds.
 
 For a contiguous partition, `N` is the input size, `M` the number of segments, and `L[i]` the length of segment `i`. The
 lengths are nonnegative integers, `sum(L) = N`, and their mean is `N/M` for `M > 0`. Only two of `N`, `M`, and mean
@@ -362,8 +363,8 @@ What this means for the oneDPL benchmarks:
   different speed, so the benchmarks do not try to reproduce every reference input.
 - **Use synthetic layouts for controlled experiments.** They isolate one characteristic at a time, such as the spread,
   the tail or the empty segments ([Section 4.1](#41-controlled-comparisons)).
-- **Use real layouts as the check.** The original reference inputs remain necessary to validate that the synthetic set
-  covers the behavior of real data ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
+- **Real layouts can check the coverage.** The original reference inputs show whether the synthetic set covers the
+  behavior of real data; this check is optional ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
 
 <!-- pagebreak -->
 ### 2.6 Empty segments and ordering
@@ -800,7 +801,7 @@ exist as an unmerged prototype or are new.
 | Core configuration files | The prototype has files of an earlier set of points; parser-compatible files for the 30 + 24 points of [Appendix C](#appendix-c-proposed-configuration-files) are new |
 | Measurement harness | Exists: warm-up, target time, cold and warm builds; the reported median still includes warm-up calls, and the existing cold build writes its flush buffer, the buffer it goes through before every call to evict the input from the cache ([Section 5](#5-measurement-methodology), [Appendix F.1](#f1-measurement-protocol)) |
 | Runner and reporting | Runner exists; its options for region files, timeouts and strict exit status are in the prototype; core/extended selection, matching layout IDs and per-family results are new |
-| Validation | New: real-data coverage ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)), optimization sensitivity ([Section 6.3](#63-sensitivity-and-redundancy-study)), elapsed suite cost ([Section 6.4](#64-suite-cost)) |
+| Validation | New: coverage, with real data as an option ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)), optimization sensitivity ([Section 6.3](#63-sensitivity-and-redundancy-study)), elapsed suite cost ([Section 6.4](#64-suite-cost)) |
 
 Which sets run weekly, in the A/B runs of a change, locally and on demand is decided together with the time budget, from
 the measured elapsed time ([Section 6.4](#64-suite-cost)), not from the number of layout points.
@@ -1162,8 +1163,10 @@ family. The per-family result and worst regression expose that tradeoff.
 
 This section describes how to check, before the core is finalized, that it covers the performance behavior of real data.
 [Table 22](#table-22) lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the
-timings. Steps 3 and 4 compare the core with the original reference layouts and with implementation variants. Step 5
-changes the suite if needed. The text after the table says what counts as validated coverage.
+timings. Steps 3 and 4 compare the core with the original reference layouts and with implementation variants. Step 3 is
+optional: it needs the real files, which are not part of the routine suite ([Appendix B](#appendix-b-real-data-files)),
+and it does not hold up the core. Step 5 changes the suite if needed. The text after the table says what counts as
+validated coverage.
 
 <a id="table-22"></a>**Table 22. Steps of the validation of the coverage.** One row per step: the evidence it requires.
 
@@ -1171,7 +1174,7 @@ changes the suite if needed. The text after the table says what counts as valida
 |---|---|
 | 1. Setup checks | Offsets generator: exact N/M, valid offsets, reproducibility and identical multiset for ordering pair. Fixed benchmark: validated L/M and checked N=L*M, no segment allocation. Both: matching values and logical boundaries for cross-overload comparisons. |
 | 2. Baseline runs | Stable timings and measured wall-clock suite cost on supported devices |
-| 3. Real-data validation | Compare old/new ratios on original reference layouts and synthetic families; investigate regressions or performance regimes not reproduced by the core |
+| 3. Real-data validation (optional) | Where the real files are available, compare old/new ratios on original reference layouts and synthetic families; investigate regressions or performance regimes not reproduced by the core |
 | 4. Optimization experiments | Evaluate implementation alternatives or disable optional optimizations; record which workloads distinguish them |
 | 5. Review the suite | Add or replace points if they expose a practically relevant missed behavior; remove redundant points only with evidence |
 
@@ -1179,8 +1182,9 @@ The validation target is **coverage of performance behavior**, not a requirement
 absolute runtime of a particular real layout. A similar A/B response on a few implementations is evidence, not proof of
 universal equivalence.
 
-The coverage is considered validated, and the core can be finalized ([Section 6.5](#65-proposed-decision)), when the
-setup checks of step 1 pass and the following holds for the implementation changes of steps 3 and 4.
+The core can be finalized ([Section 6.5](#65-proposed-decision)) when the setup checks of step 1 pass and the baseline
+runs of step 2 are done. The coverage is considered validated on real data when step 3 has been run and the following
+holds for the implementation changes of steps 3 and 4.
 
 For each practically significant performance regression observed on a reference workload, at least one relevant core
 point should exhibit a regression that is distinguishable from measurement noise and sufficiently large to trigger
@@ -1216,9 +1220,9 @@ names the known gaps.
   reporting family of the fixed-length benchmark has core points at two numbers of segments ([Section
   4.3](#43-fixed-length-segments-parameters-and-core-selection)). [Table 23](#table-23) compares the ranges of the
   statistics.
-- **Empirical check.** The validation above and the sensitivity study of [Section
-  6.3](#63-sensitivity-and-redundancy-study) test the claim on the reference inputs and on several implementation
-  variants, and for the fixed-length core on its documented anchors and sweeps.
+- **Empirical check.** The validation above, where step 3 is run, tests the claim on the reference inputs; the
+  sensitivity study of [Section 6.3](#63-sensitivity-and-redundancy-study) tests it on several implementation variants,
+  and for the fixed-length core on its documented anchors and sweeps.
 
 <a id="table-23"></a>**Table 23. Ranges of the statistics: the reference distributions and the core presets.** One row
 per statistic: its range over the 39 reference distributions of [Table E5](#table-e5) (for the input size, over the 16
@@ -1262,7 +1266,7 @@ The suite runs in three execution modes. [Table 24](#table-24) shows the purpose
 |---|---|
 | Core | 54 initial configurations (30 offsets, 24 fixed), for routine regression checks once cost is validated |
 | Extended | On-demand sweeps and type/operation coverage; selected warm-cache and boundary cases |
-| Real data | Validation of major implementation changes and investigation of missing regimes |
+| Real data | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
 
 - **Measure the cost.** Measure actual elapsed suite cost, including preparation, cache eviction and repetitions.
 - **If the budget is exceeded.** If the regular budget is exceeded, reduce or rotate secondary points (a second size of
@@ -1368,8 +1372,9 @@ This RFC asks for the following decisions.
   and the supporting studies of the appendices in this RFC. The configuration syntax of [Section
   3.5](#35-two-benchmarks-shared-configuration-infrastructure) and [Appendix
   C](#appendix-c-proposed-configuration-files) is illustrative and is fixed with the implementation.
-- **Finalize the core late.** Finalize the core only after the checks of the offsets generator, baseline measurements
-  and validation on original layouts.
+- **Finalize the core late.** Finalize the core only after the checks of the offsets generator and the baseline
+  measurements. A validation on the original layouts is optional and is not a condition ([Section
+  6.2](#62-validate-coverage-before-finalizing-the-core)).
 - **Leave out of scope.** Advanced fitting, exhaustive sweeps and detailed statistical gating stay out of the initial
   proposal and can be separate proposals.
 
@@ -1589,9 +1594,10 @@ How to read [Figure A2](#figure-a2):
 ## Appendix B. Real data files
 
 The real matrices and graphs are the reference for the generated layouts. The use of real files described here is not
-part of the proposed routine suite: the files serve to validate the coverage of the generated layouts against the
-original layouts ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)) and for runs on demand. This appendix
-describes the file format of the segments, how the data are prepared, and how they would be delivered to the benchmarks.
+part of the proposed routine suite: the files serve for the optional validation of the coverage of the generated layouts
+against the original layouts ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)) and for runs on demand.
+This appendix describes the file format of the segments, how the data are prepared, and how they would be delivered to
+the benchmarks.
 
 ### B.1 File format of the segments
 
