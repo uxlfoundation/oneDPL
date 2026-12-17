@@ -1382,9 +1382,8 @@ its re-measurement ([Appendix F.5](#f5-how-results-are-judged)).
 This study answers two questions: do the core points respond to a change of the implementation (sensitivity), and do
 some points always respond alike, so that one of them could be dropped (redundancy)? To answer them, use selected
 implementation variants (e.g. PRs [S49][s49] and [S50][s50]) as controlled perturbations, i.e. deliberate changes of a
-known kind: e.g. scalar instead of vectorized loads, another decomposition in the flat path (the path that cuts the
-input into pieces independent of the segments and then joins the parts of a segment that lie in different pieces), or
-another mapping of the segments to work-items, sub-groups and work-groups.
+known kind: e.g. scalar instead of vectorized loads, another way to split the input among the work-items, or another
+mapping of the segments to work-items, sub-groups and work-groups.
 
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
@@ -1395,7 +1394,7 @@ another mapping of the segments to work-items, sub-groups and work-groups.
 <a id="table-25"></a>**Table 25. Template of the sensitivity study of the offsets overload.** One row per workload
 family, one column per implementation variant; the cells (TBD, to be determined) are to be filled with measurements.
 
-| Workload family | Scalar loads | Alternate flat | Alternate sub-group | Alternate work-group |
+| Workload family | Scalar loads | Alternate input split | Alternate sub-group | Alternate work-group |
 |---|---|---|---|---|
 | Regular short / fixed | TBD | TBD | TBD | TBD |
 | Narrow / broad | TBD | TBD | TBD | TBD |
