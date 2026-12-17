@@ -544,9 +544,13 @@ it and the initial choice.
 
 ### 3.1 Options for the benchmark data
 
-Four ways to provide the segment layouts were considered, against five criteria: the data represent documented uses; a
-layout is reproducible on every machine; any size can be measured; no data have to be delivered to the benchmark
-machines; and oneDPL and CUB can be given identical inputs.
+The segment layouts can be provided in four ways ([Table 9](#table-9)). They were compared by five criteria:
+
+1. **Real uses.** The data represent documented uses.
+2. **Reproducible.** A layout is the same on every machine.
+3. **Any size.** A layout can be measured at any size.
+4. **No data files.** Nothing has to be delivered to the benchmark machines.
+5. **Identical inputs for oneDPL and CUB.** Both can be given the same inputs.
 
 <a id="table-9"></a>**Table 9. Options for the benchmark data.** One row per option: its strengths, its weaknesses and
 the verdict.
@@ -558,7 +562,7 @@ the verdict.
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
 | The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
-Only the offsets generator meets the last four criteria. It meets the first one only up to its parameters.
+Only the offsets generator meets criteria 2 to 5; it meets criterion 1 only up to its parameters:
 
 - **Reproducible.** A layout is defined by one line of text that includes its seed.
 - **Any size.** The same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements.
