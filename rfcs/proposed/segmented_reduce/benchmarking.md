@@ -514,6 +514,17 @@ nonnegative lengths, including the special case of equal lengths. Fixed-length c
 3.5](#35-two-benchmarks-shared-configuration-infrastructure). The design is a proposal motivated by the evidence in
 [Section 2](#2-observed-segment-length-distributions).
 
+In short, the offsets generator turns the description of a layout into the offsets that are passed to the algorithm:
+
+- **Input.** One benchmark point: the input size N, the number of segments M or the target mean length, the distribution
+  of the lengths (one fixed length, a uniform range or a histogram, optionally with one dominant segment), the order of
+  the segments and a seed. [Table 8](#table-8) lists these controls.
+- **Output.** An array of M+1 offsets: offset i is the position in the input at which segment i begins, the first offset
+  is 0 and the last is N. With it come N, M and the diagnostics of the layout (the realized statistics and both
+  histograms).
+- **Reproducibility.** The same input always gives the same offsets, in the oneDPL and in the CUB build ([Section
+  3.4](#34-offsets-generator-contract)).
+
 Keep the input controls separate from the computed diagnostics. [Table 8](#table-8) lists the controls of the offsets
 generator. For each control, it gives the empirical motivation and the initial choice.
 
