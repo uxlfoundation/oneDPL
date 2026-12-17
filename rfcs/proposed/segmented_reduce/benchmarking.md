@@ -915,30 +915,45 @@ For each point report latency T, elements/s (N/T), segments/s (M/T), sample coun
 type, operation, cache mode, device and software revision. Throughputs are derived diagnostics, not additional
 independent measurements.
 
-Define speedup `S = T_old / T_new` on the same device with matching workloads and protocol. For a family of k points,
-report `G = exp(sum(log(S_i)) / k)`. The families are the rows of the table of [Section 4.2](#42-offset-based-segments)
-for the offsets overload and the short, medium and long reporting families of [Section
-4.3](#43-fixed-length-segments-parameters-and-core-selection) for the fixed-length overloads. Report every point, each
-family geometric mean, overall geometric mean (equal weight per core point within each overload), and the largest
-individual slowdown (`max(T_new/T_old - 1)`). Do not combine cache modes, devices or overloads into one score. The
-aggregate describes the selected coverage, not production-weighted performance.
+Define speedup `S = T_old / T_new` on the same device with matching workloads and protocol.
+
+For a family of k points, report the geometric mean `G = exp(sum(log(S_i)) / k)`. The families are:
+
+- **Offsets overload.** The rows of the table of [Section 4.2](#42-offset-based-segments).
+- **Fixed-length overloads.** The short, medium and long reporting families of [Section
+  4.3](#43-fixed-length-segments-parameters-and-core-selection).
+
+Report the following:
+
+- **Every point.**
+- **Each family geometric mean.**
+- **The overall geometric mean.** It gives equal weight to each core point within each overload.
+- **The largest individual slowdown.** It is `max(T_new/T_old - 1)`.
+
+Do not combine cache modes, devices or overloads into one score. The aggregate describes the selected coverage, not
+production-weighted performance.
 
 <!-- pagebreak -->
 ### 6.1 Regression policy
 
-Use matched A/B runs with the same build and benchmark configuration, except for the implementation under test.
-Alternate old/new order across repetitions to reduce drift; remeasure suspicious or noisy points. Use repeated A/A runs
-(two runs of the same implementation) to establish noise before setting an automatic pass/fail threshold. Report
-missing, failed or unstable cases explicitly; never count a missing result as a speedup or silently exclude it. Start
-with reporting and reviewer assessment rather than a universal numerical gate: in the initial protocol a change is
-accepted or rejected by its reviewers on the basis of the report described below, and no numerical bound decides
-automatically.
+- **Match the runs.** Use matched A/B runs with the same build and benchmark configuration, except for the
+  implementation under test.
+- **Control drift and noise.** Alternate old/new order across repetitions to reduce drift; remeasure suspicious or noisy
+  points. Use repeated A/A runs (two runs of the same implementation) to establish noise before setting an automatic
+  pass/fail threshold.
+- **Report every case.** Report missing, failed or unstable cases explicitly; never count a missing result as a speedup
+  or silently exclude it.
+- **Decide by review.** Start with reporting and reviewer assessment rather than a universal numerical gate. In the
+  initial protocol, reviewers accept or reject a change on the basis of the report described below, and no numerical
+  bound decides automatically.
 
-Sections [5](#5-measurement-methodology) and [6](#6-evaluation-and-adoption) define the required initial measurement and
-reporting protocol. The statistical procedure in [Appendix F](#appendix-f-measurement-methodology-in-detail) is an
-optional candidate for future automation and does not impose acceptance gates or mandatory A/A rounds on the initial
-implementation. For the first fixed-length implementation, use the offsets overload on identical regular layouts as the
-baseline; subsequent changes use the previous implementation of the same overload.
+- **Required protocol.** Sections [5](#5-measurement-methodology) and [6](#6-evaluation-and-adoption) define the
+  required initial measurement and reporting protocol.
+- **[Appendix F](#appendix-f-measurement-methodology-in-detail) is optional.** The statistical procedure in [Appendix
+  F](#appendix-f-measurement-methodology-in-detail) is an optional candidate for future automation and does not impose
+  acceptance gates or mandatory A/A rounds on the initial implementation.
+- **Baseline.** For the first fixed-length implementation, use the offsets overload on identical regular layouts as the
+  baseline; subsequent changes use the previous implementation of the same overload.
 
 Performance regressions are evaluated against the baseline on the same device. Cross-device comparisons with CUB are
 descriptive only. Cross-device normalization is outside the scope of the initial proposal.
@@ -953,6 +968,11 @@ family. The per-family result and worst regression expose that tradeoff.
 
 ### 6.2 Validate coverage before finalizing the core
 
+This section describes how to check, before the core is finalized, that it covers the performance behavior of real data.
+The table lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the timings.
+Steps 3 and 4 compare the core with the original reference layouts and with implementation variants. Step 5 changes the
+suite if needed. The text after the table says what counts as validated coverage.
+
 | Step | Evidence required |
 |---|---|
 | 1. Setup checks | Offsets generator: exact N/M, valid offsets, reproducibility and identical multiset for ordering pair. Fixed benchmark: validated L/M and checked N=L*M, no segment allocation. Both: matching values and logical boundaries for cross-overload comparisons. |
@@ -963,17 +983,24 @@ family. The per-family result and worst regression expose that tradeoff.
 
 The validation target is **coverage of performance behavior**, not a requirement for a synthetic point to match the
 absolute runtime of a particular real layout. A similar A/B response on a few implementations is evidence, not proof of
-universal equivalence. The coverage is considered validated, and the core can be finalized ([Section
-6.5](#65-proposed-decision)), when the setup checks of step 1 pass and the following holds for the implementation
-changes of steps 3 and 4. For each practically significant performance regression observed on a reference workload, at
-least one relevant core point should exhibit a regression that is distinguishable from measurement noise and
-sufficiently large to trigger investigation. Exact agreement in the magnitude of the regression is not required.
-Validate this property across several relevant implementation changes and devices. Treat inconclusive measurements as
-insufficient evidence of coverage. A reference workload is one of the original reference layouts of step 3. A core point
-is relevant when it belongs to one of the families of the reference workload ([Table E2](#table-e2)). A reference
-workload without such a point shows a regime that the core misses and leads to step 5. This is a requirement on the
-validation of the coverage, not an automated acceptance gate; the regression policy of [Section
-6.1](#61-regression-policy) is unchanged.
+universal equivalence.
+
+The coverage is considered validated, and the core can be finalized ([Section 6.5](#65-proposed-decision)), when the
+setup checks of step 1 pass and the following holds for the implementation changes of steps 3 and 4.
+
+For each practically significant performance regression observed on a reference workload, at least one relevant core
+point should exhibit a regression that is distinguishable from measurement noise and sufficiently large to trigger
+investigation. Exact agreement in the magnitude of the regression is not required. Validate this property across several
+relevant implementation changes and devices. Treat inconclusive measurements as insufficient evidence of coverage.
+
+The terms and the scope of this requirement are the following:
+
+- **Reference workload.** A reference workload is one of the original reference layouts of step 3.
+- **Relevant core point.** A core point is relevant when it belongs to one of the families of the reference workload
+  ([Table E2](#table-e2)).
+- **Missed regime.** A reference workload without such a point shows a regime that the core misses and leads to step 5.
+- **Scope.** This is a requirement on the validation of the coverage, not an automated acceptance gate; the regression
+  policy of [Section 6.1](#61-regression-policy) is unchanged.
 
 **Fixed-length core.** Validate the fixed-length core independently using documented (L, M) anchors and selected length,
 segment-count and boundary sweeps. Verify that the core detects practically meaningful performance responses to
@@ -1033,31 +1060,40 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
 - **Values between the core points.** The presets are run at two sizes each, and no preset has a mean between 64 and
   1024; the sweeps of the extended set fill these intervals ([Section 4.4](#44-extended-and-real-data-coverage)).
 
+The suite runs in three execution modes. The table shows the purpose of each mode.
+
 | Execution mode | Purpose |
 |---|---|
 | Core | 54 initial configurations (30 offsets, 24 fixed), for routine regression checks once cost is validated |
 | Extended | On-demand sweeps and type/operation coverage; selected warm-cache and boundary cases |
 | Real data | Validation of major implementation changes and investigation of missing regimes |
 
-Measure actual elapsed suite cost, including preparation, cache eviction and repetitions. If the regular budget is
-exceeded, reduce or rotate secondary points (a second size of a preset, or one of several presets of a family) while
-preserving every family and the matched ordering pair. The 54 points are proposed, not a validated CI budget or a claim
-of optimal coverage.
+- **Measure the cost.** Measure actual elapsed suite cost, including preparation, cache eviction and repetitions.
+- **If the budget is exceeded.** If the regular budget is exceeded, reduce or rotate secondary points (a second size of
+  a preset, or one of several presets of a family) while preserving every family and the matched ordering pair.
+- **Status of the 54 points.** The 54 points are proposed, not a validated CI budget or a claim of optimal coverage.
 
 Validate a numerical threshold of [Appendix F](#appendix-f-measurement-methodology-in-detail) before it is used as a
-gate: take the distribution of the noise from A/A runs on every device; run a change without effect about 20 times, its
-new version being a rebuild of the old one, not the same binary, with at most one run failing, and report the observed
-share of failing runs with its interval; and run artificial slowdowns of 2, 5 and 10 %, stating before the runs the
-share that has to be detected. Both shares are counted on the final verdict, after the re-measurement.
+gate. Three checks are needed:
+
+- **Noise.** Take the distribution of the noise from A/A runs on every device.
+- **A change without effect.** Run a change without effect about 20 times, its new version being a rebuild of the old
+  one, not the same binary, with at most one run failing. Report the observed share of failing runs with its interval.
+- **Artificial slowdowns.** Run artificial slowdowns of 2, 5 and 10 %, stating before the runs the share that has to be
+  detected.
+
+Both shares are counted on the final verdict, after the re-measurement.
 
 ### 6.3 Sensitivity and redundancy study
 
 Use selected implementation variants (e.g. PRs [S49][s49] and [S50][s50]) as controlled perturbations (e.g. scalar
-instead of vectorized loads, different flat decomposition, or alternate per-segment parallelism). Compare each
-applicable variant to the same baseline on the same device, using matched layouts and repeated A/B measurements. The
-rows of the table group the families of [Section 4.2](#42-offset-based-segments) as [Table 3](#table-3) shows. The table
-is a template, not measured results; populate it with the percentage change in latency and uncertainty, or N/A if the
-variant is not applicable.
+instead of vectorized loads, different flat decomposition, or alternate per-segment parallelism).
+
+- **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
+  layouts and repeated A/B measurements.
+- **Fill the table.** The rows of the table group the families of [Section 4.2](#42-offset-based-segments) as [Table
+  3](#table-3) shows. The table is a template, not measured results; populate it with the percentage change in latency
+  and uncertainty, or N/A if the variant is not applicable.
 
 | Workload family | Scalar loads | Alternate flat | Alternate sub-group | Alternate work-group |
 |---|---|---|---|---|
@@ -1082,41 +1118,56 @@ this table is a template too. These are experimental regimes, not prescribed dis
 Compare the applicable variants against a common baseline, as for the offsets overload, and use the extended workloads
 ([Section 4.4](#44-extended-and-real-data-coverage)) to investigate any missed behavior.
 
-Run at point level, not just family averages. Retain the per-point response vector, noise estimates and actual path
-selected. A point adds value when it exposes a practically important response or regression missed by other points.
-Apparent redundancy requires repeatable agreement across multiple relevant variants and devices, as well as comparable
-coverage on original layouts. N/A and inconclusive results are not evidence of equivalence. Do not remove all
-representatives of a family, mandatory controls (the baselines of the matched comparisons of [Section
-4.1](#41-controlled-comparisons): fixed_4 and fixed_64), or the matched ordering pair. Use these experiments for
-validation, not to define the offsets generator around the current implementation.
+- **Run at point level, not just family averages.** Retain the per-point response vector, noise estimates and actual
+  path selected.
+- **When a point adds value.** A point adds value when it exposes a practically important response or regression missed
+  by other points.
+- **When a point looks redundant.** Apparent redundancy requires repeatable agreement across multiple relevant variants
+  and devices, as well as comparable coverage on original layouts. N/A and inconclusive results are not evidence of
+  equivalence.
+- **What must stay.** Do not remove all representatives of a family, mandatory controls (the baselines of the matched
+  comparisons of [Section 4.1](#41-controlled-comparisons): fixed_4 and fixed_64), or the matched ordering pair.
+- **Purpose.** Use these experiments for validation, not to define the offsets generator around the current
+  implementation.
 
 ### 6.4 Suite cost
+
+This section gives the size of the suite. The table counts layout configurations: 30 offsets and 24 fixed-length layouts
+in the core, and an extended set that is not finalized. A layout count is not a cost. The text after the table says what
+multiplies it.
 
 | Set | Layout configurations |
 |---|---:|
 | Core, offsets + fixed-length | 30 + 24 = 54 (schedule not decided, [Section 3.7](#37-implementation-status)) |
 | Extended | Not finalized |
 
-Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number of executions. For
-example, the candidate procedure of [Appendix F.5](#f5-how-results-are-judged) needs at least 32 runs of every core
-point per device (see Cost there). Layout counts are not execution counts or elapsed time. The proposal simplifies the
-requirements of the offsets generator and routine selection. Measure elapsed time for equivalent devices, repetitions,
-cache modes, preparation and baselines before fixing the budget.
+- **More executions.** Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number
+  of executions. For example, the candidate procedure of [Appendix F.5](#f5-how-results-are-judged) needs at least 32
+  runs of every core point per device (see Cost there).
+- **Layouts are not time.** Layout counts are not execution counts or elapsed time.
+- **Next step.** The proposal simplifies the requirements of the offsets generator and routine selection. Measure
+  elapsed time for equivalent devices, repetitions, cache modes, preparation and baselines before fixing the budget.
 
 ### 6.5 Proposed decision
 
-Approve two independent benchmarks with separate parameter files, the offsets generator for the offsets overload only,
-and the shared benchmark configuration infrastructure. Approve the initial benchmark matrix ([Section
-4](#4-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common measurement
-protocol (Sections [5](#5-measurement-methodology) and [6](#6-evaluation-and-adoption)), subject to validation of
-coverage and suite cost. Decide the cache state of the primary measurements: cold, as [Section
-5](#5-measurement-methodology) proposes, or warm. Keep the workload evidence of [Section
-2](#2-observed-segment-length-distributions) and the supporting studies of the appendices in this RFC; the configuration
-syntax of [Section 3.5](#35-two-benchmarks-shared-configuration-infrastructure) and [Appendix
-C](#appendix-c-proposed-configuration-files) is illustrative and is fixed with the implementation. Finalize the core
-only after the checks of the offsets generator, baseline measurements and validation on original layouts. Advanced
-fitting, exhaustive sweeps and detailed statistical gating stay out of the initial proposal and can be separate
-proposals.
+This RFC asks for the following decisions.
+
+- **Approve the structure.** Approve two independent benchmarks with separate parameter files, the offsets generator for
+  the offsets overload only, and the shared benchmark configuration infrastructure.
+- **Approve the matrix and the protocol.** Approve the initial benchmark matrix ([Section
+  4](#4-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common measurement
+  protocol (Sections [5](#5-measurement-methodology) and [6](#6-evaluation-and-adoption)), subject to validation of
+  coverage and suite cost.
+- **Decide the cache state.** Decide the cache state of the primary measurements: cold, as [Section
+  5](#5-measurement-methodology) proposes, or warm.
+- **Keep the evidence in this RFC.** Keep the workload evidence of [Section 2](#2-observed-segment-length-distributions)
+  and the supporting studies of the appendices in this RFC. The configuration syntax of [Section
+  3.5](#35-two-benchmarks-shared-configuration-infrastructure) and [Appendix
+  C](#appendix-c-proposed-configuration-files) is illustrative and is fixed with the implementation.
+- **Finalize the core late.** Finalize the core only after the checks of the offsets generator, baseline measurements
+  and validation on original layouts.
+- **Leave out of scope.** Advanced fitting, exhaustive sweeps and detailed statistical gating stay out of the initial
+  proposal and can be separate proposals.
 
 ## 7. Open questions
 
@@ -1126,11 +1177,13 @@ proposals.
 - What to drop first if the measured cost on a device exceeds the budget, e.g. the warm pass or secondary points
   ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
 - How often to repeat the A/A run that gives the noise of a point, e.g. after a change of the device driver, the runtime
-  or the compiler, and what a local check does on a device without an A/A run.
+  or the compiler.
+- What a local check does on a device without an A/A run.
 - Which changes need an A/B run, e.g. whether a change of a component shared with other algorithms does, and who starts
   it.
 - Who reviews a change of the core, since a new core point or a changed size changes the baseline of every later A/B
-  run, and who maintains the list of the comparable devices for the CUB comparison.
+  run.
+- Who maintains the list of the comparable devices for the CUB comparison.
 - Who runs the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core), and who decides that the
   coverage is sufficient.
 - Whether to compare periodically with a fixed reference version, so that changes accepted one by one with a small loss
