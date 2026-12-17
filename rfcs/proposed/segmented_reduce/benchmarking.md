@@ -148,7 +148,6 @@ The appendices keep the supporting studies:
 - [Appendix F](#appendix-f-measurement-methodology-in-detail) details the measurement methodology;
 - [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) describes the `cop20k_A` ordering experiment.
 
-<!-- pagebreak -->
 ## 2. Observed segment-length distributions
 
 ### 2.1 Reference layouts
@@ -196,7 +195,6 @@ complementary cumulative distribution functions ([Figure A2](#figure-a2)), of [A
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) for the full distributions. [Open the
 figure](figures/reference_length_ranges.svg?raw=true) to see the value under the mouse pointer.*
 
-<!-- pagebreak -->
 ### 2.2 Classes of the reference distributions and their typical members
 
 The classes and their typical members are derived from all 39 reference distributions and application-derived layouts
@@ -278,7 +276,6 @@ What this means for the oneDPL benchmarks:
 - **Empty and dominant segments.** The classes with empty and dominant segments motivate the histogram weight of length
   0 and `dominant_share` (the share of the elements in one dominant segment).
 
-<!-- pagebreak -->
 ### 2.3 Spread and concentration
 
 This section looks at how much the segment lengths of one input differ among themselves. [Figure 3](#figure-3) shows the
@@ -308,7 +305,6 @@ All numerical observations in [Table 4](#table-4) are calculated from the refere
 ([S4][s4], [S5][s5]) The reference sample is not a frequency-weighted survey. In particular, eight narrow inputs do not
 imply that half of all calls use narrow distributions. A fitted distribution is also not a performance model.
 
-<!-- pagebreak -->
 ### 2.4 Segment shares and element shares
 
 For a length bucket B, the segment share is `count(L[i] in B) / M`; the element share is `sum(L[i] for L[i] in B) / N`.
@@ -366,7 +362,6 @@ What this means for the oneDPL benchmarks:
 - **Real layouts can check the coverage.** The original reference inputs show whether the synthetic set covers the
   behavior of real data; this check is optional ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
 
-<!-- pagebreak -->
 ### 2.6 Empty segments and ordering
 
 This section looks at empty segments and at the order in which the segments follow each other. Empty segments cost work
@@ -478,7 +473,6 @@ What this means for the oneDPL benchmarks:
 - **Boundary cases stay separate.** Partial or empty trailing segments are separate boundary cases, not the regular
   performance suite.
 
-<!-- pagebreak -->
 ### 2.8 Additional evidence from library call sites (#2902)
 
 The survey [#2902][usage] complements the layout study rather than replacing it. [Table 7](#table-7) transcribes
@@ -507,7 +501,6 @@ What this means for the oneDPL benchmarks:
 - **Details.** See the #2902 survey for individual call-site details and limitations.
 - **Not in the core.** The core stays at 54 layouts; these additional anchors are extended candidates until measured.
 
-<!-- pagebreak -->
 ## 3. Offsets generator requirements
 
 The offsets generator turns the description of a layout into the offsets that are passed to the algorithm:
@@ -610,7 +603,6 @@ show the overhead of a call (small N) as well as its throughput (large N). 2<sup
 of every one of the 16 reference layouts and deliberately probes that regime. The regular suite is not a full Cartesian
 product of presets and sizes.
 
-<!-- pagebreak -->
 ### 3.3 Exact synthetic presets and diagnostics
 
 All weighted histograms below specify `length:weight` with integer weights. [Table 10](#table-10) gives analytical
@@ -657,7 +649,6 @@ horizontal axis is not a numeric scale: it has one position for each of the four
 *Figure 7. In heavy_tail, 1.5625 % of segments hold 67.1875 % of elements. Max/mean and concentration are distinct
 characteristics. [Open the figure](figures/synthetic_heavy_tail.svg?raw=true) to see the value under the mouse pointer.*
 
-<!-- pagebreak -->
 ### 3.4 Offsets generator contract
 
 The generator consumes one validated offsets benchmark point and produces an ordered explicit array of M+1 offsets (plus
@@ -833,8 +824,6 @@ constant.
 The last comparison changes multiple correlated statistics; it does not isolate a causal effect of CV or max/mean. Use
 further matched histograms in extended experiments if separation is necessary.
 
-<!-- pagebreak -->
-
 ### 4.2 Offset-based segments
 
 This subsection lists the benchmark points of the offsets overload. Each row of [Table 15](#table-15) gives one
@@ -897,7 +886,6 @@ offsets benchmark, or several with the same mapping: the class of [Section
 | Dominant segment | Dominant segment | A few long or giant segments | Dominant segment |
 | Small call | none: a size, not a shape | Small inputs | none; reported separately |
 
-<!-- pagebreak -->
 ### 4.3 Fixed-length segments: parameters and core selection
 
 On a layout whose segments all have one length, a call of a fixed-length overload differs from a call of the offsets
@@ -1023,7 +1011,6 @@ Latin hypercube sampling (a scheme that spreads random sample points evenly over
 real-data files ([Appendix B](#appendix-b-real-data-files)) and the region files of the prototype remain supporting
 material.
 
-<!-- pagebreak -->
 ## 5. Measurement methodology
 
 Measure **one completed algorithm call** on device-resident data. This includes the cost visible to the caller, rather
@@ -1133,7 +1120,6 @@ Report the following:
 Do not combine cache modes, devices or overloads into one score. The aggregate describes the selected coverage, not
 production-weighted performance.
 
-<!-- pagebreak -->
 ### 6.1 Regression policy
 
 - **Match the runs.** Use matched A/B runs with the same build and benchmark configuration, except for the
@@ -1420,7 +1406,6 @@ This RFC asks for the following decisions.
 [small-sum]: https://github.com/NVIDIA/cccl/issues/921
 
 
-<!-- pagebreak -->
 ## Appendix A. Statistics and full distributions of the reference inputs
 
 ### A.1 Statistics of the reference inputs
@@ -2575,7 +2560,6 @@ Garland ([Appendix D](#appendix-d-review-of-existing-benchmarks-of-segmented-red
 found, it can be turned into a cheap synthetic layout, here a long run of empty segments; the real data mainly serves to
 discover such cases.
 
-<!-- pagebreak -->
 ## References and provenance
 
 The links below are the cited sources, not a claim that every upstream repository has been independently executed or
