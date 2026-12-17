@@ -1082,7 +1082,8 @@ How to proceed with the extended set:
 Measure **one completed algorithm call** on device-resident data. This includes the cost visible to the caller, rather
 than only the throughput of the main kernel. [Appendix F](#appendix-f-measurement-methodology-in-detail) details the
 methodology; where this section and [Appendix F](#appendix-f-measurement-methodology-in-detail) differ, this section
-applies.
+applies. [Table 20](#table-20) lists the decisions of the protocol with their reasons; the rules after it say how the
+existing harness is used and what is compared with what.
 
 <a id="table-20"></a>**Table 20. Decisions of the measurement protocol.** One row per decision: its rationale.
 
@@ -1090,13 +1091,13 @@ applies.
 |---|---|
 | Host elapsed time, wait for completion | Includes launch, internal dispatch, synchronization and internal allocations |
 | Inputs and outputs on device | Excludes application transfers |
-| Preparation, compilation, warm-up, verification outside timing | Isolates steady-state call execution; correctness remains mandatory |
+| Preparation, compilation, warm-up and verification outside the timing | Isolates the call in its steady state; the check of correctness remains mandatory |
 | Complete prior queue / stream work before timing | Prevents unrelated asynchronous work contaminating the result |
 | Repeated calls; median, sample count and spread | Reduces sensitivity to outliers and identifies instability |
-| Same values, types, operation, init and layout | Makes A/B comparison attributable to the implementation |
-| Separate cold and warm cache runs | Avoids conflating memory residency with algorithm throughput |
+| Same values, types, operation, initial value and layout | Lets a difference in an A/B comparison be attributed to the implementation |
+| Separate cold and warm cache runs | Keeps apart whether the input is in the cache and how fast the algorithm is |
 
-Use the existing harness and document its actual estimator.
+Use the existing harness and document what it actually reports as the latency (its estimator). The rules:
 
 - **Samples.** The target protocol excludes all warm-up calls from the reported latency statistics and from the count of
   timed samples; the existing harness still includes them in the reported median ([Section
@@ -1104,28 +1105,45 @@ Use the existing harness and document its actual estimator.
   F.5](#f5-how-results-are-judged) uses a minimum of 10 timed calls), remeasure with a suitable time budget or report an
   inconclusive result; do not infer a regression from the sample count alone.
 - **Cold and warm cache.** Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as
-  a separate diagnostic on selected points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
-- **Eviction.** Record eviction method and buffer size, complete cache preparation before timing, and avoid dirty-line
-  write-back bias where possible (a flush that writes leaves modified lines in the cache, and the timed call pays for
-  writing them back to memory).
+  a separate diagnostic on selected points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)). The cache
+  state of the primary measurements is one of the requested decisions ([Section 1.1](#11-decisions-requested)).
+- **Eviction.** The eviction is the flush of the cache before a cold call. Record its method and the size of its buffer,
+  finish it before the timing starts, and avoid the bias of the write-back of modified lines where possible (a flush
+  that writes leaves modified lines in the cache, and the timed call pays for writing them back to memory).
 - **Reading flush.** A flush that reads its buffer avoids that bias and is preferred, but it is not required: the
   existing harness writes the buffer, and the change that reads it is not merged yet ([Appendix
   F.1](#f1-measurement-protocol)).
-- **What eviction does not do.** Cache eviction aims to reduce data residency and dirty-line write-back effects; it does
-  not guarantee a particular cache state or equal warm/cold times. Do not claim that cache eviction guarantees every
-  access misses or makes devices directly comparable.
+- **What eviction does not do.** Cache eviction aims to remove the input from the cache and to keep the write-back of
+  modified lines out of the timed call; it does not guarantee a particular cache state or equal warm/cold times. Do not
+  claim that cache eviction guarantees every access misses or makes devices directly comparable.
 - **Excluded.** Benchmark setup, input generation, transfers, caller-managed allocations and cache preparation are
   excluded.
 - **Included.** All host-side and device-side work performed within the algorithm call is included.
 
-Start with `float` values, addition and 32-bit offsets where valid.
+Start with `float` values, addition, and 32-bit offsets where they can represent N.
+
+Comparison rules:
+
+- **CUB temporary storage.** For CUB, query and allocate the temporary storage, which the caller manages, outside the
+  timed interval and reuse it; the internal allocations of oneDPL stay inside the timing of its public API. Document
+  this difference of the API contracts, and optionally measure the latency of CUB with the allocation included,
+  separately.
+- **Fixed-length overloads.** For the fixed-length overloads, the CUB counterpart is its fixed-size segmented reduction,
+  with its own benchmark ([S51][s51]).
+- **Role of CUB.** CUB is a useful external reference on a comparable NVIDIA device, not a universal acceptance
+  threshold across different hardware.
+- **Timing kind.** Do not mix times measured on the host until completion with times of the kernels alone measured by
+  device events ([Appendix D.8](#d8-how-the-libraries-measure-segmented-reduction)).
+- **Key-based comparisons.** Comparisons with the key-based `reduce_by_segment` require equivalent layouts; a reduction
+  by keys cannot represent empty segments.
 
 ### 5.1 Types and operations: a separate benchmark axis
 
 The [#2902 survey][usage] shows that layout coverage alone does not cover the variety of input, accumulation and result
-types. Keep these controls in benchmark settings, not in the offsets generator or fixed-length layout configuration. A
-value seed is independent of the offsets layout seed. The following are proposed extended cases, subject to API/backend
-support, not a Cartesian product with the 54 core layouts.
+types. Keep the type and the operation in the settings of the benchmark, not in the offsets generator or in the
+configuration of the fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 21](#table-21)
+proposes extended cases; they depend on the support of the API and of the backend and are not combined with every one of
+the 54 core layouts.
 
 <a id="table-21"></a>**Table 21. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
 proposed coverage of types and operations.
@@ -1138,29 +1156,18 @@ proposed coverage of types and operations.
 | CuPy, TensorFlow, CatBoost, AIMET: sum, min/max or product; OneFlow/AITemplate/Jittor arg reductions. ([S1][s1], [S42][s42], [S36][s36]) | min/max and product with controlled values; optional associative argmax pair (defined tie policy) only if supported. |
 
 Use a few representative layouts per overload: short and long regular layouts for fixed length; short, heavy-tail and
-dominant-segment layouts for offsets.
+dominant-segment layouts for offsets. Further rules for these cases:
 
-- **Pairs.** Select meaningful type/operation pairs (not every combination) and include arithmetic and generic paths.
-- **Record and verify.** Record actual input/accumulator/output types and operation, and verify identities, conversions
-  and numeric tolerances.
-- **Avoid.** Avoid integer overflow and trivial all-zero products.
+- **Pairs.** Select meaningful type/operation pairs (not every combination) and include both the path for arithmetic
+  types and the generic path.
+- **Record and verify.** Record the actual types of the input, of the accumulator and of the output and the operation,
+  and verify the identity elements, the conversions and the numeric tolerances.
+- **Values.** Avoid integer overflow and products that are trivially zero.
 - **Semantics.** Widening or transform semantics must match the measured overload; do not silently substitute a
   different API.
-- **Validation.** Exact 16-bit types and supported custom accumulators require implementation validation.
+- **Validation.** The exact 16-bit types and the supported custom accumulators have to be validated with the
+  implementation.
 - **Count.** Additional type/operation configurations are extended measurements, not part of the 54 core layout count.
-
-Comparison rules:
-
-- **CUB temporary storage.** For CUB, query and allocate caller-managed temporary storage outside the timed interval and
-  reuse it; oneDPL internal allocations remain included in its public API timing. Document the API-contract difference
-  and optionally measure CUB allocation-inclusive latency separately.
-- **Fixed-length overloads.** For the fixed-length overloads, the CUB counterpart is its fixed-size segmented reduction,
-  with its own benchmark ([S51][s51]).
-- **Role of CUB.** CUB is a useful external reference on a comparable NVIDIA device, not a universal acceptance
-  threshold across different hardware.
-- **Timing kind.** Do not mix host-completion timings with kernel-only event timings.
-- **Key-based comparisons.** Key-based comparisons require equivalent layouts; ordinary key-based reduction cannot
-  represent empty segments.
 
 ## 6. Evaluation and adoption
 
