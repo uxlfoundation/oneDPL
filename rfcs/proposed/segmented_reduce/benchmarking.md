@@ -16,7 +16,7 @@ Table of contents:
   - [2.6 Empty segments and ordering](#26-empty-segments-and-ordering)
   - [2.7 Fixed-length workloads in practice](#27-fixed-length-workloads-in-practice)
   - [2.8 Additional evidence from library call sites (#2902)](#28-additional-evidence-from-library-call-sites-2902)
-- [3. Generator requirements](#3-generator-requirements)
+- [3. Offsets generator requirements](#3-offsets-generator-requirements)
   - [3.1 Options for the benchmark data](#31-options-for-the-benchmark-data)
   - [3.2 Numerical calibration](#32-numerical-calibration)
   - [3.3 Exact synthetic presets and diagnostics](#33-exact-synthetic-presets-and-diagnostics)
@@ -87,8 +87,8 @@ possible distribution.
 set of controlled synthetic layouts, and validate their coverage against original reference layouts. The layouts of the
 offsets benchmark come from an offsets generator: a part of the benchmark that builds the offsets of a layout from a
 one-line description with a seed, so that no data files are needed and oneDPL and CUB get the same segments ([Section
-3](#3-generator-requirements)). The fixed-length benchmark needs no generator: its layout is given by L and M. Use
-completed-call latency (the time on the host from the call until it has completed) as the primary metric; report
+3](#3-offsets-generator-requirements)). The fixed-length benchmark needs no generator: its layout is given by L and M.
+Use completed-call latency (the time on the host from the call until it has completed) as the primary metric; report
 performance per workload and per family (a group of similar layouts, [Section 4.2](#42-offset-based-segments)) as well
 as overall. Keep the suite independent of the current implementation and its dispatch thresholds.
 
@@ -112,8 +112,8 @@ pattern is not necessarily a call to a library algorithm. ([S1][s1])
 **Evidence policy.** Source tags identify the exact study, dataset, issue or code location used for a claim. A source
 may be (a) observed layout, (b) documented benchmark, (c) application configuration or derived computational pattern, or
 (d) dispatch condition (the predicate selecting a code path). These are not interchangeable. All new presets, test
-counts, sweeps and acceptance rules in Sections [3](#3-generator-requirements)-[6](#6-evaluation-and-adoption) are
-proposals unless explicitly described as reported evidence; arithmetic derived from source values is labeled as
+counts, sweeps and acceptance rules in Sections [3](#3-offsets-generator-requirements)-[6](#6-evaluation-and-adoption)
+are proposals unless explicitly described as reported evidence; arithmetic derived from source values is labeled as
 such. #2902 is a secondary code/workload survey; its primary links are included where available. The prototype
 observations of Sections [2.5](#25-limits-of-synthetic-modeling) and [2.6](#26-empty-segments-and-ordering) and of
 [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) are earlier, preliminary measurements made with a prototype
@@ -214,10 +214,11 @@ narrow, moderate spread; a distribution without a published CV is classed by max
 
 <a id="table-2"></a>**Table 2. Classes of the reference distributions.** One row per class: its criterion, the number of
 known distributions in it, its typical member, the range over its members, and the presets of the core that cover it. A
-preset is a named set of parameters of the generator ([Section 3.3](#33-exact-synthetic-presets-and-diagnostics)); the
-core is the small set of benchmark configurations for routine regression checks ([Section
-4](#4-proposed-core-benchmark-inputs), its presets in [Section 4.2](#42-offset-based-segments)). The number in
-parentheses after a preset is its value of the statistic that defines the class.
+preset is a named set of parameters of the offsets generator ([Section
+3.3](#33-exact-synthetic-presets-and-diagnostics)); the core is the small set of benchmark configurations for routine
+regression checks ([Section 4](#4-proposed-core-benchmark-inputs), its presets in [Section
+4.2](#42-offset-based-segments)). The number in parentheses after a preset is its value of the statistic that defines
+the class.
 
 | Class | Criterion | Known distributions | Typical member | Range over the class | Core presets |
 |---|---|---:|---|---|---|
@@ -259,9 +260,9 @@ precision. Bars and lines may not sum to exactly 100 % due to rounding. The bins
 [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the mouse pointer.*
 
 The classes of one length and of narrow lengths motivate the fixed and bounded-uniform primitives (the building blocks
-of the generator, [Section 3](#3-generator-requirements)), and the class of moderate spread a wider uniform
-distribution. The two tail classes motivate independent controls over tail lengths and weights, and the classes with
-empty and dominant segments the histogram weight of length 0 and `dominant_share` (the share of the elements in one
+of the offsets generator, [Section 3](#3-offsets-generator-requirements)), and the class of moderate spread a wider
+uniform distribution. The two tail classes motivate independent controls over tail lengths and weights, and the classes
+with empty and dominant segments the histogram weight of length 0 and `dominant_share` (the share of the elements in one
 dominant segment).
 
 <!-- pagebreak -->
@@ -387,7 +388,7 @@ What follows for the benchmark:
 - **Order is a property to test.** The experiment shows that an implementation can be sensitive to the order of the
   segments; it does not show a penalty that every implementation has.
 - **Independent draws do not produce such inputs.** Generators that draw the lengths independently practically never
-  produce such a run, so the order has to be set explicitly ([Section 3](#3-generator-requirements)).
+  produce such a run, so the order has to be set explicitly ([Section 3](#3-offsets-generator-requirements)).
 - **Compare matched pairs.** A matched pair keeps every length and changes only the placement.
 - **Record the longest run of empty segments.** It is a useful diagnostic. Neighbor correlation ([Table A3](#table-a3))
   and the clustering of long segments ([Table E4](#table-e4)) are further hypotheses for extended experiments.
@@ -461,7 +462,7 @@ individual call-site details and limitations. The core stays at 54 layouts; thes
 candidates until measured.
 
 <!-- pagebreak -->
-## 3. Generator requirements
+## 3. Offsets generator requirements
 
 The offsets generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
 nonnegative lengths, including the special case of equal lengths. Separate input controls from computed diagnostics. The
@@ -491,13 +492,13 @@ machines; and oneDPL and CUB can be given identical inputs.
 | Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs ([Section 2.5](#25-limits-of-synthetic-modeling)) | not required; the presets isolate one characteristic each instead ([Section 3.3](#33-exact-synthetic-presets-and-diagnostics)) |
 | Real files: the row offsets of matrices and graphs from public collections | real shapes, the common practice of the SpMV literature ([Appendix D](#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)) | one size per file, hundreds of MB to download and convert, few kinds of applications | not in the routine suite; used to validate the coverage and on demand ([Appendix B](#appendix-b-real-data-files)) |
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
-| A generator of segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
+| The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
-Only the generator meets the last four criteria, and it meets the first one up to its parameters: a layout is defined by
-one line of text that includes its seed, the same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements,
-nothing has to be downloaded, converted or stored, and the CUB counterpart of the benchmark is built on the same harness
-and the same generator. It shares the weakness of any synthetic data: its times need not equal those of real inputs, so
-the real files stay the reference ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
+Only the offsets generator meets the last four criteria, and it meets the first one up to its parameters: a layout is
+defined by one line of text that includes its seed, the same description works for 2<sup>16</sup> and for 2<sup>28</sup>
+elements, nothing has to be downloaded, converted or stored, and the CUB counterpart of the benchmark is built on the
+same harness and the same generator. It shares the weakness of any synthetic data: its times need not equal those of
+real inputs, so the real files stay the reference ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
 
 ### 3.2 Numerical calibration
 
@@ -584,14 +585,14 @@ and permutation algorithm, and verify equality using a canonical layout hash, co
 not depend on the width of the offset type. The fixed-length benchmark uses the canonical (L, M) identifier and does not
 materialize offsets.
 
-The prototype generator shows what this takes. The oneDPL and the CUB benchmarks are built by different compilers, and
-the fast floating-point models of some compilers contract a multiply and an add into one fused operation whatever the
-pragmas of the generator say. Steps with real numbers must therefore keep a fixed order of operations and use only
-correctly rounded operations, or the generator must use integer arithmetic only, which the primitives of this section
-allow: the lengths are scaled to the sum N in exact integer arithmetic, so that every length is the floor or the ceiling
-of its exact share. In the prototype, an independent Python implementation of the generator and builds with several
-compilers gave byte-identical layouts; a self-check compares the hashes of a set of test layouts with built-in values,
-and the runner skips the generated layouts when the check fails. The CUDA build has not been checked yet.
+The prototype of the offsets generator shows what this takes. The oneDPL and the CUB benchmarks are built by different
+compilers, and the fast floating-point models of some compilers contract a multiply and an add into one fused operation
+whatever the pragmas of the generator say. Steps with real numbers must therefore keep a fixed order of operations and
+use only correctly rounded operations, or the generator must use integer arithmetic only, which the primitives of this
+section allow: the lengths are scaled to the sum N in exact integer arithmetic, so that every length is the floor or the
+ceiling of its exact share. In the prototype, an independent Python implementation of the generator and builds with
+several compilers gave byte-identical layouts; a self-check compares the hashes of a set of test layouts with built-in
+values, and the runner skips the generated layouts when the check fails. The CUDA build has not been checked yet.
 
 Use complementary pairs for symmetric uniforms (even M in selected points), exact integer histogram counts for the core,
 and a rounded dominant length with remaining elements distributed evenly. Reject incompatible counts rather than
@@ -673,7 +674,7 @@ exist as an unmerged prototype or are new.
 
 | Area | Status |
 |---|---|
-| Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of [Section 3](#3-generator-requirements) and checked for identical offsets in the oneDPL and CUB builds ([Section 3.4](#34-offsets-generator-contract)) |
+| Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of [Section 3](#3-offsets-generator-requirements) and checked for identical offsets in the oneDPL and CUB builds ([Section 3.4](#34-offsets-generator-contract)) |
 | Common configuration infrastructure | Parsing and expansion of region files in the prototype; to be shared by the two benchmarks |
 | Offsets benchmark, oneDPL and CUB | Unmerged prototype |
 | Fixed-length benchmark, oneDPL and CUB | Unmerged prototype; takes L and M directly, value generation only, no segment allocation |
@@ -1017,8 +1018,8 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
 
 - **The edges of two classes.** The presets mostly_empty (81.25 % empty) and giant (90 % in one segment) lie at the
   lower edge of their classes, whose members reach 96.7 % and 97.7 %. The extended values, a dominant share of 99 %
-  ([Section 3](#3-generator-requirements)) and other empty shares ([Section 4.4](#44-extended-and-real-data-coverage)),
-  reach further, but not to 96.7 % of empty segments.
+  ([Section 3](#3-offsets-generator-requirements)) and other empty shares ([Section
+  4.4](#44-extended-and-real-data-coverage)), reach further, but not to 96.7 % of empty segments.
 - **Tails beyond max/mean 1500.** The large max/mean of giant comes from its one dominant segment and does not cover a
   tail of several rare long segments. The extended point with a longer tail ([Section
   4.4](#44-extended-and-real-data-coverage)).
@@ -1087,7 +1088,7 @@ Apparent redundancy requires repeatable agreement across multiple relevant varia
 coverage on original layouts. N/A and inconclusive results are not evidence of equivalence. Do not remove all
 representatives of a family, mandatory controls (the baselines of the matched comparisons of [Section
 4.1](#41-controlled-comparisons): fixed_4 and fixed_64), or the matched ordering pair. Use these experiments for
-validation, not to define the generator around the current implementation.
+validation, not to define the offsets generator around the current implementation.
 
 ### 6.4 Suite cost
 
@@ -1098,9 +1099,9 @@ validation, not to define the generator around the current implementation.
 
 Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number of executions. For
 example, the candidate procedure of [Appendix F.5](#f5-how-results-are-judged) needs at least 32 runs of every core
-point per device (see Cost there). Layout counts are not execution counts or elapsed time. The proposal simplifies
-generator requirements and routine selection. Measure elapsed time for equivalent devices, repetitions, cache modes,
-preparation and baselines before fixing the budget.
+point per device (see Cost there). Layout counts are not execution counts or elapsed time. The proposal simplifies the
+requirements of the offsets generator and routine selection. Measure elapsed time for equivalent devices, repetitions,
+cache modes, preparation and baselines before fixing the budget.
 
 ### 6.5 Proposed decision
 
@@ -1113,8 +1114,9 @@ coverage and suite cost. Decide the cache state of the primary measurements: col
 2](#2-observed-segment-length-distributions) and the supporting studies of the appendices in this RFC; the configuration
 syntax of [Section 3.5](#35-two-benchmarks-shared-configuration-infrastructure) and [Appendix
 C](#appendix-c-proposed-configuration-files) is illustrative and is fixed with the implementation. Finalize the core
-only after generator checks, baseline measurements and validation on original layouts. Advanced fitting, exhaustive
-sweeps and detailed statistical gating stay out of the initial proposal and can be separate proposals.
+only after the checks of the offsets generator, baseline measurements and validation on original layouts. Advanced
+fitting, exhaustive sweeps and detailed statistical gating stay out of the initial proposal and can be separate
+proposals.
 
 ## 7. Open questions
 
@@ -2180,13 +2182,13 @@ searches the end of the run near its start and writes the initial values of the 
 the time no longer depended on the length of the run in the studied range, R up to about one million.
 
 **Lessons.** Generators that draw the lengths independently practically never produce such a run, so the benchmarks need
-controls of the placement (the matched ordering pair and the clustered zeros of [Section 3](#3-generator-requirements))
-and the real inputs as a check of the coverage ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)). This
-is also why studies of sparse matrix-vector multiplication use real matrices besides synthetic inputs: the Williams and
-Bell-Garland set is used by ModernGPU, CSR5 and Merrill and Garland ([Appendix
-D](#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)). Once a pattern like this is found, it can be
-turned into a cheap synthetic layout, here a long run of empty segments; the real data mainly serves to discover such
-cases.
+controls of the placement (the matched ordering pair and the clustered zeros of [Section
+3](#3-offsets-generator-requirements)) and the real inputs as a check of the coverage ([Section
+6.2](#62-validate-coverage-before-finalizing-the-core)). This is also why studies of sparse matrix-vector multiplication
+use real matrices besides synthetic inputs: the Williams and Bell-Garland set is used by ModernGPU, CSR5 and Merrill and
+Garland ([Appendix D](#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)). Once a pattern like this is
+found, it can be turned into a cheap synthetic layout, here a long run of empty segments; the real data mainly serves to
+discover such cases.
 
 <!-- pagebreak -->
 ## References and provenance
