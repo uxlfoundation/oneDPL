@@ -290,6 +290,53 @@ test_usm()
     }
 }
 
+// USM pointers beyond the small inputs, where the device implementation picks the path of the short segments also by
+// their number and by whether they begin at aligned addresses: lengths around 35 and up to 64 for numbers of segments
+// around 65536; the input begins where an allocation usually is aligned or one element after that, and ends with the
+// last segment or two elements before its end. With the types of test_usm, whose kernels it shares
+template <sycl::usm::alloc alloc_type, std::size_t CallNumber>
+void
+test_usm_short_segments()
+{
+    auto policy = TestUtils::get_dpcpp_test_policy<CallNumber>();
+    sycl::queue q = policy.queue();
+    const std::int64_t max_m = 65537;
+    const std::int64_t max_length = 64;
+    const std::size_t max_n = std::size_t(max_m * max_length) + 1;
+    std::vector<int> in(max_n + 2 * guard_length, poison);
+    for (std::size_t i = 0; i < max_n; ++i)
+        in[guard_length + i] = int(i % 101) - 50;
+    TestUtils::usm_data_transfer<alloc_type, int> in_usm(q, in.begin(), in.end());
+
+    for (std::int64_t m : {max_m - 2, max_m - 1, max_m})
+    {
+        std::vector<std::int64_t> expected(m), result(m);
+        TestUtils::usm_data_transfer<alloc_type, std::int64_t> out_usm(q, m);
+        for (std::int64_t length : {34, 35, 36, 48, 63, 64})
+        {
+            for (std::size_t shift : {0, 1})
+            {
+                for (std::size_t cut : {0, 2})
+                {
+                    const std::size_t first = guard_length + shift;
+                    const std::size_t n = std::size_t(m * length) - cut;
+                    reduce_by_segment_fixed_serial(in.begin() + first, in.begin() + first + n, m, length,
+                                                   std::int64_t{5}, std::plus<std::int64_t>{}, expected.begin());
+
+                    auto res = oneapi::dpl::experimental::reduce_by_segment(
+                        policy, in_usm.get_data() + first, in_usm.get_data() + first + n, out_usm.get_data(), m,
+                        length, std::int64_t{5}, std::plus<std::int64_t>{});
+                    EXPECT_EQ(out_usm.get_data() + m, res,
+                              "wrong iterator returned by reduce_by_segment with USM for short segments");
+                    out_usm.retrieve_data(result.begin());
+                    EXPECT_EQ_N(expected.begin(), result.begin(), m,
+                                "wrong result from reduce_by_segment with USM for short segments");
+                }
+            }
+        }
+    }
+}
+
 template <std::size_t CallNumber>
 void
 test_buffer()
@@ -382,6 +429,7 @@ main()
     // Shared and device USM give the same pointer types: one call number lets them share the kernels
     test_usm<sycl::usm::alloc::shared, 10>();
     test_usm<sycl::usm::alloc::device, 10>();
+    test_usm_short_segments<sycl::usm::alloc::device, 10>();
     test_buffer<11>();
 #endif
 

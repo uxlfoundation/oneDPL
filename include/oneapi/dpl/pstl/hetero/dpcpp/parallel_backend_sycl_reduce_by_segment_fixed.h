@@ -102,6 +102,11 @@ struct __segmented_reduce_fixed_tuning
     // per segment is slower for shorter segments. For a small input, only up to the smallest sub-group size: beyond it
     // the sub-group per segment path of the offsets is faster there
     static constexpr std::size_t __max_lane_length_in_sub_groups = 2;
+    // Of those, the segments that could load in vectors but do not begin aligned take a sub-group each instead, from
+    // this length and up to this many segments: a sub-group per segment is faster there, a lane per segment is for
+    // shorter segments and for more of them
+    static constexpr std::size_t __min_unaligned_sub_group_length = 35;
+    static constexpr std::size_t __max_unaligned_sub_group_segments = std::size_t(1) << 16;
 
     // Up to this length a sub-group per segment, with at least the segments of __segmented_reduce_sub_group_tuning
     static constexpr std::size_t __max_sub_group_length = 1024;
@@ -576,6 +581,20 @@ struct __parallel_reduce_by_segment_fixed
         return __length * sizeof(_T) % 16 == 0 && reinterpret_cast<std::uintptr_t>(__input.begin()) % 16 == 0;
     }
 
+    // Whether segments short enough for a lane each are left to a sub-group each: the ones that could load in vectors
+    // but do not begin aligned, by the bounds of the tuning
+    template <typename _InRange>
+    static bool
+    __unaligned_by_sub_groups(const _InRange& __input, const std::size_t __length, const std::size_t __num_segments)
+    {
+        if constexpr (__may_load_vectors<_InRange>())
+            return __length >= _Tuning::__min_unaligned_sub_group_length &&
+                   __num_segments <= _Tuning::__max_unaligned_sub_group_segments &&
+                   !__segments_aligned(__input, __length);
+        else
+            return false;
+    }
+
     // A sub-group per segment, or with __pairs per two segments; the kernel names by the number of segments
     template <typename _KernelName, typename _PairsKernelName, bool _ByVectors, typename _InRange, typename _OutRange,
               typename _Index, typename _BinaryOperation>
@@ -613,9 +632,16 @@ struct __parallel_reduce_by_segment_fixed
         const std::size_t __max_lane_length = __input_size <= _WorkGroupTuning::__max_input_size
                                                   ? __sub_group_sizes.first
                                                   : _Tuning::__max_lane_length_in_sub_groups * __sub_group_sizes.second;
+        const std::size_t __min_sub_group_segments = __input_size <= _WorkGroupTuning::__max_input_size
+                                                         ? __segmented_reduce_sub_group_tuning::__min_segments
+                                                         : __segmented_reduce_sub_group_tuning::__min_guarded_segments;
+        const bool __by_sub_groups =
+            __length <= _Tuning::__max_sub_group_length && __num_segments >= __min_sub_group_segments;
         // A lane per segment: a work-item folds the elements of its segment from op(init, first element), the loads of
-        // a step in flight; the lanes of a sub-group take consecutive segments
-        if (__length <= __max_lane_length)
+        // a step in flight; the lanes of a sub-group take consecutive segments. Not for the unaligned segments that a
+        // sub-group per segment takes instead
+        if (__length <= __max_lane_length &&
+            !(__by_sub_groups && __unaligned_by_sub_groups(__input, __length, __num_segments)))
         {
             // Vector loads where every segment begins aligned
             if constexpr (__may_load_vectors<std::decay_t<_InRange>>())
@@ -642,13 +668,10 @@ struct __parallel_reduce_by_segment_fixed
         const _Index __index_input_size = __layout.__input_size;
         const _Index __index_num_segments = __layout.__num_segments;
 
-        const std::size_t __min_sub_group_segments = __input_size <= _WorkGroupTuning::__max_input_size
-                                                         ? __segmented_reduce_sub_group_tuning::__min_segments
-                                                         : __segmented_reduce_sub_group_tuning::__min_guarded_segments;
         // A sub-group per segment: its lanes fold the elements strided by the sub-group size, lane 0 from op(init,
         // first element), then a reduction over the sub-group combines the lanes, with no local memory or barrier;
         // in vectors where every segment begins aligned
-        if (__length <= _Tuning::__max_sub_group_length && __num_segments >= __min_sub_group_segments)
+        if (__by_sub_groups)
         {
             // Two segments per sub-group where there are enough of them to keep the device busy
             const bool __pairs =
