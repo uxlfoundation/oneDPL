@@ -348,6 +348,12 @@ What this means for the oneDPL benchmarks:
 <!-- pagebreak -->
 ### 2.6 Empty segments and ordering
 
+This section looks at empty segments and at the order in which the segments follow each other. Empty segments cost work
+per segment without any input elements. The order matters because the same lengths in another order can take a very
+different time: in the experiment described below, one input was about ten times slower than others of its size until
+its lengths were shuffled. The table gives the share of empty segments and the longest run of consecutive empty segments
+for the three reference inputs that have empty segments.
+
 | Reference input | Empty share | Longest consecutive empty run |
 |---|---:|---:|
 | cop20k_A | 17.6 % | 21,349 |
