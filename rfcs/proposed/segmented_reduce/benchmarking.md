@@ -1598,14 +1598,22 @@ of segments of one length; the library call-site survey of #2902 ([S1][s1]) comp
 The benchmark of the key-based `reduce_by_segment` in the oneDPL benchmark suite generates the segments synthetically,
 with the lengths drawn from a few distributions (like the benchmarks reviewed in [Appendix
 D](#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)). Such regimes are easy to reason about, but they
-miss the irregular shapes of real data. Offset-defined segments describe any ragged structure: ragged tensors, groups
-and clusters, rows of sparse matrices and neighborhoods of graph vertices, which are among the uses found in the survey
-of #2902. Sparse matrices and graphs are well represented in real data collections and can serve as examples of real
-irregular length distributions: in their CSR form ([S57][s57], [S73][s73]), the row offsets are exactly the offsets of
-this algorithm, and a row sum or a vertex degree computation is a segmented reduction over them. They have nearly
-uniform rows (finite element meshes ([S74][s74])), heavy-tailed rows (web and social graphs ([S61][s61])), and empty
-rows: isolated vertices, which have no edges ([S68][s68]), and rows without nonzeros in structurally singular matrices
-([S60][s60]). The other uses of segmented reduction are covered by generated layouts of their documented shapes.
+miss the irregular shapes of real data.
+
+Offset-defined segments describe any ragged structure: ragged tensors, groups and clusters, rows of sparse matrices and
+neighborhoods of graph vertices, which are among the uses found in the survey of #2902. Sparse matrices and graphs are
+well represented in real data collections and can serve as examples of real irregular length distributions. In their CSR
+form ([S57][s57], [S73][s73]), the row offsets are exactly the offsets of this algorithm, and a row sum or a vertex
+degree computation is a segmented reduction over them.
+
+These data have the following kinds of rows:
+
+- **Nearly uniform rows.** Finite element meshes ([S74][s74]).
+- **Heavy-tailed rows.** Web and social graphs ([S61][s61]).
+- **Empty rows.** Isolated vertices, which have no edges ([S68][s68]), and rows without nonzeros in structurally
+  singular matrices ([S60][s60]).
+
+The other uses of segmented reduction are covered by generated layouts of their documented shapes.
 
 For example, the matrix
 
@@ -1639,17 +1647,22 @@ define the segments, while the values can be generated. The data collections sto
 Matrix Market coordinate format ([S56][s56])); the conversion described in [Appendix B](#appendix-b-real-data-files)
 builds the row offsets from them.
 
-The benchmarks should represent what applications run. A use counts as important when a source documents it: an
-application, a library or a benchmark that calls a segmented reduction, or the same computation, on data of a known
-kind, so that the shape of its segments can be taken from the source, and its sizes too or, where the source gives none,
-chosen at the scale of the application. Where a source documents the use but not a parameter of the shape (the load
-imbalance of a mixture of experts), the parameter is marked as an assumption in [Table E1](#table-e1). The mixture of
-experts is documented by the shape of its segments only: the studies give the tokens per expert, but the only call of a
-segmented reduction on them that was found, in the backward pass of an index operation of MegaBlocks, is never reached
-from its layers; it is kept for its few giant segments. The survey of #2902 and the sources of [Table E1](#table-e1)
-give such uses in machine learning, high-energy physics, molecular simulation, numerical solvers, graph analytics,
-circuit simulation, linear programming, climate modeling and genomics. Every family of lengths of [Table E2](#table-e2)
-has at least one of the documented uses of [Table E1](#table-e1):
+The benchmarks should represent what applications run. The uses are chosen as follows:
+
+- **What makes a use important.** A use counts as important when a source documents it: an application, a library or a
+  benchmark that calls a segmented reduction, or the same computation, on data of a known kind. The shape of its
+  segments can then be taken from the source. Its sizes can be taken from the source too or, where the source gives
+  none, chosen at the scale of the application.
+- **Assumed parameters.** Where a source documents the use but not a parameter of the shape (the load imbalance of a
+  mixture of experts), the parameter is marked as an assumption in [Table E1](#table-e1).
+- **The mixture of experts.** It is documented by the shape of its segments only: the studies give the tokens per
+  expert, but the only call of a segmented reduction on them that was found, in the backward pass of an index operation
+  of MegaBlocks, is never reached from its layers; it is kept for its few giant segments.
+- **Domains.** The survey of #2902 and the sources of [Table E1](#table-e1) give such uses in machine learning,
+  high-energy physics, molecular simulation, numerical solvers, graph analytics, circuit simulation, linear programming,
+  climate modeling and genomics.
+- **Coverage of the families.** Every family of lengths of [Table E2](#table-e2) has at least one of the documented uses
+  of [Table E1](#table-e1):
 
 <a id="table-e1"></a>**Table E1. The documented uses.** One row per domain: the use, its family of lengths, what a
 segment is, its sizes (those of the source where it gives them, else chosen at its scale) and the main sources.
@@ -1676,14 +1689,17 @@ network.
 
 ### E.2 Families of segment lengths
 
-This section describes the shapes of the segment lengths over all the uses; the statistics of the 16 reference inputs,
-which set the ranges of the generated layouts, are in [Appendix
-A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs). These families describe the data; [Table
-3](#table-3) relates them to the reporting families of Sections [4.2](#42-offset-based-segments) and
-[4.3](#43-fixed-length-segments-parameters-and-core-selection) and to the classes of [Section
-2.2](#22-classes-of-the-reference-distributions-and-their-typical-members), in which e.g. `rail4284` and the degrees of
-the PPI graph are in the heavy-tail class, and whose heavy-tail and extreme-tail classes together correspond to the
-family "heavy tail with hubs" below.
+This section describes the shapes of the segment lengths over all the uses.
+
+- **Statistics.** The statistics of the 16 reference inputs, which set the ranges of the generated layouts, are in
+  [Appendix A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs).
+- **Relation to the other classifications.** These families describe the data. [Table 3](#table-3) relates them to the
+  reporting families of Sections [4.2](#42-offset-based-segments) and
+  [4.3](#43-fixed-length-segments-parameters-and-core-selection) and to the classes of [Section
+  2.2](#22-classes-of-the-reference-distributions-and-their-typical-members).
+- **Heavy tail.** In the classes of [Section 2.2](#22-classes-of-the-reference-distributions-and-their-typical-members),
+  e.g. `rail4284` and the degrees of the PPI graph are in the heavy-tail class, and the heavy-tail and extreme-tail
+  classes together correspond to the family "heavy tail with hubs" below.
 
 Two kinds of data were analyzed: the 16 reference inputs described in [Appendix
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs), and the documented uses of segmented
@@ -1716,16 +1732,21 @@ A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs)), so t
 ### E.3 Uses of segments of one length
 
 A length is important when a documented use has it: an application, a library or a benchmark that reduces segments of
-that length, with a source for `L` and for the number of segments or the input size; where the source gives no number of
+that length, with a source for `L` and for the number of segments or the input size. Where the source gives no number of
 segments, it is chosen at the scale of the application. Documented application lengths provide the primary workload
 anchors. Systematic length and segment-count sweeps complement these anchors as described in [Section
-4.3](#43-fixed-length-segments-parameters-and-core-selection). The documented lengths span 1 to 4,194,304; [Table
-E3](#table-e3) groups them by the class of the length, which suggests a mapping. The bounds of the classes are
-approximate: they depend on the sizes of the sub-groups and the work-groups of the device and on the number of elements
-a work-item reads, and an implementation may switch elsewhere; the classes only make sure that every mapping has
-documented uses. The classes and the suggested mappings explain possible algorithmic approaches; they do not restrict
-the choice of workloads and are not dispatch thresholds. They also differ from the reporting families of [Section
 4.3](#43-fixed-length-segments-parameters-and-core-selection).
+
+The documented lengths span 1 to 4,194,304. [Table E3](#table-e3) groups them by the class of the length, which suggests
+a mapping. About the classes:
+
+- **Bounds.** The bounds of the classes are approximate: they depend on the sizes of the sub-groups and the work-groups
+  of the device and on the number of elements a work-item reads, and an implementation may switch elsewhere.
+- **Purpose.** The classes only make sure that every mapping has documented uses.
+- **Not rules.** The classes and the suggested mappings explain possible algorithmic approaches; they do not restrict
+  the choice of workloads and are not dispatch thresholds.
+- **Reporting families.** They also differ from the reporting families of [Section
+  4.3](#43-fixed-length-segments-parameters-and-core-selection).
 
 <a id="table-e3"></a>**Table E3. Documented uses of segments of one length, by class of length.** One row per class: the
 mapping it suggests, the uses with their lengths, and the range of the number of segments in these uses (from the
@@ -1802,15 +1823,18 @@ and cluster_zero ([Section 4.4](#44-extended-and-real-data-coverage)). ([S88][s8
 ### E.5 Catalog of the reference distributions
 
 [Table E5](#table-e5) lists the 39 reference distributions and application-derived layouts behind [Section
-2.2](#22-classes-of-the-reference-distributions-and-their-typical-members), with their classes. Thirty-seven of them are
-observed data; `dense2` is generated, and the half neighbor lists of LAMMPS are a model that stores each pair at the
-atom with the lower id. The statistics are computed from the public data, except for Circuit5M, the XGBoost and CatBoost
-groups and the two GraphBLAST graphs, whose values are published or derived from published values. The longest segment
-is given as its share of the elements. The typical member of a class in [Table 2](#table-2) is its medoid: the member
-with the smallest sum of Euclidean distances to the other members of its class, between the vectors `(log10(mean),
-log10(max/mean), 3 * e, 0.5 * log10(max(s, 1e-6)))`, where `e` is the share of empty segments, taken as 0 where it is
-not published, and `s` is the share of the elements in the longest segment. The weights 3 and 0.5 are a choice that
-brings the four features to comparable ranges.
+2.2](#22-classes-of-the-reference-distributions-and-their-typical-members), with their classes.
+
+- **Observed or modelled.** Thirty-seven of them are observed data; `dense2` is generated, and the half neighbor lists
+  of LAMMPS are a model that stores each pair at the atom with the lower id.
+- **Source of the statistics.** The statistics are computed from the public data, except for Circuit5M, the XGBoost and
+  CatBoost groups and the two GraphBLAST graphs, whose values are published or derived from published values.
+- **Longest segment.** The longest segment is given as its share of the elements.
+- **Typical member of a class.** The typical member of a class in [Table 2](#table-2) is its medoid: the member with the
+  smallest sum of Euclidean distances to the other members of its class, between the vectors `(log10(mean),
+  log10(max/mean), 3 * e, 0.5 * log10(max(s, 1e-6)))`, where `e` is the share of empty segments, taken as 0 where it is
+  not published, and `s` is the share of the elements in the longest segment. The weights 3 and 0.5 are a choice that
+  brings the four features to comparable ranges.
 
 <a id="table-e5"></a>**Table E5. The reference distributions and their classes.** One row per distribution, by class and
 by max/mean within a class.
@@ -1873,45 +1897,56 @@ procedure, not a requirement of this RFC.
 
 - **Timer.** Every call is timed on the host, including the wait for its completion, so its time includes the fixed cost
   of the call.
-- **Repetitions.** One run of a point is one process: 5 warm-up calls (`WARMUP_ITERS`), then a number of timed calls
-  that is fixed once, after the warm-up: the target time (3 s, `TARGET_BENCHMARK_TIME`) divided by the mean time of the
-  warm-up calls 2 to 5, but at least 1 and at most the option `-i` of the runner (default 100), so that the timed calls
-  take about 3 s unless a bound is reached. The existing harness reports as the result of the run the median of all its
-  calls but the first, i.e. of the last four warm-up calls and the timed ones, together with the mean and the spread;
-  the number of calls that the CSV reports (the column `trial`) is the number of these calls, i.e. 4 plus the timed
-  calls. The target estimator is that of [Section 5](#5-measurement-methodology).
-- **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
-  harness, which before every call goes through a buffer 40 times the size of the cache that the GPU reports (on the
-  host, a buffer of 4 MB per core, at most 256 MB), with the aim of flushing the last-level cache, as NVBench
-  ([S94][s94]) and primbench ([S95][s95]) flush it by default. This is the default of the build. The existing workflow
-  of the oneDPL benchmarks measures both states in its weekly run and the warm state by default in a run started by
-  hand; which state the primary measurements of these two benchmarks use is one of the decisions requested ([Section
-  1.1](#11-decisions-requested)). The flush aims to make every call read its input from memory, whatever the size of
-  that cache, but it does not guarantee that every access misses. The existing harness writes the buffer; this RFC
-  proposes to read it instead, a change of the harness that is not merged yet. A flush that writes, as NVBench and
-  primbench do (a memset of a buffer of the size of the L2 cache, or of 256 MiB), leaves the cache full of modified
-  lines, and the measured call pays for writing them back to memory while it reads its input, for up to the size of the
-  cache. This cost grows with the cache and would bring back into the cold times the difference of the caches that the
-  cold state aims to remove ([F.3](#f3-normalization-of-the-times-across-devices)). The lines that a read leaves are
-  clean, and replacing them needs no write-back. The warm state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input
-  that fits into the cache there between the calls, as in an application that calls the algorithm repeatedly on the same
-  data; for an input much larger than the cache both states read most of the input from memory, so their times are
-  expected to be close, though not necessarily equal (whether an input is larger than the cache depends on the device).
-  A third build, `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not used here. The rules of
-  [F.5](#f5-how-results-are-judged) use the cold times; the warm times are only reported, as a separate diagnostic.
+- **Repetitions.** One run of a point is one process:
+  - **Warm-up.** 5 warm-up calls (`WARMUP_ITERS`).
+  - **Timed calls.** Then a number of timed calls that is fixed once, after the warm-up: the target time (3 s,
+    `TARGET_BENCHMARK_TIME`) divided by the mean time of the warm-up calls 2 to 5, but at least 1 and at most the option
+    `-i` of the runner (default 100), so that the timed calls take about 3 s unless a bound is reached.
+  - **Result of the run.** The existing harness reports as the result of the run the median of all its calls but the
+    first, i.e. of the last four warm-up calls and the timed ones, together with the mean and the spread.
+  - **The column `trial`.** The number of calls that the CSV reports (the column `trial`) is the number of these calls,
+    i.e. 4 plus the timed calls.
+  - **Target estimator.** The target estimator is that of [Section 5](#5-measurement-methodology).
+- **Cache state.** Cold by default.
+  - **Cold state.** The benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the harness. This build
+    goes through a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per core,
+    at most 256 MB) before every call, with the aim of flushing the last-level cache, as NVBench ([S94][s94]) and
+    primbench ([S95][s95]) flush it by default.
+  - **Which state is primary.** The existing workflow of the oneDPL benchmarks measures both states in its weekly run
+    and the warm state by default in a run started by hand. Which state the primary measurements of these two benchmarks
+    use is one of the decisions requested ([Section 1.1](#11-decisions-requested)).
+  - **What the flush guarantees.** The flush aims to make every call read its input from memory, whatever the size of
+    that cache, but it does not guarantee that every access misses.
+  - **Read, not write.** The existing harness writes the buffer; this RFC proposes to read it instead, a change of the
+    harness that is not merged yet. A flush that writes, as NVBench and primbench do (a memset of a buffer of the size
+    of the L2 cache, or of 256 MiB), leaves the cache full of modified lines, and the measured call pays for writing
+    them back to memory while it reads its input, for up to the size of the cache. This cost grows with the cache and
+    would bring back into the cold times the difference of the caches that the cold state aims to remove
+    ([F.3](#f3-normalization-of-the-times-across-devices)). The lines that a read leaves are clean, and replacing them
+    needs no write-back.
+  - **Warm state.** A build with `CACHE_FLUSHING_LEVEL=0` keeps an input that fits into the cache there between the
+    calls, as in an application that calls the algorithm repeatedly on the same data. For an input much larger than the
+    cache both states read most of the input from memory, so their times are expected to be close, though not
+    necessarily equal (whether an input is larger than the cache depends on the device).
+  - **A third build.** `CACHE_FLUSHING_LEVEL=2` generates the input anew before every call; it is not used here.
+  - **Which times the rules use.** The rules of [F.5](#f5-how-results-are-judged) use the cold times; the warm times are
+    only reported, as a separate diagnostic.
 - **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
   the input size and the number of offsets fit into 32 bits, as in most CSR data, else of the type `SEGTYPE` (default
   `std::size_t`); the CSV records the width (`offset_bits`).
 - **Included and excluded.** As defined in [Section 5](#5-measurement-methodology), with the reasons in
   [F.2](#f2-what-the-time-of-a-call-consists-of); the reads back to the host are those of the small values that the
   algorithm needs there.
-- **Why.** Other harnesses hide the fixed cost with batches of calls; single synchronous calls keep the fixed cost,
-  which dominates small inputs. The harnesses of CUB and rocPRIM measure the cold state by default ([Table
-  D4](#table-d4); NVBench also adds a batch of calls run back to back). The cold state reduces the dependence of the
-  times on the sizes of the last-level caches of different devices. A warm input somewhat larger than the cache of one
-  device but not of the other is read from memory on the first and from the cache on the second. Near the size of the
-  cache the warm time depends on which part of the input stays there between the calls, so it changes with the order of
-  the reads, not only with the work. The warm state shows repeated calls on the same data.
+- **Why.**
+  - **Single synchronous calls.** Other harnesses hide the fixed cost with batches of calls; single synchronous calls
+    keep the fixed cost, which dominates small inputs.
+  - **Cold state.** The harnesses of CUB and rocPRIM measure the cold state by default ([Table D4](#table-d4); NVBench
+    also adds a batch of calls run back to back). The cold state reduces the dependence of the times on the sizes of the
+    last-level caches of different devices. A warm input somewhat larger than the cache of one device but not of the
+    other is read from memory on the first and from the cache on the second.
+  - **Warm state.** Near the size of the cache the warm time depends on which part of the input stays there between the
+    calls, so it changes with the order of the reads, not only with the work. The warm state shows repeated calls on the
+    same data.
 
 ### F.2 What the time of a call consists of
 
@@ -1945,12 +1980,15 @@ T_norm = T - R(B) + R_ref(B)        E = R(B) / T
   nothing but read and write them, timed like `T` in the same run, so that it includes the fixed cost of a call.
 - `R_ref(B)` is the same on the paired device, the NVIDIA GPU of a comparable class on which the CUB counterpart runs.
 
-The normalized time `T_norm` replaces what even an ideal call needs on the GPU on which oneDPL runs with what it needs
-on the paired device, so what is left is the extra work of the code of oneDPL: more kernels, waits, computations; it is
-compared with the time of the CUB counterpart on the paired device. The efficiency `E` needs no paired device: 1 means
-that the call is as fast as moving its bytes once, 0.5 that it takes twice as long; it can exceed 1 when the input of
-the call stays in the cache. Both are approximate: the ideal call `R(B)` profits from the caches of its own GPU, and on
-a GPU reading and computing overlap, so a part of the work costs no extra time. Neither enters a rule.
+How the two numbers read:
+
+- **`T_norm`.** The normalized time replaces what even an ideal call needs on the GPU on which oneDPL runs with what it
+  needs on the paired device, so what is left is the extra work of the code of oneDPL: more kernels, waits,
+  computations. It is compared with the time of the CUB counterpart on the paired device.
+- **`E`.** The efficiency needs no paired device: 1 means that the call is as fast as moving its bytes once, 0.5 that it
+  takes twice as long; it can exceed 1 when the input of the call stays in the cache.
+- **Limits.** Both are approximate: the ideal call `R(B)` profits from the caches of its own GPU, and on a GPU reading
+  and computing overlap, so a part of the work costs no extra time. Neither enters a rule.
 
 The cold state of [F.1](#f1-measurement-protocol) aims to take one difference of the GPUs out of the raw times: the size
 of the last-level cache. A pair of devices may differ in it several times over, so the warm times compare the caches
@@ -1994,27 +2032,36 @@ points, where the rules apply, and the reasons for the bounds. A ratio here is n
 below is the inverse of the geometric mean of the speedups `S = T_old / T_new` of [Section
 6](#6-evaluation-and-adoption); cache modes, devices and overloads are not combined.
 
-- **Rounds and a point.** A change is measured in at least 6 rounds, in pairs (an even number of rounds). A round runs
-  every point once with the old and once with the new version, each run in its own process: the points in a new random
-  order in every round, all drawn from one fixed seed, which the report prints, and the two versions of a point back to
-  back, the old one first in one round of a pair and the new one first in the other. Both versions are built with the
-  same compiler and options from the same benchmark sources, generator and configuration files, so that only the oneDPL
-  headers differ (for the first version of the fixed-length overloads, whose old version is the offsets overload, the
-  two versions are two benchmarks of the same headers, run on the same layouts), and run on the same device in the same
-  job. The estimate of a point `i` is the median of its ratios new / old over its `r_i` rounds (at least 6, and 6 more
-  after a re-measurement). The point is significantly slower when at least `ceil(0.8 * r_i)` of its ratios (5 of 6
-  rounds) exceed `1 + delta_i`, with `delta_i = max(3 %, 3 * sigma_i)`. `sigma_i` is the sample standard deviation of
-  `ln(t_old / t_old')`, the logarithm of the ratio of the two runs of the old version (`t_old` and `t_old'`) of a round,
-  over at least 10 rounds of an A/A run of the point by the same scheme, in which the old version is run against itself;
-  for small `sigma_i` it equals the relative noise of a ratio. Every A/B run includes the A/A run of the core points;
-  the other points, which have none, take `delta_i = 3 %`, which only decides whether the report calls a point
-  significantly slower. When `sigma_i` of a core point exceeds 5 %, the A/A run of that point is repeated in new rounds
-  (at least 10), at most twice, and `sigma_i` is taken from the last repetition alone; until the repetition ends the
-  verdict of the device is not final. If `sigma_i` is still above 5 % after two repetitions, or if its old version fails
-  in the A/A run but not in the A/B rounds, so that `sigma_i` is undefined, the point is not judged on this device: it
-  leaves the means and the CUB rule, stays bound by the 10 % rule, takes `delta_i = 3 %` for the report, and the report
-  lists it as a candidate for a review of the core. If the old version fails in the A/B rounds too, the rule of Failures
-  applies. The significantly slower points are reported; the rules below decide, some of them through this test.
+- **Rounds and a point.**
+  - **Rounds.** A change is measured in at least 6 rounds, in pairs (an even number of rounds). A round runs every point
+    once with the old and once with the new version, each run in its own process.
+  - **Order.** The points run in a new random order in every round, all drawn from one fixed seed, which the report
+    prints. The two versions of a point run back to back, the old one first in one round of a pair and the new one first
+    in the other.
+  - **Same conditions.** Both versions are built with the same compiler and options from the same benchmark sources,
+    generator and configuration files, so that only the oneDPL headers differ (for the first version of the fixed-length
+    overloads, whose old version is the offsets overload, the two versions are two benchmarks of the same headers, run
+    on the same layouts), and run on the same device in the same job.
+  - **Estimate.** The estimate of a point `i` is the median of its ratios new / old over its `r_i` rounds (at least 6,
+    and 6 more after a re-measurement).
+  - **Significantly slower.** The point is significantly slower when at least `ceil(0.8 * r_i)` of its ratios (5 of 6
+    rounds) exceed `1 + delta_i`, with `delta_i = max(3 %, 3 * sigma_i)`.
+  - **The noise `sigma_i`.** `sigma_i` is the sample standard deviation of `ln(t_old / t_old')`, the logarithm of the
+    ratio of the two runs of the old version (`t_old` and `t_old'`) of a round, over at least 10 rounds of an A/A run of
+    the point by the same scheme, in which the old version is run against itself; for small `sigma_i` it equals the
+    relative noise of a ratio.
+  - **Which points have an A/A run.** Every A/B run includes the A/A run of the core points; the other points, which
+    have none, take `delta_i = 3 %`, which only decides whether the report calls a point significantly slower.
+  - **A noisy point.** When `sigma_i` of a core point exceeds 5 %, the A/A run of that point is repeated in new rounds
+    (at least 10), at most twice, and `sigma_i` is taken from the last repetition alone; until the repetition ends the
+    verdict of the device is not final.
+  - **A point that is not judged.** If `sigma_i` is still above 5 % after two repetitions, or if its old version fails
+    in the A/A run but not in the A/B rounds, so that `sigma_i` is undefined, the point is not judged on this device: it
+    leaves the means and the CUB rule, stays bound by the 10 % rule, takes `delta_i = 3 %` for the report, and the
+    report lists it as a candidate for a review of the core. If the old version fails in the A/B rounds too, the rule of
+    Failures applies.
+  - **Use of the test.** The significantly slower points are reported; the rules below decide, some of them through this
+    test.
 - **A family.** The geometric mean `G` of the estimates over the core points of each family must not exceed 1.02 by more
   than its noise: with logarithms, `ln(G) <= ln(1.02) + 3 * sqrt(sum(pi/2 * sigma_i^2 / r_i)) / p` for its `p` points
   that are still in the means, `pi/2 * sigma_i^2 / r_i` being the asymptotic variance, for normal noise, of the median
@@ -2034,41 +2081,49 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
   every point that breaks the 10 % rule, every core point of a family or of the set that fails, and every point whose
   CUB status changed, are measured once more in 6 new rounds, which are added to their earlier ones (`r_i = 12` when the
   first measurement had 6 rounds); then all rules are evaluated again, and this verdict is final.
-- **Failures.** A crash or a timeout of either version on any point is run once more, right after the failure, and the
-  repeat takes the place of the failed run in its round; a failed verification is not repeated (a benchmark reports a
-  failed verification by the message `FAILED` that it prints to the standard error before it aborts, so the driver of
-  the A/B run tells it from a crash by that message, not by the exit status). A failure of the new version that recurs,
-  or a failed verification of it, fails the change. The report lists every failure, also one that did not recur. A
-  timeout is a process that runs longer than 600 s (the option `-t` of the runner). The verification of
-  `reduce_by_segment_offsets` compares every sum with a reference summed in `long double` within a relative
-  10<sup>-3</sup>, which assumes that long sums are formed from partial sums combined in a tree, as parallel
-  implementations do (the input values are not negative, so a sum has no cancellation, and an empty segment must give
-  exactly the initial value), and fails on a NaN or an infinity. If the old version fails on a point (a crash or a
-  timeout that recurs, or a failed verification), whatever the new version does there, the change does not fail through
-  that point: the whole point is excluded from every rule and leaves the means, and the report lists it. The number of
-  samples of a version of a point is the number of its timed calls, without the warm-up calls, the smallest over its
-  runs in the rounds of the A/B run, the re-measurement included. If either version has fewer than 10 samples, the rule
-  of [Section 5](#5-measurement-methodology) applies: the point is remeasured or reported as inconclusive. The report
-  lists these points. The driver of the A/B run starts every run itself, with the benchmark binary and its configuration
-  of the point, or with the runner on a configuration of one point, in a data directory of its own for every run,
-  because the runner erases the earlier files of the benchmark in its data directory; with the runner it passes `-e`, so
-  that a failed or skipped run shows in the exit status, and `-t 600`.
+- **Failures.**
+  - **Repeat.** A crash or a timeout of either version on any point is run once more, right after the failure, and the
+    repeat takes the place of the failed run in its round. A failed verification is not repeated (a benchmark reports a
+    failed verification by the message `FAILED` that it prints to the standard error before it aborts, so the driver of
+    the A/B run tells it from a crash by that message, not by the exit status).
+  - **The new version fails.** A failure of the new version that recurs, or a failed verification of it, fails the
+    change. The report lists every failure, also one that did not recur.
+  - **Timeout.** A timeout is a process that runs longer than 600 s (the option `-t` of the runner).
+  - **Verification.** The verification of `reduce_by_segment_offsets` compares every sum with a reference summed in
+    `long double` within a relative 10<sup>-3</sup>, which assumes that long sums are formed from partial sums combined
+    in a tree, as parallel implementations do (the input values are not negative, so a sum has no cancellation, and an
+    empty segment must give exactly the initial value), and fails on a NaN or an infinity.
+  - **The old version fails.** If the old version fails on a point (a crash or a timeout that recurs, or a failed
+    verification), whatever the new version does there, the change does not fail through that point: the whole point is
+    excluded from every rule and leaves the means, and the report lists it.
+  - **Too few samples.** The number of samples of a version of a point is the number of its timed calls, without the
+    warm-up calls, the smallest over its runs in the rounds of the A/B run, the re-measurement included. If either
+    version has fewer than 10 samples, the rule of [Section 5](#5-measurement-methodology) applies: the point is
+    remeasured or reported as inconclusive. The report lists these points.
+  - **The driver.** The driver of the A/B run starts every run itself, with the benchmark binary and its configuration
+    of the point, or with the runner on a configuration of one point, in a data directory of its own for every run,
+    because the runner erases the earlier files of the benchmark in its data directory; with the runner it passes `-e`,
+    so that a failed or skipped run shows in the exit status, and `-t 600`.
 - **CUB.** This comparison is descriptive only ([Section 6.1](#61-regression-policy)); the rule below belongs to the
-  candidate procedure. A core point is slower than CUB when its time exceeds that of CUB on the paired device by more
-  than `delta_i`. A change must not make slower than CUB a core point that was not slower before. The status of a point
-  changes when `t_new > (1 + delta_i) * t_CUB` and `t_old <= (1 + delta_i) * t_CUB` and the point is significantly
-  slower, where `t_old` and `t_new` are the medians of the times of the old and the new version over the rounds of the
-  point and `t_CUB` is the cold time of the point on the paired device, measured by the same protocol. The number of
-  such points therefore does not grow through a significant slowdown. The status depends on the pair of devices, so it
-  is a tripwire, not a property of the code ([Section 5.1](#51-types-and-operations-a-separate-benchmark-axis)). The CUB
-  times lack the allocation of the temporary memory (see [F.2](#f2-what-the-time-of-a-call-consists-of)); a point
-  without a CUB time (not measured, e.g. at its full size, a failure of CUB, no paired device or a layout hash different
-  from that of the oneDPL result) is not judged by this rule, and the report lists it. Points that have a CUB time,
-  where the time of the new version, the median over its rounds, is at least 2x that of CUB, are critical and are
-  addressed first; this mark does not enter the verdict, and the points with `n` < 2<sup>16</sup> are exempt from it,
-  because their time in oneDPL includes the allocation of the temporary memory, which that of CUB does not. The status
-  rule has no such exemption, because it needs a significant slowdown of the new version, which the allocation in the
-  time of oneDPL does not cause (it is the same in both versions).
+  candidate procedure.
+  - **The rule.** A core point is slower than CUB when its time exceeds that of CUB on the paired device by more than
+    `delta_i`. A change must not make slower than CUB a core point that was not slower before.
+  - **Change of status.** The status of a point changes when `t_new > (1 + delta_i) * t_CUB` and `t_old <= (1 +
+    delta_i) * t_CUB` and the point is significantly slower, where `t_old` and `t_new` are the medians of the times of
+    the old and the new version over the rounds of the point and `t_CUB` is the cold time of the point on the paired
+    device, measured by the same protocol. The number of such points therefore does not grow through a significant
+    slowdown.
+  - **A tripwire.** The status depends on the pair of devices, so it is a tripwire, not a property of the code ([Section
+    5.1](#51-types-and-operations-a-separate-benchmark-axis)).
+  - **Points without a CUB time.** The CUB times lack the allocation of the temporary memory (see
+    [F.2](#f2-what-the-time-of-a-call-consists-of)); a point without a CUB time (not measured, e.g. at its full size, a
+    failure of CUB, no paired device or a layout hash different from that of the oneDPL result) is not judged by this
+    rule, and the report lists it.
+  - **Critical points.** Points that have a CUB time, where the time of the new version, the median over its rounds, is
+    at least 2x that of CUB, are critical and are addressed first; this mark does not enter the verdict, and the points
+    with `n` < 2<sup>16</sup> are exempt from it, because their time in oneDPL includes the allocation of the temporary
+    memory, which that of CUB does not. The status rule has no such exemption, because it needs a significant slowdown
+    of the new version, which the allocation in the time of oneDPL does not cause (it is the same in both versions).
 - **Other points.** The other points (the extended sweeps and the other uses) are diagnostic: they are reported, do not
   enter the means and are not bound by the rules of this procedure; a doubtful result on a layout derived from a
   reference input is checked on its real file on demand ([Appendix B](#appendix-b-real-data-files)).
