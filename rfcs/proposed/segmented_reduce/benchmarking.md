@@ -744,7 +744,7 @@ Rules for the shared infrastructure:
   `seggen`.
 - **Unsupported fields.** Reject unsupported fields rather than silently ignoring them.
 
-Illustrative configuration syntax (not a claim about the existing parser):
+Illustrative configuration syntax:
 
 ```text
 # segment_regions.txt (offsets benchmark)
