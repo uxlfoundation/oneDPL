@@ -696,7 +696,7 @@ The prototype of the offsets generator shows what exact agreement takes:
 - **The prototype result.** In the prototype, an independent Python implementation of the generator and builds with
   several compilers gave byte-identical layouts; a self-check compares the hashes of a set of test layouts with built-in
   values, and the runner skips the generated layouts when the check fails.
-- **Open.** The CUDA build has not been checked yet.
+- **The CUDA build.** Built by the CUDA compiler, the generator passes the same self-check.
 
 The primitives are built by these rules:
 
