@@ -695,7 +695,8 @@ The prototype of the offsets generator shows what exact agreement takes:
   exact share.
 - **The prototype result.** In the prototype, an independent Python implementation of the generator and builds with
   several compilers gave byte-identical layouts; a self-check compares the hashes of a set of test layouts with built-in
-  values, and the runner skips the generated layouts when the check fails.
+  values, and the runner (the script that starts the benchmark binaries and collects their results) skips the generated
+  layouts when the check fails.
 - **The CUDA build.** Built by the CUDA compiler, the generator passes the same self-check.
 
 The primitives are built by these rules:
@@ -823,24 +824,27 @@ Integration into the existing suite:
 
 ### 3.7 Implementation status
 
-The oneDPL benchmark suite has the runner and a benchmark of the key-based `reduce_by_segment`; the other parts below
-exist as an unmerged prototype or are new.
+[Table 13](#table-13) gives the state of every part that the two benchmarks need. A part is in one of three states: it
+exists in the oneDPL benchmark suite, it exists in a prototype that is not merged, or it is new, i.e. still to be
+written. The suite has the runner, the measurement harness and a benchmark of the key-based `reduce_by_segment`;
+everything else is in the prototype or is new.
 
 <a id="table-13"></a>**Table 13. Implementation status.** One row per area: its status.
 
 | Area | Status |
 |---|---|
-| Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of [Section 3](#3-offsets-generator-requirements) and checked for identical offsets in the oneDPL and CUB builds ([Section 3.4](#34-offsets-generator-contract)) |
-| Common configuration infrastructure | Parsing and expansion of region files in the prototype; to be shared by the two benchmarks |
-| Offsets benchmark, oneDPL and CUB | Unmerged prototype |
-| Fixed-length benchmark, oneDPL and CUB | Unmerged prototype; takes L and M directly, value generation only, no segment allocation |
-| Core configuration files | The prototype has files of an earlier set of points; parser-compatible files for the 30 + 24 points of [Appendix C](#appendix-c-proposed-configuration-files) are new |
-| Measurement harness | Exists: warm-up, target time, cold and warm builds; the reported median still includes warm-up calls, and the existing cold build writes its flush buffer, the buffer it goes through before every call to evict the input from the cache ([Section 5](#5-measurement-methodology), [Appendix F.1](#f1-measurement-protocol)) |
-| Runner and reporting | Runner exists; its options for region files, timeouts and strict exit status are in the prototype; core/extended selection, matching layout IDs and per-family results are new |
+| Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of [Section 3](#3-offsets-generator-requirements) and then checked again for identical offsets in the oneDPL and CUB builds ([Section 3.4](#34-offsets-generator-contract)). Writing a layout to a file ([Appendix B.1](#b1-file-format-of-the-segments)) is new |
+| Common configuration infrastructure | In the prototype: parsing and expansion of the region files; to be shared by the two benchmarks |
+| Offsets benchmark, oneDPL and CUB | Unmerged prototype; it can load a layout from a file ([Appendix B.1](#b1-file-format-of-the-segments)) |
+| Fixed-length benchmark, oneDPL and CUB | Unmerged prototype; it takes L and M directly, generates only the values and allocates no offsets |
+| Core configuration files | The prototype has files of an earlier set of points; files for the 30 + 24 points of [Appendix C](#appendix-c-proposed-configuration-files) in the syntax of the parser are new |
+| Measurement harness | Exists: warm-up, target time, cold and warm builds. It differs from the target protocol in two things: the reported median still includes the warm-up calls, and the cold build writes the buffer that it goes through before every call to evict the input from the cache, instead of reading it ([Section 5](#5-measurement-methodology), [Appendix F.1](#f1-measurement-protocol)) |
+| Runner and reporting | The runner exists. In the prototype: its options for the region file, for a timeout and for a strict exit status (a failed or skipped run fails the whole run). New: the selection of the core or the extended set, the matching of the results by layout identifier, and the results per family |
 | Validation | New: coverage, with real data as an option ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)), optimization sensitivity ([Section 6.3](#63-sensitivity-and-redundancy-study)), elapsed suite cost ([Section 6.4](#64-suite-cost)) |
 
-Which sets run weekly, in the A/B runs of a change, locally and on demand is decided together with the time budget, from
-the measured elapsed time ([Section 6.4](#64-suite-cost)), not from the number of layout points.
+Which sets run weekly, which in the A/B runs of a change, which locally and which on demand is not decided here: it is
+decided together with the time budget, from the measured elapsed time ([Section 6.4](#64-suite-cost)), not from the
+number of layout points.
 
 ## 4. Proposed core benchmark inputs
 
