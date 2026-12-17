@@ -603,10 +603,12 @@ model uses 13/16 = 81.25 % and mean 0.25, close to the observed CMS example, not
   example in [Section 2.8](#28-additional-evidence-from-library-call-sites-2902) supplies another concentration anchor
   (approximately 89.6 %). ([S4][s4], [S5][s5], [S1][s1], [S37][s37])
 
-All preset values and analytical statistics below are proposed/derived, not empirical fit results. The selected N values
-are engineering starting points that bracket many observed sizes and expose overhead versus throughput; 2<sup>16</sup>
-is smaller than the 16 reference layouts and deliberately probes that regime. The regular suite is not a full Cartesian
-product.
+The presets of [Section 3.3](#33-exact-synthetic-presets-and-diagnostics) are not fitted to measured data. Their values
+(lengths, ranges and weights) are proposed by this RFC, and their statistics (mean, CV, max/mean) are derived from these
+values by arithmetic. The selected values of N are engineering starting points: they bracket many observed sizes and
+show the overhead of a call (small N) as well as its throughput (large N). 2<sup>16</sup> is smaller than the input size
+of every one of the 16 reference layouts and deliberately probes that regime. The regular suite is not a full Cartesian
+product of presets and sizes.
 
 <!-- pagebreak -->
 ### 3.3 Exact synthetic presets and diagnostics
