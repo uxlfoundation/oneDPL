@@ -323,8 +323,8 @@ segment sizes. They concluded that modeled performance differed too much and tha
 Segmented reduction was more amenable to fitting than segmented sort, but only with a high tolerance; detailed
 measurements are not public in the cited issues. ([S46][s46], [S47][s47])
 
-A check on the prototype points the same way. For each of the 16 reference inputs a synthetic copy was fitted to three
-statistics of the input:
+A check made for this RFC on the prototype points the same way. For each of the 16 reference inputs a synthetic copy was
+fitted to three statistics of the input:
 
 - the histogram of the segment lengths by powers of two (at most 1.3 % of the segments of a copy fall into another
   bucket);
@@ -336,9 +336,14 @@ were close to their originals. Four differed beyond the noise of the runs: `rail
 `webbase-1M`. These inputs have a block structure (rows that repeat in blocks, or related rows that lie together), which
 the statistics above do not capture. This is a preliminary prototype observation.
 
-The conclusion for oneDPL: a fitted copy is only a coarse substitute for its real layout, and a statistical match is not
-proof of a performance match. So no fitted copy of every reference input is required. Synthetic layouts serve controlled
-experiments that isolate one characteristic, and real layouts remain necessary to validate the coverage.
+What this means for the oneDPL benchmarks:
+
+- **Do not imitate real inputs.** A layout generated to match the statistics of a real input can still run at a
+  different speed, so the benchmarks do not try to reproduce every reference input.
+- **Use synthetic layouts for controlled experiments.** They isolate one characteristic at a time, such as the spread,
+  the tail or the empty segments ([Section 4.1](#41-controlled-comparisons)).
+- **Use real layouts as the check.** The original reference inputs remain necessary to validate that the synthetic set
+  covers the behavior of real data ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
 
 <!-- pagebreak -->
 ### 2.6 Empty segments and ordering
