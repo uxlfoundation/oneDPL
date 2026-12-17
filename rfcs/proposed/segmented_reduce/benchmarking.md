@@ -802,7 +802,9 @@ Every point records:
 - **Statistics.** N, M, the mean, the CV, the extrema, the share of empty segments, the longest run of empty segments,
   the histograms of the segments and of the elements, and the concentration of the elements, as applicable. For a
   fixed-length point the statistics are computed from L and M.
-- **Seeds.** The seed of the values, separately from the seed of the layout.
+- **Seeds.** Two seeds, recorded separately so that either can be changed without the other: the seed of the layout,
+  from which the offsets generator draws the lengths and their order, and the seed of the values, from which the input
+  values are generated. A fixed-length point has only the seed of the values.
 
 A/B comparisons (the old and the new implementation on the same input) and comparisons of the two overloads must use
 identical values and identical segment boundaries.
