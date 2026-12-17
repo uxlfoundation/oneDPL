@@ -710,6 +710,10 @@ further matched histograms in extended experiments if separation is necessary.
 
 ### 4.2 Offset-based segments
 
+This subsection lists the benchmark points of the offsets overload. Each row of the table gives one reporting family,
+the presets in it, and the number of elements N at which they are run. Where a row says "each", every preset of the row
+is run at each listed N. The notes below the table explain the choice of N.
+
 | Family | Presets | N (elements) |
 |---|---|---|
 | Regular | fixed_2, fixed_64, fixed_4096 | 2<sup>16</sup>, 2<sup>24</sup> each |
@@ -723,20 +727,29 @@ further matched histograms in extended experiments if separation is necessary.
 | Dominant segment | giant (mean 64, 90 % in one segment) | 2<sup>16</sup>, 2<sup>24</sup> |
 | Small call | small_fixed_2, small_broad (fixed_2 and broad) | 1024 each |
 
-**30 offset-based points.** The lower N for fixed_4, short_tail and extreme_tail is shared to enable matched
-comparisons. The preset fixed_4 therefore joins the mean-length comparison of the regular presets only at N =
-2<sup>24</sup>. This lower N (2<sup>17</sup>) is chosen for exact extreme-tail weights: the histogram contains 32768
-segments and 131072 elements per repetition. The largest length of extreme_tail remains 6000 as N grows; the number of
-rare tail segments scales with M. The mostly-empty upper N limits offset and output memory (M = 4N). Group the
-small-call points separately in reporting. At mean 1024, the smaller N gives 64 segments and the larger N gives 16384;
-this probes both limited and abundant inter-segment parallelism. Include fixed_1024 at the same sizes in the extended
-set if a matched spread comparison is needed. [Table E2](#table-e2) maps the families of real data to these presets.
+**30 offset-based points.** Notes on the choice of N and on reporting:
 
-The same shapes are grouped in four ways in this document, each for its own purpose: the classes of [Section
-2.2](#22-classes-of-the-reference-distributions-and-their-typical-members) group the reference distributions by their
-statistics, the families of [Table E2](#table-e2) group the real data by where it occurs, the reporting families above
-group the presets, and the rows of the template of [Section 6.3](#63-sensitivity-and-redundancy-study) combine reporting
-families. [Table 3](#table-3) relates the four.
+- **Lower N for fixed_4, short_tail and extreme_tail.** The lower N is shared to enable matched comparisons. The preset
+  fixed_4 therefore joins the mean-length comparison of the regular presets only at N = 2<sup>24</sup>.
+- **Why 2<sup>17</sup>.** This lower N (2<sup>17</sup>) is chosen for exact extreme-tail weights: the histogram contains
+  32768 segments and 131072 elements per repetition. The largest length of extreme_tail remains 6000 as N grows; the
+  number of rare tail segments scales with M.
+- **Upper N of mostly_empty.** The mostly-empty upper N limits offset and output memory (M = 4N).
+- **Small-call points.** Group the small-call points separately in reporting.
+- **Mean 1024.** At mean 1024, the smaller N gives 64 segments and the larger N gives 16384; this probes both limited
+  and abundant inter-segment parallelism. Include fixed_1024 at the same sizes in the extended set if a matched spread
+  comparison is needed.
+- **Real data.** [Table E2](#table-e2) maps the families of real data to these presets.
+
+The same shapes are grouped in four ways in this document, each for its own purpose:
+
+- **Classes of [Section 2.2](#22-classes-of-the-reference-distributions-and-their-typical-members).** They group the
+  reference distributions by their statistics.
+- **Families of [Table E2](#table-e2).** They group the real data by where it occurs.
+- **Reporting families above.** They group the presets.
+- **Rows of the template of [Section 6.3](#63-sensitivity-and-redundancy-study).** They combine reporting families.
+
+[Table 3](#table-3) relates the four.
 
 <a id="table-3"></a>**Table 3. The reporting families and the other groupings.** One row per reporting family of the
 offsets benchmark, or several with the same mapping: the class of [Section
@@ -773,9 +786,12 @@ overload in three ways:
 The benchmark therefore covers lengths for every mapping and compares the fixed-length overloads with the offsets
 overload on the same layouts, which shows what the known length gains.
 
-Use `L` and `M` as independent controls. `N=M*L` is derived. L controls the work per output and opportunities for
-intra-segment parallelism; M controls the number of independent reductions and output work. Changing M at fixed L
-changes N as well. A fixed-N sweep changes L and M together, so neither sweep alone isolates all effects.
+Use `L` and `M` as independent controls. `N=M*L` is derived.
+
+- **L** controls the work per output and opportunities for intra-segment parallelism.
+- **M** controls the number of independent reductions and output work.
+- **Changing M at fixed L changes N as well.** A fixed-N sweep changes L and M together, so neither sweep alone isolates
+  all effects.
 
 | Selection | What it answers | How to run |
 |---|---|---|
@@ -784,11 +800,16 @@ changes N as well. A fixed-N sweep changes L and M together, so neither sweep al
 | Fixed-L sweep | How do parallelism and total work scale for a given segment length? | L selected from core; M=1, 4, 16, 64, 256, 1024, 4096, ... subject to memory and time budget. |
 | Boundary sweep | Do small changes in length cause performance cliffs? | L=2<sup>k</sup>-1, 2<sup>k</sup>, 2<sup>k</sup>+1 (e.g. 7/8/9, 31/32/33, 63/64/65, 255/256/257); hold M constant. |
 
-Core points are a compact initial subset, not the Cartesian product of these axes. Application anchors include
-non-power-of-two lengths; powers of two supply a common scale reference. Boundary experiments are device-independent
-stress tests, not copies of dispatch thresholds from PR #2951 ([S50][s50]). With non-power-of-two L in a fixed-N
-comparison, either choose a shared divisible N or report the exact N=M*L; never silently truncate a segment. [Appendix
-E.3](#e3-uses-of-segments-of-one-length) lists the documented uses behind the application anchors.
+Core points are a compact initial subset, not the Cartesian product of these axes.
+
+- **Anchors and powers of two.** Application anchors include non-power-of-two lengths; powers of two supply a common
+  scale reference.
+- **Boundary experiments.** They are device-independent stress tests, not copies of dispatch thresholds from PR #2951
+  ([S50][s50]).
+- **Non-power-of-two L in a fixed-N comparison.** Either choose a shared divisible N or report the exact N=M*L; never
+  silently truncate a segment.
+- **Sources of the anchors.** [Appendix E.3](#e3-uses-of-segments-of-one-length) lists the documented uses behind the
+  application anchors.
 
 | L | Small M | Large / anchor M | Basis for inclusion |
 |---:|---:|---:|---|
@@ -805,15 +826,19 @@ E.3](#e3-uses-of-segments-of-one-length) lists the documented uses behind the ap
 | 128,256 | 1 | 64 | Larger vocabulary; illustrative batches ([S25][s25]) |
 | 4,194,304 | 1 | 4 | Trace-column scale; memory-bounded stress points ([S1][s1], [S29][s29], [S30][s30]) |
 
-**24 fixed-length core points.** The exact documented anchors are the CuPy sweep at L=1 and 32, the CCCL L=2 reproducer,
-conf5, and the CEED L=512 benchmark configuration; other M values are representative choices or application-scale
-configurations, not measured production calls. ([S2][s2], [S3][s3], [S4][s4], [S19][s19]) L=1024 is a code-path
-threshold, not evidence that this exact length dominates. The very long Airbender points deliberately use fewer columns
-than the cited proof tree of 12 to 192 columns; a larger point at M=12 or 96 is extended and memory-gated. The
-vocabulary and normalization cases establish layouts, not the use of sum in those applications. The small M of 64 is one
-value for all lengths up to 4096: like the 64 segments of the offsets points of mean 1024 at N = 2<sup>16</sup>
-([Section 4.2](#42-offset-based-segments)), it probes limited inter-segment parallelism. It is a chosen value, not a
-documented one; the longer lengths take M = 1 as their small point.
+**24 fixed-length core points.** What the points rest on, and what they do not show:
+
+- **Anchors and other M values.** The exact documented anchors are the CuPy sweep at L=1 and 32, the CCCL L=2
+  reproducer, conf5, and the CEED L=512 benchmark configuration; other M values are representative choices or
+  application-scale configurations, not measured production calls. ([S2][s2], [S3][s3], [S4][s4], [S19][s19])
+- **L=1024.** It is a code-path threshold, not evidence that this exact length dominates.
+- **Very long Airbender points.** They deliberately use fewer columns than the cited proof tree of 12 to 192 columns; a
+  larger point at M=12 or 96 is extended and memory-gated.
+- **Vocabulary and normalization cases.** They establish layouts, not the use of sum in those applications.
+- **Small M of 64.** It is one value for all lengths up to 4096: like the 64 segments of the offsets points of mean 1024
+  at N = 2<sup>16</sup> ([Section 4.2](#42-offset-based-segments)), it probes limited inter-segment parallelism. It is a
+  chosen value, not a documented one.
+- **Longer lengths.** The longer lengths take M = 1 as their small point.
 
 <a id="figure-8"></a>![Fixed-length workload parameter space](figures/fixed_parameter_space.svg)
 
@@ -821,15 +846,25 @@ documented one; the longer lengths take M = 1 as their small point.
 not observed production frequencies. Both axes are logarithmic. [Open the
 figure](figures/fixed_parameter_space.svg?raw=true) to see the value under the mouse pointer.*
 
-For M=1, compare ordinary `reduce` where operation, initial value, data and timing contract are equivalent. Compare
-fixed-length oneDPL with fixed-length CUB where available, and with oneDPL offsets using identical logical boundaries;
-the explicit-array baseline has additional metadata traffic by design. Report implicit-offset comparators separately.
-Group fixed results into short (L<=32), medium (32<L<=4096) and long (L>4096) reporting families; these are not dispatch
-thresholds. The bounds are chosen so that every family has several core points (8, 10 and 6 of the 24): 32 is the upper
-bound of the first class of lengths of [Table E3](#table-e3), and 4096 is the longest core length that is run with many
-segments (the longer core lengths have at most 64).
+Compare the fixed-length results as follows:
+
+- **M=1.** Compare ordinary `reduce` where operation, initial value, data and timing contract are equivalent.
+- **Fixed-length CUB.** Compare fixed-length oneDPL with fixed-length CUB where available.
+- **Offsets overload.** Compare fixed-length oneDPL with oneDPL offsets using identical logical boundaries; the
+  explicit-array baseline has additional metadata traffic by design.
+- **Implicit-offset comparators.** Report them separately.
+- **Reporting families.** Group fixed results into short (L<=32), medium (32<L<=4096) and long (L>4096) reporting
+  families; these are not dispatch thresholds.
+- **Why these bounds.** The bounds are chosen so that every family has several core points (8, 10 and 6 of the 24): 32
+  is the upper bound of the first class of lengths of [Table E3](#table-e3), and 4096 is the longest core length that is
+  run with many segments (the longer core lengths have at most 64).
 
 ### 4.4 Extended and real-data coverage
+
+This subsection lists the axes that go beyond the core points of [Section 4.2](#42-offset-based-segments) and [Section
+4.3](#43-fixed-length-segments-parameters-and-core-selection). Each row of the table names an additional axis and gives
+the reason for it or what it covers. These axes are optional: there is no requirement to implement every optional
+control up front.
 
 | Additional axis | Reason |
 |---|---|
@@ -863,20 +898,26 @@ methodology; where the two differ, this section applies.
 | Same values, types, operation, init and layout | Makes A/B comparison attributable to the implementation |
 | Separate cold and warm cache runs | Avoids conflating memory residency with algorithm throughput |
 
-Use the existing harness and document its actual estimator; the target excludes all warm-up calls from the reported
-latency statistics and the timed sample count. If the sample count is insufficient (the candidate procedure of [Appendix
-F.5](#f5-how-results-are-judged) uses a minimum of 10 timed calls), remeasure with a suitable time budget or report an
-inconclusive result; do not infer a regression from the sample count alone. Use cold-cache measurements as the primary
-regular protocol, with warm-cache measurements as a separate diagnostic on selected points ([Section
-6.2](#62-validate-coverage-before-finalizing-the-core)). Record eviction method and buffer size, complete cache
-preparation before timing, and avoid dirty-line write-back bias where possible (a flush that writes leaves modified
-lines in the cache, and the timed call pays for writing them back to memory). A flush that reads its buffer avoids that
-bias and is preferred, but it is not required: the existing harness writes the buffer, and the change that reads it is
-not merged yet ([Appendix F.1](#f1-measurement-protocol)). Do not claim that cache eviction guarantees every access
-misses or makes devices directly comparable. Benchmark setup, input generation, transfers, caller-managed allocations
-and cache preparation are excluded. All host-side and device-side work performed within the algorithm call is included.
-Cache eviction aims to reduce data residency and dirty-line write-back effects; it does not guarantee a particular cache
-state or equal warm/cold times.
+Use the existing harness and document its actual estimator.
+
+- **Samples.** The target excludes all warm-up calls from the reported latency statistics and the timed sample count. If
+  the sample count is insufficient (the candidate procedure of [Appendix F.5](#f5-how-results-are-judged) uses a minimum
+  of 10 timed calls), remeasure with a suitable time budget or report an inconclusive result; do not infer a regression
+  from the sample count alone.
+- **Cold and warm cache.** Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as
+  a separate diagnostic on selected points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
+- **Eviction.** Record eviction method and buffer size, complete cache preparation before timing, and avoid dirty-line
+  write-back bias where possible (a flush that writes leaves modified lines in the cache, and the timed call pays for
+  writing them back to memory).
+- **Reading flush.** A flush that reads its buffer avoids that bias and is preferred, but it is not required: the
+  existing harness writes the buffer, and the change that reads it is not merged yet ([Appendix
+  F.1](#f1-measurement-protocol)).
+- **What eviction does not do.** Cache eviction aims to reduce data residency and dirty-line write-back effects; it does
+  not guarantee a particular cache state or equal warm/cold times. Do not claim that cache eviction guarantees every
+  access misses or makes devices directly comparable.
+- **Excluded.** Benchmark setup, input generation, transfers, caller-managed allocations and cache preparation are
+  excluded.
+- **Included.** All host-side and device-side work performed within the algorithm call is included.
 
 Start with `float` values, addition and 32-bit offsets where valid.
 
@@ -895,19 +936,29 @@ support, not a Cartesian product with the 54 core layouts.
 | CuPy, TensorFlow, CatBoost, AIMET: sum, min/max or product; OneFlow/AITemplate/Jittor arg reductions. ([S1][s1], [S42][s42], [S36][s36]) | min/max and product with controlled values; optional associative argmax pair (defined tie policy) only if supported. |
 
 Use a few representative layouts per overload: short and long regular layouts for fixed length; short, heavy-tail and
-dominant-segment layouts for offsets. Select meaningful type/operation pairs (not every combination), include arithmetic
-and generic paths, record actual input/accumulator/output types and operation, and verify identities, conversions and
-numeric tolerances. Avoid integer overflow and trivial all-zero products. Widening or transform semantics must match the
-measured overload; do not silently substitute a different API. Exact 16-bit types and supported custom accumulators
-require implementation validation. Additional type/operation configurations are extended measurements, not part of the
-54 core layout count.
+dominant-segment layouts for offsets.
 
-For CUB, query and allocate caller-managed temporary storage outside the timed interval and reuse it; oneDPL internal
-allocations remain included in its public API timing. Document the API-contract difference and optionally measure CUB
-allocation-inclusive latency separately. For the fixed-length overloads, the CUB counterpart is its fixed-size segmented
-reduction, with its own benchmark ([S51][s51]). CUB is a useful external reference on a comparable NVIDIA device, not a
-universal acceptance threshold across different hardware. Do not mix host-completion timings with kernel-only event
-timings. Key-based comparisons require equivalent layouts; ordinary key-based reduction cannot represent empty segments.
+- **Pairs.** Select meaningful type/operation pairs (not every combination) and include arithmetic and generic paths.
+- **Record and verify.** Record actual input/accumulator/output types and operation, and verify identities, conversions
+  and numeric tolerances.
+- **Avoid.** Avoid integer overflow and trivial all-zero products.
+- **Semantics.** Widening or transform semantics must match the measured overload; do not silently substitute a
+  different API.
+- **Validation.** Exact 16-bit types and supported custom accumulators require implementation validation.
+- **Count.** Additional type/operation configurations are extended measurements, not part of the 54 core layout count.
+
+Comparison rules:
+
+- **CUB temporary storage.** For CUB, query and allocate caller-managed temporary storage outside the timed interval and
+  reuse it; oneDPL internal allocations remain included in its public API timing. Document the API-contract difference
+  and optionally measure CUB allocation-inclusive latency separately.
+- **Fixed-length overloads.** For the fixed-length overloads, the CUB counterpart is its fixed-size segmented reduction,
+  with its own benchmark ([S51][s51]).
+- **Role of CUB.** CUB is a useful external reference on a comparable NVIDIA device, not a universal acceptance
+  threshold across different hardware.
+- **Timing kind.** Do not mix host-completion timings with kernel-only event timings.
+- **Key-based comparisons.** Key-based comparisons require equivalent layouts; ordinary key-based reduction cannot
+  represent empty segments.
 
 ## 6. Evaluation and adoption
 
