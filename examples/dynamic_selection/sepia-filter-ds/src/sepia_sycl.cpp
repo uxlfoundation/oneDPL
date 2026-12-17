@@ -9,10 +9,6 @@
 #include <iostream>
 #include <sycl/sycl.hpp>
 
-// dpc_common.hpp can be found in the dev-utilities include folder.
-// e.g., $ONEAPI_ROOT/dev-utilities/<version>/include/dpc_common.hpp
-#include "dpc_common.hpp"
-
 // stb/*.h files can be found in the dev-utilities include folder.
 // e.g., $ONEAPI_ROOT/dev-utilities/<version>/include/stb/*.h
 #define STB_IMAGE_IMPLEMENTATION
