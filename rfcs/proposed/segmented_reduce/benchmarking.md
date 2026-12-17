@@ -427,16 +427,27 @@ in production.
 Sources: the references of each row; [#2902, workload survey][usage]; [CuPy issue][cupy]; [CCCL issue][small-sum]. The
 table is a review of those sources, not a new independent measurement campaign.
 
-**A particularly strong benchmark anchor.** In CCCL #921 a user reported about 1927 us for the CUB-backed sum of one
-million length-2 segments versus 56.4 us for a direct pairwise addition. This historical result motivates L=2 and
-M=1,000,000; it is not a claim about current CUB. CuPy #8092 also provides an independently motivated fixed-N sweep. The
-real conf5 matrix gives a second exact (L,M) anchor without a synthetic fit. ([S2][s2], [S3][s3], [S4][s4])
+**Strong benchmark anchors.**
+
+- **CCCL #921.** A user reported about 1927 us for the CUB-backed sum of one million length-2 segments versus 56.4 us
+  for a direct pairwise addition. This historical result motivates L=2 and M=1,000,000. It is not a claim about current
+  CUB.
+- **CuPy #8092.** It also provides an independently motivated fixed-N sweep.
+- **The real conf5 matrix.** It gives a second exact (L,M) anchor without a synthetic fit. ([S2][s2], [S3][s3],
+  [S4][s4])
 
 The numerical lengths span several orders of magnitude, with many non-powers of two. This supports three complementary
-selections: application anchors (documented pairs of L and M), a logarithmic sweep to reveal trends, and nearby boundary
-lengths (just below, at and just above a power of two) to expose alignment or tiling effects. The fixed-length
-benchmarks use L and M directly; N follows from their product. Partial or empty trailing segments are separate boundary
-cases, not the regular performance suite.
+selections:
+
+- **Application anchors.** Documented pairs of L and M.
+- **A logarithmic sweep.** It reveals trends.
+- **Nearby boundary lengths.** Just below, at and just above a power of two. They expose alignment or tiling effects.
+
+What this means for the oneDPL benchmarks:
+
+- **N is derived.** The fixed-length benchmarks use L and M directly; N follows from their product.
+- **Boundary cases stay separate.** Partial or empty trailing segments are separate boundary cases, not the regular
+  performance suite.
 
 <!-- pagebreak -->
 ### 2.8 Additional evidence from library call sites (#2902)
@@ -456,19 +467,24 @@ E](#appendix-e-real-uses-and-their-data) gives the uses and their data in more d
 | JIDT | L=500-4000, M=151, float sum in a documented benchmark. ([S1][s1], [S20][s20], [S21][s21]) | Extended fixed-length anchors with modest M. |
 | Dynamic embeddings | Survey derives L=13108, M=10, N=131080; int32 to int64. Equal-length benchmark layout, although the API accepts offsets. The single-table default of the same benchmark gives one segment of 196,608 buckets ([Section 2.7](#27-fixed-length-workloads-in-practice)). ([S1][s1], [S31][s31], [S32][s32]) | Extended equal-layout comparison and widening workload; preserve derivation as reported by #2902. |
 
-Do not infer runtime distributions from dispatch conditions. Do not assign production weights using repository stars or
-estimated launch counts; exclude test-only/dead paths as evidence of production demand. See the #2902 survey for
-individual call-site details and limitations. The core stays at 54 layouts; these additional anchors are extended
-candidates until measured.
+What this means for the oneDPL benchmarks:
+
+- **A dispatch condition is not a frequency.** Do not infer runtime distributions from dispatch conditions.
+- **Popularity is not a weight.** Do not assign production weights using repository stars or estimated launch counts;
+  exclude test-only/dead paths as evidence of production demand.
+- **Details.** See the #2902 survey for individual call-site details and limitations.
+- **Not in the core.** The core stays at 54 layouts; these additional anchors are extended candidates until measured.
 
 <!-- pagebreak -->
 ## 3. Offsets generator requirements
 
 The offsets generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
-nonnegative lengths, including the special case of equal lengths. Separate input controls from computed diagnostics. The
-following table specifies the offsets generator controls; fixed-length configuration is described in [Section
+nonnegative lengths, including the special case of equal lengths. Fixed-length configuration is described in [Section
 3.5](#35-two-benchmarks-shared-configuration-infrastructure). The design is a proposal motivated by the evidence in
 [Section 2](#2-observed-segment-length-distributions).
+
+Keep the input controls separate from the computed diagnostics. The table below lists the controls of the offsets
+generator. For each control, it gives the empirical motivation and the initial choice.
 
 | Control | Empirical motivation | Initial choice |
 |---|---|---|
@@ -494,32 +510,40 @@ machines; and oneDPL and CUB can be given identical inputs.
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
 | The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
-Only the offsets generator meets the last four criteria, and it meets the first one up to its parameters: a layout is
-defined by one line of text that includes its seed, the same description works for 2<sup>16</sup> and for 2<sup>28</sup>
-elements, nothing has to be downloaded, converted or stored, and the CUB counterpart of the benchmark is built on the
-same harness and the same generator. It shares the weakness of any synthetic data: its times need not equal those of
-real inputs, so the real files stay the reference ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
+Only the offsets generator meets the last four criteria. It meets the first one only up to its parameters.
+
+- **Reproducible.** A layout is defined by one line of text that includes its seed.
+- **Any size.** The same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements.
+- **No data files.** Nothing has to be downloaded, converted or stored.
+- **Identical inputs for oneDPL and CUB.** The CUB counterpart of the benchmark is built on the same harness and the
+  same generator.
+
+The offsets generator shares the weakness of any synthetic data: its times need not equal those of real inputs, so the
+real files stay the reference ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
 
 ### 3.2 Numerical calibration
 
-For a discrete uniform distribution on [a,b], the mean is `(a+b)/2` and the variance is `((b-a+1)^2-1)/12`. At mean 64,
-[48,80] gives CV 0.149 (within the observed narrow range 0.09-0.27); [1,127] gives CV 0.573 (within the moderate range
-0.55-0.72). The endpoints are chosen to keep the mean and M identical, not to fit particular matrices. A second narrow
-distribution [768,1280] has mean 1024 and population CV 0.145. It fills the gap between means 64 and 4096 and is
-motivated by the molecular-dynamics neighbor lists of the LAMMPS rhodopsin benchmark and the particle-flow candidates
-per CMS collision event (means 752 and 1606, CV 0.03 and 0.18 respectively). It is a representative intermediate scale,
-not a fit to either example. ([S9][s9], [S10][s10])
+For a discrete uniform distribution on [a,b], the mean is `(a+b)/2` and the variance is `((b-a+1)^2-1)/12`.
+
+- **Presets at mean 64.** [48,80] gives CV 0.149 (within the observed narrow range 0.09-0.27); [1,127] gives CV 0.573
+  (within the moderate range 0.55-0.72). The endpoints are chosen to keep the mean and M identical, not to fit
+  particular matrices.
+- **A second narrow distribution.** [768,1280] has mean 1024 and population CV 0.145. It fills the gap between means 64
+  and 4096. It is motivated by the molecular-dynamics neighbor lists of the LAMMPS rhodopsin benchmark and the
+  particle-flow candidates per CMS collision event (means 752 and 1606, CV 0.03 and 0.18 respectively). It is a
+  representative intermediate scale, not a fit to either example. ([S9][s9], [S10][s10])
 
 An empty share of 3/16 = 18.75 % lies within the observed 11.1-19.3 % range and allows exact counts. The high-empty
 model uses 13/16 = 81.25 % and mean 0.25, close to the observed CMS example, not an exact fit. ([S4][s4], [S5][s5],
 [S8][s8]) Encode zeros as histogram weights, not a redundant independent API parameter.
 
-The short-tail model covers max/mean = 96, near the lower end of the observed long-tail regime. A sparse extreme-tail
-model covers 1500, near the upper end among the reference inputs, and has CV 8.31, close to the reported 8.16 of
-webbase-1M. Its other statistics need not match that dataset. The 90 % dominant-segment case is a stress point motivated
-by the connected components of `web-Google` (97.73 % of the vertices in one component), not by the frequency of such
-cases. The CatBoost dataset example in [Section 2.8](#28-additional-evidence-from-library-call-sites-2902) supplies
-another concentration anchor (approximately 89.6 %). ([S4][s4], [S5][s5], [S1][s1], [S37][s37])
+- **Short tail.** The short-tail model covers max/mean = 96, near the lower end of the observed long-tail regime.
+- **Sparse extreme tail.** A sparse extreme-tail model covers 1500, near the upper end among the reference inputs, and
+  has CV 8.31, close to the reported 8.16 of webbase-1M. Its other statistics need not match that dataset.
+- **90 % dominant segment.** The 90 % dominant-segment case is a stress point motivated by the connected components of
+  `web-Google` (97.73 % of the vertices in one component), not by the frequency of such cases. The CatBoost dataset
+  example in [Section 2.8](#28-additional-evidence-from-library-call-sites-2902) supplies another concentration anchor
+  (approximately 89.6 %). ([S4][s4], [S5][s5], [S1][s1], [S37][s37])
 
 All preset values and analytical statistics below are proposed/derived, not empirical fit results. The selected N values
 are engineering starting points that bracket many observed sizes and expose overhead versus throughput; 2<sup>16</sup>
@@ -579,26 +603,39 @@ sequence may be loaded as a source instead of synthesized.
 | Implementation independence | No dependency on dispatch thresholds, sub-group width or algorithm internals |
 | Diagnostics | Record realized statistics and both histograms; undefined ratios marked N/A |
 
-The same specification, layout seed and generator version must produce identical logical offsets in the oneDPL and CUB
-benchmark builds, independently of the compiler and standard library implementation. Specify the random-number mapping
-and permutation algorithm, and verify equality using a canonical layout hash, computed over a serialization that does
-not depend on the width of the offset type. The fixed-length benchmark uses the canonical (L, M) identifier and does not
-materialize offsets.
+The oneDPL and CUB benchmark builds must agree exactly:
 
-The prototype of the offsets generator shows what this takes. The oneDPL and the CUB benchmarks are built by different
-compilers, and the fast floating-point models of some compilers contract a multiply and an add into one fused operation
-whatever the pragmas of the generator say. Steps with real numbers must therefore keep a fixed order of operations and
-use only correctly rounded operations, or the generator must use integer arithmetic only, which the primitives of this
-section allow: the lengths are scaled to the sum N in exact integer arithmetic, so that every length is the floor or the
-ceiling of its exact share. In the prototype, an independent Python implementation of the generator and builds with
-several compilers gave byte-identical layouts; a self-check compares the hashes of a set of test layouts with built-in
-values, and the runner skips the generated layouts when the check fails. The CUDA build has not been checked yet.
+- **Identical offsets.** The same specification, layout seed and generator version must produce identical logical
+  offsets in the oneDPL and CUB benchmark builds, independently of the compiler and standard library implementation.
+- **Specified algorithms.** Specify the random-number mapping and permutation algorithm.
+- **Hash check.** Verify equality using a canonical layout hash, computed over a serialization that does not depend on
+  the width of the offset type.
+- **Fixed-length benchmark.** The fixed-length benchmark uses the canonical (L, M) identifier and does not materialize
+  offsets.
 
-Use complementary pairs for symmetric uniforms (even M in selected points), exact integer histogram counts for the core,
-and a rounded dominant length with remaining elements distributed evenly. Reject incompatible counts rather than
-silently changing the last segment. For `cluster_zero`, start from the shuffled layout and stably move all zeros into
-one contiguous run. Since `mean = (1 - empty_share) * mean_positive`, varying zeros at fixed N and M requires changing
-positive lengths. Fitting arbitrary real layouts and further distribution primitives are optional extensions.
+The prototype of the offsets generator shows what this takes.
+
+- **The problem.** The oneDPL and the CUB benchmarks are built by different compilers, and the fast floating-point
+  models of some compilers contract a multiply and an add into one fused operation whatever the pragmas of the generator
+  say.
+- **The rule.** Steps with real numbers must therefore keep a fixed order of operations and use only correctly rounded
+  operations, or the generator must use integer arithmetic only.
+- **Integer arithmetic is possible.** The primitives of this section allow it: the lengths are scaled to the sum N in
+  exact integer arithmetic, so that every length is the floor or the ceiling of its exact share.
+- **The prototype result.** In the prototype, an independent Python implementation of the generator and builds with
+  several compilers gave byte-identical layouts; a self-check compares the hashes of a set of test layouts with built-in
+  values, and the runner skips the generated layouts when the check fails.
+- **Open.** The CUDA build has not been checked yet.
+
+- **Symmetric uniforms.** Use complementary pairs for symmetric uniforms (even M in selected points).
+- **Histograms.** Use exact integer histogram counts for the core. Reject incompatible counts rather than silently
+  changing the last segment.
+- **Dominant segment.** Use a rounded dominant length with remaining elements distributed evenly.
+- **`cluster_zero`.** For `cluster_zero`, start from the shuffled layout and stably move all zeros into one contiguous
+  run.
+- **Varying zeros.** Since `mean = (1 - empty_share) * mean_positive`, varying zeros at fixed N and M requires changing
+  positive lengths.
+- **Optional extensions.** Fitting arbitrary real layouts and further distribution primitives are optional extensions.
 
 ### 3.5 Two benchmarks, shared configuration infrastructure
 
@@ -641,11 +678,14 @@ fixed_4096: len=4096 m=64,2048
 [Appendix C](#appendix-c-proposed-configuration-files) gives complete proposed configuration files for the core sets,
 `segment_regions_core.txt` and `segment_regions_fixed_core.txt`, the core subsets of the two files above.
 
-For example, `len=4,8,16 m=1024,4096` expands to six fixed benchmark points. The fixed-length executable does not
-generate lengths or offsets, even for validation of its own regular layout or for hashing. Compare the two overloads by
-passing the same L/M pair to the offsets benchmark as a constant-length shape, generating `offset[i] = i*L` before
-timing. Use the same values and operation. An implicit offset iterator, if supported, is a distinct comparator. No
-fixed-length generator or separate descriptor-building API is required.
+For example, `len=4,8,16 m=1024,4096` expands to six fixed benchmark points.
+
+- **No generation.** The fixed-length executable does not generate lengths or offsets, even for validation of its own
+  regular layout or for hashing.
+- **Comparing the two overloads.** Compare the two overloads by passing the same L/M pair to the offsets benchmark as a
+  constant-length shape, generating `offset[i] = i*L` before timing. Use the same values and operation.
+- **Implicit offset iterator.** An implicit offset iterator, if supported, is a distinct comparator.
+- **Not required.** No fixed-length generator or separate descriptor-building API is required.
 
 ### 3.6 Reproducibility and integration
 
@@ -654,18 +694,23 @@ memory limits and representability before allocation. Cases such as L=0, M=0, in
 output segments belong in API-specific correctness/boundary tests according to the agreed semantics of RFC #2848
 ([S48][s48]), not silently rounded regular measurements.
 
-Record generator version and ordered-length hash for offsets, and a canonical (L,M) identifier for fixed points. Record
-N, M, mean, CV, extrema, zero share, longest zero run, segment and element histograms and concentration as applicable;
-fixed statistics are analytical. Record the value seed separately from layout seed. Identical values and logical
-boundaries are mandatory for A/B comparisons (the old and the new implementation on the same input) and for
-cross-overload comparisons.
+- **Layout identity.** Record generator version and ordered-length hash for offsets, and a canonical (L,M) identifier
+  for fixed points.
+- **Statistics.** Record N, M, mean, CV, extrema, zero share, longest zero run, segment and element histograms and
+  concentration as applicable; fixed statistics are analytical.
+- **Seeds.** Record the value seed separately from layout seed.
 
-Reuse the region files (the configuration files of the benchmarks, `segment_regions*.txt`), the runner option `-g` (it
-selects the region file), `segment_generator.hpp` and `seggen` of the prototype ([Section
-3.7](#37-implementation-status)) where practical. Refactor common parsing/expansion only if necessary. Input generation,
-offset generation (offsets benchmark only), transfers, external allocations and reference verification take place
-outside the measured interval; internal algorithm costs stay included. The implementation details of the prototype are
-outside this RFC; the configuration syntax shown here is illustrative and is fixed with the implementation.
+Identical values and logical boundaries are mandatory for A/B comparisons (the old and the new implementation on the
+same input) and for cross-overload comparisons.
+
+- **Reuse.** Reuse the region files (the configuration files of the benchmarks, `segment_regions*.txt`), the runner
+  option `-g` (it selects the region file), `segment_generator.hpp` and `seggen` of the prototype ([Section
+  3.7](#37-implementation-status)) where practical. Refactor common parsing/expansion only if necessary.
+- **Outside the measured interval.** Input generation, offset generation (offsets benchmark only), transfers, external
+  allocations and reference verification take place outside the measured interval; internal algorithm costs stay
+  included.
+- **Status of the details.** The implementation details of the prototype are outside this RFC; the configuration syntax
+  shown here is illustrative and is fixed with the implementation.
 
 ### 3.7 Implementation status
 
