@@ -5,6 +5,7 @@
 // =============================================================
 #include <chrono>
 #include <cmath>
+#include <exception>
 #include <iostream>
 #include <sycl/sycl.hpp>
 
@@ -26,6 +27,28 @@ using namespace sycl;
 constexpr auto sycl_read = access::mode::read;
 constexpr auto sycl_write = access::mode::write;
 constexpr auto sycl_device = access::target::device;
+
+// Asynchronous errors of a queue are reported through a handler like this one. The example cannot
+// recover from them, so it reports the error and terminates.
+namespace
+{
+void
+async_exception_handler(sycl::exception_list exceptions)
+{
+    for (const std::exception_ptr& e : exceptions)
+    {
+        try
+        {
+            std::rethrow_exception(e);
+        }
+        catch (const std::exception& failure)
+        {
+            std::cerr << "Asynchronous SYCL exception: " << failure.what() << std::endl;
+            std::terminate();
+        }
+    }
+}
+} // namespace
 
 int g_num_images = 4;
 const char* g_fnames[3] = {"input/silver512.png", "input/nahelam512.bmp", "input/silverfalls1.png"};
@@ -177,7 +200,7 @@ main(int argc, char** argv)
     std::vector<size_t> npixels;
     std::vector<sycl::buffer<uint8_t>> output_buffers;
     auto prop_list = property_list{property::queue::enable_profiling()};
-    queue q(default_selector_v, dpc_common::exception_handler, prop_list);
+    queue q(default_selector_v, async_exception_handler, prop_list);
 
     if (argc < 3)
     {
