@@ -513,7 +513,7 @@ L 0 2
      </g>
     </g>
     <g id="text_5">
-     <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle" x="355.472187" y="381.642687" transform="rotate(-0 355.472187 381.642687)">Segment length (log scale)</text>
+     <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle" x="355.472187" y="381.642687" transform="rotate(-0 355.472187 381.642687)">Segment length (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_2">

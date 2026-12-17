@@ -588,7 +588,7 @@ L 0 2
      </g>
     </g>
     <g id="text_8">
-     <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle" x="311.338822" y="287.119832" transform="rotate(-0 311.338822 287.119832)">Segment length L</text>
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle" x="311.338822" y="287.119832" transform="rotate(-0 311.338822 287.119832)">Segment length L (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_2">
@@ -1206,7 +1206,7 @@ L -2 0
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle" x="14.798438" y="133.021635" transform="rotate(-90 14.798438 133.021635)">Number of segments M</text>
+     <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: middle" x="14.798438" y="133.021635" transform="rotate(-90 14.798438 133.021635)">Number of segments M (log10)</text>
     </g>
    </g>
    <g id="line2d_147">
