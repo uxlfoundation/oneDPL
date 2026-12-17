@@ -125,14 +125,17 @@ observations of Sections [2.5](#25-limits-of-synthetic-modeling) and [2.6](#26-e
 - Decide the cache state of the primary measurements: cold, as this RFC proposes, with warm-cache measurements as a
   diagnostic on selected points ([Section 5](#5-measurement-methodology)), or warm.
 
-The appendices keep the supporting studies: [Appendix
-A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) gives the full statistics and distributions of
-the reference inputs, [Appendix B](#appendix-b-real-data-files) describes the preparation of the real data files,
-[Appendix C](#appendix-c-proposed-configuration-files) gives the proposed configuration files, [Appendix
-D](#appendix-d-review-of-existing-benchmarks-of-segmented-reduction) reviews the existing benchmarks of segmented
-reduction, [Appendix E](#appendix-e-real-uses-and-their-data) collects the real uses and their data, [Appendix
-F](#appendix-f-measurement-methodology-in-detail) details the measurement methodology, and [Appendix
-G](#appendix-g-the-cop20k_a-ordering-experiment) describes the `cop20k_A` ordering experiment.
+The appendices keep the supporting studies:
+
+- [Appendix A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) gives the full statistics and
+  distributions of the reference inputs;
+- [Appendix B](#appendix-b-real-data-files) describes the preparation of the real data files;
+- [Appendix C](#appendix-c-proposed-configuration-files) gives the proposed configuration files;
+- [Appendix D](#appendix-d-review-of-existing-benchmarks-of-segmented-reduction) reviews the existing benchmarks of
+  segmented reduction;
+- [Appendix E](#appendix-e-real-uses-and-their-data) collects the real uses and their data;
+- [Appendix F](#appendix-f-measurement-methodology-in-detail) details the measurement methodology;
+- [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) describes the `cop20k_A` ordering experiment.
 
 <!-- pagebreak -->
 ## 2. Observed segment-length distributions
