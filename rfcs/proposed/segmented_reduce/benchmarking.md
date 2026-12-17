@@ -634,7 +634,7 @@ analytical mean, CV and max/mean.
 | mostly_empty | 0:13, 1:2, 2:1 | 0.25 | 2.236 | 8 |
 | fixed_2 | 2 | 2 | 0 | 1 |
 | fixed_4096 | 4096 | 4096 | 0 | 1 |
-| giant | one segment of 0.9 N, the other segments equal | 64 | 28.8 at N = 2<sup>16</sup>, 460.8 at N = 2<sup>24</sup> | 0.9 M |
+| giant | one segment of 0.9 N, the other segments equal | 64 | 28.8 at N = 2<sup>16</sup>, 460.8 at N = 2<sup>24</sup> | 0.9 M (0.9 times the number of segments) |
 
 The two orderings of `empty_pair` (shuffle, a random order, and cluster_zero, the same order with all empty segments
 moved into one contiguous run) are two layouts of one histogram. `small_fixed_2` and `small_broad` are `fixed_2` and
@@ -713,9 +713,9 @@ The prototype of the offsets generator shows what this takes.
 
 The offset-based and fixed-length overloads have separate benchmark executables or registrations, each with its own
 parameter file. They share parsing, parameter expansion, size checks, value generation, correctness checking, timing and
-reporting. They do **not** share a runtime segment-generation mode. The fixed-length benchmark obtains `len` and `m`
-directly from its configuration and computes `n = len * m` with checked multiplication. It allocates no segment
-metadata.
+reporting. They do **not** share a runtime mode that selects how the segments are produced: each benchmark has one way
+only. The fixed-length benchmark obtains `len` and `m` directly from its configuration and computes `n = len * m` with
+checked multiplication. It allocates no segment metadata.
 
 <a id="table-12"></a>**Table 12. Responsibilities of the two benchmarks.** One row per responsibility: how the offsets
 benchmark and the fixed-length benchmark handle it.
@@ -864,9 +864,9 @@ the input sizes N at which they run.
   number of rare tail segments scales with M.
 - **Upper N of mostly_empty.** The mostly-empty upper N limits offset and output memory (M = 4N).
 - **Small-call points.** Group the small-call points separately in reporting.
-- **Mean 1024.** At mean 1024, the smaller N gives 64 segments and the larger N gives 16384; this probes both limited
-  and abundant inter-segment parallelism. Include fixed_1024 at the same sizes in the extended set if a matched spread
-  comparison is needed.
+- **Mean 1024.** For narrow_1024 (mean 1024), the smaller N gives 64 segments and the larger N gives 16384; this probes
+  both limited and abundant inter-segment parallelism. Include fixed_1024 at the same sizes in the extended set if a
+  matched spread comparison is needed.
 - **Real data.** [Table E2](#table-e2) maps the families of real data to these presets.
 
 The same shapes are grouped in four ways in this document, each for its own purpose:
@@ -993,8 +993,9 @@ Compare the fixed-length results as follows:
 - **Reporting families.** Group fixed results into short (L<=32), medium (32<L<=4096) and long (L>4096) reporting
   families; these are not dispatch thresholds.
 - **Why these bounds.** The bounds are chosen so that every family has several core points (8, 10 and 6 of the 24): 32
-  is the upper bound of the first class of lengths of [Table E3](#table-e3), and 4096 is the longest core length that is
-  run with many segments (the longer core lengths have at most 64).
+  is the upper bound of the first class of lengths of [Table E3](#table-e3) (1 to 32: a work-item per segment, or
+  several segments per sub-group), and 4096 is the longest core length that is run with many segments (the longer core
+  lengths have at most 64).
 
 ### 4.4 Extended and real-data coverage
 
@@ -1025,7 +1026,8 @@ material.
 
 Measure **one completed algorithm call** on device-resident data. This includes the cost visible to the caller, rather
 than only the throughput of the main kernel. [Appendix F](#appendix-f-measurement-methodology-in-detail) details the
-methodology; where the two differ, this section applies.
+methodology; where this section and [Appendix F](#appendix-f-measurement-methodology-in-detail) differ, this section
+applies.
 
 <a id="table-20"></a>**Table 20. Decisions of the measurement protocol.** One row per decision: its rationale.
 
@@ -1041,10 +1043,11 @@ methodology; where the two differ, this section applies.
 
 Use the existing harness and document its actual estimator.
 
-- **Samples.** The target excludes all warm-up calls from the reported latency statistics and the timed sample count. If
-  the sample count is insufficient (the candidate procedure of [Appendix F.5](#f5-how-results-are-judged) uses a minimum
-  of 10 timed calls), remeasure with a suitable time budget or report an inconclusive result; do not infer a regression
-  from the sample count alone.
+- **Samples.** The target protocol excludes all warm-up calls from the reported latency statistics and from the count of
+  timed samples; the existing harness still includes them in the reported median ([Section
+  3.7](#37-implementation-status)). If the sample count is insufficient (the candidate procedure of [Appendix
+  F.5](#f5-how-results-are-judged) uses a minimum of 10 timed calls), remeasure with a suitable time budget or report an
+  inconclusive result; do not infer a regression from the sample count alone.
 - **Cold and warm cache.** Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as
   a separate diagnostic on selected points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
 - **Eviction.** Record eviction method and buffer size, complete cache preparation before timing, and avoid dirty-line
@@ -1196,8 +1199,8 @@ relevant implementation changes and devices. Treat inconclusive measurements as 
 The terms and the scope of this requirement are the following:
 
 - **Reference workload.** A reference workload is one of the original reference layouts of step 3.
-- **Relevant core point.** A core point is relevant when it belongs to one of the families of the reference workload
-  ([Table E2](#table-e2)).
+- **Relevant core point.** A core point is relevant when its preset covers one of the families to which the reference
+  workload belongs ([Table E2](#table-e2) lists the reference inputs and the presets of every family).
 - **Missed regime.** A reference workload without such a point shows a regime that the core misses and leads to step 5.
 - **Scope.** This is a requirement on the validation of the coverage, not an automated acceptance gate; the regression
   policy of [Section 6.1](#61-regression-policy) is unchanged.
@@ -1248,7 +1251,7 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
   ([Section 3](#3-offsets-generator-requirements)) and other empty shares ([Section
   4.4](#44-extended-and-real-data-coverage)), reach further, but not to 96.7 % of empty segments.
 - **Tails beyond max/mean 1500.** The large max/mean of giant comes from its one dominant segment and does not cover a
-  tail of several rare long segments. The extended point with a longer tail ([Section
+  tail of several rare long segments. The extended set extends the tail beyond max/mean 1500 ([Section
   4.4](#44-extended-and-real-data-coverage)).
 - **Placement of the lengths.** The core controls only the placement of the empty segments, by the matched ordering
   pair. It does not reproduce the block structure of real inputs ([Section 2.5](#25-limits-of-synthetic-modeling)) or
@@ -1279,8 +1282,9 @@ Validate a numerical threshold of [Appendix F](#appendix-f-measurement-methodolo
 gate. Three checks are needed:
 
 - **Noise.** Take the distribution of the noise from A/A runs on every device.
-- **A change without effect.** Run a change without effect about 20 times, its new version being a rebuild of the old
-  one, not the same binary, with at most one run failing. Report the observed share of failing runs with its interval.
+- **A change without effect.** Run a change without effect about 20 times: the new version is a rebuild of the old one,
+  not the same binary. The threshold passes this check when at most one of these runs fails. Report the observed share
+  of failing runs with its interval.
 - **Artificial slowdowns.** Run artificial slowdowns of 2, 5 and 10 %, stating before the runs the share that has to be
   detected.
 
@@ -1348,15 +1352,16 @@ after the table says what multiplies it.
 
 | Set | Layout configurations |
 |---|---:|
-| Core, offsets + fixed-length | 30 + 24 = 54 (schedule not decided, [Section 3.7](#37-implementation-status)) |
+| Core, offsets + fixed-length | 30 + 24 = 54 (in which runs it is included is not decided, [Section 3.7](#37-implementation-status)) |
 | Extended | Not finalized |
 
 - **More executions.** Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number
   of executions. For example, the candidate procedure of [Appendix F.5](#f5-how-results-are-judged) needs at least 32
   runs of every core point per device (see Cost there).
 - **Layouts are not time.** Layout counts are not execution counts or elapsed time.
-- **Next step.** The proposal simplifies the requirements of the offsets generator and routine selection. Measure
-  elapsed time for equivalent devices, repetitions, cache modes, preparation and baselines before fixing the budget.
+- **Next step.** Measure the elapsed time for equivalent devices, repetitions, cache modes, preparation and baselines
+  before fixing the budget. The proposal itself only simplifies the requirements of the offsets generator and the
+  selection of the routine points; it does not fix a budget.
 
 ### 6.5 Proposed decision
 
@@ -1509,8 +1514,8 @@ Observations:
   `web-Google`; a layout with independently drawn lengths has a correlation near zero.
 - **What the statistics set.** They set the ranges of the generated layouts. They do not set weights by frequency of
   use, which the collections do not give. Fitted distributions alone were judged insufficient ([Section
-  2.5](#25-limits-of-synthetic-modeling), [Appendix D.5](#d5-real-workloads-in-the-cub-benchmarks)). So the placement of
-  the lengths and the correlation of neighboring lengths matter as well (Sections
+  2.5](#25-limits-of-synthetic-modeling), [Appendix D.5](#d5-real-workloads-in-the-cub-benchmarks)). So the order of the
+  lengths along the input and the correlation of neighboring lengths matter as well (Sections
   [2.5](#25-limits-of-synthetic-modeling) and [2.6](#26-empty-segments-and-ordering), [Appendix
   G](#appendix-g-the-cop20k_a-ordering-experiment)).
 
@@ -1825,7 +1830,7 @@ Sparse and graph libraries take their real inputs from a few sources, listed bel
 
 - **Sources used as inputs.** Of these sources the subsections above use only SuiteSparse and SNAP as inputs.
 - **Other roles.** LAW and DIMACS would be extensions of the reference inputs (not proposed here). Graph500 is a
-  generator. Matrix Market is the file format of the conversion.
+  generator. Matrix Market is the input file format of the conversion.
 - **Why common inputs help.** Inputs common in the literature let the oneDPL results be related to the known results for
   the same inputs. They also let other libraries, such as CUB or ModernGPU, run on exactly the same segments. The
   published numbers themselves are mostly for SpMV or graph algorithms on other hardware and are not directly
@@ -1855,7 +1860,7 @@ bandwidth.
 
 | Harness | Timer | Calls per sample | Caches | Stop | Traffic counted |
 |---|---|---|---|---|---|
-| NVBench (CUB) ([S94][s94]) | CUDA events, blocking kernel | 1 (cold measurement); also a batch of calls run back to back | cold (L2 flushed by writing a buffer of its size) | relative standard deviation below 0.5 %, or a stable measurement, or a timeout | values and results, and the offsets for variable sizes |
+| NVBench (CUB) ([S94][s94]) | CUDA events with a blocking kernel (GPU time); a host timer in addition (CPU time) | 1 (cold measurement); also a batch of calls run back to back | cold (L2 flushed by writing a buffer of its size) | relative standard deviation below 0.5 %, or a stable measurement, or a timeout | values and results, and the offsets for variable sizes |
 | primbench (rocPRIM now) ([S95][s95]) | HIP events, blocking kernel | a batch, doubled up to a minimum time | cold by default (a buffer of 256 MiB written) | coefficient of variation below 1 %, or a timeout | values |
 | Google Benchmark (rocPRIM before the move to primbench) ([S96][s96]) | HIP events | a batch of 10 | warm | iterations chosen by Google Benchmark | values |
 | ModernGPU 1.1 ([S76][s76]) | CUDA events | a loop of 500 to 10,000 calls | warm | a fixed number of calls | elements |
@@ -1864,8 +1869,10 @@ bandwidth.
 Two differences matter most for a comparison with oneDPL:
 
 - **Batches hide the fixed cost.** A batch or a loop of calls queued in one stream hides most of the fixed cost of a
-  call, because the launch of each call overlaps with the work of the previous one. oneDPL and the NVBench samples
-  include this cost.
+  call, because the launch of each call overlaps with the work of the previous one. The host timer of oneDPL includes
+  this cost. The GPU time of a single NVBench call does not: the blocking kernel holds the stream until the timed work
+  is queued, so the CUDA events leave out the submission of the call. NVBench records it in its separate CPU time, which
+  is the counterpart of a completed-call latency ([S94][s94]).
 - **Cold caches.** A cold cache gives longer times than a warm one for inputs that fit into the cache. A flush that
   writes its buffer, as these three cold harnesses do, adds a write-back cost to the next call
   ([F.1](#f1-measurement-protocol)). So the cold times also depend on how the cache is flushed and on its size.
@@ -2058,8 +2065,8 @@ segments, it is chosen at the scale of the application. Documented application l
 anchors. Systematic length and segment-count sweeps complement these anchors as described in [Section
 4.3](#43-fixed-length-segments-parameters-and-core-selection).
 
-The documented lengths span 1 to 4,194,304. [Table E3](#table-e3) groups them by the class of the length, which suggests
-a mapping. About the classes:
+The documented lengths span 1 to 4,194,304. [Table E3](#table-e3) groups them into classes of length; each class
+suggests a mapping of the segments to work-items, sub-groups or work-groups. About the classes:
 
 - **Bounds.** The bounds of the classes are approximate: they depend on the sizes of the sub-groups and the work-groups
   of the device and on the number of elements a work-item reads, and an implementation may switch elsewhere.
@@ -2080,9 +2087,9 @@ source, or chosen at the scale of the application).
 | 1,025 to 65,536 | a work-group per segment | normalization layers of language models (1,536 to 8,192); argmax over vocabularies (30,522 to 50,257); trials (2,000, 4,000); the dense matrix `dense2` (2,000) | 1 to 2,048 |
 | above 65,536 | several work-groups per segment | argmax over vocabularies (128,256 to 256,000); slices and correlators of lattice QCD (110,592 to 442,368); an image and an embedding table as one segment (131,072, 196,608); trace columns of a prover (4,194,304) | 1 to 512 |
 
-The uses of [Table E1](#table-e1) and of the survey of #2902 give few cases of long rows in many segments and few
-lengths of 33 to 1,024 with a source for the number of segments; the following uses add such cases (normalization layers
-of 512 to 8,192 elements, vertical columns, sequencing reads, quadrature points), with sources for the number of
+The uses of [Table E1](#table-e1) and of the survey of #2902 leave two gaps: few cases of many long segments, and few
+lengths of 33 to 1,024 for which a source gives the number of segments. The following uses add such cases (normalization
+layers of 512 to 8,192 elements, vertical columns, sequencing reads, quadrature points), with sources for the number of
 segments or with sizes at the scale of the application:
 
 - **Normalization layers of language models.** The RMSNorm of the Llama models reduces every token over the hidden size,
@@ -2378,7 +2385,7 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
     verdict of the device is not final.
   - **A point that is not judged.** If `sigma_i` is still above 5 % after two repetitions, or if its old version fails
     in the A/A run but not in the A/B rounds, so that `sigma_i` is undefined, the point is not judged on this device: it
-    leaves the means and the CUB rule, stays bound by the 10 % rule, takes `delta_i = 3 %` for the report, and the
+    leaves the means and the CUB rule, stays subject to the 10 % rule, takes `delta_i = 3 %` for the report, and the
     report lists it as a candidate for a review of the core. If the old version fails in the A/B rounds too, the rule of
     Failures applies.
   - **Use of the test.** The significantly slower points are reported; the rules below decide, some of them through this
@@ -2510,20 +2517,20 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
   bounded separately when they have too few core points for a mean of their own; a loss in one family shows in the mean
   of the set, and a loss of one point beyond 10 % is caught by the 10 % rule.
 - **The first version.** The first implementation of these overloads for device policies has no old version: the offsets
-  overload takes the place of the old version in every rule that needs one, namely the rounds, the call count, the
-  failures, the re-measurement, the 10 % rule and the CUB rule (`t_old` is the median time of the offsets overload on
-  the same layouts). `sigma_i` comes from the A/A run of the offsets overload, the old version, on the core points; the
-  rules of the A/A run apply unchanged, including an old version that fails in it. Under this candidate procedure the
-  first version passes when no rule of Failures fails it (a crash or a timeout that recurs, or a failed verification;
-  too few timed calls make a point inconclusive, see Failures in [F.5](#f5-how-results-are-judged)), it is significantly
-  slower than the offsets overload on none of the core points (the test of Rounds and a point in
-  [F.5](#f5-how-results-are-judged)), and it breaks the 10 % rule on no point, a core point included. This covers the
-  CUB rule, whose change of status needs a significant slowdown. A core point that is significantly slower than the
-  offsets overload, and every point that breaks the 10 % rule, is measured once more in 6 new rounds, the tests are
-  applied again to the 12 rounds, and this verdict is final. A core point that is not judged on this device is bound by
-  the 10 % rule only. The 2x mark against CUB is reported as for the later versions, on the core points that have a CUB
-  time. The mean bounds do not apply to the first version. The later versions are judged against their old version, by
-  all the rules.
+  overload takes the place of the old version in every rule that needs one, namely the rounds, the number of timed calls
+  (Too few samples), the failures, the re-measurement, the 10 % rule and the CUB rule (`t_old` is the median time of the
+  offsets overload on the same layouts). `sigma_i` comes from the A/A run of the offsets overload, the old version, on
+  the core points; the rules of the A/A run apply unchanged, including an old version that fails in it. Under this
+  candidate procedure the first version passes when no rule of Failures fails it (a crash or a timeout that recurs, or a
+  failed verification; too few timed calls make a point inconclusive, see Failures in
+  [F.5](#f5-how-results-are-judged)), it is significantly slower than the offsets overload on none of the core points
+  (the test of Rounds and a point in [F.5](#f5-how-results-are-judged)), and it breaks the 10 % rule on no point, a core
+  point included. This covers the CUB rule, whose change of status needs a significant slowdown. A core point that is
+  significantly slower than the offsets overload, and every point that breaks the 10 % rule, is measured once more in 6
+  new rounds, the tests are applied again to the 12 rounds, and this verdict is final. A core point that is not judged
+  on this device is subject to the 10 % rule only. The 2x mark against CUB is reported as for the later versions, on the
+  core points that have a CUB time. The mean bounds do not apply to the first version. The later versions are judged
+  against their old version, by all the rules.
 - **Runs.** The A/B run of the first version also measures the offsets overload on the points of the benchmark, as its
   old version; that of a later version does not measure it.
 - **Results.** They have the form of those of the offsets benchmark, with the widths of `num_segments` and
@@ -2807,6 +2814,9 @@ choices in this RFC are proposals.
   with the L2 flush and the blocking kernel:
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cu>,
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold.cuh>; the
+  order of the timers and the purpose of the blocking kernel:
+  <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/measure_cold_launch_timer_core.cuh>,
+  <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/blocking_kernel.cuh>; the
   flush of the L2 cache, a memset of a buffer of its size:
   <https://github.com/NVIDIA/nvbench/blob/7ec2272b9199647f82f5021d74d545b2244678b9/nvbench/detail/l2flush.cuh#L46-L74>
 - <a id="s95"></a>**S95.** AMD. *primbench*, the benchmark library of rocPRIM (directory `shared/primbench` of the
