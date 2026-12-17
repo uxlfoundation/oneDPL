@@ -165,15 +165,15 @@ the segment lengths.
 | webbase-1M | 3.11 | 1,000,005 | 3.1 | 2 | 17 | 4,700 | 8.16 |
 
 [Figure 1](#figure-1) shows the median, the 99th percentile and the maximum of the segment lengths of each reference
-input on one logarithmic axis.
+input on one axis with a logarithmic scale of base 10.
 
 <a id="figure-1"></a>![Reference length ranges](figures/reference_length_ranges.svg)
 
-*Figure 1. Median, P99 and maximum from [Table 2](#table-2), on a logarithmic length axis. ([S4][s4], [S5][s5]) These
-are summary statistics, not reconstructed distributions. See the histograms ([Figure A1](#figure-a1)) and the CCDFs, the
-complementary cumulative distribution functions ([Figure A2](#figure-a2)), of [Appendix
-A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) for the full distributions. [Open the
-figure](figures/reference_length_ranges.svg?raw=true) to see the value under the mouse pointer.*
+*Figure 1. Median, P99 and maximum from [Table 2](#table-2), on a length axis with a logarithmic scale of base 10.
+([S4][s4], [S5][s5]) These are summary statistics, not reconstructed distributions. See the histograms ([Figure
+A1](#figure-a1)) and the CCDFs, the complementary cumulative distribution functions ([Figure A2](#figure-a2)), of
+[Appendix A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) for the full distributions. [Open
+the figure](figures/reference_length_ranges.svg?raw=true) to see the value under the mouse pointer.*
 
 ### 2.2 Classes of the reference distributions and their typical members
 
@@ -372,7 +372,8 @@ consecutive empty segments.
 
 <a id="figure-5"></a>![Reference empty segment placement](figures/reference_empty_order.svg)
 
-*Figure 5. Empty share and longest zero run of the reference inputs. ([S4][s4], [S5][s5]) [Open the
+*Figure 5. Empty share and longest zero run of the reference inputs. The axis of the longest run has a logarithmic scale
+of base 10, the axis of the empty share a linear one. ([S4][s4], [S5][s5]) [Open the
 figure](figures/reference_empty_order.svg?raw=true) to see the value under the mouse pointer.*
 
 In a prototype experiment the offsets implementation was about ten times slower on `cop20k_A` than on other inputs of
@@ -620,7 +621,8 @@ that long.
 <a id="figure-6"></a>![Synthetic length CCDF](figures/synthetic_ccdf.svg)
 
 *Figure 6. Exact theoretical CCDFs for selected positive-length synthetic presets. These are stress models, not fitted
-real-data curves. [Open the figure](figures/synthetic_ccdf.svg?raw=true) to see the value under the mouse pointer.*
+real-data curves. Both axes have a logarithmic scale of base 10. [Open the figure](figures/synthetic_ccdf.svg?raw=true)
+to see the value under the mouse pointer.*
 
 [Figure 7](#figure-7) shows how the segments and the elements of the preset heavy_tail are spread over its lengths. The
 horizontal axis is not a numeric scale: it has one position for each of the four lengths of the preset (4, 32, 128 and
@@ -1014,7 +1016,7 @@ sweeps.
 <a id="figure-8"></a>![Fixed-length workload parameter space](figures/fixed_parameter_space.svg)
 
 *Figure 8. Proposed core configurations (L,M) and fixed-N sweep lines. The points are planned benchmark configurations,
-not observed production frequencies. Both axes are logarithmic. [Open the
+not observed production frequencies. Both axes have a logarithmic scale of base 10. [Open the
 figure](figures/fixed_parameter_space.svg?raw=true) to see the value under the mouse pointer.*
 
 Compare the fixed-length results as follows:
@@ -1659,14 +1661,14 @@ How to read [Figure A1](#figure-a1):
   They hold no elements, but each still costs the work of a segment.
 
 <a id="figure-a2"></a>**Figure A2. The lengths of the non-empty segments, as the share of the segments with a length of
-at least x.** One panel per reference input, in the same order, on logarithmic axes: the blue curve is the input, the
-gray curves are the other inputs for comparison. Opened on its own in a browser ([the figure
+at least x.** One panel per reference input, in the same order, on axes with a logarithmic scale of base 10: the blue
+curve is the input, the gray curves are the other inputs for comparison. Opened on its own in a browser ([the figure
 file](figures/segment_lengths_ccdf.svg?raw=true)), the figure shows the share at the point of the curve under the mouse.
 ([S4][s4], [S5][s5])
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/segment_lengths_ccdf_dark.svg">
-  <img alt="Sixteen small charts, one per reference input: the share of the non-empty segments with a length of at least x, on logarithmic axes" src="figures/segment_lengths_ccdf.svg">
+  <img alt="Sixteen small charts, one per reference input: the share of the non-empty segments with a length of at least x, on axes with a logarithmic scale of base 10" src="figures/segment_lengths_ccdf.svg">
 </picture>
 
 How to read [Figure A2](#figure-a2):
