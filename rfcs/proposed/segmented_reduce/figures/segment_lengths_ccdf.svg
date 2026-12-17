@@ -136,7 +136,7 @@ L 337.62 24.7
      </g>
     </g>
     <g id="text_7">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="206.821289" transform="rotate(-0 206.681113 206.821289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="206.821289" transform="rotate(-0 206.681113 206.821289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_2">
@@ -206,7 +206,7 @@ L 337.62 158.01682
      </g>
     </g>
     <g id="text_12">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="102.151387" transform="rotate(-90 19.556719 102.151387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="102.151387" transform="rotate(-90 19.556719 102.151387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -463,7 +463,7 @@ L 696.78 24.7
      </g>
     </g>
     <g id="text_20">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="206.821289" transform="rotate(-0 565.841113 206.821289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="206.821289" transform="rotate(-0 565.841113 206.821289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_4">
@@ -528,7 +528,7 @@ L 696.78 158.01682
      </g>
     </g>
     <g id="text_25">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="102.151387" transform="rotate(-90 378.716719 102.151387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="102.151387" transform="rotate(-90 378.716719 102.151387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -747,7 +747,7 @@ L 337.62 239.965
      </g>
     </g>
     <g id="text_33">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="422.086289" transform="rotate(-0 206.681113 422.086289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="422.086289" transform="rotate(-0 206.681113 422.086289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_6">
@@ -812,7 +812,7 @@ L 337.62 373.28182
      </g>
     </g>
     <g id="text_38">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="317.416387" transform="rotate(-90 19.556719 317.416387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="317.416387" transform="rotate(-90 19.556719 317.416387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -965,7 +965,7 @@ L 696.78 239.965
      </g>
     </g>
     <g id="text_46">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="422.086289" transform="rotate(-0 565.841113 422.086289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="422.086289" transform="rotate(-0 565.841113 422.086289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_8">
@@ -1030,7 +1030,7 @@ L 696.78 373.28182
      </g>
     </g>
     <g id="text_51">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="317.416387" transform="rotate(-90 378.716719 317.416387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="317.416387" transform="rotate(-90 378.716719 317.416387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -1277,7 +1277,7 @@ L 337.62 455.23
      </g>
     </g>
     <g id="text_59">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="637.351289" transform="rotate(-0 206.681113 637.351289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="637.351289" transform="rotate(-0 206.681113 637.351289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_10">
@@ -1342,7 +1342,7 @@ L 337.62 588.54682
      </g>
     </g>
     <g id="text_64">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="532.681387" transform="rotate(-90 19.556719 532.681387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="532.681387" transform="rotate(-90 19.556719 532.681387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -1597,7 +1597,7 @@ L 696.78 455.23
      </g>
     </g>
     <g id="text_72">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="637.351289" transform="rotate(-0 565.841113 637.351289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="637.351289" transform="rotate(-0 565.841113 637.351289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_12">
@@ -1662,7 +1662,7 @@ L 696.78 588.54682
      </g>
     </g>
     <g id="text_77">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="532.681387" transform="rotate(-90 378.716719 532.681387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="532.681387" transform="rotate(-90 378.716719 532.681387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -1941,7 +1941,7 @@ L 337.62 670.495
      </g>
     </g>
     <g id="text_85">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="852.616289" transform="rotate(-0 206.681113 852.616289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="852.616289" transform="rotate(-0 206.681113 852.616289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_14">
@@ -2006,7 +2006,7 @@ L 337.62 803.81182
      </g>
     </g>
     <g id="text_90">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="747.946387" transform="rotate(-90 19.556719 747.946387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="747.946387" transform="rotate(-90 19.556719 747.946387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -2283,7 +2283,7 @@ L 696.78 670.495
      </g>
     </g>
     <g id="text_98">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="852.616289" transform="rotate(-0 565.841113 852.616289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="852.616289" transform="rotate(-0 565.841113 852.616289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_16">
@@ -2348,7 +2348,7 @@ L 696.78 803.81182
      </g>
     </g>
     <g id="text_103">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="747.946387" transform="rotate(-90 378.716719 747.946387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="747.946387" transform="rotate(-90 378.716719 747.946387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -2698,7 +2698,7 @@ L 337.62 885.76
      </g>
     </g>
     <g id="text_111">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="1067.881289" transform="rotate(-0 206.681113 1067.881289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="1067.881289" transform="rotate(-0 206.681113 1067.881289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_18">
@@ -2763,7 +2763,7 @@ L 337.62 1019.07682
      </g>
     </g>
     <g id="text_116">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="963.211387" transform="rotate(-90 19.556719 963.211387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="963.211387" transform="rotate(-90 19.556719 963.211387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -3113,7 +3113,7 @@ L 696.78 885.76
      </g>
     </g>
     <g id="text_124">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="1067.881289" transform="rotate(-0 565.841113 1067.881289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="1067.881289" transform="rotate(-0 565.841113 1067.881289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_20">
@@ -3178,7 +3178,7 @@ L 696.78 1019.07682
      </g>
     </g>
     <g id="text_129">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="963.211387" transform="rotate(-90 378.716719 963.211387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="963.211387" transform="rotate(-90 378.716719 963.211387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -3521,7 +3521,7 @@ L 337.62 1101.025
      </g>
     </g>
     <g id="text_137">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="1283.146289" transform="rotate(-0 206.681113 1283.146289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="1283.146289" transform="rotate(-0 206.681113 1283.146289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_22">
@@ -3586,7 +3586,7 @@ L 337.62 1234.34182
      </g>
     </g>
     <g id="text_142">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="1178.476387" transform="rotate(-90 19.556719 1178.476387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="1178.476387" transform="rotate(-90 19.556719 1178.476387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -3837,7 +3837,7 @@ L 696.78 1101.025
      </g>
     </g>
     <g id="text_150">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="1283.146289" transform="rotate(-0 565.841113 1283.146289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="1283.146289" transform="rotate(-0 565.841113 1283.146289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_24">
@@ -3902,7 +3902,7 @@ L 696.78 1234.34182
      </g>
     </g>
     <g id="text_155">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="1178.476387" transform="rotate(-90 378.716719 1178.476387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="1178.476387" transform="rotate(-90 378.716719 1178.476387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -4243,7 +4243,7 @@ L 337.62 1316.29
      </g>
     </g>
     <g id="text_163">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="1498.411289" transform="rotate(-0 206.681113 1498.411289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="1498.411289" transform="rotate(-0 206.681113 1498.411289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_26">
@@ -4308,7 +4308,7 @@ L 337.62 1449.60682
      </g>
     </g>
     <g id="text_168">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="1393.741387" transform="rotate(-90 19.556719 1393.741387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="1393.741387" transform="rotate(-90 19.556719 1393.741387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -4655,7 +4655,7 @@ L 696.78 1316.29
      </g>
     </g>
     <g id="text_176">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="1498.411289" transform="rotate(-0 565.841113 1498.411289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="1498.411289" transform="rotate(-0 565.841113 1498.411289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_28">
@@ -4720,7 +4720,7 @@ L 696.78 1449.60682
      </g>
     </g>
     <g id="text_181">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="1393.741387" transform="rotate(-90 378.716719 1393.741387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="1393.741387" transform="rotate(-90 378.716719 1393.741387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -5036,7 +5036,7 @@ L 337.62 1531.555
      </g>
     </g>
     <g id="text_189">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="1713.676289" transform="rotate(-0 206.681113 1713.676289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="206.681113" y="1713.676289" transform="rotate(-0 206.681113 1713.676289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_30">
@@ -5101,7 +5101,7 @@ L 337.62 1664.87182
      </g>
     </g>
     <g id="text_194">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="1609.006387" transform="rotate(-90 19.556719 1609.006387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="19.556719" y="1609.006387" transform="rotate(-90 19.556719 1609.006387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
@@ -5457,7 +5457,7 @@ L 696.78 1531.555
      </g>
     </g>
     <g id="text_202">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="1713.676289" transform="rotate(-0 565.841113 1713.676289)">segment length x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="565.841113" y="1713.676289" transform="rotate(-0 565.841113 1713.676289)">segment length x (log10)</text>
     </g>
    </g>
    <g id="matplotlib.axis_32">
@@ -5522,7 +5522,7 @@ L 696.78 1664.87182
      </g>
     </g>
     <g id="text_207">
-     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="1609.006387" transform="rotate(-90 378.716719 1609.006387)">share of segments with length >= x</text>
+     <text style="font-size: 9.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #666666" x="378.716719" y="1609.006387" transform="rotate(-90 378.716719 1609.006387)">share with length >= x (log10)</text>
     </g>
    </g>
    <image xlink:href="data:image/png;base64,
