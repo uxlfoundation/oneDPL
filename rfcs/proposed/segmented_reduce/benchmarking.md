@@ -360,30 +360,41 @@ for the three reference inputs that have empty segments.
 | web-Google | 19.3 % | 9 |
 | soc-LiveJournal1 | 11.1 % | 84 |
 
-The other 13 reference inputs have no empty segments. ([S4][s4], [S5][s5]) The object counts of one CMS NanoAOD file
-show about 83 % empty electron segments and a mean length of 0.21, so M may substantially exceed N. The other
-collections of that file range from 0.2 % empty segments (jets, mean 3.8) and 0.7 % (muons, mean 1.27) to 92.2 % (fat
-jets) and 96.7 % (FSR photons, mean 0.033), and 36.6 % of the vertices of the citation graph ogbn-arxiv have no incoming
-edge ([Table E4](#table-e4)). ([S8][s8], [S105][s105])
+The other 13 reference inputs have no empty segments. ([S4][s4], [S5][s5]) In one CMS NanoAOD file a segment is a
+collision event, and its length is the number of objects of one kind in it. For electrons about 83 % of the segments are
+empty and the mean length is 0.21, so M may substantially exceed N. The other collections of that file range from 0.2 %
+empty segments (jets, mean 3.8) and 0.7 % (muons, mean 1.27) to 92.2 % (fat jets) and 96.7 % (FSR photons, mean 0.033),
+and 36.6 % of the vertices of the citation graph ogbn-arxiv have no incoming edge ([Table E4](#table-e4)). ([S8][s8],
+[S105][s105])
 
 <a id="figure-5"></a>![Reference empty segment placement](figures/reference_empty_order.svg)
 
 *Figure 5. Empty share and longest zero run of the reference inputs. ([S4][s4], [S5][s5]) [Open the
 figure](figures/reference_empty_order.svg?raw=true) to see the value under the mouse pointer.*
 
-In a prototype experiment, the offsets implementation was approximately an order of magnitude slower on `cop20k_A` than
-on other inputs of the same size. With the same row lengths shuffled, or without its empty rows, it ran at the speed of
-the other inputs; with the lengths sorted it was slow again. `cop20k_A` has all of its about 21K empty rows in one
-contiguous run, while `web-Google` and `soc-LiveJournal1` have more empty rows, scattered, and were fast. Generators
-that draw the lengths independently practically never produce such a run. A later change of that implementation removed
-the effect ([Appendix G](#appendix-g-the-cop20k_a-ordering-experiment)). This is evidence of sensitivity to ordering in
-an implementation, not a universal penalty. A matched pair should preserve every length and change only placement.
-[Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) describes the experiment. Longest zero run is a useful
-diagnostic; neighbor correlation ([Table A3](#table-a3)) and long-segment clustering ([Table E4](#table-e4)) are
-additional hypotheses for extended experiments. Lengths can also follow a trend along the index: in a half neighbor list
-of the LAMMPS rhodopsin benchmark that stores each pair at the atom with the lower id (a model, not the binned half list
-of LAMMPS), the mean length falls from 560 in the first tenth of the atoms to 72 in the last, at an overall mean of 376.
-([S9][s9])
+In a prototype experiment the offsets implementation was about ten times slower on `cop20k_A` than on other inputs of
+the same size ([Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) describes the experiment):
+
+- with the same lengths shuffled, or with the empty rows removed, it ran at the speed of the other inputs;
+- with the lengths sorted it was slow again.
+
+The cause is the placement of the empty rows. `cop20k_A` has all of its about 21K empty rows in one contiguous run.
+`web-Google` and `soc-LiveJournal1` have more empty rows, but scattered, and were fast. A later change of that
+implementation removed the effect.
+
+What follows for the benchmark:
+
+- **Order is a property to test.** The experiment shows that an implementation can be sensitive to the order of the
+  segments; it does not show a penalty that every implementation has.
+- **Independent draws do not produce such inputs.** Generators that draw the lengths independently practically never
+  produce such a run, so the order has to be set explicitly ([Section 3](#3-generator-requirements)).
+- **Compare matched pairs.** A matched pair keeps every length and changes only the placement.
+- **Record the longest run of empty segments.** It is a useful diagnostic. Neighbor correlation ([Table A3](#table-a3))
+  and the clustering of long segments ([Table E4](#table-e4)) are further hypotheses for extended experiments.
+
+Lengths can also follow a trend along the index. In a half neighbor list of the LAMMPS rhodopsin benchmark that stores
+each pair at the atom with the lower id (a model, not the binned half list of LAMMPS), the mean length falls from 560 in
+the first tenth of the atoms to 72 in the last, at an overall mean of 376. ([S9][s9])
 
 ### 2.7 Fixed-length workloads in practice
 
