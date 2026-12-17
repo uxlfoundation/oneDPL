@@ -96,6 +96,9 @@ For a contiguous partition, `N` is the input size, `M` the number of segments, a
 lengths are nonnegative integers, `sum(L) = N`, and their mean is `N/M` for `M > 0`. Only two of `N`, `M`, and mean
 length are independent. The regular fixed-length case has `N = M * L`.
 
+<a id="table-1"></a>**Table 1. Workload properties and their effect on performance.** One row per property of a
+workload: why it matters for the time of a call.
+
 | Workload property | Why it matters for performance |
 |---|---|
 | Input size N | Call overhead, cache capacity and throughput |
@@ -149,7 +152,7 @@ The appendices keep the supporting studies:
 
 ### 2.1 Reference layouts
 
-[Table 1](#table-1) gives the summary statistics of 16 reference inputs: the 13 real matrices and the generated dense
+[Table 2](#table-2) gives the summary statistics of 16 reference inputs: the 13 real matrices and the generated dense
 matrix (`dense2`) of the SpMV (sparse matrix-vector multiplication) matrix set of Williams et al. and Bell and Garland,
 and two graphs of the SNAP collection (Stanford Network Analysis Project). The statistics are computed from the row
 lengths of the original files ([Appendix B](#appendix-b-real-data-files)). A CSR (compressed sparse row) row length or
@@ -158,7 +161,7 @@ segments. CV is the standard deviation divided by the mean. ([S6][s6], [S7][s7],
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) gives the full statistics (Tables
 [A1](#table-a1) and [A2](#table-a2)) and distributions (Figures [A1](#figure-a1) and [A2](#figure-a2)).
 
-<a id="table-1"></a>**Table 1. Summary statistics of the reference inputs.** One row per input: the input size N in
+<a id="table-2"></a>**Table 2. Summary statistics of the reference inputs.** One row per input: the input size N in
 millions of elements, the number of segments M, and the mean, the median, the 99th percentile, the maximum and the CV of
 the segment lengths.
 
@@ -181,9 +184,12 @@ the segment lengths.
 | soc-LiveJournal1 | 68.99 | 4,847,571 | 14.2 | 4 | 142 | 20,293 | 2.54 |
 | webbase-1M | 3.11 | 1,000,005 | 3.1 | 2 | 17 | 4,700 | 8.16 |
 
+[Figure 1](#figure-1) shows the median, the 99th percentile and the maximum of the segment lengths of each reference
+input on one logarithmic axis.
+
 <a id="figure-1"></a>![Reference length ranges](figures/reference_length_ranges.svg)
 
-*Figure 1. Median, P99 and maximum from [Table 1](#table-1), on a logarithmic length axis. ([S4][s4], [S5][s5]) These
+*Figure 1. Median, P99 and maximum from [Table 2](#table-2), on a logarithmic length axis. ([S4][s4], [S5][s5]) These
 are summary statistics, not reconstructed distributions. See the histograms ([Figure A1](#figure-a1)) and the CCDFs, the
 complementary cumulative distribution functions ([Figure A2](#figure-a2)), of [Appendix
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) for the full distributions. [Open the
@@ -193,7 +199,7 @@ figure](figures/reference_length_ranges.svg?raw=true) to see the value under the
 ### 2.2 Classes of the reference distributions and their typical members
 
 The classes and their typical members are derived from all 39 reference distributions and application-derived layouts
-that this document describes with statistics: the 16 reference inputs ([Table 1](#table-1)), the further data of [Table
+that this document describes with statistics: the 16 reference inputs ([Table 2](#table-2)), the further data of [Table
 E4](#table-e4), the uses of [Table E1](#table-e1) and the call sites of [Section
 2.8](#28-additional-evidence-from-library-call-sites-2902). [Table E5](#table-e5) lists them with the same statistics:
 the mean, CV, max/mean (the longest segment divided by the mean length), the share of empty segments and the share of
@@ -201,7 +207,7 @@ the elements in the longest segment. Of the 39, 37 are observed data, one is gen
 (the half neighbor lists of molecular dynamics). The statistics of 34 of them are computed from the public data; those
 of the other five are published or derived from published values.
 
-The distributions fall into seven classes, separated at gaps in these statistics ([Table 2](#table-2)). Within a class,
+The distributions fall into seven classes, separated at gaps in these statistics ([Table 3](#table-3)). Within a class,
 the typical member is its medoid (an actual member of the class, unlike an average): the distribution with the smallest
 total distance to the other members, measured on the logarithms of the mean and of max/mean, the share of empty segments
 and the share of the longest segment ([Appendix E.5](#e5-catalog-of-the-reference-distributions) gives the exact
@@ -212,7 +218,7 @@ named typical. The range gives the members with the smallest and the largest val
 class. The criteria are applied in the order dominant segment, mostly empty, extreme tail, heavy tail, one length,
 narrow, moderate spread; a distribution without a published CV is classed by max/mean alone.
 
-<a id="table-2"></a>**Table 2. Classes of the reference distributions.** One row per class: its criterion, the number of
+<a id="table-3"></a>**Table 3. Classes of the reference distributions.** One row per class: its criterion, the number of
 known distributions in it, its typical member, the range over its members, and the presets of the core that cover it. A
 preset is a named set of parameters of the offsets generator ([Section
 3.3](#33-exact-synthetic-presets-and-diagnostics)); the core is the small set of benchmark configurations for routine
@@ -230,7 +236,7 @@ the class.
 | Mostly empty | at least 50 % of the segments are empty | 4 | CMS (the Compact Muon Solenoid experiment) fat jets per event (92.2 % empty) | 81.2 % (photons) to 96.7 % (FSR, final-state radiation, photons) | mostly_empty (81.25 %) |
 | Dominant segment | one segment holds at least 50 % of the elements | 2 | connected components of web-Google (97.7 %) | 89.6 % (CatBoost groups) to 97.7 % | giant (90 %) |
 
-Remarks on [Table 2](#table-2):
+Remarks on [Table 3](#table-3):
 
 - **Empty segments cross the classes.** Five distributions have 11 % to 37 % of empty segments: `cop20k_A`,
   `web-Google`, `soc-LiveJournal1` and the in-degrees of web-Google and of ogbn-arxiv. The preset empty_pair covers this
@@ -252,10 +258,13 @@ extreme_tail (1500): `webbase-1M` marginally (1513), and four considerably, from
 In ASIC_680k one segment holds 10 % of the elements. This justifies an extended point with a longer tail ([Section
 4.4](#44-extended-and-real-data-coverage)).
 
+[Figure 2](#figure-2) shows the typical member of every class: the shares of the segments and of the elements by segment
+length.
+
 <a id="figure-2"></a>![Typical distributions of the classes](figures/significant_distributions.svg)
 
 *Figure 2. Shares of the segments (bars) and of the elements (line) by segment length for the typical member of every
-class of [Table 2](#table-2), and for `web-Google` as an input with some empty segments, at 0.1 percentage-point
+class of [Table 3](#table-3), and for `web-Google` as an input with some empty segments, at 0.1 percentage-point
 precision. Bars and lines may not sum to exactly 100 % due to rounding. The bins do not resolve variation within a bin.
 [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the mouse pointer.*
 
@@ -269,16 +278,19 @@ dominant segment).
 ### 2.3 Spread and concentration
 
 This section looks at how much the segment lengths of one input differ among themselves. [Figure 3](#figure-3) shows the
-CV of the lengths for each of the 16 reference inputs of [Table 1](#table-1): 0 means that all segments have the same
+CV of the lengths for each of the 16 reference inputs of [Table 2](#table-2): 0 means that all segments have the same
 length, and the larger the CV, the wider the spread. The dashed line is the CV of a broad uniform distribution, about
 0.58: the inputs far below it are close to one length, and the inputs well above it have a tail of segments much longer
 than the mean. The table after the figure turns these observations, and those on the mean and on max/mean from [Table
-1](#table-1), into requirements on the benchmark.
+2](#table-2), into requirements on the benchmark.
 
 <a id="figure-3"></a>![Reference length variability](figures/reference_cv.svg)
 
 *Figure 3. Observed CV. The dashed line marks the approximate CV of a broad uniform distribution. ([S4][s4], [S5][s5])
 [Open the figure](figures/reference_cv.svg?raw=true) to see the value under the mouse pointer.*
+
+<a id="table-4"></a>**Table 4. Observations on the reference inputs and their consequences.** One row per observation:
+what it means for the benchmark.
 
 | Observation | Consequence for the benchmark |
 |---|---|
@@ -288,7 +300,7 @@ than the mean. The table after the figure turns these observations, and those on
 | Four inputs have max/mean about 60-1500 | Include short, skewed layouts and an extreme but sparse tail. |
 | rail4284 has mean 2634 and median 1159 | Include long segments and low segment counts. |
 
-All numerical observations in the preceding table are calculated from the reference inputs of [Table 1](#table-1).
+All numerical observations in the preceding table are calculated from the reference inputs of [Table 2](#table-2).
 ([S4][s4], [S5][s5]) The reference sample is not a frequency-weighted survey. In particular, eight narrow inputs do not
 imply that half of all calls use narrow distributions. A fitted distribution is also not a performance model.
 
@@ -297,6 +309,8 @@ imply that half of all calls use narrow distributions. A fitted distribution is 
 
 For a length bucket B, the segment share is `count(L[i] in B) / M`; the element share is `sum(L[i] for L[i] in B) / N`.
 The two describe different costs. Empty segments contribute to the first, but not to the second.
+
+[Figure 4](#figure-4) shows the element shares by length range for four of the reference inputs.
 
 <a id="figure-4"></a>![Reference element shares](figures/reference_element_shares.svg)
 
@@ -311,10 +325,12 @@ the elements; lengths 1024-4095 hold 5.2 %. In `soc-LiveJournal1`, most segments
 of elements belong to lengths 16-255. In `rail4284`, approximately 65 % of elements belong to lengths 4096-65535.
 ([S4][s4], [S5][s5])
 
-The offsets generator therefore needs to control both the number of tail segments and their lengths. Mean and CV alone
-cannot determine element concentration or the number of segments at a particular scale. Report segment and element
-histograms, max/mean, and the share of elements in the longest 1 % of segments (a proposed additional diagnostic, not a
-reported statistic for all references).
+What this means for the oneDPL benchmarks:
+
+- **Control the tail.** The offsets generator needs to control both the number of tail segments and their lengths. Mean
+  and CV alone cannot determine element concentration or the number of segments at a particular scale.
+- **Report both views.** Report segment and element histograms, max/mean, and the share of elements in the longest 1 %
+  of segments (a proposed additional diagnostic, not a reported statistic for all references).
 
 ### 2.5 Limits of synthetic modeling
 
@@ -355,6 +371,9 @@ different time: in the experiment described below, one input was about ten times
 its lengths were shuffled. The table gives the share of empty segments and the longest run of consecutive empty segments
 for the three reference inputs that have empty segments.
 
+<a id="table-5"></a>**Table 5. Empty segments of the reference inputs.** One row per reference input that has empty
+segments: their share and the longest run of consecutive empty segments.
+
 | Reference input | Empty share | Longest consecutive empty run |
 |---|---:|---:|
 | cop20k_A | 17.6 % | 21,349 |
@@ -367,6 +386,9 @@ empty and the mean length is 0.21, so M may substantially exceed N. The other co
 empty segments (jets, mean 3.8) and 0.7 % (muons, mean 1.27) to 92.2 % (fat jets) and 96.7 % (FSR photons, mean 0.033),
 and 36.6 % of the vertices of the citation graph ogbn-arxiv have no incoming edge ([Table E4](#table-e4)). ([S8][s8],
 [S105][s105])
+
+[Figure 5](#figure-5) shows, for the three reference inputs that have empty segments, their share and the longest run of
+consecutive empty segments.
 
 <a id="figure-5"></a>![Reference empty segment placement](figures/reference_empty_order.svg)
 
@@ -383,7 +405,7 @@ The cause is the placement of the empty rows. `cop20k_A` has all of its about 21
 `web-Google` and `soc-LiveJournal1` have more empty rows, but scattered, and were fast. A later change of that
 implementation removed the effect.
 
-What follows for the benchmark:
+What this means for the oneDPL benchmarks:
 
 - **Order is a property to test.** The experiment shows that an implementation can be sensitive to the order of the
   segments; it does not show a penalty that every implementation has.
@@ -406,6 +428,9 @@ The table below lists the lengths that the sources document, from 1 to 4,194,304
 evidence it is: an observed layout, a size derived from an application, a published benchmark configuration or a
 condition in the code. [#2902][usage] adds the library call sites. The table does not say how often these lengths occur
 in production.
+
+<a id="table-6"></a>**Table 6. Documented fixed lengths.** One row per application or computation: the lengths L that
+its sources document, the kind of evidence and what it maps to.
 
 | Application / computation | Documented L | Evidence and mapping |
 |---|---:|---|
@@ -457,6 +482,9 @@ configurations or estimates; it does not claim that a real application made a si
 Each row distinguishes the evidence and its consequence for the proposed benchmark. [Appendix
 E](#appendix-e-real-uses-and-their-data) gives the uses and their data in more detail.
 
+<a id="table-7"></a>**Table 7. Evidence from library call sites.** One row per application or piece of evidence of the
+survey #2902: the reported dimensions or property and the consequence for the coverage.
+
 | Application / evidence | Reported dimensions or property | Consequence for coverage |
 |---|---|---|
 | XGBoost ranking groups | Approx. N=20M, M=6000; median 2992, max 25360. Alternate: N=723412, M=6000; median 110, max 809. Custom tuple reduction. ([S1][s1], [S35][s35], [S52][s52], [S53][s53]) | Long and moderately long skewed segments, non-arithmetic accumulators. |
@@ -486,6 +514,9 @@ nonnegative lengths, including the special case of equal lengths. Fixed-length c
 Keep the input controls separate from the computed diagnostics. The table below lists the controls of the offsets
 generator. For each control, it gives the empirical motivation and the initial choice.
 
+<a id="table-8"></a>**Table 8. Controls of the offsets generator.** One row per control: the observation that motivates
+it and the initial choice.
+
 | Control | Empirical motivation | Initial choice |
 |---|---|---|
 | `N` | Reference input sizes span about 1M-69M ([S4][s4], [S5][s5]) | 2<sup>16</sup> and 2<sup>24</sup>, plus small and memory-limited cases; larger extended points |
@@ -502,6 +533,9 @@ generator. For each control, it gives the empirical motivation and the initial c
 Four ways to provide the segment layouts were considered, against five criteria: the data represent documented uses; a
 layout is reproducible on every machine; any size can be measured; no data have to be delivered to the benchmark
 machines; and oneDPL and CUB can be given identical inputs.
+
+<a id="table-9"></a>**Table 9. Options for the benchmark data.** One row per option: its strengths, its weaknesses and
+the verdict.
 
 | Option | Strengths | Weaknesses | Verdict |
 |---|---|---|---|
@@ -556,6 +590,9 @@ product.
 All weighted histograms below specify `length:weight` with integer weights. The table gives analytical statistics before
 measurement; uniform CV is a population target. Exact histogram counts require M to be a multiple of the sum of weights.
 
+<a id="table-10"></a>**Table 10. Presets of the offsets benchmark.** One row per preset: its definition and its
+analytical mean, CV and max/mean.
+
 | Preset | Definition | Mean | CV | Max / mean |
 |---|---|---:|---:|---:|
 | fixed_64 | 64 | 64 | 0 | 1 |
@@ -576,10 +613,15 @@ The two orderings of `empty_pair` (shuffle, a random order, and cluster_zero, th
 moved into one contiguous run) are two layouts of one histogram. `small_fixed_2` and `small_broad` are `fixed_2` and
 `broad` at N = 1024 ([Section 4.2](#42-offset-based-segments)).
 
+[Figure 6](#figure-6) shows the tails of selected presets: for every length, the share of the segments that are at least
+that long.
+
 <a id="figure-6"></a>![Synthetic length CCDF](figures/synthetic_ccdf.svg)
 
 *Figure 6. Exact theoretical CCDFs for selected positive-length synthetic presets. These are stress models, not fitted
 real-data curves. [Open the figure](figures/synthetic_ccdf.svg?raw=true) to see the value under the mouse pointer.*
+
+[Figure 7](#figure-7) shows how the segments and the elements of the preset heavy_tail are spread over its lengths.
 
 <a id="figure-7"></a>![Synthetic heavy tail shares](figures/synthetic_heavy_tail.svg)
 
@@ -592,6 +634,9 @@ characteristics. [Open the figure](figures/synthetic_heavy_tail.svg?raw=true) to
 The generator consumes one validated offsets benchmark point and produces an ordered explicit array of M+1 offsets (plus
 N, M and diagnostics). Lengths are an internal representation, not an additional algorithm input. A real ordered length
 sequence may be loaded as a source instead of synthesized.
+
+<a id="table-11"></a>**Table 11. Contract of the offsets generator.** One row per required property: the check that
+accepts it.
 
 | Required property | Acceptance check |
 |---|---|
@@ -644,6 +689,9 @@ parameter file. They share parsing, parameter expansion, size checks, value gene
 reporting. They do **not** share a runtime segment-generation mode. The fixed-length benchmark obtains `len` and `m`
 directly from its configuration and computes `n = len * m` with checked multiplication. It allocates no segment
 metadata.
+
+<a id="table-12"></a>**Table 12. Responsibilities of the two benchmarks.** One row per responsibility: how the offsets
+benchmark and the fixed-length benchmark handle it.
 
 | Responsibility | Offsets benchmark | Fixed-length benchmark |
 |---|---|---|
@@ -717,6 +765,8 @@ same input) and for cross-overload comparisons.
 The oneDPL benchmark suite has the runner and a benchmark of the key-based `reduce_by_segment`; the other parts below
 exist as an unmerged prototype or are new.
 
+<a id="table-13"></a>**Table 13. Implementation status.** One row per area: its status.
+
 | Area | Status |
 |---|---|
 | Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of [Section 3](#3-offsets-generator-requirements) and checked for identical offsets in the oneDPL and CUB builds ([Section 3.4](#34-offsets-generator-contract)) |
@@ -738,6 +788,9 @@ the measured elapsed time ([Section 6.4](#64-suite-cost)), not from the number o
 Choose matched pairs before adding more combinations. A change in one property may require compensating changes
 elsewhere; the table states the actual invariants.
 
+<a id="table-14"></a>**Table 14. Controlled comparisons.** One row per question: what is changed and what is held
+constant.
+
 | Question | Change | Hold constant |
 |---|---|---|
 | Scale | N and M proportionally | Target mean and shape; exact multiset proportions for histograms |
@@ -758,6 +811,9 @@ further matched histograms in extended experiments if separation is necessary.
 This subsection lists the benchmark points of the offsets overload. Each row of the table gives one reporting family,
 the presets in it, and the number of elements N at which they are run. Where a row says "each", every preset of the row
 is run at each listed N. The notes below the table explain the choice of N.
+
+<a id="table-15"></a>**Table 15. Core points of the offsets benchmark.** One row per reporting family: its presets and
+the input sizes N at which they run.
 
 | Family | Presets | N (elements) |
 |---|---|---|
@@ -794,9 +850,9 @@ The same shapes are grouped in four ways in this document, each for its own purp
 - **Reporting families above.** They group the presets.
 - **Rows of the template of [Section 6.3](#63-sensitivity-and-redundancy-study).** They combine reporting families.
 
-[Table 3](#table-3) relates the four.
+[Table 16](#table-16) relates the four.
 
-<a id="table-3"></a>**Table 3. The reporting families and the other groupings.** One row per reporting family of the
+<a id="table-16"></a>**Table 16. The reporting families and the other groupings.** One row per reporting family of the
 offsets benchmark, or several with the same mapping: the class of [Section
 2.2](#22-classes-of-the-reference-distributions-and-their-typical-members) that its presets represent, the family of
 [Table E2](#table-e2), and the row of the template of [Section 6.3](#63-sensitivity-and-redundancy-study).
@@ -838,6 +894,9 @@ Use `L` and `M` as independent controls. `N=M*L` is derived.
 - **Changing M at fixed L changes N as well.** A fixed-N sweep changes L and M together, so neither sweep alone isolates
   all effects.
 
+<a id="table-17"></a>**Table 17. Ways to select fixed-length points.** One row per selection: the question it answers
+and how to run it.
+
 | Selection | What it answers | How to run |
 |---|---|---|
 | Application anchor | Are important documented layouts covered? | Use observed (L,M) where available; otherwise choose stated representative M. |
@@ -855,6 +914,9 @@ Core points are a compact initial subset, not the Cartesian product of these axe
   silently truncate a segment.
 - **Sources of the anchors.** [Appendix E.3](#e3-uses-of-segments-of-one-length) lists the documented uses behind the
   application anchors.
+
+<a id="table-18"></a>**Table 18. Core points of the fixed-length benchmark.** One row per length L: its small and its
+large or anchor number of segments M, and the basis for including it.
 
 | L | Small M | Large / anchor M | Basis for inclusion |
 |---:|---:|---:|---|
@@ -885,6 +947,9 @@ Core points are a compact initial subset, not the Cartesian product of these axe
   chosen value, not a documented one.
 - **Longer lengths.** The longer lengths take M = 1 as their small point.
 
+[Figure 8](#figure-8) shows the proposed core configurations as points (L, M), together with the lines of the fixed-N
+sweeps.
+
 <a id="figure-8"></a>![Fixed-length workload parameter space](figures/fixed_parameter_space.svg)
 
 *Figure 8. Proposed core configurations (L,M) and fixed-N sweep lines. The points are planned benchmark configurations,
@@ -911,6 +976,8 @@ This subsection lists the axes that go beyond the core points of [Section 4.2](#
 the reason for it or what it covers. These axes are optional: there is no requirement to implement every optional
 control up front.
 
+<a id="table-19"></a>**Table 19. Extended coverage.** One row per additional axis: the reason for it.
+
 | Additional axis | Reason |
 |---|---|
 | Mean / N sweeps | Cover transition regions and reference sizes up to 69M; add larger GraphBLAST-scale points if memory permits. ([S4][s4], [S5][s5], [S1][s1], [S38][s38]) |
@@ -932,6 +999,8 @@ material.
 Measure **one completed algorithm call** on device-resident data. This includes the cost visible to the caller, rather
 than only the throughput of the main kernel. [Appendix F](#appendix-f-measurement-methodology-in-detail) details the
 methodology; where the two differ, this section applies.
+
+<a id="table-20"></a>**Table 20. Decisions of the measurement protocol.** One row per decision: its rationale.
 
 | Decision | Rationale |
 |---|---|
@@ -972,6 +1041,9 @@ The [#2902 survey][usage] shows that layout coverage alone does not cover the va
 types. Keep these controls in benchmark settings, not in the offsets generator or fixed-length layout configuration. A
 value seed is independent of the offsets layout seed. The following are proposed extended cases, subject to API/backend
 support, not a Cartesian product with the 54 core layouts.
+
+<a id="table-21"></a>**Table 21. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
+proposed coverage of types and operations.
 
 | Evidence from #2902 | Proposed type / operation coverage |
 |---|---|
@@ -1069,6 +1141,8 @@ The table lists five steps and the evidence that each step requires. Steps 1 and
 Steps 3 and 4 compare the core with the original reference layouts and with implementation variants. Step 5 changes the
 suite if needed. The text after the table says what counts as validated coverage.
 
+<a id="table-22"></a>**Table 22. Steps of the validation of the coverage.** One row per step: the evidence it requires.
+
 | Step | Evidence required |
 |---|---|
 | 1. Setup checks | Offsets generator: exact N/M, valid offsets, reproducibility and identical multiset for ordering pair. Fixed benchmark: validated L/M and checked N=L*M, no segment allocation. Both: matching values and logical boundaries for cross-overload comparisons. |
@@ -1114,17 +1188,17 @@ names the known gaps.
   (the criterion above). Measurements can refute this claim; they cannot establish it for all implementations.
 - **Coverage by design.** Each of the five workload properties of [Section 1](#1-motivation-and-scope) is varied by at
   least one matched comparison of [Section 4.1](#41-controlled-comparisons). Each of the seven classes of reference
-  distributions has a preset that represents it by the statistic that defines the class ([Table 2](#table-2)). Each
+  distributions has a preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each
   reporting family of the fixed-length benchmark has core points at two numbers of segments ([Section
-  4.3](#43-fixed-length-segments-parameters-and-core-selection)). [Table 4](#table-4) compares the ranges of the
+  4.3](#43-fixed-length-segments-parameters-and-core-selection)). [Table 23](#table-23) compares the ranges of the
   statistics.
 - **Empirical check.** The validation above and the sensitivity study of [Section
   6.3](#63-sensitivity-and-redundancy-study) test the claim on the reference inputs and on several implementation
   variants, and for the fixed-length core on its documented anchors and sweeps.
 
-<a id="table-4"></a>**Table 4. Ranges of the statistics: the reference distributions and the core presets.** One row per
-statistic: its range over the 39 reference distributions of [Table E5](#table-e5) (for the input size, over the 16
-reference inputs of [Table 1](#table-1)), its range over the presets of the offsets core, and the reference
+<a id="table-23"></a>**Table 23. Ranges of the statistics: the reference distributions and the core presets.** One row
+per statistic: its range over the 39 reference distributions of [Table E5](#table-e5) (for the input size, over the 16
+reference inputs of [Table 2](#table-2)), its range over the presets of the offsets core, and the reference
 distributions outside the range of the presets. A dominant segment and a tail of several rare long segments stress
 different behavior, so max/mean is compared for the layouts without a dominant segment, and a dominant segment by its
 share of the elements.
@@ -1158,6 +1232,8 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
 
 The suite runs in three execution modes. The table shows the purpose of each mode.
 
+<a id="table-24"></a>**Table 24. Execution modes of the suite.** One row per mode: its purpose.
+
 | Execution mode | Purpose |
 |---|---|
 | Core | 54 initial configurations (30 offsets, 24 fixed), for routine regression checks once cost is validated |
@@ -1188,8 +1264,11 @@ instead of vectorized loads, different flat decomposition, or alternate per-segm
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
 - **Fill the table.** The rows of the table group the families of [Section 4.2](#42-offset-based-segments) as [Table
-  3](#table-3) shows. The table is a template, not measured results; populate it with the percentage change in latency
+  16](#table-16) shows. The table is a template, not measured results; populate it with the percentage change in latency
   and uncertainty, or N/A if the variant is not applicable.
+
+<a id="table-25"></a>**Table 25. Template of the sensitivity study of the offsets overload.** One row per workload
+family, one column per implementation variant; the cells are to be filled with measurements.
 
 | Workload family | Scalar loads | Alternate flat | Alternate sub-group | Alternate work-group |
 |---|---|---|---|---|
@@ -1202,6 +1281,9 @@ instead of vectorized loads, different flat decomposition, or alternate per-segm
 
 For the fixed-length overloads the variants and the regimes in which they are expected to respond are the following;
 this table is a template too. These are experimental regimes, not prescribed dispatch thresholds.
+
+<a id="table-26"></a>**Table 26. Variants and regimes of the fixed-length overloads.** One row per implementation
+variant: the parameters and regimes in which it is expected to respond.
 
 | Implementation variant | Relevant parameters and regimes |
 |---|---|
@@ -1231,6 +1313,8 @@ Compare the applicable variants against a common baseline, as for the offsets ov
 This section gives the size of the suite. The table counts layout configurations: 30 offsets and 24 fixed-length layouts
 in the core, and an extended set that is not finalized. A layout count is not a cost. The text after the table says what
 multiplies it.
+
+<a id="table-27"></a>**Table 27. Size of the suite.** One row per set: its number of layout configurations.
 
 | Set | Layout configurations |
 |---|---:|
@@ -1774,7 +1858,7 @@ lengths and empty segments, whether it needs external data, and who uses it.
 | Real workloads (CUB) | yes | yes | yes, not public | CUB benchmarks (planned) |
 | Power-law generators | yes | yes | no | Graph500 |
 
-For oneDPL this means:
+What this means for the oneDPL benchmarks:
 
 - **No benchmark covers skew yet.** None of the benchmarks of segmented reduction reviewed in this appendix covers
   skewed lengths yet. ModernGPU runs the real matrices only in its SpMV benchmark, and the real workloads of CUB are
@@ -1896,7 +1980,7 @@ This section describes the shapes of the segment lengths over all the uses.
 
 - **Statistics.** The statistics of the 16 reference inputs, which set the ranges of the generated layouts, are in
   [Appendix A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs).
-- **Relation to the other classifications.** These families describe the data. [Table 3](#table-3) relates them to the
+- **Relation to the other classifications.** These families describe the data. [Table 16](#table-16) relates them to the
   reporting families of Sections [4.2](#42-offset-based-segments) and
   [4.3](#43-fixed-length-segments-parameters-and-core-selection) and to the classes of [Section
   2.2](#22-classes-of-the-reference-distributions-and-their-typical-members).
@@ -2033,7 +2117,7 @@ and cluster_zero ([Section 4.4](#44-extended-and-real-data-coverage)). ([S88][s8
 - **Source of the statistics.** The statistics are computed from the public data, except for Circuit5M, the XGBoost and
   CatBoost groups and the two GraphBLAST graphs, whose values are published or derived from published values.
 - **Longest segment.** The longest segment is given as its share of the elements.
-- **Typical member of a class.** The typical member of a class in [Table 2](#table-2) is its medoid: the member with the
+- **Typical member of a class.** The typical member of a class in [Table 3](#table-3) is its medoid: the member with the
   smallest sum of Euclidean distances to the other members of its class, between the vectors `(log10(mean),
   log10(max/mean), 3 * e, 0.5 * log10(max(s, 1e-6)))`, where `e` is the share of empty segments, taken as 0 where it is
   not published, and `s` is the share of the elements in the longest segment. The weights 3 and 0.5 are a choice that
