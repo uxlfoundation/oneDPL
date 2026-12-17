@@ -62,6 +62,11 @@ overloads of `reduce_by_segment` ([RFC #2848](https://github.com/uxlfoundation/o
 should cover the important ways in which real workloads differ, without trying to reproduce every application or every
 possible distribution.
 
+A benchmark usually varies one quantity, the size of the input. That is not enough for a segmented reduction: a call is
+described by the number of elements, by the lengths of the segments and by the way these lengths are distributed, and
+the time depends on all three. Two inputs of the same size, with the same number of segments, can take very different
+times. The suite therefore varies the distribution of the lengths as an axis of its own, next to the sizes.
+
 **Proposal in brief.** Use observed segment-length distributions to identify workload characteristics, generate a small
 set of controlled synthetic layouts, and validate their coverage; a check against the original reference layouts is
 optional. The layouts of the offsets benchmark come from an offsets generator: a part of the benchmark that builds the
