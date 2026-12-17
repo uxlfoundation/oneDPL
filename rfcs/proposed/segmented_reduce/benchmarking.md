@@ -485,13 +485,13 @@ survey #2902: the reported dimensions or property and the consequence for the co
 
 | Application / evidence | Reported dimensions or property | Consequence for coverage |
 |---|---|---|
-| XGBoost ranking groups | Approx. N=20M, M=6000; median 2992, max 25360. Alternate: N=723412, M=6000; median 110, max 809. Custom tuple reduction. ([S1][s1], [S35][s35], [S52][s52], [S53][s53]) | Long and moderately long skewed segments, non-arithmetic accumulators. |
+| XGBoost ranking groups | Approx. N=20M, M=6000; median 2992, max 25360. Alternate: N=723412, M=6000; median 110, max 809. Custom tuple reduction. ([S1][s1], [S35][s35], [S52][s52], [S53][s53]) | Long and moderately long skewed segments, non-arithmetic accumulators (the accumulator is the value that holds the partial result of a segment). |
 | CatBoost / Adult dataset | N=32561; 2-42 groups depending on feature. Native-country max 29170, median 55; max/N ~89.6 % (derived). Dispatch mean >=600. ([S1][s1], [S36][s36], [S37][s37]) | Motivates a dominant-segment stress case; dataset statistics do not prove a specific GPU launch. |
 | GraphBLAST / soc-orkut | N ~210M, M ~3M, mean ~70, max ~27500. Benchmark dataset. ([S1][s1], [S38][s38], [S39][s39], [S40][s40]) | Larger heavy-tailed offsets layouts. |
 | GraphBLAST / road_usa | N ~58M, M ~24M, mean ~2.4, max 9. Benchmark dataset. ([S1][s1], [S38][s38], [S39][s39], [S41][s41]) | Many short segments, high output and metadata traffic. |
 | TensorFlow | Mean >=512 for the examined path, actual N/M unknown. ([S1][s1], [S42][s42], [S43][s43]) | Cover intermediate/long regimes, not a claim about their frequency. |
 | JIDT | L=500-4000, M=151, float sum in a documented benchmark. ([S1][s1], [S20][s20], [S21][s21]) | Extended fixed-length anchors with modest M. |
-| Dynamic embeddings | Survey derives L=13108, M=10, N=131080; int32 to int64. Equal-length benchmark layout, although the API accepts offsets. The single-table default of the same benchmark gives one segment of 196,608 buckets ([Section 2.7](#27-fixed-length-workloads-in-practice)). ([S1][s1], [S31][s31], [S32][s32]) | Extended equal-layout comparison and widening workload; preserve derivation as reported by #2902. |
+| Dynamic embeddings | Survey derives L=13108, M=10, N=131080; int32 to int64. Equal-length benchmark layout, although the API accepts offsets. The single-table default of the same benchmark gives one segment of 196,608 buckets ([Section 2.7](#27-fixed-length-workloads-in-practice)). ([S1][s1], [S31][s31], [S32][s32]) | Extended equal-layout comparison and widening workload (the sum is accumulated in a wider type than the input); preserve derivation as reported by #2902. |
 
 What this means for the oneDPL benchmarks:
 
@@ -1079,11 +1079,12 @@ How to proceed with the extended set:
 
 ## 5. Measurement methodology
 
-Measure **one completed algorithm call** on device-resident data. This includes the cost visible to the caller, rather
-than only the throughput of the main kernel. [Appendix F](#appendix-f-measurement-methodology-in-detail) details the
-methodology; where this section and [Appendix F](#appendix-f-measurement-methodology-in-detail) differ, this section
-applies. [Table 20](#table-20) lists the decisions of the protocol with their reasons; the rules after it say how the
-existing harness is used and what is compared with what.
+Measure **one completed algorithm call** on data that are already on the device. This includes the cost visible to the
+caller, rather than only the throughput of the main kernel (the function that runs on the device). [Appendix
+F](#appendix-f-measurement-methodology-in-detail) details the methodology; where this section and [Appendix
+F](#appendix-f-measurement-methodology-in-detail) differ, this section applies. [Table 20](#table-20) lists the
+decisions of the protocol with their reasons; the rules after it say how the existing harness is used and what is
+compared with what.
 
 <a id="table-20"></a>**Table 20. Decisions of the measurement protocol.** One row per decision: its rationale.
 
@@ -1091,19 +1092,19 @@ existing harness is used and what is compared with what.
 |---|---|
 | Host elapsed time, wait for completion | Includes launch, internal dispatch, synchronization and internal allocations |
 | Inputs and outputs on device | Excludes application transfers |
-| Preparation, compilation, warm-up and verification outside the timing | Isolates the call in its steady state; the check of correctness remains mandatory |
-| Complete prior queue / stream work before timing | Prevents unrelated asynchronous work contaminating the result |
+| Preparation, compilation, warm-up and verification outside the timing | Isolates the call in its steady state (after the kernels are compiled and the first calls are made); the check of correctness remains mandatory |
+| Complete the earlier work of the SYCL queue or of the CUDA stream before the timing | Prevents unrelated asynchronous work contaminating the result |
 | Repeated calls; median, sample count and spread | Reduces sensitivity to outliers and identifies instability |
 | Same values, types, operation, initial value and layout | Lets a difference in an A/B comparison be attributed to the implementation |
 | Separate cold and warm cache runs | Keeps apart whether the input is in the cache and how fast the algorithm is |
 
 Use the existing harness and document what it actually reports as the latency (its estimator). The rules:
 
-- **Samples.** The target protocol excludes all warm-up calls from the reported latency statistics and from the count of
-  timed samples; the existing harness still includes them in the reported median ([Section
-  3.7](#37-implementation-status)). If the sample count is insufficient (the candidate procedure of [Appendix
-  F.5](#f5-how-results-are-judged) uses a minimum of 10 timed calls), remeasure with a suitable time budget or report an
-  inconclusive result; do not infer a regression from the sample count alone.
+- **Samples.** The target protocol excludes all warm-up calls (the first calls of a run, made before the timed ones)
+  from the reported latency statistics and from the count of timed samples; the existing harness still includes them in
+  the reported median ([Section 3.7](#37-implementation-status)). If the sample count is insufficient (the candidate
+  procedure of [Appendix F.5](#f5-how-results-are-judged) uses a minimum of 10 timed calls), remeasure with a suitable
+  time budget or report an inconclusive result; do not infer a regression from the sample count alone.
 - **Cold and warm cache.** Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as
   a separate diagnostic on selected points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)). The cache
   state of the primary measurements is one of the requested decisions ([Section 1.1](#11-decisions-requested)).
@@ -1152,21 +1153,21 @@ proposed coverage of types and operations.
 
 | Evidence from #2902 | Proposed type / operation coverage |
 |---|---|
-| TensorFlow and PyTorch: FP16, BF16, float, double; TensorFlow widening to float. ([S1][s1], [S42][s42], [S44][s44]) | float and double sum; supported half/BF16 to float accumulation. |
+| TensorFlow and PyTorch: FP16 and BF16 (16-bit floating-point formats), float, double; TensorFlow widening to float. ([S1][s1], [S42][s42], [S44][s44]) | float and double sum; FP16 or BF16 values accumulated in float, where supported. |
 | Dynamic embeddings: int32 to int64; Digital Twin Brain: uint8 to uint32. ([S1][s1], [S31][s31]) | Widening integer sum, where the overload supports it. |
-| XGBoost custom tuple; CuMesh float3; Grid objects up to 256 bytes. ([S1][s1], [S35][s35], [S45][s45], [S27][s27]) | Associative custom 16-32 byte accumulator; larger 64-256 byte cases as extended stress tests, subject to device-copyability and API constraints. |
-| CuPy, TensorFlow, CatBoost, AIMET: sum, min/max or product; OneFlow/AITemplate/Jittor arg reductions. ([S1][s1], [S42][s42], [S36][s36]) | min/max and product with controlled values; optional associative argmax pair (defined tie policy) only if supported. |
+| XGBoost custom tuple; CuMesh float3; Grid objects up to 256 bytes. ([S1][s1], [S35][s35], [S45][s45], [S27][s27]) | Associative custom 16-32 byte accumulator; larger 64-256 byte cases as extended stress tests, if the type is device copyable (SYCL can copy it to the device as bytes) and the API allows it. |
+| CuPy, TensorFlow, CatBoost, AIMET: sum, min/max or product; OneFlow/AITemplate/Jittor arg reductions. ([S1][s1], [S42][s42], [S36][s36]) | min/max and product with controlled values; optionally, and only if supported, an associative argmax over pairs of a value and its index, with a defined rule for equal values. |
 
 Use a few representative layouts per overload: short and long regular layouts for fixed length; short, heavy-tail and
 dominant-segment layouts for offsets. Further rules for these cases:
 
 - **Pairs.** Select meaningful type/operation pairs (not every combination) and include both the path for arithmetic
-  types and the generic path.
+  types and the generic path (for all other types).
 - **Record and verify.** Record the actual types of the input, of the accumulator and of the output and the operation,
   and verify the identity elements, the conversions and the numeric tolerances.
 - **Values.** Avoid integer overflow and products that are trivially zero.
-- **Semantics.** Widening or transform semantics must match the measured overload; do not silently substitute a
-  different API.
+- **Semantics.** If the values are widened or transformed before they are reduced, this must be done as the measured
+  overload does it; do not silently substitute a different API.
 - **Validation.** The exact 16-bit types and the supported custom accumulators have to be validated with the
   implementation.
 - **Count.** Additional type/operation configurations are extended measurements, not part of the 54 core layout count.
