@@ -8,7 +8,8 @@ Table of contents:
   - [1.1 Decisions requested](#11-decisions-requested)
 - [2. Observed segment-length distributions](#2-observed-segment-length-distributions)
   - [2.1 Reference layouts](#21-reference-layouts)
-  - [2.2 Representative distributions](#22-representative-distributions)
+  - [2.2 Classes of the reference distributions and their typical
+    members](#22-classes-of-the-reference-distributions-and-their-typical-members)
   - [2.3 Spread and concentration](#23-spread-and-concentration)
   - [2.4 Segment shares and element shares](#24-segment-shares-and-element-shares)
   - [2.5 Limits of synthetic modeling](#25-limits-of-synthetic-modeling)
@@ -178,10 +179,10 @@ distributions. [Open the figure](figures/reference_length_ranges.svg?raw=true) t
 pointer.*
 
 <!-- pagebreak -->
-### 2.2 Representative distributions
+### 2.2 Classes of the reference distributions and their typical members
 
-The representative distributions are derived from all 39 reference distributions and application-derived layouts that
-this document describes with statistics: the 16 reference inputs ([Table 1](#table-1)), the further data of [Table
+The classes and their typical members are derived from all 39 reference distributions and application-derived layouts
+that this document describes with statistics: the 16 reference inputs ([Table 1](#table-1)), the further data of [Table
 E4](#table-e4), the uses of [Table E1](#table-e1) and the call sites of [Section
 2.8](#28-additional-evidence-from-library-call-sites-2902). [Table E5](#table-e5) lists them with the same statistics:
 the mean, CV, max/mean, the share of empty segments and the share of the elements in the longest segment. Of the 39, 37
@@ -669,17 +670,17 @@ this probes both limited and abundant inter-segment parallelism. Include fixed_1
 set if a matched spread comparison is needed. [Table E2](#table-e2) maps the families of real data to these presets.
 
 The same shapes are grouped in four ways in this document, each for its own purpose: the classes of [Section
-2.2](#22-representative-distributions) group the reference distributions by their statistics, the families of [Table
-E2](#table-e2) group the real data by where it occurs, the reporting families above group the presets, and the rows of
-the template of [Section 6.3](#63-sensitivity-and-redundancy-study) combine reporting families. [Table 3](#table-3)
-relates the four.
+2.2](#22-classes-of-the-reference-distributions-and-their-typical-members) group the reference distributions by their
+statistics, the families of [Table E2](#table-e2) group the real data by where it occurs, the reporting families above
+group the presets, and the rows of the template of [Section 6.3](#63-sensitivity-and-redundancy-study) combine reporting
+families. [Table 3](#table-3) relates the four.
 
 <a id="table-3"></a>**Table 3. The reporting families and the other groupings.** One row per reporting family of the
-offsets benchmark, or several with the same mapping: the class of [Section 2.2](#22-representative-distributions) that
-its presets represent, the family of [Table E2](#table-e2), and the row of the template of [Section
-6.3](#63-sensitivity-and-redundancy-study).
+offsets benchmark, or several with the same mapping: the class of [Section
+2.2](#22-classes-of-the-reference-distributions-and-their-typical-members) that its presets represent, the family of
+[Table E2](#table-e2), and the row of the template of [Section 6.3](#63-sensitivity-and-redundancy-study).
 
-| Reporting family | Class ([Section 2.2](#22-representative-distributions)) | Family ([Table E2](#table-e2)) | Row of [Section 6.3](#63-sensitivity-and-redundancy-study) |
+| Reporting family | Class ([Section 2.2](#22-classes-of-the-reference-distributions-and-their-typical-members)) | Family ([Table E2](#table-e2)) | Row of [Section 6.3](#63-sensitivity-and-redundancy-study) |
 |---|---|---|---|
 | Regular; Regular / tail control | One length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
 | Variable spread | Narrow (narrow, narrow_1024); Moderate spread (broad) | Narrow; Moderate spread | Narrow / broad (narrow, broad); Intermediate / long length (narrow_1024) |
@@ -771,7 +772,7 @@ segments (the longer core lengths have at most 64).
 |---|---|
 | Mean / N sweeps | Cover transition regions and reference sizes up to 69M; add larger GraphBLAST-scale points if memory permits. ([S4][s4], [S5][s5], [S1][s1], [S38][s38]) |
 | Fixed-length sweeps and application anchors | L=2<sup>0</sup>..2<sup>22</sup> at fixed N; fixed-L M sweeps; boundary triplets; E3SM (L=72, M=21,600), JIDT (L=500/1000/2000/4000, M=151), L=137, 768, 1536, 8192, dynamic embeddings (L=13,108, M=10), and larger QCD/trace layouts, subject to budget. ([S14][s14], [S15][s15], [S24][s24], [S55][s55], [S1][s1], [S21][s21], [S32][s32]) |
-| Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500, which four real distributions exceed considerably ([Section 2.2](#22-representative-distributions)) |
+| Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500, which four real distributions exceed considerably ([Section 2.2](#22-classes-of-the-reference-distributions-and-their-typical-members)) |
 | Empty fraction and order | Include ~12 %, ~18 %, ~83 %; finite zero runs, grouped long segments, neighbor correlation |
 | Real layouts | Run original reference sequences; retain data checksums and licensing/provenance |
 | Type / operation | Selected mixed precision, wider types and nontrivial operations motivated by #2902. ([S1][s1]) |
@@ -941,7 +942,7 @@ share of the elements.
 | Statistic | Reference distributions | Core presets | Outside the presets |
 |---|---|---|---|
 | Mean length | 0.03 to 2,634 | 0.25 to 4,096 | three mostly-empty collections (0.03 to 0.21) |
-| Max / mean, layouts without a dominant segment | 1 to about 120,000 | 1 to 1,500 | five distributions of the extreme-tail class ([Section 2.2](#22-representative-distributions)) |
+| Max / mean, layouts without a dominant segment | 1 to about 120,000 | 1 to 1,500 | five distributions of the extreme-tail class ([Section 2.2](#22-classes-of-the-reference-distributions-and-their-typical-members)) |
 | Share of empty segments | 0 to 96.7 % | 0 to 81.25 % | three mostly-empty collections (83.0 % to 96.7 %) |
 | Share of the longest segment, layouts with a dominant segment | 89.6 % to 97.7 % | 90 % | the connected components of web-Google (97.7 %) |
 | Input size N | about 0.96 to 69 million | 1,024; 2<sup>16</sup> to 2<sup>24</sup> | `soc-LiveJournal1` (69 million) |
@@ -1613,8 +1614,9 @@ which set the ranges of the generated layouts, are in [Appendix
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs). These families describe the data; [Table
 3](#table-3) relates them to the reporting families of Sections [4.2](#42-offset-based-segments) and
 [4.3](#43-fixed-length-segments-parameters-and-core-selection) and to the classes of [Section
-2.2](#22-representative-distributions), in which e.g. `rail4284` and the degrees of the PPI graph are in the heavy-tail
-class, and whose heavy-tail and extreme-tail classes together correspond to the family "heavy tail with hubs" below.
+2.2](#22-classes-of-the-reference-distributions-and-their-typical-members), in which e.g. `rail4284` and the degrees of
+the PPI graph are in the heavy-tail class, and whose heavy-tail and extreme-tail classes together correspond to the
+family "heavy tail with hubs" below.
 
 Two kinds of data were analyzed: the 16 reference inputs described in [Appendix
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs), and the documented uses of segmented
@@ -1733,15 +1735,15 @@ and cluster_zero ([Section 4.4](#44-extended-and-real-data-coverage)). ([S88][s8
 ### E.5 Catalog of the reference distributions
 
 [Table E5](#table-e5) lists the 39 reference distributions and application-derived layouts behind [Section
-2.2](#22-representative-distributions), with their classes. Thirty-seven of them are observed data; `dense2` is
-generated, and the half neighbor lists of LAMMPS are a model that stores each pair at the atom with the lower id. The
-statistics are computed from the public data, except for Circuit5M, the XGBoost and CatBoost groups and the two
-GraphBLAST graphs, whose values are published or derived from published values. The longest segment is given as its
-share of the elements. The typical member of a class in [Table 2](#table-2) is its medoid: the member with the smallest
-sum of Euclidean distances to the other members of its class, between the vectors `(log10(mean), log10(max/mean), 3 * e,
-0.5 * log10(max(s, 1e-6)))`, where `e` is the share of empty segments, taken as 0 where it is not published, and `s` is
-the share of the elements in the longest segment. The weights 3 and 0.5 are a choice that brings the four features to
-comparable ranges.
+2.2](#22-classes-of-the-reference-distributions-and-their-typical-members), with their classes. Thirty-seven of them are
+observed data; `dense2` is generated, and the half neighbor lists of LAMMPS are a model that stores each pair at the
+atom with the lower id. The statistics are computed from the public data, except for Circuit5M, the XGBoost and CatBoost
+groups and the two GraphBLAST graphs, whose values are published or derived from published values. The longest segment
+is given as its share of the elements. The typical member of a class in [Table 2](#table-2) is its medoid: the member
+with the smallest sum of Euclidean distances to the other members of its class, between the vectors `(log10(mean),
+log10(max/mean), 3 * e, 0.5 * log10(max(s, 1e-6)))`, where `e` is the share of empty segments, taken as 0 where it is
+not published, and `s` is the share of the elements in the longest segment. The weights 3 and 0.5 are a choice that
+brings the four features to comparable ranges.
 
 <a id="table-e5"></a>**Table E5. The reference distributions and their classes.** One row per distribution, by class and
 by max/mean within a class.
