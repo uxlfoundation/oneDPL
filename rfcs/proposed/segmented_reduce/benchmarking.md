@@ -651,9 +651,11 @@ characteristics. [Open the figure](figures/synthetic_heavy_tail.svg?raw=true) to
 
 ### 3.4 Offsets generator contract
 
-The generator consumes one validated offsets benchmark point and produces an ordered explicit array of M+1 offsets (plus
-N, M and diagnostics). Lengths are an internal representation, not an additional algorithm input. A real ordered length
-sequence may be loaded as a source instead of synthesized.
+The contract states what every layout of the offsets generator must satisfy and how each property is checked ([Table
+11](#table-11)). The generator takes one validated point of the offsets benchmark and produces an ordered array of M+1
+offsets, with N, M and the diagnostics ([Section 3](#3-offsets-generator-requirements)). It works with the segment
+lengths internally; the algorithm receives only the offsets. A real layout can be loaded from a file instead of being
+generated ([Appendix B.1](#b1-file-format-of-the-segments)).
 
 <a id="table-11"></a>**Table 11. Contract of the offsets generator.** One row per required property: the check that
 accepts it.
@@ -661,45 +663,54 @@ accepts it.
 | Required property | Acceptance check |
 |---|---|
 | Exact N and M | Offsets size M+1, nondecreasing, first 0, last N |
-| Exact histogram | Integer counts proportional to weights; reject incompatible counts |
-| Uniform | Bounds respected, exact mean for the selected symmetric pairs; report realized CV and extrema |
+| Exact histogram | Integer counts proportional to the weights; reject an M that is not a multiple of the sum of the weights |
+| Uniform | Bounds respected; exact mean where the lengths are generated in complementary pairs (see the rules below); report realized CV and extrema |
 | Reproducibility | Same specification, layout seed and generator version yield the same ordered lengths and offsets |
-| Independent placement | Reordering preserves the length multiset, N and M |
+| Order independent of the lengths | Reordering preserves the multiset of the lengths, N and M |
 | Implementation independence | No dependency on dispatch thresholds, sub-group width or algorithm internals |
-| Diagnostics | Record realized statistics and both histograms; undefined ratios marked N/A |
+| Diagnostics | Record the realized statistics and both histograms (of the segments and of the elements by length); mark undefined ratios N/A |
 
-The oneDPL and CUB benchmark builds must agree exactly:
+The oneDPL and the CUB builds of the benchmark must produce exactly the same layouts:
 
-- **Identical offsets.** The same specification, layout seed and generator version must produce identical logical
-  offsets in the oneDPL and CUB benchmark builds, independently of the compiler and standard library implementation.
-- **Specified algorithms.** Specify the random-number mapping and permutation algorithm.
+- **Identical offsets.** The same specification, layout seed and generator version must produce identical offsets (the
+  same values, whatever the width of the offset type) in the oneDPL and CUB benchmark builds, independently of the
+  compiler and standard library implementation.
+- **Specified algorithms.** Specify the random-number generator, the mapping of its output to a range and the
+  permutation algorithm. The distributions and the shuffle of the C++ standard library cannot be used: their algorithms
+  are not specified and differ between implementations.
 - **Hash check.** Verify equality using a canonical layout hash, computed over a serialization that does not depend on
-  the width of the offset type.
+  the width of the offset type (the file format of [Appendix B.1](#b1-file-format-of-the-segments)).
 - **Fixed-length benchmark.** The fixed-length benchmark uses the canonical (L, M) identifier and does not materialize
   offsets.
 
-The prototype of the offsets generator shows what this takes.
+The prototype of the offsets generator shows what exact agreement takes:
 
 - **The problem.** The oneDPL and the CUB benchmarks are built by different compilers, and the fast floating-point
   models of some compilers contract a multiply and an add into one fused operation whatever the pragmas of the generator
   say.
 - **The rule.** Steps with real numbers must therefore keep a fixed order of operations and use only correctly rounded
   operations, or the generator must use integer arithmetic only.
-- **Integer arithmetic is possible.** The primitives of this section allow it: the lengths are scaled to the sum N in
-  exact integer arithmetic, so that every length is the floor or the ceiling of its exact share.
+- **Integer arithmetic is possible.** The primitives of [Section 3](#3-offsets-generator-requirements) allow it: the
+  lengths are scaled to the sum N in exact integer arithmetic, so that every length is the floor or the ceiling of its
+  exact share.
 - **The prototype result.** In the prototype, an independent Python implementation of the generator and builds with
   several compilers gave byte-identical layouts; a self-check compares the hashes of a set of test layouts with built-in
   values, and the runner skips the generated layouts when the check fails.
 - **Open.** The CUDA build has not been checked yet.
 
-- **Symmetric uniforms.** Use complementary pairs for symmetric uniforms (even M in selected points).
-- **Histograms.** Use exact integer histogram counts for the core. Reject incompatible counts rather than silently
-  changing the last segment.
-- **Dominant segment.** Use a rounded dominant length with remaining elements distributed evenly.
-- **`cluster_zero`.** For `cluster_zero`, start from the shuffled layout and stably move all zeros into one contiguous
-  run.
-- **Varying zeros.** Since `mean = (1 - empty_share) * mean_positive`, varying zeros at fixed N and M requires changing
-  positive lengths.
+The primitives are built by these rules:
+
+- **Symmetric uniforms.** Generate the lengths of a symmetric uniform in complementary pairs, x and a + b - x for the
+  bounds a and b, so that the mean is exact. This needs an even M, which the selected points have.
+- **Histograms.** Use exact integer histogram counts for the core. Reject an M that is not a multiple of the sum of the
+  weights rather than silently changing the last segment.
+- **Dominant segment.** The dominant segment gets `dominant_share * N` elements, rounded; the remaining elements are
+  distributed evenly over the other segments.
+- **`cluster_zero`.** For `cluster_zero`, start from the shuffled layout and move all empty segments into one contiguous
+  run, keeping the order of the other segments.
+- **Varying the empty share.** Since `mean = (1 - empty_share) * mean_positive`, where `mean_positive` is the mean
+  length of the non-empty segments, varying the share of empty segments at fixed N and M requires changing the positive
+  lengths.
 - **Optional extensions.** Fitting arbitrary real layouts and further distribution primitives are optional extensions.
 
 ### 3.5 Two benchmarks, shared configuration infrastructure
