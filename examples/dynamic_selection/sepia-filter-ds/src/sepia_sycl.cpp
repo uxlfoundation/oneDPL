@@ -24,13 +24,7 @@ constexpr auto sycl_read = access::mode::read;
 constexpr auto sycl_write = access::mode::write;
 constexpr auto sycl_device = access::target::device;
 
-// Asynchronous errors of a queue are reported through a handler like this one. The example cannot
-// recover from them, so it reports the error and terminates.
-namespace
-{
-void
-async_exception_handler(sycl::exception_list exceptions)
-{
+const sycl::async_handler async_exception_handler = [](sycl::exception_list exceptions) {
     for (const std::exception_ptr& e : exceptions)
     {
         try
@@ -40,11 +34,12 @@ async_exception_handler(sycl::exception_list exceptions)
         catch (const std::exception& failure)
         {
             std::cerr << "Asynchronous SYCL exception: " << failure.what() << std::endl;
-            std::terminate();
         }
     }
-}
-} // namespace
+
+    if (exceptions.size() > 0)
+        std::terminate();
+};
 
 int g_num_images = 4;
 const char* g_fnames[3] = {"input/silver512.png", "input/nahelam512.bmp", "input/silverfalls1.png"};
