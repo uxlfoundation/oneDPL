@@ -562,7 +562,7 @@ the verdict.
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
 | The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
-Only the offsets generator meets criteria 2 to 5; it meets criterion 1 only up to its parameters:
+Only the offsets generator meets criteria 2 to 5:
 
 - **Reproducible.** A layout is defined by one line of text that includes its seed.
 - **Any size.** The same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements.
@@ -570,8 +570,10 @@ Only the offsets generator meets criteria 2 to 5; it meets criterion 1 only up t
 - **Identical inputs for oneDPL and CUB.** The CUB counterpart of the benchmark is built on the same harness and the
   same generator.
 
-The offsets generator shares the weakness of any synthetic data: its times need not equal those of real inputs, so the
-real files stay the reference ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
+It meets criterion 1 only in part. A generated layout reproduces what its parameters describe: the distribution of the
+lengths, the empty segments, the order and a dominant segment. Whatever else a real input has is lost. The offsets
+generator thus shares the weakness of any synthetic data: its times need not equal those of real inputs, so the real
+files stay the reference ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)).
 
 ### 3.2 Numerical calibration
 
