@@ -980,8 +980,9 @@ and how to run it.
 
 Core points are a compact initial subset, not the Cartesian product of these axes.
 
-- **Anchors and powers of two.** Application anchors include non-power-of-two lengths; powers of two supply a common
-  scale reference.
+- **Anchors and powers of two.** An application anchor is a pair (L, M) taken from a documented use; its length is often
+  not a power of two (7, 39, 150, 32,000 and 128,256 in the core). Lengths that are powers of two are added as a regular
+  scale, on which the results of different lengths can be compared.
 - **Boundary experiments.** They are device-independent stress tests, not copies of dispatch thresholds from PR #2951
   ([S50][s50]).
 - **Non-power-of-two L in a fixed-N comparison.** Either choose an N that every compared L divides, or report the exact
