@@ -783,26 +783,38 @@ In the same way, the line `fixed_39` above expands to two points, one for each v
 
 ### 3.6 Reproducibility and integration
 
-Check positive L and M for the regular fixed suite, checked N=M*L, offset count M+1 for offsets points, index ranges,
-memory limits and representability before allocation. Cases such as L=0, M=0, incomplete final segments and excess
-output segments belong in API-specific correctness/boundary tests according to the agreed semantics of RFC #2848
-([S48][s48]), not silently rounded regular measurements.
+This section lists what a benchmark checks before it allocates its input, what it records for every point so that a
+result can be reproduced, and how the benchmarks fit into the existing suite.
 
-- **Layout identity.** Record generator version and ordered-length hash for offsets, and a canonical (L,M) identifier
-  for fixed points.
-- **Statistics.** Record N, M, mean, CV, extrema, zero share, longest zero run, segment and element histograms and
-  concentration as applicable; fixed statistics are analytical.
-- **Seeds.** Record the value seed separately from layout seed.
+Checks before the allocation:
 
-Identical values and logical boundaries are mandatory for A/B comparisons (the old and the new implementation on the
-same input) and for cross-overload comparisons.
+- **Fixed-length points.** L and M are positive, and N = M * L is computed with a check for overflow.
+- **Offsets points.** The number of offsets is M+1.
+- **All points.** The index ranges, the memory limits and the representability of the sizes in the types used.
+- **Boundary cases.** Cases such as L=0, M=0, incomplete final segments and excess output segments belong in
+  API-specific correctness and boundary tests according to the agreed semantics of RFC #2848 ([S48][s48]). They must not
+  appear among the regular measurements through silent rounding of the parameters.
+
+Every point records:
+
+- **Layout identity.** The generator version and the layout hash ([Section 3.4](#34-offsets-generator-contract)) for an
+  offsets point, and the canonical identifier (L, M) for a fixed-length point.
+- **Statistics.** N, M, the mean, the CV, the extrema, the share of empty segments, the longest run of empty segments,
+  the histograms of the segments and of the elements, and the concentration of the elements, as applicable. For a
+  fixed-length point the statistics are computed from L and M.
+- **Seeds.** The seed of the values, separately from the seed of the layout.
+
+A/B comparisons (the old and the new implementation on the same input) and comparisons of the two overloads must use
+identical values and identical segment boundaries.
+
+Integration into the existing suite:
 
 - **Reuse.** Reuse the region files (the configuration files of the benchmarks, `segment_regions*.txt`), the runner
   option `-g` (it selects the region file), `segment_generator.hpp` and `seggen` of the prototype ([Section
   3.7](#37-implementation-status)) where practical. Refactor common parsing/expansion only if necessary.
-- **Outside the measured interval.** Input generation, offset generation (offsets benchmark only), transfers, external
-  allocations and reference verification take place outside the measured interval; internal algorithm costs stay
-  included.
+- **Outside the measured interval.** The generation of the input and of the offsets (offsets benchmark only), the
+  transfers, the allocations made by the benchmark and the verification against a reference take place outside the
+  measured interval; the costs inside the algorithm stay included.
 - **Status of the details.** The implementation details of the prototype are outside this RFC; the configuration syntax
   shown here is illustrative and is fixed with the implementation.
 
