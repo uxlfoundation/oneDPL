@@ -85,8 +85,9 @@ possible distribution.
 
 **Proposal in brief.** Use observed segment-length distributions to identify workload characteristics, generate a small
 set of controlled synthetic layouts, and validate their coverage against original reference layouts. Use completed-call
-latency as the primary metric; report performance per workload and per family as well as overall. Keep the suite
-independent of the current implementation and its dispatch thresholds.
+latency (the time on the host from the call until it has completed) as the primary metric; report performance per
+workload and per family (a group of similar layouts, [Section 4.2](#42-offset-based-segments)) as well as overall. Keep
+the suite independent of the current implementation and its dispatch thresholds.
 
 For a contiguous partition, `N` is the input size, `M` the number of segments, and `L[i]` the length of segment `i`. The
 lengths are nonnegative integers, `sum(L) = N`, and their mean is `N/M` for `M > 0`. Only two of `N`, `M`, and mean
@@ -112,7 +113,8 @@ counts, sweeps and acceptance rules in Sections [3](#3-generator-requirements)-[
 proposals unless explicitly described as reported evidence; arithmetic derived from source values is labeled as
 such. #2902 is a secondary code/workload survey; its primary links are included where available. The prototype
 observations of Sections [2.5](#25-limits-of-synthetic-modeling) and [2.6](#26-empty-segments-and-ordering) and of
-[Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) are earlier, preliminary measurements.
+[Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) are earlier, preliminary measurements made with a prototype
+of the offsets implementation ([S49][s49]).
 
 ### 1.1 Decisions requested
 
@@ -123,7 +125,9 @@ observations of Sections [2.5](#25-limits-of-synthetic-modeling) and [2.6](#26-e
 - Retain the workload study, the distributions and the real-data preparation instructions as supporting material in the
   appendices. Keep advanced fitting, exhaustive sweeps and statistical gating out of the initial core proposal.
 - Decide the cache state of the primary measurements: cold, as this RFC proposes, with warm-cache measurements as a
-  diagnostic on selected points ([Section 5](#5-measurement-methodology)), or warm.
+  diagnostic on selected points ([Section 5](#5-measurement-methodology)), or warm. In the cold state the cache is
+  flushed before every call, so that the call reads its input from memory; in the warm state an input that fits into the
+  cache may stay there between the calls.
 
 The appendices keep the supporting studies:
 
@@ -189,10 +193,10 @@ The classes and their typical members are derived from all 39 reference distribu
 that this document describes with statistics: the 16 reference inputs ([Table 1](#table-1)), the further data of [Table
 E4](#table-e4), the uses of [Table E1](#table-e1) and the call sites of [Section
 2.8](#28-additional-evidence-from-library-call-sites-2902). [Table E5](#table-e5) lists them with the same statistics:
-the mean, CV, max/mean, the share of empty segments and the share of the elements in the longest segment. Of the 39, 37
-are observed data, one is generated (`dense2`) and one is a model (the half neighbor lists of molecular dynamics). The
-statistics of 34 of them are computed from the public data; those of the other five are published or derived from
-published values.
+the mean, CV, max/mean (the longest segment divided by the mean length), the share of empty segments and the share of
+the elements in the longest segment. Of the 39, 37 are observed data, one is generated (`dense2`) and one is a model
+(the half neighbor lists of molecular dynamics). The statistics of 34 of them are computed from the public data; those
+of the other five are published or derived from published values.
 
 The distributions fall into seven classes, separated at gaps in these statistics ([Table 2](#table-2)). Within a class,
 the typical member is its medoid (an actual member of the class, unlike an average): the distribution with the smallest
@@ -209,7 +213,8 @@ narrow, moderate spread; a distribution without a published CV is classed by max
 known distributions in it, its typical member, the range over its members, and the presets of the core that cover it. A
 preset is a named set of parameters of the generator ([Section 3.3](#33-exact-synthetic-presets-and-diagnostics)); the
 core is the small set of benchmark configurations for routine regression checks ([Section
-4](#4-proposed-core-benchmark-inputs), its presets in [Section 4.2](#42-offset-based-segments)).
+4](#4-proposed-core-benchmark-inputs), its presets in [Section 4.2](#42-offset-based-segments)). The number in
+parentheses after a preset is its value of the statistic that defines the class.
 
 | Class | Criterion | Known distributions | Typical member | Range over the class | Core presets |
 |---|---|---:|---|---|---|
@@ -229,7 +234,8 @@ Remarks on [Table 2](#table-2):
   typical members of the seven classes.
 - **Classes and presets match in both directions.** Every class has a preset of the core that represents it by the
   statistic that defines the class. Every shape among the presets of the core has real distributions behind it; the
-  small-call points repeat two of the shapes at a small N.
+  small-call points (two presets at N = 1024, [Section 4.2](#42-offset-based-segments)) repeat two of the shapes at a
+  small N.
 - **A preset matches its class in one statistic only.** It does not reproduce the other statistics of the typical
   member: `broad` has max/mean 1.98, while the typical distribution of moderate spread has 8.7. Whether the presets
   reproduce the performance behavior of the classes is the subject of the validation of [Section
@@ -249,9 +255,11 @@ class of [Table 2](#table-2), and for `web-Google` as an input with some empty s
 precision. Bars and lines may not sum to exactly 100 % due to rounding. The bins do not resolve variation within a bin.
 [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the mouse pointer.*
 
-The classes of one length and of narrow lengths motivate the fixed and bounded-uniform primitives, and the class of
-moderate spread a wider uniform distribution. The two tail classes motivate independent controls over tail lengths and
-weights, and the classes with empty and dominant segments the histogram weight of length 0 and `dominant_share`.
+The classes of one length and of narrow lengths motivate the fixed and bounded-uniform primitives (the building blocks
+of the generator, [Section 3](#3-generator-requirements)), and the class of moderate spread a wider uniform
+distribution. The two tail classes motivate independent controls over tail lengths and weights, and the classes with
+empty and dominant segments the histogram weight of length 0 and `dominant_share` (the share of the elements in one
+dominant segment).
 
 <!-- pagebreak -->
 ### 2.3 Spread and concentration
@@ -395,9 +403,10 @@ M=1,000,000; it is not a claim about current CUB. CuPy #8092 also provides an in
 real conf5 matrix gives a second exact (L,M) anchor without a synthetic fit. ([S2][s2], [S3][s3], [S4][s4])
 
 The numerical lengths span several orders of magnitude, with many non-powers of two. This supports three complementary
-selections: application anchors, a logarithmic sweep to reveal trends, and nearby boundary lengths to expose alignment
-or tiling effects. The fixed-length benchmarks use L and M directly; N follows from their product. Partial or empty
-trailing segments are separate boundary cases, not the regular performance suite.
+selections: application anchors (documented pairs of L and M), a logarithmic sweep to reveal trends, and nearby boundary
+lengths (just below, at and just above a power of two) to expose alignment or tiling effects. The fixed-length
+benchmarks use L and M directly; N follows from their product. Partial or empty trailing segments are separate boundary
+cases, not the regular performance suite.
 
 <!-- pagebreak -->
 ### 2.8 Additional evidence from library call sites (#2902)
@@ -509,8 +518,9 @@ measurement; uniform CV is a population target. Exact histogram counts require M
 | fixed_4096 | 4096 | 4096 | 0 | 1 |
 | giant | one segment of 0.9 N, the other segments equal | 64 | 28.8 at N = 2<sup>16</sup>, 460.8 at N = 2<sup>24</sup> | 0.9 M |
 
-The two orderings of `empty_pair` (shuffle and cluster_zero) are two layouts of one histogram. `small_fixed_2` and
-`small_broad` are `fixed_2` and `broad` at N = 1024 ([Section 4.2](#42-offset-based-segments)).
+The two orderings of `empty_pair` (shuffle, a random order, and cluster_zero, the same order with all empty segments
+moved into one contiguous run) are two layouts of one histogram. `small_fixed_2` and `small_broad` are `fixed_2` and
+`broad` at N = 1024 ([Section 4.2](#42-offset-based-segments)).
 
 <a id="figure-6"></a>![Synthetic length CCDF](figures/synthetic_ccdf.svg)
 
@@ -578,9 +588,9 @@ metadata.
 | Reporting | Measured layout statistics and hash | Analytical statistics and canonical (L,M) ID |
 
 Keep the common infrastructure distinct from the offsets generator. Neither file needs `mode`, and neither benchmark
-needs a runtime mode switch. The standalone `seggen` utility is for offsets only; no `--mode` parameter is needed. A
-shared point-expansion helper may be used independently of `seggen` for fixed files. Reject unsupported fields rather
-than silently ignoring them.
+needs a runtime mode switch. The standalone `seggen` utility (a command-line front end of the generator) is for offsets
+only; no `--mode` parameter is needed. A shared point-expansion helper may be used independently of `seggen` for fixed
+files. Reject unsupported fields rather than silently ignoring them.
 
 Illustrative configuration syntax (not a claim about the existing parser):
 
@@ -620,12 +630,12 @@ fixed statistics are analytical. Record the value seed separately from layout se
 boundaries are mandatory for A/B comparisons (the old and the new implementation on the same input) and for
 cross-overload comparisons.
 
-Reuse the region files (the configuration files of the benchmarks, `segment_regions*.txt`), the runner option `-g`,
-`segment_generator.hpp` and `seggen` of the prototype ([Section 3.7](#37-implementation-status)) where practical.
-Refactor common parsing/expansion only if necessary. Input generation, offset generation (offsets benchmark only),
-transfers, external allocations and reference verification take place outside the measured interval; internal algorithm
-costs stay included. The implementation details of the prototype are outside this RFC; the configuration syntax shown
-here is illustrative and is fixed with the implementation.
+Reuse the region files (the configuration files of the benchmarks, `segment_regions*.txt`), the runner option `-g` (it
+selects the region file), `segment_generator.hpp` and `seggen` of the prototype ([Section
+3.7](#37-implementation-status)) where practical. Refactor common parsing/expansion only if necessary. Input generation,
+offset generation (offsets benchmark only), transfers, external allocations and reference verification take place
+outside the measured interval; internal algorithm costs stay included. The implementation details of the prototype are
+outside this RFC; the configuration syntax shown here is illustrative and is fixed with the implementation.
 
 ### 3.7 Implementation status
 
@@ -639,7 +649,7 @@ exist as an unmerged prototype or are new.
 | Offsets benchmark, oneDPL and CUB | Unmerged prototype |
 | Fixed-length benchmark, oneDPL and CUB | Unmerged prototype; takes L and M directly, value generation only, no segment allocation |
 | Core configuration files | The prototype has files of an earlier set of points; parser-compatible files for the 30 + 24 points of [Appendix C](#appendix-c-proposed-configuration-files) are new |
-| Measurement harness | Exists: warm-up, target time, cold and warm builds; the reported median still includes warm-up calls, and the existing cold build writes its flush buffer ([Section 5](#5-measurement-methodology), [Appendix F.1](#f1-measurement-protocol)) |
+| Measurement harness | Exists: warm-up, target time, cold and warm builds; the reported median still includes warm-up calls, and the existing cold build writes its flush buffer, the buffer it goes through before every call to evict the input from the cache ([Section 5](#5-measurement-methodology), [Appendix F.1](#f1-measurement-protocol)) |
 | Runner and reporting | Runner exists; its options for region files, timeouts and strict exit status are in the prototype; core/extended selection, matching layout IDs and per-family results are new |
 | Validation | New: real-data coverage ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)), optimization sensitivity ([Section 6.3](#63-sensitivity-and-redundancy-study)), elapsed suite cost ([Section 6.4](#64-suite-cost)) |
 
@@ -802,8 +812,9 @@ segments (the longer core lengths have at most 64).
 
 There is no requirement to implement every optional control up front. Start with fixed, uniform, histogram,
 dominant-segment and two orderings. Add further primitives only if real-data validation reveals missing behavior. Avoid
-Latin hypercube sampling in the core. The real-data files ([Appendix B](#appendix-b-real-data-files)) and the region
-files of the prototype remain supporting material.
+Latin hypercube sampling (a scheme that spreads random sample points evenly over the parameter space) in the core. The
+real-data files ([Appendix B](#appendix-b-real-data-files)) and the region files of the prototype remain supporting
+material.
 
 <!-- pagebreak -->
 ## 5. Measurement methodology
@@ -828,9 +839,10 @@ F.5](#f5-how-results-are-judged) uses a minimum of 10 timed calls), remeasure wi
 inconclusive result; do not infer a regression from the sample count alone. Use cold-cache measurements as the primary
 regular protocol, with warm-cache measurements as a separate diagnostic on selected points ([Section
 6.2](#62-validate-coverage-before-finalizing-the-core)). Record eviction method and buffer size, complete cache
-preparation before timing, and avoid dirty-line write-back bias where possible. A flush that reads its buffer avoids
-that bias and is preferred, but it is not required: the existing harness writes the buffer, and the change that reads it
-is not merged yet ([Appendix F.1](#f1-measurement-protocol)). Do not claim that cache eviction guarantees every access
+preparation before timing, and avoid dirty-line write-back bias where possible (a flush that writes leaves modified
+lines in the cache, and the timed call pays for writing them back to memory). A flush that reads its buffer avoids that
+bias and is preferred, but it is not required: the existing harness writes the buffer, and the change that reads it is
+not merged yet ([Appendix F.1](#f1-measurement-protocol)). Do not claim that cache eviction guarantees every access
 misses or makes devices directly comparable. Benchmark setup, input generation, transfers, caller-managed allocations
 and cache preparation are excluded. All host-side and device-side work performed within the algorithm call is included.
 Cache eviction aims to reduce data residency and dirty-line write-back effects; it does not guarantee a particular cache
@@ -927,10 +939,11 @@ changes of steps 3 and 4. For each practically significant performance regressio
 least one relevant core point should exhibit a regression that is distinguishable from measurement noise and
 sufficiently large to trigger investigation. Exact agreement in the magnitude of the regression is not required.
 Validate this property across several relevant implementation changes and devices. Treat inconclusive measurements as
-insufficient evidence of coverage. A core point is relevant when it belongs to one of the families of the reference
-workload ([Table E2](#table-e2)). A reference workload without such a point shows a regime that the core misses and
-leads to step 5. This is a requirement on the validation of the coverage, not an automated acceptance gate; the
-regression policy of [Section 6.1](#61-regression-policy) is unchanged.
+insufficient evidence of coverage. A reference workload is one of the original reference layouts of step 3. A core point
+is relevant when it belongs to one of the families of the reference workload ([Table E2](#table-e2)). A reference
+workload without such a point shows a regime that the core misses and leads to step 5. This is a requirement on the
+validation of the coverage, not an automated acceptance gate; the regression policy of [Section
+6.1](#61-regression-policy) is unchanged.
 
 **Fixed-length core.** Validate the fixed-length core independently using documented (L, M) anchors and selected length,
 segment-count and boundary sweeps. Verify that the core detects practically meaningful performance responses to
