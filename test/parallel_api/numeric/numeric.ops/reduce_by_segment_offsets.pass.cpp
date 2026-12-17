@@ -643,6 +643,16 @@ make_unit_lengths(std::int64_t n, std::int64_t unit, std::int64_t long_length)
     return lengths;
 }
 
+template <typename T>
+void
+add_segment(std::vector<T>& lengths, T length, bool at_start)
+{
+    if (at_start)
+        lengths.insert(lengths.begin(), length);
+    else
+        lengths.push_back(length);
+}
+
 // Inputs above the small ones, which the GPU paths of a sub-group and of a work-group per segment take only with a
 // guard: a segment longer than the cap of the path is left to the flat path, which then reduces all segments. The
 // other segments are short, empty ones among them. A long segment is at the cap of its path, just above it and far
@@ -675,13 +685,15 @@ test_guarded_per_segment()
         for (std::int64_t length : {std::int64_t(1) << 15, (std::int64_t(1) << 15) + 1, std::int64_t(100000)})
         {
             std::vector<std::int64_t> lengths = sub_group_lengths;
-            lengths.insert(at_start ? lengths.begin() : lengths.end(), length);
+            // Not insert(at_start ? begin() : end(), length): GCC 15 reports a false -Warray-bounds for it
+            add_segment(lengths, length, at_start);
             test_segment_lengths<CallNumber>(lengths, 11, 23);
         }
         for (std::int64_t length : {std::int64_t(1) << 17, (std::int64_t(1) << 17) + 1, std::int64_t(300000)})
         {
             std::vector<std::int64_t> lengths = work_group_lengths;
-            lengths.insert(at_start ? lengths.begin() : lengths.end(), length);
+            // Not insert(at_start ? begin() : end(), length): GCC 15 reports a false -Warray-bounds for it
+            add_segment(lengths, length, at_start);
             test_segment_lengths<CallNumber>(lengths, 11, 23);
         }
     }
