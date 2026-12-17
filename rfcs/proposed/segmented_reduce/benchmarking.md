@@ -126,17 +126,10 @@ offsets implementation ([S49][s49]).
 
 ### 1.1 Decisions requested
 
-- Approve two independent benchmarks, an offsets generator for the offsets overload only, and shared benchmark
-  configuration infrastructure.
-- Approve the initial benchmark matrix and a common measurement protocol, subject to validation of coverage and suite
-  cost.
-- Retain the workload study, the distributions and the real-data preparation instructions as supporting material in the
-  appendices. Keep advanced fitting, exhaustive sweeps and statistical gating (automatic acceptance or rejection of a
-  change by a statistical test) out of the initial core proposal.
-- Decide the cache state of the primary measurements: cold, as this RFC proposes, with warm-cache measurements as a
-  diagnostic on selected points ([Section 5](#5-measurement-methodology)), or warm. In the cold state the cache is
-  flushed before every call, so that the call reads its input from memory; in the warm state an input that fits into the
-  cache may stay there between the calls.
+This RFC asks to approve the structure of the two benchmarks, the initial benchmark matrix and the measurement protocol,
+and to decide the cache state of the primary measurements: cold or warm. In the cold state the cache is flushed before
+every call, so that the call reads its input from memory; in the warm state an input that fits into the cache may stay
+there between the calls. [Section 6.5](#65-proposed-decision) lists the requested decisions in full.
 
 The appendices keep the supporting studies:
 
@@ -1109,7 +1102,7 @@ Use the existing harness and document what it actually reports as the latency (i
   time budget or report an inconclusive result; do not infer a regression from the sample count alone.
 - **Cold and warm cache.** Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as
   a separate diagnostic on selected points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core)). The cache
-  state of the primary measurements is one of the requested decisions ([Section 1.1](#11-decisions-requested)).
+  state of the primary measurements is one of the requested decisions ([Section 6.5](#65-proposed-decision)).
 - **Eviction.** The eviction is the flush of the cache before a cold call. Record its method and the size of its buffer,
   finish it before the timing starts, and avoid the bias of the write-back of modified lines where possible (a flush
   that writes leaves modified lines in the cache, and the timed call pays for writing them back to memory).
@@ -1466,7 +1459,7 @@ This RFC asks for the following decisions.
   protocol (Sections [5](#5-measurement-methodology) and [6](#6-evaluation-and-adoption)), subject to validation of
   coverage and suite cost.
 - **Decide the cache state.** Decide the cache state of the primary measurements: cold, as [Section
-  5](#5-measurement-methodology) proposes, or warm.
+  5](#5-measurement-methodology) proposes, with warm-cache measurements as a diagnostic on selected points, or warm.
 - **Keep the evidence in this RFC.** Keep the workload evidence of [Section 2](#2-observed-segment-length-distributions)
   and the supporting studies of the appendices in this RFC. The configuration syntax of [Section
   3.5](#35-two-benchmarks-shared-configuration-infrastructure) and [Appendix
@@ -2348,7 +2341,7 @@ procedure, not a requirement of this RFC.
     primbench ([S95][s95]) flush it by default.
   - **Which state is primary.** The existing workflow of the oneDPL benchmarks measures both states in its weekly run
     and the warm state by default in a run started by hand. Which state the primary measurements of these two benchmarks
-    use is one of the decisions requested ([Section 1.1](#11-decisions-requested)).
+    use is one of the decisions requested ([Section 6.5](#65-proposed-decision)).
   - **What the flush guarantees.** The flush aims to make every call read its input from memory, whatever the size of
     that cache, but it does not guarantee that every access misses.
   - **Read, not write.** The existing harness writes the buffer; this RFC proposes to read it instead, a change of the
