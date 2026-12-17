@@ -648,7 +648,9 @@ that long.
 *Figure 6. Exact theoretical CCDFs for selected positive-length synthetic presets. These are stress models, not fitted
 real-data curves. [Open the figure](figures/synthetic_ccdf.svg?raw=true) to see the value under the mouse pointer.*
 
-[Figure 7](#figure-7) shows how the segments and the elements of the preset heavy_tail are spread over its lengths.
+[Figure 7](#figure-7) shows how the segments and the elements of the preset heavy_tail are spread over its lengths. The
+horizontal axis is not a numeric scale: it has one position for each of the four lengths of the preset (4, 32, 128 and
+2752).
 
 <a id="figure-7"></a>![Synthetic heavy tail shares](figures/synthetic_heavy_tail.svg)
 
