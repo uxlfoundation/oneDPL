@@ -284,8 +284,8 @@ This section looks at how much the segment lengths of one input differ among the
 CV of the lengths for each of the 16 reference inputs of [Table 2](#table-2): 0 means that all segments have the same
 length, and the larger the CV, the wider the spread. The dashed line is the CV of a broad uniform distribution, about
 0.58: the inputs far below it are close to one length, and the inputs well above it have a tail of segments much longer
-than the mean. The table after the figure turns these observations, and those on the mean and on max/mean from [Table
-2](#table-2), into requirements on the benchmark.
+than the mean. [Table 4](#table-4), after the figure, turns these observations, and those on the mean and on max/mean
+from [Table 2](#table-2), into requirements on the benchmark.
 
 <a id="figure-3"></a>![Reference length variability](figures/reference_cv.svg)
 
@@ -303,7 +303,7 @@ what it means for the benchmark.
 | Four inputs have max/mean about 60-1500 | Include short, skewed layouts and an extreme but sparse tail. |
 | rail4284 has mean 2634 and median 1159 | Include long segments and low segment counts. |
 
-All numerical observations in the preceding table are calculated from the reference inputs of [Table 2](#table-2).
+All numerical observations in [Table 4](#table-4) are calculated from the reference inputs of [Table 2](#table-2).
 ([S4][s4], [S5][s5]) The reference sample is not a frequency-weighted survey. In particular, eight narrow inputs do not
 imply that half of all calls use narrow distributions. A fitted distribution is also not a performance model.
 
@@ -371,8 +371,8 @@ What this means for the oneDPL benchmarks:
 This section looks at empty segments and at the order in which the segments follow each other. Empty segments cost work
 per segment without any input elements. The order matters because the same lengths in another order can take a very
 different time: in the experiment described below, one input was about ten times slower than others of its size until
-its lengths were shuffled. The table gives the share of empty segments and the longest run of consecutive empty segments
-for the three reference inputs that have empty segments.
+its lengths were shuffled. [Table 5](#table-5) gives the share of empty segments and the longest run of consecutive
+empty segments for the three reference inputs that have empty segments.
 
 <a id="table-5"></a>**Table 5. Empty segments of the reference inputs.** One row per reference input that has empty
 segments: their share and the longest run of consecutive empty segments.
@@ -427,7 +427,7 @@ the first tenth of the atoms to 72 in the last, at an overall mean of 376. ([S9]
 In a fixed-length layout every segment of a call has the same length L; different calls or batches may use different L.
 There is no distribution to fit, so the question is which values of L and M to measure.
 
-The table below lists the lengths that the sources document, from 1 to 4,194,304, and says for each what kind of
+[Table 6](#table-6) lists the lengths that the sources document, from 1 to 4,194,304, and says for each what kind of
 evidence it is: an observed layout, a size derived from an application, a published benchmark configuration or a
 condition in the code. [#2902][usage] adds the library call sites. The table does not say how often these lengths occur
 in production.
@@ -452,8 +452,8 @@ its sources document, the kind of evidence and what it maps to.
 | DiffDVR; dynamic embeddings | 131072; 196608 | Image pixels, and the buckets of one table in the default configuration of the embedding benchmark (its configuration of 10 tables is in [Section 2.8](#28-additional-evidence-from-library-call-sites-2902)). ([S1][s1], [S33][s33], [S34][s34]) |
 | Airbender trace columns | 2<sup>20</sup>-2<sup>23</sup>; representative L=2<sup>22</sup> | Library finite-field reductions, possibly strided or chunked. A contiguous float sum is only a layout proxy. ([S1][s1], [S29][s29], [S30][s30]) |
 
-Sources: the references of each row; [#2902, workload survey][usage]; [CuPy issue][cupy]; [CCCL issue][small-sum]. The
-table is a review of those sources, not a new independent measurement campaign.
+Sources: the references of each row; [#2902, workload survey][usage]; [CuPy issue][cupy]; [CCCL issue][small-sum].
+[Table 6](#table-6) is a review of those sources, not a new independent measurement campaign.
 
 **Strong benchmark anchors.**
 
@@ -480,9 +480,9 @@ What this means for the oneDPL benchmarks:
 <!-- pagebreak -->
 ### 2.8 Additional evidence from library call sites (#2902)
 
-The survey [#2902][usage] complements the layout study rather than replacing it. The table transcribes selected reported
-configurations or estimates; it does not claim that a real application made a single call with exactly these dimensions.
-Each row distinguishes the evidence and its consequence for the proposed benchmark. [Appendix
+The survey [#2902][usage] complements the layout study rather than replacing it. [Table 7](#table-7) transcribes
+selected reported configurations or estimates; it does not claim that a real application made a single call with exactly
+these dimensions. Each row distinguishes the evidence and its consequence for the proposed benchmark. [Appendix
 E](#appendix-e-real-uses-and-their-data) gives the uses and their data in more detail.
 
 <a id="table-7"></a>**Table 7. Evidence from library call sites.** One row per application or piece of evidence of the
@@ -514,7 +514,7 @@ nonnegative lengths, including the special case of equal lengths. Fixed-length c
 3.5](#35-two-benchmarks-shared-configuration-infrastructure). The design is a proposal motivated by the evidence in
 [Section 2](#2-observed-segment-length-distributions).
 
-Keep the input controls separate from the computed diagnostics. The table below lists the controls of the offsets
+Keep the input controls separate from the computed diagnostics. [Table 8](#table-8) lists the controls of the offsets
 generator. For each control, it gives the empirical motivation and the initial choice.
 
 <a id="table-8"></a>**Table 8. Controls of the offsets generator.** One row per control: the observation that motivates
@@ -590,8 +590,9 @@ product.
 <!-- pagebreak -->
 ### 3.3 Exact synthetic presets and diagnostics
 
-All weighted histograms below specify `length:weight` with integer weights. The table gives analytical statistics before
-measurement; uniform CV is a population target. Exact histogram counts require M to be a multiple of the sum of weights.
+All weighted histograms below specify `length:weight` with integer weights. [Table 10](#table-10) gives analytical
+statistics before measurement; uniform CV is a population target. Exact histogram counts require M to be a multiple of
+the sum of weights.
 
 <a id="table-10"></a>**Table 10. Presets of the offsets benchmark.** One row per preset: its definition and its
 analytical mean, CV and max/mean.
@@ -789,7 +790,7 @@ the measured elapsed time ([Section 6.4](#64-suite-cost)), not from the number o
 ### 4.1 Controlled comparisons
 
 Choose matched pairs before adding more combinations. A change in one property may require compensating changes
-elsewhere; the table states the actual invariants.
+elsewhere; [Table 14](#table-14) states the actual invariants.
 
 <a id="table-14"></a>**Table 14. Controlled comparisons.** One row per question: what is changed and what is held
 constant.
@@ -811,9 +812,9 @@ further matched histograms in extended experiments if separation is necessary.
 
 ### 4.2 Offset-based segments
 
-This subsection lists the benchmark points of the offsets overload. Each row of the table gives one reporting family,
-the presets in it, and the number of elements N at which they are run. Where a row says "each", every preset of the row
-is run at each listed N. The notes below the table explain the choice of N.
+This subsection lists the benchmark points of the offsets overload. Each row of [Table 15](#table-15) gives one
+reporting family, the presets in it, and the number of elements N at which they are run. Where a row says "each", every
+preset of the row is run at each listed N. The notes below the table explain the choice of N.
 
 <a id="table-15"></a>**Table 15. Core points of the offsets benchmark.** One row per reporting family: its presets and
 the input sizes N at which they run.
@@ -975,9 +976,9 @@ Compare the fixed-length results as follows:
 ### 4.4 Extended and real-data coverage
 
 This subsection lists the axes that go beyond the core points of [Section 4.2](#42-offset-based-segments) and [Section
-4.3](#43-fixed-length-segments-parameters-and-core-selection). Each row of the table names an additional axis and gives
-the reason for it or what it covers. These axes are optional: there is no requirement to implement every optional
-control up front.
+4.3](#43-fixed-length-segments-parameters-and-core-selection). Each row of [Table 19](#table-19) names an additional
+axis and gives the reason for it or what it covers. These axes are optional: there is no requirement to implement every
+optional control up front.
 
 <a id="table-19"></a>**Table 19. Extended coverage.** One row per additional axis: the reason for it.
 
@@ -1090,7 +1091,7 @@ Define speedup `S = T_old / T_new` on the same device with matching workloads an
 
 For a family of k points, report the geometric mean `G = exp(sum(log(S_i)) / k)`. The families are:
 
-- **Offsets overload.** The rows of the table of [Section 4.2](#42-offset-based-segments).
+- **Offsets overload.** The rows of [Table 15](#table-15) ([Section 4.2](#42-offset-based-segments)).
 - **Fixed-length overloads.** The short, medium and long reporting families of [Section
   4.3](#43-fixed-length-segments-parameters-and-core-selection).
 
@@ -1140,9 +1141,9 @@ family. The per-family result and worst regression expose that tradeoff.
 ### 6.2 Validate coverage before finalizing the core
 
 This section describes how to check, before the core is finalized, that it covers the performance behavior of real data.
-The table lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the timings.
-Steps 3 and 4 compare the core with the original reference layouts and with implementation variants. Step 5 changes the
-suite if needed. The text after the table says what counts as validated coverage.
+[Table 22](#table-22) lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the
+timings. Steps 3 and 4 compare the core with the original reference layouts and with implementation variants. Step 5
+changes the suite if needed. The text after the table says what counts as validated coverage.
 
 <a id="table-22"></a>**Table 22. Steps of the validation of the coverage.** One row per step: the evidence it requires.
 
@@ -1233,7 +1234,7 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
 - **Values between the core points.** The presets are run at two sizes each, and no preset has a mean between 64 and
   1024; the sweeps of the extended set fill these intervals ([Section 4.4](#44-extended-and-real-data-coverage)).
 
-The suite runs in three execution modes. The table shows the purpose of each mode.
+The suite runs in three execution modes. [Table 24](#table-24) shows the purpose of each mode.
 
 <a id="table-24"></a>**Table 24. Execution modes of the suite.** One row per mode: its purpose.
 
@@ -1266,9 +1267,9 @@ instead of vectorized loads, different flat decomposition, or alternate per-segm
 
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
-- **Fill the table.** The rows of the table group the families of [Section 4.2](#42-offset-based-segments) as [Table
-  16](#table-16) shows. The table is a template, not measured results; populate it with the percentage change in latency
-  and uncertainty, or N/A if the variant is not applicable.
+- **Fill the table.** The rows of [Table 25](#table-25) group the families of [Section 4.2](#42-offset-based-segments)
+  as [Table 16](#table-16) shows. The table is a template, not measured results; populate it with the percentage change
+  in latency and uncertainty, or N/A if the variant is not applicable.
 
 <a id="table-25"></a>**Table 25. Template of the sensitivity study of the offsets overload.** One row per workload
 family, one column per implementation variant; the cells are to be filled with measurements.
@@ -1282,8 +1283,8 @@ family, one column per implementation variant; the cells are to be filled with m
 | Empty / clustered | TBD | TBD | TBD | TBD |
 | Dominant segment | TBD | TBD | TBD | TBD |
 
-For the fixed-length overloads the variants and the regimes in which they are expected to respond are the following;
-this table is a template too. These are experimental regimes, not prescribed dispatch thresholds.
+For the fixed-length overloads the variants and the regimes in which they are expected to respond are in [Table
+26](#table-26), which is a template too. These are experimental regimes, not prescribed dispatch thresholds.
 
 <a id="table-26"></a>**Table 26. Variants and regimes of the fixed-length overloads.** One row per implementation
 variant: the parameters and regimes in which it is expected to respond.
@@ -1313,9 +1314,9 @@ Compare the applicable variants against a common baseline, as for the offsets ov
 
 ### 6.4 Suite cost
 
-This section gives the size of the suite. The table counts layout configurations: 30 offsets and 24 fixed-length layouts
-in the core, and an extended set that is not finalized. A layout count is not a cost. The text after the table says what
-multiplies it.
+This section gives the size of the suite. [Table 27](#table-27) counts layout configurations: 30 offsets and 24
+fixed-length layouts in the core, and an extended set that is not finalized. A layout count is not a cost. The text
+after the table says what multiplies it.
 
 <a id="table-27"></a>**Table 27. Size of the suite.** One row per set: its number of layout configurations.
 
@@ -1816,7 +1817,7 @@ and who uses it.
 
 The libraries above measure their segmented reductions with different benchmark harnesses. The harnesses differ in what
 they time, in the state of the caches, and in when they stop, so the numbers of two libraries are comparable only where
-these choices agree. The table compares the harnesses whose code is open.
+these choices agree. [Table D4](#table-d4) compares the harnesses whose code is open.
 
 <a id="table-d4"></a>**Table D4. Benchmark harnesses of the libraries.** One row per harness: how it times a call, how
 many calls make one sample, the state of the caches, when it stops, and which memory traffic it counts in the reported
@@ -1846,8 +1847,8 @@ What this means for the oneDPL benchmarks:
 
 ### D.9 Summary
 
-The table below compares the approaches reviewed above: whether they reproduce skewed distributions and empty segments,
-whether they need external data, and who uses them.
+[Table D5](#table-d5) compares the approaches reviewed above: whether they reproduce skewed distributions and empty
+segments, whether they need external data, and who uses them.
 
 <a id="table-d5"></a>**Table D5. The reviewed approaches to the data.** One row per approach: whether it covers skewed
 lengths and empty segments, whether it needs external data, and who uses it.
