@@ -234,12 +234,13 @@ Remarks on [Table 2](#table-2):
   member: `broad` has max/mean 1.98, while the typical distribution of moderate spread has 8.7. Whether the presets
   reproduce the performance behavior of the classes is the subject of the validation of [Section
   6.2](#62-validate-coverage-before-finalizing-the-core).
-- **One gap remains: the longest tails.** Five of the eight distributions with an extreme tail exceed the max/mean of
-  extreme_tail (1500): `webbase-1M` marginally (1513), and four considerably, from 1910 up to about 120,000 for
-  Circuit5M. In ASIC_680k one segment holds 10 % of the elements. This justifies an extended point with a longer tail
-  ([Section 4.4](#44-extended-and-real-data-coverage)).
 - **The classes describe shapes, not how often they occur.** The counts are those of the distributions examined here,
   not frequencies of library calls.
+
+One gap remains: the longest tails. Five of the eight distributions with an extreme tail exceed the max/mean of
+extreme_tail (1500): `webbase-1M` marginally (1513), and four considerably, from 1910 up to about 120,000 for Circuit5M.
+In ASIC_680k one segment holds 10 % of the elements. This justifies an extended point with a longer tail ([Section
+4.4](#44-extended-and-real-data-coverage)).
 
 <a id="figure-2"></a>![Typical distributions of the classes](figures/significant_distributions.svg)
 
