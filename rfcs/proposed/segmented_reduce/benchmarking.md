@@ -121,6 +121,8 @@ observations of Sections [2.5](#25-limits-of-synthetic-modeling) and [2.6](#26-e
   cost.
 - Retain the workload study, the distributions and the real-data preparation instructions as supporting material in the
   appendices. Keep advanced fitting, exhaustive sweeps and statistical gating out of the initial core proposal.
+- Decide the cache state of the primary measurements: cold, as this RFC proposes, with warm-cache measurements as a
+  diagnostic on selected points ([Section 5](#5-measurement-methodology)), or warm.
 
 The appendices keep the supporting studies: [Appendix
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) gives the full statistics and distributions of
@@ -1039,12 +1041,14 @@ Approve two independent benchmarks with separate parameter files, the segment ge
 and the shared benchmark configuration infrastructure. Approve the initial benchmark matrix ([Section
 4](#4-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common measurement
 protocol (Sections [5](#5-measurement-methodology) and [6](#6-evaluation-and-adoption)), subject to validation of
-coverage and suite cost. Keep the workload evidence of [Section 2](#2-observed-segment-length-distributions) and the
-supporting studies of the appendices in this RFC; the configuration syntax of [Section
-3.5](#35-two-benchmarks-shared-configuration-infrastructure) and [Appendix C](#appendix-c-proposed-configuration-files)
-is illustrative and is fixed with the implementation. Finalize the core only after generator checks, baseline
-measurements and validation on original layouts. Advanced fitting, exhaustive sweeps, detailed statistical gating and
-cross-device normalization stay out of the initial proposal and can be separate proposals.
+coverage and suite cost. Decide the cache state of the primary measurements: cold, as [Section
+5](#5-measurement-methodology) proposes, or warm. Keep the workload evidence of [Section
+2](#2-observed-segment-length-distributions) and the supporting studies of the appendices in this RFC; the configuration
+syntax of [Section 3.5](#35-two-benchmarks-shared-configuration-infrastructure) and [Appendix
+C](#appendix-c-proposed-configuration-files) is illustrative and is fixed with the implementation. Finalize the core
+only after generator checks, baseline measurements and validation on original layouts. Advanced fitting, exhaustive
+sweeps, detailed statistical gating and cross-device normalization stay out of the initial proposal and can be separate
+proposals.
 
 ## 7. Open questions
 
@@ -1810,20 +1814,22 @@ procedure, not a requirement of this RFC.
 - **Cache state.** Cold by default: the benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the
   harness, which before every call goes through a buffer 40 times the size of the cache that the GPU reports (on the
   host, a buffer of 4 MB per core, at most 256 MB), with the aim of flushing the last-level cache, as NVBench
-  ([S94][s94]) and primbench ([S95][s95]) flush it by default. The flush aims to make every call read its input from
-  memory, whatever the size of that cache, but it does not guarantee that every access misses. The existing harness
-  writes the buffer; this RFC proposes to read it instead, a change of the harness that is not merged yet. A flush that
-  writes, as NVBench and primbench do (a memset of a buffer of the size of the L2 cache, or of 256 MiB), leaves the
-  cache full of modified lines, and the measured call pays for writing them back to memory while it reads its input, for
-  up to the size of the cache. This cost grows with the cache and would bring back into the cold times the difference of
-  the caches that the cold state aims to remove ([F.3](#f3-normalization-of-the-times-across-devices)). The lines that a
-  read leaves are clean, and replacing them needs no write-back. The warm state, a build with `CACHE_FLUSHING_LEVEL=0`,
-  keeps an input that fits into the cache there between the calls, as in an application that calls the algorithm
-  repeatedly on the same data; for an input much larger than the cache both states read most of the input from memory,
-  so their times are expected to be close, though not necessarily equal (whether an input is larger than the cache
-  depends on the device). A third build, `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not
-  used here. The rules of [F.5](#f5-how-results-are-judged) use the cold times; the warm times are only reported, as a
-  separate diagnostic.
+  ([S94][s94]) and primbench ([S95][s95]) flush it by default. This is the default of the build. The existing workflow
+  of the oneDPL benchmarks measures both states in its weekly run and the warm state by default in a run started by
+  hand; which state the primary measurements of these two benchmarks use is one of the decisions requested ([Section
+  1.1](#11-decisions-requested)). The flush aims to make every call read its input from memory, whatever the size of
+  that cache, but it does not guarantee that every access misses. The existing harness writes the buffer; this RFC
+  proposes to read it instead, a change of the harness that is not merged yet. A flush that writes, as NVBench and
+  primbench do (a memset of a buffer of the size of the L2 cache, or of 256 MiB), leaves the cache full of modified
+  lines, and the measured call pays for writing them back to memory while it reads its input, for up to the size of the
+  cache. This cost grows with the cache and would bring back into the cold times the difference of the caches that the
+  cold state aims to remove ([F.3](#f3-normalization-of-the-times-across-devices)). The lines that a read leaves are
+  clean, and replacing them needs no write-back. The warm state, a build with `CACHE_FLUSHING_LEVEL=0`, keeps an input
+  that fits into the cache there between the calls, as in an application that calls the algorithm repeatedly on the same
+  data; for an input much larger than the cache both states read most of the input from memory, so their times are
+  expected to be close, though not necessarily equal (whether an input is larger than the cache depends on the device).
+  A third build, `CACHE_FLUSHING_LEVEL=2`, generates the input anew before every call; it is not used here. The rules of
+  [F.5](#f5-how-results-are-judged) use the cold times; the warm times are only reported, as a separate diagnostic.
 - **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
   the input size and the number of offsets fit into 32 bits, as in most CSR data, else of the type `SEGTYPE` (default
   `std::size_t`); the CSV records the width (`offset_bits`).
