@@ -255,6 +255,13 @@ weights, and the classes with empty and dominant segments the histogram weight o
 <!-- pagebreak -->
 ### 2.3 Spread and concentration
 
+This section looks at how much the segment lengths of one input differ among themselves. [Figure 3](#figure-3) shows the
+CV of the lengths for each of the 16 reference inputs of [Table 1](#table-1): 0 means that all segments have the same
+length, and the larger the CV, the wider the spread. The dashed line is the CV of a broad uniform distribution, about
+0.58: the inputs far below it are close to one length, and the inputs well above it have a tail of segments much longer
+than the mean. The table after the figure turns these observations, and those on the mean and on max/mean from [Table
+1](#table-1), into requirements on the benchmark.
+
 <a id="figure-3"></a>![Reference length variability](figures/reference_cv.svg)
 
 *Figure 3. Observed CV. The dashed line marks the approximate CV of a broad uniform distribution. ([S4][s4], [S5][s5])
