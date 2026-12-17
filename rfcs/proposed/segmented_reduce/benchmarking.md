@@ -776,7 +776,7 @@ fixed_2: len=2 m=64,1000000
 fixed_4096: len=4096 m=64,2048
 ```
 
-In the same way, `len=4,8,16 m=1024,4096` expands to six points of the fixed-length benchmark.
+In the same way, the line `fixed_39` above expands to two points, one for each value of `m`.
 
 [Appendix C](#appendix-c-proposed-configuration-files) gives complete proposed configuration files for the core sets,
 `segment_regions_core.txt` and `segment_regions_fixed_core.txt`, the core subsets of the two files above.
