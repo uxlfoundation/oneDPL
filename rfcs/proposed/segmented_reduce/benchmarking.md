@@ -18,28 +18,31 @@ Table of contents:
   - [4.6 Empty segments and ordering](#46-empty-segments-and-ordering)
   - [4.7 Fixed-length workloads in practice](#47-fixed-length-workloads-in-practice)
   - [4.8 Additional evidence from library call sites (#2902)](#48-additional-evidence-from-library-call-sites-2902)
-- [5. Offsets generator requirements](#5-offsets-generator-requirements)
-  - [5.1 Options for the benchmark data](#51-options-for-the-benchmark-data)
-  - [5.2 Numerical calibration](#52-numerical-calibration)
-  - [5.3 Exact synthetic presets and diagnostics](#53-exact-synthetic-presets-and-diagnostics)
-  - [5.4 Offsets generator contract](#54-offsets-generator-contract)
-  - [5.5 Two benchmarks, shared configuration infrastructure](#55-two-benchmarks-shared-configuration-infrastructure)
-  - [5.6 Reproducibility and integration](#56-reproducibility-and-integration)
-  - [5.7 Implementation status](#57-implementation-status)
-- [6. Proposed core benchmark inputs](#6-proposed-core-benchmark-inputs)
-  - [6.1 Controlled comparisons](#61-controlled-comparisons)
-  - [6.2 Offset-based segments](#62-offset-based-segments)
-  - [6.3 Fixed-length segments: parameters and core selection](#63-fixed-length-segments-parameters-and-core-selection)
-  - [6.4 Extended and real-data coverage](#64-extended-and-real-data-coverage)
-- [7. Measurement methodology](#7-measurement-methodology)
-  - [7.1 Types and operations: a separate benchmark axis](#71-types-and-operations-a-separate-benchmark-axis)
-- [8. Evaluation and adoption](#8-evaluation-and-adoption)
-  - [8.1 Regression policy](#81-regression-policy)
-  - [8.2 Validate coverage before finalizing the core](#82-validate-coverage-before-finalizing-the-core)
-  - [8.3 Sensitivity and redundancy study](#83-sensitivity-and-redundancy-study)
-  - [8.4 Suite cost](#84-suite-cost)
-  - [8.5 Proposed decision](#85-proposed-decision)
-- [9. Open questions](#9-open-questions)
+- [5. Benchmark architecture](#5-benchmark-architecture)
+  - [5.1 Offsets generator requirements](#51-offsets-generator-requirements)
+    - [5.1.1 Options for the benchmark data](#511-options-for-the-benchmark-data)
+    - [5.1.2 Numerical calibration](#512-numerical-calibration)
+    - [5.1.3 Exact synthetic presets and diagnostics](#513-exact-synthetic-presets-and-diagnostics)
+    - [5.1.4 Offsets generator contract](#514-offsets-generator-contract)
+    - [5.1.5 Two benchmarks, shared configuration
+      infrastructure](#515-two-benchmarks-shared-configuration-infrastructure)
+    - [5.1.6 Reproducibility and integration](#516-reproducibility-and-integration)
+    - [5.1.7 Implementation status](#517-implementation-status)
+  - [5.2 Proposed core benchmark inputs](#52-proposed-core-benchmark-inputs)
+    - [5.2.1 Controlled comparisons](#521-controlled-comparisons)
+    - [5.2.2 Offset-based segments](#522-offset-based-segments)
+    - [5.2.3 Fixed-length segments: parameters and core
+      selection](#523-fixed-length-segments-parameters-and-core-selection)
+    - [5.2.4 Extended and real-data coverage](#524-extended-and-real-data-coverage)
+- [6. Measurement methodology](#6-measurement-methodology)
+  - [6.1 Types and operations: a separate benchmark axis](#61-types-and-operations-a-separate-benchmark-axis)
+- [7. Evaluation and adoption](#7-evaluation-and-adoption)
+  - [7.1 Regression policy](#71-regression-policy)
+  - [7.2 Validate coverage before finalizing the core](#72-validate-coverage-before-finalizing-the-core)
+  - [7.3 Sensitivity and redundancy study](#73-sensitivity-and-redundancy-study)
+  - [7.4 Suite cost](#74-suite-cost)
+  - [7.5 Proposed decision](#75-proposed-decision)
+- [8. Open questions](#8-open-questions)
 - [Appendix A. Statistics and full distributions of the reference
   inputs](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs)
   - [A.1 Statistics of the reference inputs](#a1-statistics-of-the-reference-inputs)
@@ -98,10 +101,10 @@ set of controlled synthetic layouts, and validate their coverage; a check agains
 optional. The layouts of the offsets benchmark come from an offsets generator: a part of the benchmark that builds the
 offsets of a layout from a one-line description with a seed (the number that starts its random-number generator: the
 same seed gives the same layout), so that no data files are needed and oneDPL and CUB get the same segments ([Section
-5](#5-offsets-generator-requirements)). The fixed-length benchmark needs no generator: its layout is given by L and M.
-Use completed-call latency (the time on the host from the call until it has completed) as the primary metric; report
-performance per workload and per family (a group of similar layouts, [Section 6.2](#62-offset-based-segments)) as well
-as overall. Keep the suite independent of the current implementation and its dispatch thresholds.
+5.1](#51-offsets-generator-requirements)). The fixed-length benchmark needs no generator: its layout is given by L and
+M. Use completed-call latency (the time on the host from the call until it has completed) as the primary metric; report
+performance per workload and per family (a group of similar layouts, [Section 5.2.2](#522-offset-based-segments)) as
+well as overall. Keep the suite independent of the current implementation and its dispatch thresholds.
 
 For a contiguous partition, `N` is the input size, `M` the number of segments, and `L[i]` the length of segment `i`. The
 lengths are nonnegative integers, `sum(L) = N`, and their mean is `N/M` for `M > 0`. Only two of `N`, `M`, and mean
@@ -127,7 +130,7 @@ not necessarily a call to a library algorithm. ([S1][s1])
 may be (a) observed layout, (b) documented benchmark, (c) application configuration or derived computational pattern, or
 (d) dispatch condition (the predicate selecting a code path). These are not interchangeable. All new presets, test
 counts, sweeps (series of points along one parameter) and acceptance rules in Sections
-[5](#5-offsets-generator-requirements)-[8](#8-evaluation-and-adoption) are proposals unless explicitly described as
+[5.1](#51-offsets-generator-requirements)-[7](#7-evaluation-and-adoption) are proposals unless explicitly described as
 reported evidence; arithmetic derived from source values is labeled as such. #2902 is a secondary code/workload survey;
 its primary links are included where available. The prototype observations of Sections
 [4.5](#45-limits-of-synthetic-modeling) and [4.6](#46-empty-segments-and-ordering) and of [Appendix
@@ -139,7 +142,7 @@ offsets implementation ([S49][s49]).
 This RFC asks to approve the structure of the two benchmarks, the initial benchmark matrix and the measurement protocol,
 and to decide the cache state of the primary measurements: cold or warm. In the cold state the cache is flushed before
 every call, so that the call reads its input from memory; in the warm state an input that fits into the cache may stay
-there between the calls. [Section 8.5](#85-proposed-decision) lists the requested decisions in full.
+there between the calls. [Section 7.5](#75-proposed-decision) lists the requested decisions in full.
 
 The appendices keep the supporting studies:
 
@@ -227,9 +230,9 @@ distribution without a published CV is classed by max/mean alone.
 <a id="table-3"></a>**Table 3. Classes of the reference distributions.** One row per class: its criterion, the number of
 known distributions in it, its typical member, the range over its members, and the presets of the core that cover it. A
 preset is a named set of parameters of the offsets generator ([Section
-5.3](#53-exact-synthetic-presets-and-diagnostics)); the core is the small set of benchmark configurations for routine
-regression checks ([Section 6](#6-proposed-core-benchmark-inputs), its presets in [Section
-6.2](#62-offset-based-segments)). The number in parentheses after a preset is its value of the statistic that defines
+5.1.3](#513-exact-synthetic-presets-and-diagnostics)); the core is the small set of benchmark configurations for routine
+regression checks ([Section 5.2](#52-proposed-core-benchmark-inputs), its presets in [Section
+5.2.2](#522-offset-based-segments)). The number in parentheses after a preset is its value of the statistic that defines
 the class.
 
 | Class | Criterion | Known distributions | Typical member | Range over the class | Core presets |
@@ -250,19 +253,19 @@ Remarks on [Table 3](#table-3):
   typical members of the seven classes.
 - **Classes and presets match in both directions.** Every class has a preset of the core that represents it by the
   statistic that defines the class. Every shape among the presets of the core has real distributions behind it; the
-  small-call points (two presets at N = 1024, [Section 6.2](#62-offset-based-segments)) repeat two of the shapes at a
+  small-call points (two presets at N = 1024, [Section 5.2.2](#522-offset-based-segments)) repeat two of the shapes at a
   small N.
 - **A preset matches its class in one statistic only.** It does not reproduce the other statistics of the typical
   member: `broad` has max/mean 1.98, while the typical distribution of moderate spread has 8.7. Whether the presets
   reproduce the performance behavior of the classes is the subject of the validation of [Section
-  8.2](#82-validate-coverage-before-finalizing-the-core).
+  7.2](#72-validate-coverage-before-finalizing-the-core).
 - **The classes describe shapes, not how often they occur.** The counts are those of the distributions examined here,
   not frequencies of library calls.
 
 One gap remains: the longest tails. Five of the eight distributions with an extreme tail exceed the max/mean of
 extreme_tail (1500): `webbase-1M` marginally (1513), and four considerably, from 1910 up to about 120,000 for Circuit5M.
 In ASIC_680k one segment holds 10 % of the elements. This justifies an extended point with a longer tail ([Section
-6.4](#64-extended-and-real-data-coverage)).
+5.2.4](#524-extended-and-real-data-coverage)).
 
 [Figure 2](#figure-2) shows the typical member of every class: the shares of the segments and of the elements by segment
 length.
@@ -277,7 +280,7 @@ precision. Bars and lines may not sum to exactly 100 % due to rounding. The bins
 What this means for the oneDPL benchmarks:
 
 - **Regular lengths.** The classes of one length and of narrow lengths motivate the fixed and bounded-uniform primitives
-  (the building blocks of the offsets generator, [Section 5](#5-offsets-generator-requirements)), and the class of
+  (the building blocks of the offsets generator, [Section 5.1](#51-offsets-generator-requirements)), and the class of
   moderate spread a wider uniform distribution.
 - **Tails.** The two tail classes motivate independent controls over tail lengths and weights.
 - **Empty and dominant segments.** The classes with empty and dominant segments motivate the histogram weight of length
@@ -365,9 +368,9 @@ What this means for the oneDPL benchmarks:
 - **Do not imitate real inputs.** A layout generated to match the statistics of a real input can still run at a
   different speed, so the benchmarks do not try to reproduce every reference input.
 - **Use synthetic layouts for controlled experiments.** They isolate one characteristic at a time, such as the spread,
-  the tail or the empty segments ([Section 6.1](#61-controlled-comparisons)).
+  the tail or the empty segments ([Section 5.2.1](#521-controlled-comparisons)).
 - **Real layouts can check the coverage.** The original reference inputs show whether the synthetic set covers the
-  behavior of real data; this check is optional ([Section 8.2](#82-validate-coverage-before-finalizing-the-core)).
+  behavior of real data; this check is optional ([Section 7.2](#72-validate-coverage-before-finalizing-the-core)).
 
 ### 4.6 Empty segments and ordering
 
@@ -417,7 +420,7 @@ What this means for the oneDPL benchmarks:
 - **Order is a property to test.** The experiment shows that an implementation can be sensitive to the order of the
   segments; it does not show a penalty that every implementation has.
 - **Independent draws do not produce such inputs.** Generators that draw the lengths independently practically never
-  produce such a run, so the order has to be set explicitly ([Section 5](#5-offsets-generator-requirements)).
+  produce such a run, so the order has to be set explicitly ([Section 5.1](#51-offsets-generator-requirements)).
 - **Compare matched pairs.** A matched pair keeps every length and changes only the placement.
 - **Record the longest run of empty segments.** It is a useful diagnostic. Neighbor correlation ([Table A3](#table-a3))
   and the clustering of long segments ([Table E4](benchmarking_real_uses.md#table-e4)) are further hypotheses for
@@ -510,7 +513,9 @@ What this means for the oneDPL benchmarks:
 - **Details.** See the #2902 survey for individual call-site details and limitations.
 - **Not in the core.** The core stays at 54 layouts; these additional anchors are extended candidates until measured.
 
-## 5. Offsets generator requirements
+## 5. Benchmark architecture
+
+### 5.1 Offsets generator requirements
 
 The offsets generator turns the description of a layout into the offsets that are passed to the algorithm:
 
@@ -521,11 +526,11 @@ The offsets generator turns the description of a layout into the offsets that ar
   is 0 and the last is N. With it come N, M and the diagnostics of the layout (the realized statistics and both
   histograms).
 - **Reproducibility.** The same input always gives the same offsets, in the oneDPL and in the CUB build ([Section
-  5.4](#54-offsets-generator-contract)).
+  5.1.4](#514-offsets-generator-contract)).
 
 The offsets generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
 nonnegative lengths, including the special case of equal lengths. Fixed-length configuration is described in [Section
-5.5](#55-two-benchmarks-shared-configuration-infrastructure). The design is a proposal motivated by the evidence in
+5.1.5](#515-two-benchmarks-shared-configuration-infrastructure). The design is a proposal motivated by the evidence in
 [Section 4](#4-workload-characterization).
 
 Keep the input controls separate from the computed diagnostics. [Table 8](#table-8) lists the controls of the offsets
@@ -545,7 +550,7 @@ it and the initial choice.
 | `order` | Equal histograms can have different runtimes ([Section 4.6](#46-empty-segments-and-ordering)) | Shuffle, cluster zeros; other orderings only if justified |
 | `seed` | Reproducible permutation and sampling | Fixed core seed, extra seeds on demand |
 
-### 5.1 Options for the benchmark data
+#### 5.1.1 Options for the benchmark data
 
 The segment layouts can be provided in four ways ([Table 9](#table-9)). They were compared by five criteria:
 
@@ -560,7 +565,7 @@ the verdict.
 
 | Option | Strengths | Weaknesses | Verdict |
 |---|---|---|---|
-| Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs ([Section 4.5](#45-limits-of-synthetic-modeling)) | not required; the presets isolate one characteristic each instead ([Section 5.3](#53-exact-synthetic-presets-and-diagnostics)) |
+| Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs ([Section 4.5](#45-limits-of-synthetic-modeling)) | not required; the presets isolate one characteristic each instead ([Section 5.1.3](#513-exact-synthetic-presets-and-diagnostics)) |
 | Real files: the row offsets of matrices and graphs from public collections | real shapes, the common practice of the SpMV literature ([Appendix D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)) | one size per file, hundreds of MB to download and convert, few kinds of applications | not in the routine suite; used to validate the coverage and on demand ([Appendix B](#appendix-b-real-data-files)) |
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](benchmarking_existing_benchmarks.md#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
 | The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
@@ -579,9 +584,9 @@ generator thus shares the weakness of any synthetic data: its times need not equ
 nevertheless not delivered to the benchmark machines for the routine suite, which runs generated layouts only. Instead,
 the offsets benchmark can load the offsets of a layout from a file, in the format in which the offsets generator writes
 its layouts ([Appendix B.1](#b1-file-format-of-the-segments)). A real layout can then be run where it is needed, e.g.
-for the validation of [Section 8.2](#82-validate-coverage-before-finalizing-the-core).
+for the validation of [Section 7.2](#72-validate-coverage-before-finalizing-the-core).
 
-### 5.2 Numerical calibration
+#### 5.1.2 Numerical calibration
 
 For a discrete uniform distribution on [a,b], the mean is `(a+b)/2` and the variance is `((b-a+1)^2-1)/12`.
 
@@ -605,14 +610,14 @@ model uses 13/16 = 81.25 % and mean 0.25, close to the observed CMS example, not
   example in [Section 4.8](#48-additional-evidence-from-library-call-sites-2902) supplies another concentration anchor
   (approximately 89.6 %). ([S4][s4], [S5][s5], [S1][s1], [S37][s37])
 
-The presets of [Section 5.3](#53-exact-synthetic-presets-and-diagnostics) are not fitted to measured data. Their values
-(lengths, ranges and weights) are proposed by this RFC, and their statistics (mean, CV, max/mean) are derived from these
-values by arithmetic. The selected values of N are engineering starting points: they bracket many observed sizes and
-show the overhead of a call (small N) as well as its throughput (large N). 2<sup>16</sup> is smaller than the input size
-of every one of the 16 reference layouts and deliberately probes that regime. The regular suite is not a full Cartesian
-product of presets and sizes.
+The presets of [Section 5.1.3](#513-exact-synthetic-presets-and-diagnostics) are not fitted to measured data. Their
+values (lengths, ranges and weights) are proposed by this RFC, and their statistics (mean, CV, max/mean) are derived
+from these values by arithmetic. The selected values of N are engineering starting points: they bracket many observed
+sizes and show the overhead of a call (small N) as well as its throughput (large N). 2<sup>16</sup> is smaller than the
+input size of every one of the 16 reference layouts and deliberately probes that regime. The regular suite is not a full
+Cartesian product of presets and sizes.
 
-### 5.3 Exact synthetic presets and diagnostics
+#### 5.1.3 Exact synthetic presets and diagnostics
 
 All weighted histograms below specify `length:weight` with integer weights. [Table 10](#table-10) gives analytical
 statistics before measurement; uniform CV is a population target. Exact histogram counts require M to be a multiple of
@@ -639,7 +644,7 @@ analytical mean, CV and max/mean.
 
 The two orderings of `empty_pair` (shuffle, a random order, and cluster_zero, the same order with all empty segments
 moved into one contiguous run) are two layouts of one histogram. `small_fixed_2` and `small_broad` are `fixed_2` and
-`broad` at N = 1024 ([Section 6.2](#62-offset-based-segments)).
+`broad` at N = 1024 ([Section 5.2.2](#522-offset-based-segments)).
 
 [Figure 6](#figure-6) shows the tails of selected presets: for every length, the share of the segments that are at least
 that long.
@@ -659,11 +664,11 @@ horizontal axis is not a numeric scale: it has one position for each of the four
 *Figure 7. In heavy_tail, 1.5625 % of segments hold 67.1875 % of elements. Max/mean and concentration are distinct
 characteristics. [Open the figure](figures/synthetic_heavy_tail.svg?raw=true) to see the value under the mouse pointer.*
 
-### 5.4 Offsets generator contract
+#### 5.1.4 Offsets generator contract
 
 The contract states what every layout of the offsets generator must satisfy and how each property is checked ([Table
 11](#table-11)). The generator takes one validated point of the offsets benchmark and produces an ordered array of M+1
-offsets, with N, M and the diagnostics ([Section 5](#5-offsets-generator-requirements)). It works with the segment
+offsets, with N, M and the diagnostics ([Section 5.1](#51-offsets-generator-requirements)). It works with the segment
 lengths internally; the algorithm receives only the offsets. A real layout can be loaded from a file instead of being
 generated ([Appendix B.1](#b1-file-format-of-the-segments)).
 
@@ -700,7 +705,7 @@ The prototype of the offsets generator shows what exact agreement takes:
   say.
 - **The rule.** Steps with real numbers must therefore keep a fixed order of operations and use only correctly rounded
   operations, or the generator must use integer arithmetic only.
-- **Integer arithmetic is possible.** The primitives of [Section 5](#5-offsets-generator-requirements) allow it: the
+- **Integer arithmetic is possible.** The primitives of [Section 5.1](#51-offsets-generator-requirements) allow it: the
   lengths are scaled to the sum N in exact integer arithmetic, so that every length is the floor or the ceiling of its
   exact share.
 - **The prototype result.** In the prototype, an independent Python implementation of the generator and builds with
@@ -725,7 +730,7 @@ The primitives are built by these rules:
   lengths.
 - **Optional extensions.** Fitting arbitrary real layouts and further distribution primitives are optional extensions.
 
-### 5.5 Two benchmarks, shared configuration infrastructure
+#### 5.1.5 Two benchmarks, shared configuration infrastructure
 
 The offset-based and fixed-length overloads have separate benchmarks: separate executables, or separate registrations in
 one executable, each with its own configuration file. The two benchmarks share parsing, parameter expansion, size
@@ -792,7 +797,7 @@ In the same way, the line `fixed_39` above expands to two points, one for each v
 [Appendix C](#appendix-c-proposed-configuration-files) gives complete proposed configuration files for the core sets,
 `segment_regions_core.txt` and `segment_regions_fixed_core.txt`, the core subsets of the two files above.
 
-### 5.6 Reproducibility and integration
+#### 5.1.6 Reproducibility and integration
 
 This section lists what a benchmark checks before it allocates its input, what it records for every point so that a
 result can be reproduced, and how the benchmarks fit into the existing suite.
@@ -808,8 +813,8 @@ Checks before the allocation:
 
 Every point records:
 
-- **Layout identity.** The generator version and the layout hash ([Section 5.4](#54-offsets-generator-contract)) for an
-  offsets point, and the canonical identifier (L, M) for a fixed-length point.
+- **Layout identity.** The generator version and the layout hash ([Section 5.1.4](#514-offsets-generator-contract)) for
+  an offsets point, and the canonical identifier (L, M) for a fixed-length point.
 - **Statistics.** N, M, the mean, the CV, the extrema, the share of empty segments, the longest run of empty segments,
   the histograms of the segments and of the elements, and the concentration of the elements, as applicable. For a
   fixed-length point the statistics are computed from L and M.
@@ -824,15 +829,15 @@ Integration into the existing suite:
 
 - **Reuse.** Reuse the region files (the configuration files of the benchmarks, `segment_regions*.txt`), the runner
   option `-g` (it selects the region file), `segment_generator.hpp` and `seggen` of the prototype ([Section
-  5.7](#57-implementation-status)) where practical. Refactor common parsing/expansion only if necessary.
+  5.1.7](#517-implementation-status)) where practical. Refactor common parsing/expansion only if necessary.
 - **Outside the measured interval.** The generation of the input and of the offsets (offsets benchmark only), the
   transfers, the allocations made by the benchmark and the verification against a reference take place outside the
   measured interval; the costs inside the algorithm stay included.
 - **Status of the details.** The implementation details of the prototype are outside this RFC; the configuration syntax
-  shown in [Section 5.5](#55-two-benchmarks-shared-configuration-infrastructure) is illustrative and is fixed with the
-  implementation.
+  shown in [Section 5.1.5](#515-two-benchmarks-shared-configuration-infrastructure) is illustrative and is fixed with
+  the implementation.
 
-### 5.7 Implementation status
+#### 5.1.7 Implementation status
 
 [Table 13](#table-13) gives the state of every part that the two benchmarks need. A part is in one of three states: it
 exists in the oneDPL benchmark suite, it exists in a prototype that is not merged, or it is new, i.e. still to be
@@ -843,28 +848,28 @@ everything else is in the prototype or is new.
 
 | Area | Status |
 |---|---|
-| Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of [Section 5](#5-offsets-generator-requirements) and then checked again for identical offsets in the oneDPL and CUB builds ([Section 5.4](#54-offsets-generator-contract)). Writing a layout to a file ([Appendix B.1](#b1-file-format-of-the-segments)) is new |
+| Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of [Section 5.1](#51-offsets-generator-requirements) and then checked again for identical offsets in the oneDPL and CUB builds ([Section 5.1.4](#514-offsets-generator-contract)). Writing a layout to a file ([Appendix B.1](#b1-file-format-of-the-segments)) is new |
 | Common configuration infrastructure | In the prototype: parsing and expansion of the region files; to be shared by the two benchmarks |
 | Offsets benchmark, oneDPL and CUB | Unmerged prototype; it can load a layout from a file ([Appendix B.1](#b1-file-format-of-the-segments)) |
 | Fixed-length benchmark, oneDPL and CUB | Unmerged prototype; it takes L and M directly, generates only the values and allocates no offsets |
 | Core configuration files | The prototype has files of an earlier set of points; files for the 30 + 24 points of [Appendix C](#appendix-c-proposed-configuration-files) in the syntax of the parser are new |
-| Measurement harness | Exists: warm-up, target time, cold and warm builds. It differs from the target protocol in two things: the reported median still includes the warm-up calls, and the cold build writes the buffer that it goes through before every call to evict the input from the cache, instead of reading it ([Section 7](#7-measurement-methodology), [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol)) |
+| Measurement harness | Exists: warm-up, target time, cold and warm builds. It differs from the target protocol in two things: the reported median still includes the warm-up calls, and the cold build writes the buffer that it goes through before every call to evict the input from the cache, instead of reading it ([Section 6](#6-measurement-methodology), [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol)) |
 | Runner and reporting | The runner exists. In the prototype: its options for the region file, for a timeout and for a strict exit status (a failed or skipped run fails the whole run). New: the selection of the core or the extended set, the matching of the results by layout identifier, and the results per family |
-| Validation | New: coverage, with real data as an option ([Section 8.2](#82-validate-coverage-before-finalizing-the-core)), optimization sensitivity ([Section 8.3](#83-sensitivity-and-redundancy-study)), elapsed suite cost ([Section 8.4](#84-suite-cost)) |
+| Validation | New: coverage, with real data as an option ([Section 7.2](#72-validate-coverage-before-finalizing-the-core)), optimization sensitivity ([Section 7.3](#73-sensitivity-and-redundancy-study)), elapsed suite cost ([Section 7.4](#74-suite-cost)) |
 
 Which sets run weekly, which in the A/B runs of a change, which locally and which on demand is not decided here: it is
-decided together with the time budget, from the measured elapsed time ([Section 8.4](#84-suite-cost)), not from the
+decided together with the time budget, from the measured elapsed time ([Section 7.4](#74-suite-cost)), not from the
 number of layout points.
 
-## 6. Proposed core benchmark inputs
+### 5.2 Proposed core benchmark inputs
 
 This section proposes the inputs of the core: the comparisons that the core must allow ([Section
-6.1](#61-controlled-comparisons)), the points of the offsets benchmark ([Section 6.2](#62-offset-based-segments)) and of
-the fixed-length benchmark ([Section 6.3](#63-fixed-length-segments-parameters-and-core-selection)), and the optional
-coverage beyond the core ([Section 6.4](#64-extended-and-real-data-coverage)). The core has 54 points: 30 of the offsets
-benchmark and 24 of the fixed-length benchmark.
+5.2.1](#521-controlled-comparisons)), the points of the offsets benchmark ([Section 5.2.2](#522-offset-based-segments))
+and of the fixed-length benchmark ([Section 5.2.3](#523-fixed-length-segments-parameters-and-core-selection)), and the
+optional coverage beyond the core ([Section 5.2.4](#524-extended-and-real-data-coverage)). The core has 54 points: 30 of
+the offsets benchmark and 24 of the fixed-length benchmark.
 
-### 6.1 Controlled comparisons
+#### 5.2.1 Controlled comparisons
 
 A controlled comparison changes one property of the input and keeps the others, so that a difference of the times can be
 attributed to that property. Choose such matched pairs before adding more combinations. A change of one property may
@@ -887,7 +892,7 @@ constant.
 The last comparison, of the concentration, changes several correlated statistics at once, so it does not isolate the
 effect of CV or of max/mean. Use further matched histograms in extended experiments if separation is necessary.
 
-### 6.2 Offset-based segments
+#### 5.2.2 Offset-based segments
 
 This subsection lists the benchmark points of the offsets overload. Each row of [Table 15](#table-15) gives one
 reporting family, the presets in it, and the number of elements N at which they are run. Where a row says "each", every
@@ -931,7 +936,7 @@ The same shapes are grouped in four ways in this document, each for its own purp
   reference distributions by their statistics.
 - **Families of [Table E2](benchmarking_real_uses.md#table-e2).** They group the real data by where it occurs.
 - **Reporting families above.** They group the presets.
-- **Rows of the template of [Section 8.3](#83-sensitivity-and-redundancy-study).** They combine reporting families.
+- **Rows of the template of [Section 7.3](#73-sensitivity-and-redundancy-study).** They combine reporting families.
 
 [Table 16](#table-16) relates the four.
 
@@ -939,9 +944,9 @@ The same shapes are grouped in four ways in this document, each for its own purp
 offsets benchmark, or several with the same mapping: the class of [Section
 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members) that its presets represent, the family of
 [Table E2](benchmarking_real_uses.md#table-e2), and the row of the template of [Section
-8.3](#83-sensitivity-and-redundancy-study).
+7.3](#73-sensitivity-and-redundancy-study).
 
-| Reporting family | Class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) | Family ([Table E2](benchmarking_real_uses.md#table-e2)) | Row of [Section 8.3](#83-sensitivity-and-redundancy-study) |
+| Reporting family | Class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) | Family ([Table E2](benchmarking_real_uses.md#table-e2)) | Row of [Section 7.3](#73-sensitivity-and-redundancy-study) |
 |---|---|---|---|
 | Regular; Regular / tail control | One length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
 | Variable spread | Narrow (narrow, narrow_1024); Moderate spread (broad) | Narrow; Moderate spread | Narrow / broad (narrow, broad); Intermediate / long length (narrow_1024) |
@@ -952,7 +957,7 @@ offsets benchmark, or several with the same mapping: the class of [Section
 | Dominant segment | Dominant segment | A few long or giant segments | Dominant segment |
 | Small call | none: a size, not a shape | Small inputs | none; reported separately |
 
-### 6.3 Fixed-length segments: parameters and core selection
+#### 5.2.3 Fixed-length segments: parameters and core selection
 
 On a layout whose segments all have one length, a call of a fixed-length overload differs from a call of the offsets
 overload in three ways:
@@ -1032,8 +1037,8 @@ large or anchor number of segments M, and the basis for including it.
 - **Vocabulary and normalization cases.** They show that such layouts exist, not that those applications reduce them by
   a sum.
 - **Small M of 64.** It is one value for all lengths up to 4096: like the 64 segments of the offsets points of mean 1024
-  at N = 2<sup>16</sup> ([Section 6.2](#62-offset-based-segments)), it probes limited inter-segment parallelism. It is a
-  chosen value, not a documented one.
+  at N = 2<sup>16</sup> ([Section 5.2.2](#522-offset-based-segments)), it probes limited inter-segment parallelism. It
+  is a chosen value, not a documented one.
 - **Longer lengths.** The longer lengths take M = 1 as their small point.
 
 [Figure 8](#figure-8) shows the proposed core configurations as points (L, M), together with the lines of the fixed-N
@@ -1053,7 +1058,7 @@ Compare the fixed-length results as follows:
 - **Offsets overload.** Compare the fixed-length overload of oneDPL with its offsets overload on identical segment
   boundaries; the offsets overload reads the array of offsets in addition, by design.
 - **Offsets computed on the fly.** Runs of the offsets overload with offsets that an iterator computes ([Section
-  5.5](#55-two-benchmarks-shared-configuration-infrastructure)) are reported separately.
+  5.1.5](#515-two-benchmarks-shared-configuration-infrastructure)) are reported separately.
 - **Reporting families.** Group fixed results into short (L<=32), medium (32<L<=4096) and long (L>4096) reporting
   families; these are not dispatch thresholds.
 - **Why these bounds.** The bounds are chosen so that every family has several core points (8, 10 and 6 of the 24): 32
@@ -1061,11 +1066,11 @@ Compare the fixed-length results as follows:
   work-item per segment, or several segments per sub-group), and 4096 is the longest core length that is run with many
   segments (the longer core lengths have at most 64).
 
-### 6.4 Extended and real-data coverage
+#### 5.2.4 Extended and real-data coverage
 
-This subsection lists the axes that go beyond the core points of [Section 6.2](#62-offset-based-segments) and [Section
-6.3](#63-fixed-length-segments-parameters-and-core-selection). Each row of [Table 19](#table-19) names an additional
-axis and gives the reason for it or what it covers. These axes are optional.
+This subsection lists the axes that go beyond the core points of [Section 5.2.2](#522-offset-based-segments) and
+[Section 5.2.3](#523-fixed-length-segments-parameters-and-core-selection). Each row of [Table 19](#table-19) names an
+additional axis and gives the reason for it or what it covers. These axes are optional.
 
 <a id="table-19"></a>**Table 19. Extended coverage.** One row per additional axis: what it covers and the reason for it.
 
@@ -1088,7 +1093,7 @@ How to proceed with the extended set:
 - **Supporting material.** The real-data files ([Appendix B](#appendix-b-real-data-files)) and the region files of the
   prototype remain supporting material.
 
-## 7. Measurement methodology
+## 6. Measurement methodology
 
 Measure **one completed algorithm call** on data that are already on the device. This includes the cost visible to the
 caller, rather than only the throughput of the main kernel (the function that runs on the device). [Appendix
@@ -1113,13 +1118,13 @@ Use the existing harness and document what it actually reports as the latency (i
 
 - **Samples.** The target protocol excludes all warm-up calls (the first calls of a run, made before the timed ones)
   from the reported latency statistics and from the count of timed samples; the existing harness still includes them in
-  the reported median ([Section 5.7](#57-implementation-status)). If the sample count is insufficient (the candidate
+  the reported median ([Section 5.1.7](#517-implementation-status)). If the sample count is insufficient (the candidate
   procedure of [Appendix F.5](benchmarking_methodology.md#f5-how-results-are-judged) uses a minimum of 10 timed calls),
   remeasure with a suitable time budget or report an inconclusive result; do not infer a regression from the sample
   count alone.
 - **Cold and warm cache.** Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as
-  a separate diagnostic on selected points ([Section 8.2](#82-validate-coverage-before-finalizing-the-core)). The cache
-  state of the primary measurements is one of the requested decisions ([Section 8.5](#85-proposed-decision)).
+  a separate diagnostic on selected points ([Section 7.2](#72-validate-coverage-before-finalizing-the-core)). The cache
+  state of the primary measurements is one of the requested decisions ([Section 7.5](#75-proposed-decision)).
 - **Eviction.** The eviction is the flush of the cache before a cold call. Record its method and the size of its buffer,
   and finish it before the timing starts. A flush that reads its buffer is preferred to one that writes it, but it is
   not required. [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol) describes the flush, what it does
@@ -1145,9 +1150,9 @@ Comparison rules:
 - **Key-based comparisons.** Comparisons with the key-based `reduce_by_segment` require equivalent layouts; a reduction
   by keys cannot represent empty segments.
 
-### 7.1 Types and operations: a separate benchmark axis
+### 6.1 Types and operations: a separate benchmark axis
 
-The core of [Section 6](#6-proposed-core-benchmark-inputs) varies only the layout of the segments. The [#2902
+The core of [Section 5.2](#52-proposed-core-benchmark-inputs) varies only the layout of the segments. The [#2902
 survey][usage] shows that real uses also differ in the types of the input values, of the accumulator and of the result
 (e.g. `int32` values summed into `int64`) and in the operation. These form a separate axis of the benchmark. Keep the
 type and the operation in the settings of the benchmark, not in the offsets generator or in the configuration of the
@@ -1179,12 +1184,12 @@ dominant-segment layouts for offsets. Further rules for these cases:
   implementation.
 - **Count.** Additional type/operation configurations are extended measurements, not part of the 54 core layout count.
 
-## 8. Evaluation and adoption
+## 7. Evaluation and adoption
 
 This section says what is reported for every point and for a change, how a regression is judged ([Section
-8.1](#81-regression-policy)), how the coverage of the core is validated (Sections
-[8.2](#82-validate-coverage-before-finalizing-the-core) and [8.3](#83-sensitivity-and-redundancy-study)), what the suite
-costs ([Section 8.4](#84-suite-cost)) and which decisions are requested ([Section 8.5](#85-proposed-decision)).
+7.1](#71-regression-policy)), how the coverage of the core is validated (Sections
+[7.2](#72-validate-coverage-before-finalizing-the-core) and [7.3](#73-sensitivity-and-redundancy-study)), what the suite
+costs ([Section 7.4](#74-suite-cost)) and which decisions are requested ([Section 7.5](#75-proposed-decision)).
 
 For every point report the latency T, the throughputs in elements per second (N/T) and in segments per second (M/T), the
 number of samples and their spread, the identifier or the hash of the layout, N, M, the type, the operation, the cache
@@ -1196,9 +1201,9 @@ same workloads and the same protocol.
 
 For a family of k points, report the geometric mean `G = exp(sum(log(S_i)) / k)`. The families are:
 
-- **Offsets overload.** The rows of [Table 15](#table-15) ([Section 6.2](#62-offset-based-segments)).
+- **Offsets overload.** The rows of [Table 15](#table-15) ([Section 5.2.2](#522-offset-based-segments)).
 - **Fixed-length overloads.** The short, medium and long reporting families of [Section
-  6.3](#63-fixed-length-segments-parameters-and-core-selection).
+  5.2.3](#523-fixed-length-segments-parameters-and-core-selection).
 
 The report of a change contains:
 
@@ -1210,7 +1215,7 @@ The report of a change contains:
 Do not combine cache modes, devices or overloads into one score. The aggregate describes the chosen points; it is not
 weighted by how often the layouts occur in production.
 
-### 8.1 Regression policy
+### 7.1 Regression policy
 
 How a change is checked for a regression:
 
@@ -1223,12 +1228,12 @@ How a change is checked for a regression:
   or silently exclude it.
 - **Decide by review.** Start with reporting and reviewer assessment rather than a universal numerical gate (a threshold
   that accepts or rejects a change automatically). In the initial protocol, reviewers accept or reject a change on the
-  basis of the report described at the beginning of [Section 8](#8-evaluation-and-adoption), and no numerical bound
+  basis of the report described at the beginning of [Section 7](#7-evaluation-and-adoption), and no numerical bound
   decides automatically.
 
 What is required:
 
-- **Required protocol.** Sections [7](#7-measurement-methodology) and [8](#8-evaluation-and-adoption) define the
+- **Required protocol.** Sections [6](#6-measurement-methodology) and [7](#7-evaluation-and-adoption) define the
   required initial measurement and reporting protocol.
 - **[Appendix F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail) is optional.** The
   statistical procedure in [Appendix F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail) is an
@@ -1242,7 +1247,7 @@ Performance regressions are evaluated against the baseline on the same device. C
 descriptive only. Cross-device normalization (the scaling of the results of one device to another) is outside the scope
 of the initial proposal.
 
-The report of a change is the one described at the beginning of [Section 8](#8-evaluation-and-adoption). Extended sweeps
+The report of a change is the one described at the beginning of [Section 7](#7-evaluation-and-adoption). Extended sweeps
 are diagnostic and do not enter the core aggregate or initial acceptance gates. Fixed-length families are reported
 separately even if no family-specific numerical gate is used.
 
@@ -1250,7 +1255,7 @@ A gain in one family must not automatically compensate for a loss in another. Fo
 on another give a geometric mean of about 1.05x if equally weighted, despite a 17.6 % increase in time in the second
 family. The results per family and the worst regression show such a case.
 
-### 8.2 Validate coverage before finalizing the core
+### 7.2 Validate coverage before finalizing the core
 
 This section describes how to check, before the core is finalized, that it covers the performance behavior of real data.
 [Table 22](#table-22) lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the
@@ -1273,7 +1278,7 @@ The validation target is **coverage of performance behavior**, not a requirement
 absolute runtime of a particular real layout. A similar response to a change (the ratio of the old time to the new time)
 on a few implementations is evidence, not proof of universal equivalence.
 
-The core can be finalized ([Section 8.5](#85-proposed-decision)) when the setup checks of step 1 pass and the baseline
+The core can be finalized ([Section 7.5](#75-proposed-decision)) when the setup checks of step 1 pass and the baseline
 runs of step 2 are done. The coverage is considered validated on real data when step 3 has been run and the following
 holds for the implementation changes of steps 3 and 4.
 
@@ -1290,7 +1295,7 @@ The terms and the scope of this requirement are the following:
   family).
 - **Missed regime.** A reference workload without such a point shows a regime that the core misses and leads to step 5.
 - **Scope.** This is a requirement on the validation of the coverage, not an automated acceptance gate; the regression
-  policy of [Section 8.1](#81-regression-policy) is unchanged.
+  policy of [Section 7.1](#71-regression-policy) is unchanged.
 
 **Fixed-length core.** Validate the fixed-length core independently using documented (L, M) anchors and selected length,
 segment-count and boundary sweeps. Verify that the core detects practically meaningful performance responses to
@@ -1307,13 +1312,13 @@ names the known gaps.
   exhibits a regression that is distinguishable from measurement noise and sufficiently large to trigger investigation
   (the criterion above). Measurements can refute this claim; they cannot establish it for all implementations.
 - **Coverage by design.** Each of the five workload properties of [Section 1](#1-introduction) is varied by at least one
-  matched comparison of [Section 6.1](#61-controlled-comparisons). Each of the seven classes of reference distributions
-  has a preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each reporting family
-  of the fixed-length benchmark has core points at two numbers of segments ([Section
-  6.3](#63-fixed-length-segments-parameters-and-core-selection)). [Table 23](#table-23) compares the ranges of the
+  matched comparison of [Section 5.2.1](#521-controlled-comparisons). Each of the seven classes of reference
+  distributions has a preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each
+  reporting family of the fixed-length benchmark has core points at two numbers of segments ([Section
+  5.2.3](#523-fixed-length-segments-parameters-and-core-selection)). [Table 23](#table-23) compares the ranges of the
   statistics.
 - **Empirical check.** The validation above, where step 3 is run, tests the claim on the reference inputs; the
-  sensitivity study of [Section 8.3](#83-sensitivity-and-redundancy-study) tests it on several implementation variants,
+  sensitivity study of [Section 7.3](#73-sensitivity-and-redundancy-study) tests it on several implementation variants,
   and for the fixed-length core on its documented anchors and sweeps.
 
 <a id="table-23"></a>**Table 23. Ranges of the statistics: the reference distributions and the core presets.** One row
@@ -1335,21 +1340,21 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
 
 - **The edges of two classes.** The presets mostly_empty (81.25 % empty) and giant (90 % in one segment) lie at the
   lower edge of their classes, whose members reach 96.7 % and 97.7 %. The extended values, a dominant share of 99 %
-  ([Section 5](#5-offsets-generator-requirements)) and other empty shares ([Section
-  6.4](#64-extended-and-real-data-coverage)), reach further, but not to 96.7 % of empty segments.
+  ([Section 5.1](#51-offsets-generator-requirements)) and other empty shares ([Section
+  5.2.4](#524-extended-and-real-data-coverage)), reach further, but not to 96.7 % of empty segments.
 - **Tails beyond max/mean 1500.** The large max/mean of giant comes from its one dominant segment and does not cover a
   tail of several rare long segments. The extended set extends the tail beyond max/mean 1500 ([Section
-  6.4](#64-extended-and-real-data-coverage)).
+  5.2.4](#524-extended-and-real-data-coverage)).
 - **Placement of the lengths.** The core controls only the placement of the empty segments, by the matched ordering pair
   (the two layouts of empty_pair). It does not reproduce the block structure of real inputs ([Section
   4.5](#45-limits-of-synthetic-modeling)) or the correlation of neighboring lengths ([Table A3](#table-a3)); these are
   covered by the real files ([Appendix B](#appendix-b-real-data-files)) and by the extended orderings ([Section
-  6.4](#64-extended-and-real-data-coverage)).
+  5.2.4](#524-extended-and-real-data-coverage)).
 - **Combinations of properties.** The presets vary one property at a time, around the means 4 and 64. A heavy tail
   together with empty segments, as in `web-Google`, or a long mean together with a tail, as in `rail4284`, occurs only
   in the real files.
 - **Values between the core points.** The presets are run at two sizes each, and no preset has a mean between 64 and
-  1024; the sweeps of the extended set fill these intervals ([Section 6.4](#64-extended-and-real-data-coverage)).
+  1024; the sweeps of the extended set fill these intervals ([Section 5.2.4](#524-extended-and-real-data-coverage)).
 
 The suite runs in three execution modes. [Table 24](#table-24) shows the purpose of each mode.
 
@@ -1383,7 +1388,7 @@ before it is used as a gate. Three checks are needed:
 Both shares, of the failing runs and of the detected slowdowns, are counted on the final verdict of the procedure, after
 its re-measurement ([Appendix F.5](benchmarking_methodology.md#f5-how-results-are-judged)).
 
-### 8.3 Sensitivity and redundancy study
+### 7.3 Sensitivity and redundancy study
 
 This study answers two questions: do the core points respond to a change of the implementation (sensitivity), and do
 some points always respond alike, so that one of them could be dropped (redundancy)? To answer them, use selected
@@ -1393,9 +1398,9 @@ sub-groups and work-groups.
 
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
-- **Fill the table.** The rows of [Table 25](#table-25) group the families of [Section 6.2](#62-offset-based-segments)
-  as [Table 16](#table-16) shows. The table is a template, not measured results; populate it with the percentage change
-  in latency and uncertainty, or N/A if the variant is not applicable.
+- **Fill the table.** The rows of [Table 25](#table-25) group the families of [Section
+  5.2.2](#522-offset-based-segments) as [Table 16](#table-16) shows. The table is a template, not measured results;
+  populate it with the percentage change in latency and uncertainty, or N/A if the variant is not applicable.
 
 <a id="table-25"></a>**Table 25. Template of the sensitivity study of the offsets overload.** One row per workload
 family, one column per implementation variant; the cells (TBD, to be determined) are to be filled with measurements.
@@ -1424,7 +1429,7 @@ variant: the parameters and regimes in which it is expected to respond.
 | Several work-groups per segment | Very long L, limited M |
 
 Compare the applicable variants against a common baseline, as for the offsets overload, and use the extended workloads
-([Section 6.4](#64-extended-and-real-data-coverage)) to investigate any missed behavior.
+([Section 5.2.4](#524-extended-and-real-data-coverage)) to investigate any missed behavior.
 
 Rules of the study:
 
@@ -1436,11 +1441,11 @@ Rules of the study:
   and devices, as well as comparable coverage on original layouts. N/A and inconclusive results are not evidence of
   equivalence.
 - **What must stay.** Do not remove all representatives of a family, mandatory controls (the baselines of the matched
-  comparisons of [Section 6.1](#61-controlled-comparisons): fixed_4 and fixed_64), or the matched ordering pair.
+  comparisons of [Section 5.2.1](#521-controlled-comparisons): fixed_4 and fixed_64), or the matched ordering pair.
 - **Purpose.** Use these experiments for validation, not to define the offsets generator around the current
   implementation.
 
-### 8.4 Suite cost
+### 7.4 Suite cost
 
 This section gives the size of the suite. [Table 27](#table-27) counts layout configurations: 30 offsets and 24
 fixed-length layouts in the core, and an extended set that is not finalized. A layout count is not a cost. The text
@@ -1450,7 +1455,7 @@ after the table says what multiplies it.
 
 | Set | Layout configurations |
 |---|---:|
-| Core, offsets + fixed-length | 30 + 24 = 54 (in which runs it is included is not decided, [Section 5.7](#57-implementation-status)) |
+| Core, offsets + fixed-length | 30 + 24 = 54 (in which runs it is included is not decided, [Section 5.1.7](#517-implementation-status)) |
 | Extended | Not finalized |
 
 - **More executions.** Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number
@@ -1462,29 +1467,29 @@ after the table says what multiplies it.
   before fixing the budget. The proposal itself only simplifies the requirements of the offsets generator and the
   selection of the routine points; it does not fix a budget.
 
-### 8.5 Proposed decision
+### 7.5 Proposed decision
 
 This RFC asks for the following decisions.
 
 - **Approve the structure.** Approve two independent benchmarks with separate configuration files, the offsets generator
   for the offsets overload only, and the shared benchmark configuration infrastructure.
 - **Approve the matrix and the protocol.** Approve the initial benchmark matrix ([Section
-  6](#6-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common measurement
-  protocol (Sections [7](#7-measurement-methodology) and [8](#8-evaluation-and-adoption)), subject to validation of
+  5.2](#52-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common measurement
+  protocol (Sections [6](#6-measurement-methodology) and [7](#7-evaluation-and-adoption)), subject to validation of
   coverage and suite cost.
 - **Decide the cache state.** Decide the cache state of the primary measurements: cold, as [Section
-  7](#7-measurement-methodology) proposes, with warm-cache measurements as a diagnostic on selected points, or warm.
+  6](#6-measurement-methodology) proposes, with warm-cache measurements as a diagnostic on selected points, or warm.
 - **Keep the evidence in this RFC.** Keep the workload evidence of [Section 4](#4-workload-characterization) and the
   supporting studies of the appendices in this RFC. The configuration syntax of [Section
-  5.5](#55-two-benchmarks-shared-configuration-infrastructure) and [Appendix
+  5.1.5](#515-two-benchmarks-shared-configuration-infrastructure) and [Appendix
   C](#appendix-c-proposed-configuration-files) is illustrative and is fixed with the implementation.
 - **Finalize the core late.** Finalize the core only after the checks of the offsets generator and the baseline
   measurements. A validation on the original layouts is optional and is not a condition ([Section
-  8.2](#82-validate-coverage-before-finalizing-the-core)).
+  7.2](#72-validate-coverage-before-finalizing-the-core)).
 - **Leave out of scope.** Advanced fitting, exhaustive sweeps and detailed statistical gating stay out of the initial
   proposal and can be separate proposals.
 
-## 9. Open questions
+## 8. Open questions
 
 This RFC leaves the following questions open. They are grouped by what they concern.
 
@@ -1507,7 +1512,7 @@ Data and inputs:
 Cost:
 
 - **What to drop first.** What to drop first if the measured cost on a device exceeds the budget, e.g. the warm-cache
-  pass or the secondary points ([Section 8.2](#82-validate-coverage-before-finalizing-the-core)).
+  pass or the secondary points ([Section 7.2](#72-validate-coverage-before-finalizing-the-core)).
 
 Procedure:
 
@@ -1524,7 +1529,7 @@ Responsibilities:
 - **Changes of the core.** Who reviews a change of the core, since a new core point or a changed size changes the
   baseline of every later A/B run.
 - **Comparable devices.** Who maintains the list of the comparable devices for the CUB comparison.
-- **Validation.** Who runs the validation of [Section 8.2](#82-validate-coverage-before-finalizing-the-core), and who
+- **Validation.** Who runs the validation of [Section 7.2](#72-validate-coverage-before-finalizing-the-core), and who
   decides that the coverage is sufficient.
 
 [usage]: https://github.com/uxlfoundation/oneDPL/pull/2902
@@ -1715,7 +1720,7 @@ How to read [Figure A2](#figure-a2):
 
 The real matrices and graphs are the reference for the generated layouts. The use of real files described here is not
 part of the proposed routine suite: the files serve for the optional validation of the coverage of the generated layouts
-against the original layouts ([Section 8.2](#82-validate-coverage-before-finalizing-the-core)) and for runs on demand.
+against the original layouts ([Section 7.2](#72-validate-coverage-before-finalizing-the-core)) and for runs on demand.
 This appendix describes the file format of the segments, how the data are prepared, and how they would be delivered to
 the benchmarks.
 
@@ -1787,9 +1792,9 @@ What this means for the oneDPL benchmarks:
 ## Appendix C. Proposed configuration files
 
 Proposed configuration files for the two benchmarks, in the syntax of the examples of [Section
-5.5](#55-two-benchmarks-shared-configuration-infrastructure): the offsets core of [Section
-6.2](#62-offset-based-segments), the fixed-length core of [Section
-6.3](#63-fixed-length-segments-parameters-and-core-selection) and three extended application anchors.
+5.1.5](#515-two-benchmarks-shared-configuration-infrastructure): the offsets core of [Section
+5.2.2](#522-offset-based-segments), the fixed-length core of [Section
+5.2.3](#523-fixed-length-segments-parameters-and-core-selection) and three extended application anchors.
 
 `segment_regions_core.txt` (offsets benchmark, 30 points):
 
@@ -1865,7 +1870,7 @@ D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-
 lengths independently and did not show the effect.
 
 **Method.** The times were medians of repeated calls in the oneDPL benchmark harness ([Section
-7](#7-measurement-methodology), [F.1](benchmarking_methodology.md#f1-measurement-protocol)), on the real files of
+6](#6-measurement-methodology), [F.1](benchmarking_methodology.md#f1-measurement-protocol)), on the real files of
 [Appendix B](#appendix-b-real-data-files) and on synthetic layouts of 100,000 segments of lengths 1 to 40 with one run
 of R empty segments placed at 20 % of the input, on a GPU and on the CPU device. The prototype was the implementation of
 PR #2875 at that time ([S49][s49]); the change that removed the effect is part of the same pull request.
@@ -1884,8 +1889,8 @@ the time no longer depended on the length of the run in the studied range, R up 
 
 **Lessons.** Generators that draw the lengths independently practically never produce such a run, so the benchmarks need
 controls of the placement (the matched ordering pair and the clustered zeros of [Section
-5](#5-offsets-generator-requirements)) and the real inputs as a check of the coverage ([Section
-8.2](#82-validate-coverage-before-finalizing-the-core)). This is also why studies of sparse matrix-vector multiplication
+5.1](#51-offsets-generator-requirements)) and the real inputs as a check of the coverage ([Section
+7.2](#72-validate-coverage-before-finalizing-the-core)). This is also why studies of sparse matrix-vector multiplication
 use real matrices besides synthetic inputs: the Williams and Bell-Garland set is used by ModernGPU, CSR5 and Merrill and
 Garland ([Appendix
 D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)). Once a pattern
