@@ -96,16 +96,15 @@ reordering the same segment lengths can change how evenly the work is distribute
 
 ## 2. Problem statement
 
-Exhaustive benchmarking of the workload parameters is impractical. At the same time, arbitrarily selected synthetic
-workloads may fail to reveal important performance regressions or the effects of algorithmic optimizations observed in
-real workloads.
+The existing oneDPL benchmark suite covers the key-based overload of `reduce_by_segment`. The two overloads proposed in
+RFC #2848 still need dedicated benchmarks in the suite ([Section 5.5.2](#552-implementation-status)).
 
-The challenge is to establish a compact, representative, and reproducible benchmark suite that:
+Testing every combination of workload parameters is impractical. Arbitrarily chosen synthetic workloads may miss
+regressions or gains from optimizations that affect real applications.
 
-- covers the performance-related workload characteristics of both overloads;
-- detects practically significant performance changes;
-- enables consistent comparisons between implementations;
-- fits within a practical execution-time budget.
+The challenge is to design a compact, reproducible benchmark suite that covers the workload characteristics relevant to
+both overloads, detects practically significant performance changes, supports consistent comparisons between
+implementations, and fits within the available execution time.
 
 ## 3. Main idea
 
