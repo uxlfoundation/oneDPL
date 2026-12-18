@@ -41,11 +41,13 @@ Table of contents:
     - [5.5.1 Reproducibility and integration](#551-reproducibility-and-integration)
     - [5.5.2 Implementation status](#552-implementation-status)
 - [6. Evaluation and adoption](#6-evaluation-and-adoption)
-  - [6.1 Regression policy](#61-regression-policy)
-  - [6.2 Validate coverage before finalizing the core
-    benchmark](#62-validate-coverage-before-finalizing-the-core-benchmark)
-  - [6.3 Sensitivity and redundancy study](#63-sensitivity-and-redundancy-study)
-  - [6.4 Benchmark suite execution cost](#64-benchmark-suite-execution-cost)
+  - [6.1 Reporting and performance metrics](#61-reporting-and-performance-metrics)
+  - [6.2 Regression policy](#62-regression-policy)
+  - [6.3 Benchmark validation](#63-benchmark-validation)
+    - [6.3.1 Validate coverage before finalizing the core
+      benchmark](#631-validate-coverage-before-finalizing-the-core-benchmark)
+    - [6.3.2 Sensitivity and redundancy study](#632-sensitivity-and-redundancy-study)
+  - [6.4 Execution strategy and cost](#64-execution-strategy-and-cost)
   - [6.5 Proposed decision](#65-proposed-decision)
 - [7. Open questions](#7-open-questions)
 - [Appendix A. Statistics and full distributions of the reference
@@ -262,7 +264,7 @@ Remarks on [Table 3](#table-3):
 - **A preset matches its class in one statistic only.** It does not reproduce the other statistics of the typical
   member: `broad` has max/mean 1.98, while the typical distribution of moderate spread has 8.7. Whether the presets
   reproduce the performance behavior of the classes is the subject of the validation of [Section
-  6.2](#62-validate-coverage-before-finalizing-the-core-benchmark).
+  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark).
 - **The classes describe shapes, not how often they occur.** The counts are those of the distributions examined here,
   not frequencies of library calls.
 
@@ -375,7 +377,7 @@ What this means for the oneDPL benchmarks:
   the tail or the empty segments ([Section 5.3.2](#532-controlled-comparisons)).
 - **Real layouts can check the coverage.** The original reference inputs show whether the synthetic set covers the
   behavior of real data; this check is optional ([Section
-  6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)).
+  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)).
 
 ### 4.6 Empty segments and ordering
 
@@ -679,7 +681,7 @@ generator thus shares the weakness of any synthetic data: its times need not equ
 nevertheless not delivered to the benchmark machines for the routine benchmark suite, which runs generated layouts only.
 Instead, the offsets benchmark can load the offsets of a layout from a file, in the format in which the offsets
 generator writes its layouts ([Appendix B.1](#b1-file-format-of-the-segments)). A real layout can then be run where it
-is needed, e.g. for the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark).
+is needed, e.g. for the validation of [Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark).
 
 #### 5.2.2 Generation inputs and outputs
 
@@ -936,7 +938,7 @@ The same shapes are grouped in four ways in this document, each for its own purp
   reference distributions by their statistics.
 - **Families of [Table E2](benchmarking_real_uses.md#table-e2).** They group the real data by where it occurs.
 - **Reporting families above.** They group the presets.
-- **Rows of the template of [Section 6.3](#63-sensitivity-and-redundancy-study).** They combine reporting families.
+- **Rows of the template of [Section 6.3.2](#632-sensitivity-and-redundancy-study).** They combine reporting families.
 
 [Table 15](#table-15) relates the four.
 
@@ -944,9 +946,9 @@ The same shapes are grouped in four ways in this document, each for its own purp
 offsets benchmark, or several with the same mapping: the class of [Section
 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members) that its presets represent, the family of
 [Table E2](benchmarking_real_uses.md#table-e2), and the row of the template of [Section
-6.3](#63-sensitivity-and-redundancy-study).
+6.3.2](#632-sensitivity-and-redundancy-study).
 
-| Reporting family | Class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) | Family ([Table E2](benchmarking_real_uses.md#table-e2)) | Row of [Section 6.3](#63-sensitivity-and-redundancy-study) |
+| Reporting family | Class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) | Family ([Table E2](benchmarking_real_uses.md#table-e2)) | Row of [Section 6.3.2](#632-sensitivity-and-redundancy-study) |
 |---|---|---|---|
 | Regular; Regular / tail control | One length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
 | Variable spread | Narrow (narrow, narrow_1024); Moderate spread (broad) | Narrow; Moderate spread | Narrow / broad (narrow, broad); Intermediate / long length (narrow_1024) |
@@ -1158,8 +1160,9 @@ Use the existing harness and document what it actually reports as the latency (i
   remeasure with a suitable time budget or report an inconclusive result; do not infer a regression from the sample
   count alone.
 - **Cold and warm cache.** Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as
-  a separate diagnostic on selected points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)).
-  The cache state of the primary measurements is one of the requested decisions ([Section 6.5](#65-proposed-decision)).
+  a separate diagnostic on selected points ([Section
+  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)). The cache state of the primary measurements is
+  one of the requested decisions ([Section 6.5](#65-proposed-decision)).
 - **Eviction.** The eviction is the flush of the cache before a cold call. Record its method and the size of its buffer,
   and finish it before the timing starts. A flush that reads its buffer is preferred to one that writes it, but it is
   not required. [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol) describes the flush, what it does
@@ -1244,19 +1247,22 @@ written. The benchmark suite has the runner, the measurement harness and a bench
 | Core benchmark configuration files | The prototype has files of an earlier set of points; files for the 30 + 24 points of [Appendix C](#appendix-c-proposed-configuration-files) in the syntax of the parser are new |
 | Measurement harness | Exists: warm-up, target time, cold and warm builds. It differs from the target protocol in two things: the reported median still includes the warm-up calls, and the cold build writes the buffer that it goes through before every call to evict the input from the cache, instead of reading it ([Section 5.4](#54-measurement-methodology), [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol)) |
 | Runner and reporting | The runner exists. In the prototype: its options for the region file, for a timeout and for a strict exit status (a failed or skipped run fails the whole run). New: the selection of the core benchmark or the extended set, the matching of the results by layout identifier, and the results per family |
-| Validation | New: coverage, with real data as an option ([Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)), optimization sensitivity ([Section 6.3](#63-sensitivity-and-redundancy-study)), execution cost of the benchmark suite in elapsed time ([Section 6.4](#64-benchmark-suite-execution-cost)) |
+| Validation | New: coverage, with real data as an option ([Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)), optimization sensitivity ([Section 6.3.2](#632-sensitivity-and-redundancy-study)), execution cost of the benchmark suite in elapsed time ([Section 6.4](#64-execution-strategy-and-cost)) |
 
 Which sets run weekly, which in the A/B runs of a change, which locally and which on demand is not decided here: it is
-decided together with the time budget, from the measured elapsed time ([Section
-6.4](#64-benchmark-suite-execution-cost)), not from the number of layout points.
+decided together with the time budget, from the measured elapsed time ([Section 6.4](#64-execution-strategy-and-cost)),
+not from the number of layout points.
 
 ## 6. Evaluation and adoption
 
-This section says what is reported for every point and for a change, how a regression is judged ([Section
-6.1](#61-regression-policy)), how the coverage of the core benchmark is validated (Sections
-[6.2](#62-validate-coverage-before-finalizing-the-core-benchmark) and [6.3](#63-sensitivity-and-redundancy-study)), what
-the benchmark suite costs to execute ([Section 6.4](#64-benchmark-suite-execution-cost)) and which decisions are
-requested ([Section 6.5](#65-proposed-decision)).
+This section says what is reported for every point and for a change ([Section
+6.1](#61-reporting-and-performance-metrics)), how a regression is judged ([Section 6.2](#62-regression-policy)), how the
+coverage of the core benchmark is validated (Sections
+[6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark) and
+[6.3.2](#632-sensitivity-and-redundancy-study)), what the benchmark suite costs to execute ([Section
+6.4](#64-execution-strategy-and-cost)) and which decisions are requested ([Section 6.5](#65-proposed-decision)).
+
+### 6.1 Reporting and performance metrics
 
 For every point report the latency T, the throughputs in elements per second (N/T) and in segments per second (M/T), the
 number of samples and their spread, the identifier or the hash of the layout, N, M, the type, the operation, the cache
@@ -1282,7 +1288,7 @@ The report of a change contains:
 Do not combine cache modes, devices or overloads into one score. The aggregate describes the chosen points; it is not
 weighted by how often the layouts occur in production.
 
-### 6.1 Regression policy
+### 6.2 Regression policy
 
 How a change is checked for a regression:
 
@@ -1322,7 +1328,9 @@ A gain in one family must not automatically compensate for a loss in another. Fo
 on another give a geometric mean of about 1.05x if equally weighted, despite a 17.6 % increase in time in the second
 family. The results per family and the worst regression show such a case.
 
-### 6.2 Validate coverage before finalizing the core benchmark
+### 6.3 Benchmark validation
+
+#### 6.3.1 Validate coverage before finalizing the core benchmark
 
 This section describes how to check, before the core benchmark is finalized, that it covers the performance behavior of
 real data. [Table 22](#table-22) lists five steps and the evidence that each step requires. Steps 1 and 2 check the
@@ -1364,7 +1372,7 @@ The terms and the scope of this requirement are the following:
 - **Missed regime.** A reference workload without such a point shows a regime that the core benchmark misses and leads
   to step 5.
 - **Scope.** This is a requirement on the validation of the coverage, not an automated acceptance gate; the regression
-  policy of [Section 6.1](#61-regression-policy) is unchanged.
+  policy of [Section 6.2](#62-regression-policy) is unchanged.
 
 **Fixed-length part of the core benchmark.** Validate the fixed-length part of the core benchmark independently using
 documented (L, M) anchors and selected length, segment-count and boundary sweeps. Verify that the core benchmark detects
@@ -1389,8 +1397,8 @@ measurement, and names the known gaps.
   5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)). [Table 23](#table-23) compares the ranges
   of the statistics.
 - **Empirical check.** The validation above, where step 3 is run, tests the claim on the reference inputs; the
-  sensitivity study of [Section 6.3](#63-sensitivity-and-redundancy-study) tests it on several implementation variants,
-  and for the fixed-length part of the core benchmark on its documented anchors and sweeps.
+  sensitivity study of [Section 6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation
+  variants, and for the fixed-length part of the core benchmark on its documented anchors and sweeps.
 
 <a id="table-23"></a>**Table 23. Ranges of the statistics: the reference distributions and the core benchmark presets.**
 One row per statistic: its range over the 39 reference distributions of [Table E5](benchmarking_real_uses.md#table-e5)
@@ -1428,25 +1436,6 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
   64 and 1024; the sweeps of the extended set fill these intervals ([Section
   5.3.7](#537-extended-and-real-data-coverage)).
 
-The benchmark suite runs in three execution modes. [Table 24](#table-24) shows the purpose of each mode.
-
-<a id="table-24"></a>**Table 24. Execution modes of the benchmark suite.** One row per mode: its purpose.
-
-| Execution mode | Purpose |
-|---|---|
-| Core benchmark | 54 initial configurations (30 offsets, 24 fixed), for routine regression checks once the execution cost is validated |
-| Extended | On-demand sweeps and type/operation coverage; selected warm-cache and boundary cases |
-| Real data | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
-
-About the execution cost of these modes:
-
-- **Measure the execution cost.** Measure the actual elapsed time of the benchmark suite, including the preparation, the
-  cache eviction and the repetitions.
-- **If the budget is exceeded.** If the regular budget is exceeded, reduce the secondary points or run them in turn (a
-  secondary point is a second size of a preset, or one of several presets of a family) while preserving every family and
-  the matched ordering pair.
-- **Status of the 54 points.** The 54 points are proposed, not a validated CI budget or a claim of optimal coverage.
-
 Validate a numerical threshold of [Appendix F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail)
 before it is used as a gate. Three checks are needed:
 
@@ -1460,7 +1449,7 @@ before it is used as a gate. Three checks are needed:
 Both shares, of the failing runs and of the detected slowdowns, are counted on the final verdict of the procedure, after
 its re-measurement ([Appendix F.5](benchmarking_methodology.md#f5-how-results-are-judged)).
 
-### 6.3 Sensitivity and redundancy study
+#### 6.3.2 Sensitivity and redundancy study
 
 This study answers two questions: do the core benchmark points respond to a change of the implementation (sensitivity),
 and do some points always respond alike, so that one of them could be dropped (redundancy)? To answer them, use selected
@@ -1470,11 +1459,11 @@ sub-groups and work-groups.
 
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
-- **Fill the table.** The rows of [Table 25](#table-25) group the families of [Section
+- **Fill the table.** The rows of [Table 24](#table-24) group the families of [Section
   5.3.5](#535-offset-based-segments) as [Table 15](#table-15) shows. The table is a template, not measured results;
   populate it with the percentage change in latency and uncertainty, or N/A if the variant is not applicable.
 
-<a id="table-25"></a>**Table 25. Template of the sensitivity study of the offsets overload.** One row per workload
+<a id="table-24"></a>**Table 24. Template of the sensitivity study of the offsets overload.** One row per workload
 family, one column per implementation variant; the cells (TBD, to be determined) are to be filled with measurements.
 
 | Workload family | Scalar loads | Alternate input split | Alternate sub-group | Alternate work-group |
@@ -1487,9 +1476,9 @@ family, one column per implementation variant; the cells (TBD, to be determined)
 | Dominant segment | TBD | TBD | TBD | TBD |
 
 For the fixed-length overloads the variants and the regimes in which they are expected to respond are in [Table
-26](#table-26), which is a template too. These are experimental regimes, not prescribed dispatch thresholds.
+25](#table-25), which is a template too. These are experimental regimes, not prescribed dispatch thresholds.
 
-<a id="table-26"></a>**Table 26. Variants and regimes of the fixed-length overloads.** One row per implementation
+<a id="table-25"></a>**Table 25. Variants and regimes of the fixed-length overloads.** One row per implementation
 variant: the parameters and regimes in which it is expected to respond.
 
 | Implementation variant | Relevant parameters and regimes |
@@ -1517,7 +1506,26 @@ Rules of the study:
 - **Purpose.** Use these experiments for validation, not to define the offsets generator around the current
   implementation.
 
-### 6.4 Benchmark suite execution cost
+### 6.4 Execution strategy and cost
+
+The benchmark suite runs in three execution modes. [Table 26](#table-26) shows the purpose of each mode.
+
+<a id="table-26"></a>**Table 26. Execution modes of the benchmark suite.** One row per mode: its purpose.
+
+| Execution mode | Purpose |
+|---|---|
+| Core benchmark | 54 initial configurations (30 offsets, 24 fixed), for routine regression checks once the execution cost is validated |
+| Extended | On-demand sweeps and type/operation coverage; selected warm-cache and boundary cases |
+| Real data | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
+
+About the execution cost of these modes:
+
+- **Measure the execution cost.** Measure the actual elapsed time of the benchmark suite, including the preparation, the
+  cache eviction and the repetitions.
+- **If the budget is exceeded.** If the regular budget is exceeded, reduce the secondary points or run them in turn (a
+  secondary point is a second size of a preset, or one of several presets of a family) while preserving every family and
+  the matched ordering pair.
+- **Status of the 54 points.** The 54 points are proposed, not a validated CI budget or a claim of optimal coverage.
 
 This section gives the size of the benchmark suite. [Table 27](#table-27) counts layout configurations: 30 offsets and
 24 fixed-length layouts in the core benchmark, and an extended set that is not finalized. A layout count is not an
@@ -1557,7 +1565,7 @@ This RFC asks for the following decisions.
   fixed with the implementation.
 - **Finalize the core benchmark late.** Finalize the core benchmark only after the checks of the offsets generator and
   the baseline measurements. A validation on the original layouts is optional and is not a condition ([Section
-  6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)).
+  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)).
 - **Leave out of scope.** Advanced fitting, exhaustive sweeps and detailed statistical gating stay out of the initial
   proposal and can be separate proposals.
 
@@ -1584,7 +1592,8 @@ Data and inputs:
 Execution cost:
 
 - **What to drop first.** What to drop first if the measured execution cost on a device exceeds the budget, e.g. the
-  warm-cache pass or the secondary points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)).
+  warm-cache pass or the secondary points ([Section
+  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)).
 
 Procedure:
 
@@ -1601,8 +1610,8 @@ Responsibilities:
 - **Changes of the core benchmark.** Who reviews a change of the core benchmark, since a new core benchmark point or a
   changed size changes the baseline of every later A/B run.
 - **Comparable devices.** Who maintains the list of the comparable devices for the CUB comparison.
-- **Validation.** Who runs the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark),
-  and who decides that the coverage is sufficient.
+- **Validation.** Who runs the validation of [Section
+  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark), and who decides that the coverage is sufficient.
 
 [usage]: https://github.com/uxlfoundation/oneDPL/pull/2902
 [cupy]: https://github.com/cupy/cupy/issues/8092
@@ -1793,7 +1802,7 @@ How to read [Figure A2](#figure-a2):
 The real matrices and graphs are the reference for the generated layouts. The use of real files described here is not
 part of the proposed routine benchmark suite: the files serve for the optional validation of the coverage of the
 generated layouts against the original layouts ([Section
-6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)) and for runs on demand. This appendix describes the
+6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)) and for runs on demand. This appendix describes the
 file format of the segments, how the data are prepared, and how they would be delivered to the benchmarks.
 
 ### B.1 File format of the segments
@@ -1962,7 +1971,7 @@ the time no longer depended on the length of the run in the studied range, R up 
 **Lessons.** Generators that draw the lengths independently practically never produce such a run, so the benchmarks need
 controls of the placement (the matched ordering pair and the clustered zeros of [Section 5.2](#52-offsets-generator))
 and the real inputs as a check of the coverage ([Section
-6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)). This is also why studies of sparse matrix-vector
+6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)). This is also why studies of sparse matrix-vector
 multiplication use real matrices besides synthetic inputs: the Williams and Bell-Garland set is used by ModernGPU, CSR5
 and Merrill and Garland ([Appendix
 D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)). Once a pattern

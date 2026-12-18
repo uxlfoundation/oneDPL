@@ -20,7 +20,7 @@ Sections [5.4](benchmarking.md#54-measurement-methodology) and [6](benchmarking.
 statistical procedure of [F.5](#f5-how-results-are-judged) and [F.7](#f7-judging-the-fixed-length-overloads) is an
 optional candidate for future automation: it does not impose acceptance gates or mandatory A/A rounds on the initial
 implementation, and its thresholds are provisional until they are validated ([Section
-6.2](benchmarking.md#62-validate-coverage-before-finalizing-the-core-benchmark)). Where
+6.3.1](benchmarking.md#631-validate-coverage-before-finalizing-the-core-benchmark)). Where
 [F.5](#f5-how-results-are-judged) and [F.7](#f7-judging-the-fixed-length-overloads) say that a run includes something,
 that a mean must not exceed a bound or that a result fails the change, they describe this candidate procedure, not a
 requirement of this RFC.
@@ -97,7 +97,7 @@ outside the timed call, so the times of CUB lack this part of the fixed cost.
 ## F.3 Normalization of the times across devices
 
 This section is descriptive: cross-device normalization is outside the scope of the initial proposal ([Section
-6.1](benchmarking.md#61-regression-policy)), and nothing in it is required of the initial implementation. oneDPL and CUB
+6.2](benchmarking.md#62-regression-policy)), and nothing in it is required of the initial implementation. oneDPL and CUB
 run on different GPUs, so their raw times compare both the code and the GPU. Decisions use the raw times
 ([F.5](#f5-how-results-are-judged)); two numbers can separate the speed of the memory of a GPU from the work of the
 code:
@@ -239,7 +239,7 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
     of the point, or with the runner on a configuration of one point, in a data directory of its own for every run,
     because the runner erases the earlier files of the benchmark in its data directory; with the runner it passes `-e`,
     so that a failed or skipped run shows in the exit status, and `-t 600`.
-- **CUB.** This comparison is descriptive only ([Section 6.1](benchmarking.md#61-regression-policy)); the rule below
+- **CUB.** This comparison is descriptive only ([Section 6.2](benchmarking.md#62-regression-policy)); the rule below
   belongs to the candidate procedure.
   - **The rule.** A core benchmark point is slower than CUB when its time exceeds that of CUB on the paired device by
     more than `delta_i`. A change must not make slower than CUB a core benchmark point that was not slower before.
@@ -273,7 +273,7 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
   ([F.1](#f1-measurement-protocol)). For the 54 core benchmark points this is at least 1,728 runs per device and cache
   state, up to about 1.4 hours of timed calls alone, before the warm-up calls, the preparation of the inputs, the cache
   flushes and the re-measurements. This execution cost is one reason why the procedure is a candidate and not a part of
-  the initial protocol ([Section 6.4](benchmarking.md#64-benchmark-suite-execution-cost)).
+  the initial protocol ([Section 6.4](benchmarking.md#64-execution-strategy-and-cost)).
 - **Why these bounds.** 3 % is the floor of `delta_i`: it equals `3 * sigma_i` for `sigma_i = 1 %`, a quiet point; `3 *
   sigma_i` widens it for a noisier one. The bounds on the means, 1.02 for a family and 1.00 for the set, are tighter
   than the 10 % bound for one point because a mean of several points is less noisy. The allowance for the noise of a
@@ -283,7 +283,7 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
   to a structural problem. The numbers of rounds (6 for an A/B run, 10 for an A/A run), the share 0.8 and the limit of
   5 % on `sigma_i` are engineering choices; the share 0.8 lets one round of six, or two of twelve, disagree with the
   verdict. These thresholds are provisional until they are validated ([Section
-  6.2](benchmarking.md#62-validate-coverage-before-finalizing-the-core-benchmark)).
+  6.3.1](benchmarking.md#631-validate-coverage-before-finalizing-the-core-benchmark)).
 
 ## F.6 Measurement of the fixed-length overloads
 
