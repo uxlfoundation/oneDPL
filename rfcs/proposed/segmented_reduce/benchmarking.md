@@ -45,8 +45,7 @@ Table of contents:
   - [6.1 Reporting and performance metrics](#61-reporting-and-performance-metrics)
   - [6.2 Regression policy](#62-regression-policy)
   - [6.3 Benchmark validation](#63-benchmark-validation)
-    - [6.3.1 Validate coverage before finalizing the core
-      benchmark](#631-validate-coverage-before-finalizing-the-core-benchmark)
+    - [6.3.1 Validation of the core benchmark coverage](#631-validation-of-the-core-benchmark-coverage)
     - [6.3.2 Sensitivity and redundancy study](#632-sensitivity-and-redundancy-study)
   - [6.4 Execution strategy and cost](#64-execution-strategy-and-cost)
   - [6.5 Proposed decision](#65-proposed-decision)
@@ -265,7 +264,7 @@ Remarks on [Table 3](#table-3):
 - **A preset matches its class in one statistic only.** It does not reproduce the other statistics of the typical
   member: `broad` has max/mean 1.98, while the typical distribution of moderate spread has 8.7. Whether the presets
   reproduce the performance behavior of the classes is the subject of the validation of [Section
-  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark).
+  6.3.1](#631-validation-of-the-core-benchmark-coverage).
 - **The classes describe shapes, not how often they occur.** The counts are those of the distributions examined here,
   not frequencies of library calls.
 
@@ -377,8 +376,7 @@ What this means for the oneDPL benchmarks:
 - **Use synthetic layouts for controlled experiments.** They isolate one characteristic at a time, such as the spread,
   the tail or the empty segments ([Section 5.3.2](#532-controlled-comparisons)).
 - **Real layouts can check the coverage.** The original reference inputs show whether the synthetic set covers the
-  behavior of real data; this check is optional ([Section
-  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)).
+  behavior of real data; this check is optional ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)).
 
 ### 4.6 Empty segments and ordering
 
@@ -682,7 +680,7 @@ generator thus shares the weakness of any synthetic data: its times need not equ
 nevertheless not delivered to the benchmark machines for the routine benchmark suite, which runs generated layouts only.
 Instead, the offsets benchmark can load the offsets of a layout from a file, in the format in which the offsets
 generator writes its layouts ([Appendix B.1](#b1-file-format-of-the-segments)). A real layout can then be run where it
-is needed, e.g. for the validation of [Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark).
+is needed, e.g. for the validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage).
 
 #### 5.2.2 Generation inputs and outputs
 
@@ -1079,16 +1077,16 @@ measurement, and names the known gaps.
 - **Claim.** The core benchmark is sufficient for a set of reference workloads and a set of implementation changes when,
   for each practically significant regression that a change causes on a reference workload, at least one relevant core
   benchmark point exhibits a regression that is distinguishable from measurement noise and sufficiently large to trigger
-  investigation (the criterion of [Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)).
-  Measurements can refute this claim; they cannot establish it for all implementations.
+  investigation (the criterion of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)). Measurements can
+  refute this claim; they cannot establish it for all implementations.
 - **Coverage by design.** Each of the five workload properties of [Table 1](#table-1) is varied by at least one matched
   comparison of [Section 5.3.2](#532-controlled-comparisons). Each of the seven classes of reference distributions has a
   preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each reporting family of the
   fixed-length benchmark has core benchmark points at two numbers of segments ([Section
   5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)). [Table 18](#table-18) compares the ranges
   of the statistics.
-- **Empirical check.** The validation of [Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark),
-  where step 3 is run, tests the claim on the reference inputs; the sensitivity study of [Section
+- **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
+  is run, tests the claim on the reference inputs; the sensitivity study of [Section
   6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
   part of the core benchmark on its documented anchors and sweeps.
 
@@ -1220,9 +1218,8 @@ Use the existing harness and document what it actually reports as the latency (i
   remeasure with a suitable time budget or report an inconclusive result; do not infer a regression from the sample
   count alone.
 - **Cold and warm cache.** Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as
-  a separate diagnostic on selected points ([Section
-  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)). The cache state of the primary measurements is
-  one of the requested decisions ([Section 6.5](#65-proposed-decision)).
+  a separate diagnostic on selected points ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)). The cache
+  state of the primary measurements is one of the requested decisions ([Section 6.5](#65-proposed-decision)).
 - **Eviction.** The eviction is the flush of the cache before a cold call. Record its method and the size of its buffer,
   and finish it before the timing starts. A flush that reads its buffer is preferred to one that writes it, but it is
   not required. [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol) describes the flush, what it does
@@ -1307,7 +1304,7 @@ written. The benchmark suite has the runner, the measurement harness and a bench
 | Core benchmark configuration files | The prototype has files of an earlier set of points; files for the 30 + 24 points of [Appendix C](#appendix-c-proposed-configuration-files) in the syntax of the parser are new |
 | Measurement harness | Exists: warm-up, target time, cold and warm builds. It differs from the target protocol in two things: the reported median still includes the warm-up calls, and the cold build writes the buffer that it goes through before every call to evict the input from the cache, instead of reading it ([Section 5.4](#54-measurement-methodology), [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol)) |
 | Runner and reporting | The runner exists. In the prototype: its options for the region file, for a timeout and for a strict exit status (a failed or skipped run fails the whole run). New: the selection of the core benchmark or the extended set, the matching of the results by layout identifier, and the results per family |
-| Validation | New: coverage, with real data as an option ([Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)), optimization sensitivity ([Section 6.3.2](#632-sensitivity-and-redundancy-study)), execution cost of the benchmark suite in elapsed time ([Section 6.4](#64-execution-strategy-and-cost)) |
+| Validation | New: coverage, with real data as an option ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)), optimization sensitivity ([Section 6.3.2](#632-sensitivity-and-redundancy-study)), execution cost of the benchmark suite in elapsed time ([Section 6.4](#64-execution-strategy-and-cost)) |
 
 Which sets run weekly, which in the A/B runs of a change, which locally and which on demand is not decided here: it is
 decided together with the time budget, from the measured elapsed time ([Section 6.4](#64-execution-strategy-and-cost)),
@@ -1317,8 +1314,7 @@ not from the number of layout points.
 
 This section says what is reported for every point and for a change ([Section
 6.1](#61-reporting-and-performance-metrics)), how a regression is judged ([Section 6.2](#62-regression-policy)), how the
-coverage of the core benchmark is validated (Sections
-[6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark) and
+coverage of the core benchmark is validated (Sections [6.3.1](#631-validation-of-the-core-benchmark-coverage) and
 [6.3.2](#632-sensitivity-and-redundancy-study)), what the benchmark suite costs to execute ([Section
 6.4](#64-execution-strategy-and-cost)) and which decisions are requested ([Section 6.5](#65-proposed-decision)).
 
@@ -1390,14 +1386,14 @@ family. The results per family and the worst regression show such a case.
 
 ### 6.3 Benchmark validation
 
-#### 6.3.1 Validate coverage before finalizing the core benchmark
+#### 6.3.1 Validation of the core benchmark coverage
 
-This section describes how to check, before the core benchmark is finalized, that it covers the performance behavior of
-real data. [Table 23](#table-23) lists five steps and the evidence that each step requires. Steps 1 and 2 check the
-setup and the timings. Steps 3 and 4 compare the core benchmark with the original reference layouts and with
-implementation variants. Step 3 is optional: it needs the real files, which are not part of the routine benchmark suite
-([Appendix B](#appendix-b-real-data-files)), and it does not hold up the core benchmark. Step 5 changes the benchmark
-suite if needed. The text after the table says what counts as validated coverage.
+This section describes how to check that the core benchmark covers the performance behavior of real data. [Table
+23](#table-23) lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the timings.
+Steps 3 and 4 compare the core benchmark with the original reference layouts and with implementation variants. Step 3 is
+optional: it needs the real files, which are not part of the routine benchmark suite ([Appendix
+B](#appendix-b-real-data-files)), and it does not hold up the core benchmark. Step 5 changes the benchmark suite if
+needed. The text after the table says what counts as validated coverage.
 
 <a id="table-23"></a>**Table 23. Steps of the validation of the coverage.** One row per step: the evidence it requires.
 
@@ -1557,9 +1553,9 @@ This RFC asks for the following decisions.
   5.1](#51-benchmark-architecture) and [Appendix C](#appendix-c-proposed-configuration-files) is illustrative and is
   fixed with the implementation.
 - **Adopt and validate the core benchmark.** Adopt the initial core benchmark after the setup checks and the baseline
-  runs (see [Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)). Refine the benchmark suite
-  based on the sensitivity and redundancy study (see [Section 6.3.2](#632-sensitivity-and-redundancy-study)). Validation
-  against the original reference layouts is optional and is not a prerequisite for the initial adoption.
+  runs (see [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)). Refine the benchmark suite based on the
+  sensitivity and redundancy study (see [Section 6.3.2](#632-sensitivity-and-redundancy-study)). Validation against the
+  original reference layouts is optional and is not a prerequisite for the initial adoption.
 - **Leave out of scope.** Advanced fitting, exhaustive sweeps and detailed statistical gating stay out of the initial
   proposal and can be separate proposals.
 
@@ -1586,8 +1582,7 @@ Data and inputs:
 Execution cost:
 
 - **What to drop first.** What to drop first if the measured execution cost on a device exceeds the budget, e.g. the
-  warm-cache pass or the secondary points ([Section
-  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)).
+  warm-cache pass or the secondary points ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)).
 
 Procedure:
 
@@ -1604,8 +1599,8 @@ Responsibilities:
 - **Changes of the core benchmark.** Who reviews a change of the core benchmark, since a new core benchmark point or a
   changed size changes the baseline of every later A/B run.
 - **Comparable devices.** Who maintains the list of the comparable devices for the CUB comparison.
-- **Validation.** Who runs the validation of [Section
-  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark), and who decides that the coverage is sufficient.
+- **Validation.** Who runs the validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), and who
+  decides that the coverage is sufficient.
 
 [usage]: https://github.com/uxlfoundation/oneDPL/pull/2902
 [cupy]: https://github.com/cupy/cupy/issues/8092
@@ -1795,9 +1790,9 @@ How to read [Figure A2](#figure-a2):
 
 The real matrices and graphs are the reference for the generated layouts. The use of real files described here is not
 part of the proposed routine benchmark suite: the files serve for the optional validation of the coverage of the
-generated layouts against the original layouts ([Section
-6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)) and for runs on demand. This appendix describes the
-file format of the segments, how the data are prepared, and how they would be delivered to the benchmarks.
+generated layouts against the original layouts ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)) and for
+runs on demand. This appendix describes the file format of the segments, how the data are prepared, and how they would
+be delivered to the benchmarks.
 
 ### B.1 File format of the segments
 
@@ -1964,10 +1959,9 @@ the time no longer depended on the length of the run in the studied range, R up 
 
 **Lessons.** Generators that draw the lengths independently practically never produce such a run, so the benchmarks need
 controls of the placement (the matched ordering pair and the clustered zeros of [Section 5.2](#52-offsets-generator))
-and the real inputs as a check of the coverage ([Section
-6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)). This is also why studies of sparse matrix-vector
-multiplication use real matrices besides synthetic inputs: the Williams and Bell-Garland set is used by ModernGPU, CSR5
-and Merrill and Garland ([Appendix
+and the real inputs as a check of the coverage ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)). This
+is also why studies of sparse matrix-vector multiplication use real matrices besides synthetic inputs: the Williams and
+Bell-Garland set is used by ModernGPU, CSR5 and Merrill and Garland ([Appendix
 D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)). Once a pattern
 like this is found, it can be turned into a cheap synthetic layout, here a long run of empty segments; the real data
 mainly serves to discover such cases.

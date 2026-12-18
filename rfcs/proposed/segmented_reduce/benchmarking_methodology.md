@@ -21,10 +21,9 @@ Sections [5.4](benchmarking.md#54-measurement-methodology) and [6](benchmarking.
 statistical procedure of [F.5](#f5-how-results-are-judged) and [F.7](#f7-judging-the-fixed-length-overloads) is an
 optional candidate for future automation: it does not impose acceptance gates or mandatory A/A rounds on the initial
 implementation, and its thresholds are provisional until they are validated ([Section
-6.3.1](benchmarking.md#631-validate-coverage-before-finalizing-the-core-benchmark)). Where
-[F.5](#f5-how-results-are-judged) and [F.7](#f7-judging-the-fixed-length-overloads) say that a run includes something,
-that a mean must not exceed a bound or that a result fails the change, they describe this candidate procedure, not a
-requirement of this RFC.
+6.3.1](benchmarking.md#631-validation-of-the-core-benchmark-coverage)). Where [F.5](#f5-how-results-are-judged) and
+[F.7](#f7-judging-the-fixed-length-overloads) say that a run includes something, that a mean must not exceed a bound or
+that a result fails the change, they describe this candidate procedure, not a requirement of this RFC.
 
 ## F.1 Measurement protocol
 
@@ -284,7 +283,7 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
   to a structural problem. The numbers of rounds (6 for an A/B run, 10 for an A/A run), the share 0.8 and the limit of
   5 % on `sigma_i` are engineering choices; the share 0.8 lets one round of six, or two of twelve, disagree with the
   verdict. These thresholds are provisional until they are validated ([Section
-  6.3.1](benchmarking.md#631-validate-coverage-before-finalizing-the-core-benchmark)).
+  6.3.1](benchmarking.md#631-validation-of-the-core-benchmark-coverage)).
 
 ## F.6 Measurement of the fixed-length overloads
 
