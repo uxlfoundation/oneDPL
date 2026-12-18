@@ -27,10 +27,10 @@ Table of contents:
     - [5.2.2 Generation inputs and outputs](#522-generation-inputs-and-outputs)
     - [5.2.3 Generator contract](#523-generator-contract)
   - [5.3 Workload selection](#53-workload-selection)
-    - [5.3.1 Numerical calibration](#531-numerical-calibration)
-    - [5.3.2 Exact synthetic presets and diagnostics](#532-exact-synthetic-presets-and-diagnostics)
-    - [5.3.3 Proposed core benchmark inputs](#533-proposed-core-benchmark-inputs)
-    - [5.3.4 Controlled comparisons](#534-controlled-comparisons)
+    - [5.3.1 Proposed core benchmark inputs](#531-proposed-core-benchmark-inputs)
+    - [5.3.2 Controlled comparisons](#532-controlled-comparisons)
+    - [5.3.3 Numerical calibration](#533-numerical-calibration)
+    - [5.3.4 Exact synthetic presets and diagnostics](#534-exact-synthetic-presets-and-diagnostics)
     - [5.3.5 Offset-based segments](#535-offset-based-segments)
     - [5.3.6 Fixed-length segments: parameters and core benchmark
       selection](#536-fixed-length-segments-parameters-and-core-benchmark-selection)
@@ -105,7 +105,7 @@ same seed gives the same layout), so that no data files are needed and oneDPL an
 5.2](#52-offsets-generator)). The fixed-length benchmark needs no generator: its layout is given by L and M.
 
 The core benchmark is the small set of configurations of both benchmarks for routine regression checks ([Section
-5.3.3](#533-proposed-core-benchmark-inputs)); other configurations extend it ([Section
+5.3.1](#531-proposed-core-benchmark-inputs)); other configurations extend it ([Section
 5.3.7](#537-extended-and-real-data-coverage)). Use completed-call latency (the time on the host from the call until it
 has completed) as the primary metric; report performance per workload and per family (a group of similar layouts,
 [Section 5.3.5](#535-offset-based-segments)) as well as overall. Keep the benchmark suite independent of the current
@@ -234,8 +234,8 @@ distribution without a published CV is classed by max/mean alone.
 <a id="table-3"></a>**Table 3. Classes of the reference distributions.** One row per class: its criterion, the number of
 known distributions in it, its typical member, the range over its members, and the presets of the core benchmark that
 cover it. A preset is a named set of parameters of the offsets generator ([Section
-5.3.2](#532-exact-synthetic-presets-and-diagnostics)); the core benchmark is the small set of configurations for routine
-regression checks ([Section 5.3.3](#533-proposed-core-benchmark-inputs), its presets in [Section
+5.3.4](#534-exact-synthetic-presets-and-diagnostics)); the core benchmark is the small set of configurations for routine
+regression checks ([Section 5.3.1](#531-proposed-core-benchmark-inputs), its presets in [Section
 5.3.5](#535-offset-based-segments)). The number in parentheses after a preset is its value of the statistic that defines
 the class.
 
@@ -372,7 +372,7 @@ What this means for the oneDPL benchmarks:
 - **Do not imitate real inputs.** A layout generated to match the statistics of a real input can still run at a
   different speed, so the benchmarks do not try to reproduce every reference input.
 - **Use synthetic layouts for controlled experiments.** They isolate one characteristic at a time, such as the spread,
-  the tail or the empty segments ([Section 5.3.4](#534-controlled-comparisons)).
+  the tail or the empty segments ([Section 5.3.2](#532-controlled-comparisons)).
 - **Real layouts can check the coverage.** The original reference inputs show whether the synthetic set covers the
   behavior of real data; this check is optional ([Section
   6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)).
@@ -659,7 +659,7 @@ the verdict.
 
 | Option | Strengths | Weaknesses | Verdict |
 |---|---|---|---|
-| Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs ([Section 4.5](#45-limits-of-synthetic-modeling)) | not required; the presets isolate one characteristic each instead ([Section 5.3.2](#532-exact-synthetic-presets-and-diagnostics)) |
+| Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs ([Section 4.5](#45-limits-of-synthetic-modeling)) | not required; the presets isolate one characteristic each instead ([Section 5.3.4](#534-exact-synthetic-presets-and-diagnostics)) |
 | Real files: the row offsets of matrices and graphs from public collections | real shapes, the common practice of the SpMV literature ([Appendix D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)) | one size per file, hundreds of MB to download and convert, few kinds of applications | not in the routine benchmark suite; used to validate the coverage and on demand ([Appendix B](#appendix-b-real-data-files)) |
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](benchmarking_existing_benchmarks.md#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
 | The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
@@ -783,7 +783,38 @@ The primitives are built by these rules:
 
 ### 5.3 Workload selection
 
-#### 5.3.1 Numerical calibration
+#### 5.3.1 Proposed core benchmark inputs
+
+This section proposes the inputs of the core benchmark: the comparisons that the core benchmark must allow ([Section
+5.3.2](#532-controlled-comparisons)), the points of the offsets benchmark ([Section 5.3.5](#535-offset-based-segments))
+and of the fixed-length benchmark ([Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)),
+and the optional coverage beyond the core benchmark ([Section 5.3.7](#537-extended-and-real-data-coverage)). The core
+benchmark has 54 points: 30 of the offsets benchmark and 24 of the fixed-length benchmark.
+
+#### 5.3.2 Controlled comparisons
+
+A controlled comparison changes one property of the input and keeps the others, so that a difference of the times can be
+attributed to that property. Choose such matched pairs before adding more combinations. A change of one property may
+force a change of another: e.g. with more empty segments at the same N and M the other segments are longer. [Table
+12](#table-12) states for every question what is changed and what really stays constant.
+
+<a id="table-12"></a>**Table 12. Controlled comparisons.** One row per question: what is changed and what is held
+constant.
+
+| Question | Change | Hold constant |
+|---|---|---|
+| Scale | N and M proportionally | Target mean and shape; exact multiset proportions for histograms |
+| Mean length | Mean and hence M | N and comparable shape, where feasible |
+| Spread | fixed_64, narrow, broad (mean 64) | N, M, type, operation |
+| Tail | fixed_4, short_tail, extreme_tail | N, M, mean 4 |
+| Empty fraction | fixed_64 versus empty_pair | N, M; the non-empty segments are longer to make up for the empty ones |
+| Ordering | shuffle versus cluster_zero | Exact multiset of the lengths, N, M; the relative order of the non-empty segments |
+| Concentration | giant versus fixed_64 | N, M; tail and spread also change |
+
+The last comparison, of the concentration, changes several correlated statistics at once, so it does not isolate the
+effect of CV or of max/mean. Use further matched histograms in extended experiments if separation is necessary.
+
+#### 5.3.3 Numerical calibration
 
 For a discrete uniform distribution on [a,b], the mean is `(a+b)/2` and the variance is `((b-a+1)^2-1)/12`.
 
@@ -807,20 +838,20 @@ model uses 13/16 = 81.25 % and mean 0.25, close to the observed CMS example, not
   example in [Section 4.8](#48-additional-evidence-from-library-call-sites-2902) supplies another concentration anchor
   (approximately 89.6 %). ([S4][s4], [S5][s5], [S1][s1], [S37][s37])
 
-The presets of [Section 5.3.2](#532-exact-synthetic-presets-and-diagnostics) are not fitted to measured data. Their
+The presets of [Section 5.3.4](#534-exact-synthetic-presets-and-diagnostics) are not fitted to measured data. Their
 values (lengths, ranges and weights) are proposed by this RFC, and their statistics (mean, CV, max/mean) are derived
 from these values by arithmetic. The selected values of N are engineering starting points: they bracket many observed
 sizes and show the overhead of a call (small N) as well as its throughput (large N). 2<sup>16</sup> is smaller than the
 input size of every one of the 16 reference layouts and deliberately probes that regime. A regular run of the benchmark
 suite does not cover the full Cartesian product of presets and sizes.
 
-#### 5.3.2 Exact synthetic presets and diagnostics
+#### 5.3.4 Exact synthetic presets and diagnostics
 
-All weighted histograms below specify `length:weight` with integer weights. [Table 12](#table-12) gives analytical
+All weighted histograms below specify `length:weight` with integer weights. [Table 13](#table-13) gives analytical
 statistics before measurement; uniform CV is a population target. Exact histogram counts require M to be a multiple of
 the sum of weights.
 
-<a id="table-12"></a>**Table 12. Presets of the offsets benchmark.** One row per preset: its definition and its
+<a id="table-13"></a>**Table 13. Presets of the offsets benchmark.** One row per preset: its definition and its
 analytical mean, CV and max/mean.
 
 | Preset | Definition | Mean | CV | Max / mean |
@@ -861,37 +892,6 @@ horizontal axis is not a numeric scale: it has one position for each of the four
 *Figure 7. In heavy_tail, 1.5625 % of segments hold 67.1875 % of elements. Max/mean and concentration are distinct
 characteristics. [Open the figure](figures/synthetic_heavy_tail.svg?raw=true) to see the value under the mouse pointer.*
 
-#### 5.3.3 Proposed core benchmark inputs
-
-This section proposes the inputs of the core benchmark: the comparisons that the core benchmark must allow ([Section
-5.3.4](#534-controlled-comparisons)), the points of the offsets benchmark ([Section 5.3.5](#535-offset-based-segments))
-and of the fixed-length benchmark ([Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)),
-and the optional coverage beyond the core benchmark ([Section 5.3.7](#537-extended-and-real-data-coverage)). The core
-benchmark has 54 points: 30 of the offsets benchmark and 24 of the fixed-length benchmark.
-
-#### 5.3.4 Controlled comparisons
-
-A controlled comparison changes one property of the input and keeps the others, so that a difference of the times can be
-attributed to that property. Choose such matched pairs before adding more combinations. A change of one property may
-force a change of another: e.g. with more empty segments at the same N and M the other segments are longer. [Table
-13](#table-13) states for every question what is changed and what really stays constant.
-
-<a id="table-13"></a>**Table 13. Controlled comparisons.** One row per question: what is changed and what is held
-constant.
-
-| Question | Change | Hold constant |
-|---|---|---|
-| Scale | N and M proportionally | Target mean and shape; exact multiset proportions for histograms |
-| Mean length | Mean and hence M | N and comparable shape, where feasible |
-| Spread | fixed_64, narrow, broad (mean 64) | N, M, type, operation |
-| Tail | fixed_4, short_tail, extreme_tail | N, M, mean 4 |
-| Empty fraction | fixed_64 versus empty_pair | N, M; the non-empty segments are longer to make up for the empty ones |
-| Ordering | shuffle versus cluster_zero | Exact multiset of the lengths, N, M; the relative order of the non-empty segments |
-| Concentration | giant versus fixed_64 | N, M; tail and spread also change |
-
-The last comparison, of the concentration, changes several correlated statistics at once, so it does not isolate the
-effect of CV or of max/mean. Use further matched histograms in extended experiments if separation is necessary.
-
 #### 5.3.5 Offset-based segments
 
 This subsection lists the benchmark points of the offsets overload. Each row of [Table 14](#table-14) gives one
@@ -917,7 +917,7 @@ presets and the input sizes N at which they run.
 **30 offset-based points.** Notes on the choice of N and on reporting:
 
 - **Lower N for fixed_4, short_tail and extreme_tail.** These three presets share the lower N of 2<sup>17</sup>, so that
-  they can be compared with one another (the tail comparison of [Table 13](#table-13)). The preset fixed_4 therefore
+  they can be compared with one another (the tail comparison of [Table 12](#table-12)). The preset fixed_4 therefore
   joins the mean-length comparison of the regular presets only at N = 2<sup>24</sup>.
 - **Why 2<sup>17</sup>.** One repetition of the histogram of extreme_tail has 32768 segments and 131072 elements, so
   2<sup>17</sup> is the smallest N at which its weights are exact. The largest length of extreme_tail remains 6000 as N
@@ -1095,7 +1095,7 @@ How to proceed with the extended set:
 
 #### 5.3.8 Types and operations: a separate benchmark axis
 
-The core benchmark of [Section 5.3.3](#533-proposed-core-benchmark-inputs) varies only the layout of the segments. The
+The core benchmark of [Section 5.3.1](#531-proposed-core-benchmark-inputs) varies only the layout of the segments. The
 [#2902 survey][usage] shows that real uses also differ in the types of the input values, of the accumulator and of the
 result (e.g. `int32` values summed into `int64`) and in the operation. These form a separate axis of the benchmark. Keep
 the type and the operation in the settings of the benchmark, not in the offsets generator or in the configuration of the
@@ -1383,7 +1383,7 @@ measurement, and names the known gaps.
   investigation (the criterion above). Measurements can refute this claim; they cannot establish it for all
   implementations.
 - **Coverage by design.** Each of the five workload properties of [Table 1](#table-1) is varied by at least one matched
-  comparison of [Section 5.3.4](#534-controlled-comparisons). Each of the seven classes of reference distributions has a
+  comparison of [Section 5.3.2](#532-controlled-comparisons). Each of the seven classes of reference distributions has a
   preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each reporting family of the
   fixed-length benchmark has core benchmark points at two numbers of segments ([Section
   5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)). [Table 23](#table-23) compares the ranges
@@ -1513,7 +1513,7 @@ Rules of the study:
   and devices, as well as comparable coverage on original layouts. N/A and inconclusive results are not evidence of
   equivalence.
 - **What must stay.** Do not remove all representatives of a family, mandatory controls (the baselines of the matched
-  comparisons of [Section 5.3.4](#534-controlled-comparisons): fixed_4 and fixed_64), or the matched ordering pair.
+  comparisons of [Section 5.3.2](#532-controlled-comparisons): fixed_4 and fixed_64), or the matched ordering pair.
 - **Purpose.** Use these experiments for validation, not to define the offsets generator around the current
   implementation.
 
@@ -1546,7 +1546,7 @@ This RFC asks for the following decisions.
 - **Approve the structure.** Approve two independent benchmarks with separate configuration files, the offsets generator
   for the offsets overload only, and the shared benchmark configuration infrastructure.
 - **Approve the matrix and the protocol.** Approve the initial benchmark matrix ([Section
-  5.3.3](#533-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common
+  5.3.1](#531-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common
   measurement protocol (Sections [5.4](#54-measurement-methodology) and [6](#6-evaluation-and-adoption)), subject to the
   validation of the coverage and of the execution cost of the benchmark suite.
 - **Decide the cache state.** Decide the cache state of the primary measurements: cold, as [Section

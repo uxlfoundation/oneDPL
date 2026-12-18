@@ -219,7 +219,7 @@ the others do not, and the 16th, `dense2`, is generated.
 [Table E4](#table-e4) gives the concentration of the elements and the placement of the long segments in real data beyond
 the 16 reference inputs. The values are computed from the public files, except those of Circuit5M, which are derived
 from its published histogram of row lengths. They back the tail presets and `dominant_share` ([Section
-5.3.1](benchmarking.md#531-numerical-calibration)) with real maxima and concentrations, the empty shares of [Section
+5.3.3](benchmarking.md#533-numerical-calibration)) with real maxima and concentrations, the empty shares of [Section
 4.6](benchmarking.md#46-empty-segments-and-ordering), and the orderings: the long segments of real data are often not
 placed at random, but gathered at one end of the index.
 
