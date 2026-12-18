@@ -117,11 +117,14 @@ test_narrow_count()
 {
     // The count type need not be able to represent the range length.
     Sequence<std::int32_t> in(257, [](std::size_t i) { return std::int32_t(i == 0); });
-    const std::uint8_t count = 1;
-    invoke_on_all_policies<6>()(test_search_n<std::int32_t>(), in.begin(), in.end(), count, 1,
-                                std::equal_to<std::int32_t>());
-    invoke_on_all_policies<7>()(test_search_n_predicate<std::int32_t>(), in.begin(), in.end(), count, 1,
-                                std::equal_to<std::int32_t>());
+    for (std::uint8_t count = 1; count < 4; ++count)
+    {
+        invoke_on_all_policies<6>()(test_search_n<std::int32_t>(), in.begin(), in.end(), count, 1,
+                                    std::equal_to<std::int32_t>());
+        invoke_on_all_policies<7>()(test_search_n_predicate<std::int32_t>(), in.begin(), in.end(), count, 1,
+                                    std::equal_to<std::int32_t>());
+        in[count] = 1; // Add one more match for the next iteration
+    }
 }
 
 template <typename T>
