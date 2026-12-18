@@ -242,7 +242,7 @@ features), 7, 8, 9, 10, 12, 27 and 100, in all 214 lookups per sample, 46.7 % of
 global batch of 65,536 samples gives 1,703,936 segments and 14,024,704 elements, and the segments of a feature form one
 run. As an extended layout of the offsets benchmark this is the exact-weight histogram
 `1:11,2:2,3:3,5:1,6:2,7:1,8:1,9:1,10:1,12:1,27:1,100:1` with the segments grouped by length, an ordering beyond shuffle
-and cluster_zero ([Section 5.3.7](benchmarking.md#537-extended-and-real-data-coverage)). ([S39][s39], [S10][s10])
+and cluster_zero ([Section 5.3.8](benchmarking.md#538-extended-and-real-data-coverage)). ([S39][s39], [S10][s10])
 
 ## E.5 Catalog of the reference distributions
 

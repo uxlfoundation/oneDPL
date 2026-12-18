@@ -249,7 +249,7 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
     device, measured by the same protocol. The number of such points therefore does not grow through a significant
     slowdown.
   - **A tripwire.** The status depends on the pair of devices, so it is a tripwire, not a property of the code ([Section
-    5.3.8](benchmarking.md#538-types-and-operations-a-separate-benchmark-axis)).
+    5.3.9](benchmarking.md#539-types-and-operations-a-separate-benchmark-axis)).
   - **Points without a CUB time.** The CUB times lack the allocation of the temporary memory (see
     [F.2](#f2-what-the-time-of-a-call-consists-of)); a point without a CUB time (not measured, e.g. at its full size, a
     failure of CUB, no paired device or a layout hash different from that of the oneDPL result) is not judged by this

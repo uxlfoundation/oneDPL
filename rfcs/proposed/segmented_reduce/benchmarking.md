@@ -34,8 +34,9 @@ Table of contents:
     - [5.3.5 Offset-based segments](#535-offset-based-segments)
     - [5.3.6 Fixed-length segments: parameters and core benchmark
       selection](#536-fixed-length-segments-parameters-and-core-benchmark-selection)
-    - [5.3.7 Extended and real-data coverage](#537-extended-and-real-data-coverage)
-    - [5.3.8 Types and operations: a separate benchmark axis](#538-types-and-operations-a-separate-benchmark-axis)
+    - [5.3.7 Core benchmark coverage and limitations](#537-core-benchmark-coverage-and-limitations)
+    - [5.3.8 Extended and real-data coverage](#538-extended-and-real-data-coverage)
+    - [5.3.9 Types and operations: a separate benchmark axis](#539-types-and-operations-a-separate-benchmark-axis)
   - [5.4 Measurement methodology](#54-measurement-methodology)
   - [5.5 Implementation and integration](#55-implementation-and-integration)
     - [5.5.1 Reproducibility and integration](#551-reproducibility-and-integration)
@@ -108,7 +109,7 @@ same seed gives the same layout), so that no data files are needed and oneDPL an
 
 The core benchmark is the small set of configurations of both benchmarks for routine regression checks ([Section
 5.3.1](#531-proposed-core-benchmark-inputs)); other configurations extend it ([Section
-5.3.7](#537-extended-and-real-data-coverage)). Use completed-call latency (the time on the host from the call until it
+5.3.8](#538-extended-and-real-data-coverage)). Use completed-call latency (the time on the host from the call until it
 has completed) as the primary metric; report performance per workload and per family (a group of similar layouts,
 [Section 5.3.5](#535-offset-based-segments)) as well as overall. Keep the benchmark suite independent of the current
 implementation and its dispatch thresholds.
@@ -271,7 +272,7 @@ Remarks on [Table 3](#table-3):
 One gap remains: the longest tails. Five of the eight distributions with an extreme tail exceed the max/mean of
 extreme_tail (1500): `webbase-1M` marginally (1513), and four considerably, from 1910 up to about 120,000 for Circuit5M.
 In ASIC_680k one segment holds 10 % of the elements. This justifies an extended point with a longer tail ([Section
-5.3.7](#537-extended-and-real-data-coverage)).
+5.3.8](#538-extended-and-real-data-coverage)).
 
 [Figure 2](#figure-2) shows the typical member of every class: the shares of the segments and of the elements by segment
 length.
@@ -790,7 +791,7 @@ The primitives are built by these rules:
 This section proposes the inputs of the core benchmark: the comparisons that the core benchmark must allow ([Section
 5.3.2](#532-controlled-comparisons)), the points of the offsets benchmark ([Section 5.3.5](#535-offset-based-segments))
 and of the fixed-length benchmark ([Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)),
-and the optional coverage beyond the core benchmark ([Section 5.3.7](#537-extended-and-real-data-coverage)). The core
+and the optional coverage beyond the core benchmark ([Section 5.3.8](#538-extended-and-real-data-coverage)). The core
 benchmark has 54 points: 30 of the offsets benchmark and 24 of the fixed-length benchmark.
 
 #### 5.3.2 Controlled comparisons
@@ -1068,13 +1069,72 @@ Compare the fixed-length results as follows:
   work-item per segment, or several segments per sub-group), and 4096 is the longest length of the core benchmark that
   is run with many segments (its longer lengths have at most 64).
 
-#### 5.3.7 Extended and real-data coverage
+#### 5.3.7 Core benchmark coverage and limitations
+
+**Sufficiency argument.** That the 54 points are sufficient cannot be proved: sufficiency is relative to the real data
+and to the implementations considered, and a future implementation may change its behavior between two core benchmark
+points. The proposal therefore states the claim, gives the part of the argument that can be checked before any
+measurement, and names the known gaps.
+
+- **Claim.** The core benchmark is sufficient for a set of reference workloads and a set of implementation changes when,
+  for each practically significant regression that a change causes on a reference workload, at least one relevant core
+  benchmark point exhibits a regression that is distinguishable from measurement noise and sufficiently large to trigger
+  investigation (the criterion of [Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)).
+  Measurements can refute this claim; they cannot establish it for all implementations.
+- **Coverage by design.** Each of the five workload properties of [Table 1](#table-1) is varied by at least one matched
+  comparison of [Section 5.3.2](#532-controlled-comparisons). Each of the seven classes of reference distributions has a
+  preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each reporting family of the
+  fixed-length benchmark has core benchmark points at two numbers of segments ([Section
+  5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)). [Table 18](#table-18) compares the ranges
+  of the statistics.
+- **Empirical check.** The validation of [Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark),
+  where step 3 is run, tests the claim on the reference inputs; the sensitivity study of [Section
+  6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
+  part of the core benchmark on its documented anchors and sweeps.
+
+<a id="table-18"></a>**Table 18. Ranges of the statistics: the reference distributions and the core benchmark presets.**
+One row per statistic: its range over the 39 reference distributions of [Table E5](benchmarking_real_uses.md#table-e5)
+(for the input size, over the 16 reference inputs of [Table 2](#table-2)), its range over the presets of the offsets
+part of the core benchmark, and the reference distributions outside the range of the presets. A dominant segment and a
+tail of several rare long segments stress different behavior. So max/mean is compared for the layouts without a dominant
+segment, and a dominant segment is compared by its share of the elements.
+
+| Statistic | Reference distributions | Core benchmark presets | Outside the presets |
+|---|---|---|---|
+| Mean length | 0.03 to 2,634 | 0.25 to 4,096 | three mostly-empty collections (0.03 to 0.21) |
+| Max / mean, layouts without a dominant segment | 1 to about 120,000 | 1 to 1,500 | five distributions of the extreme-tail class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) |
+| Share of empty segments | 0 to 96.7 % | 0 to 81.25 % | three mostly-empty collections (83.0 % to 96.7 %) |
+| Share of the longest segment, layouts with a dominant segment | 89.6 % to 97.7 % | 90 % | the connected components of web-Google (97.7 %) |
+| Input size N | about 0.96 to 69 million | 1,024; 2<sup>16</sup> to 2<sup>24</sup> | `soc-LiveJournal1` (69 million) |
+
+The argument leaves these gaps; each is closed, in part or in full, outside the core benchmark:
+
+- **The edges of two classes.** The presets mostly_empty (81.25 % empty) and giant (90 % in one segment) lie at the
+  lower edge of their classes, whose members reach 96.7 % and 97.7 %. The extended values, a dominant share of 99 %
+  ([Section 5.2](#52-offsets-generator)) and other empty shares ([Section 5.3.8](#538-extended-and-real-data-coverage)),
+  reach further, but not to 96.7 % of empty segments.
+- **Tails beyond max/mean 1500.** The large max/mean of giant comes from its one dominant segment and does not cover a
+  tail of several rare long segments. The extended set extends the tail beyond max/mean 1500 ([Section
+  5.3.8](#538-extended-and-real-data-coverage)).
+- **Placement of the lengths.** The core benchmark controls only the placement of the empty segments, by the matched
+  ordering pair (the two layouts of empty_pair). It does not reproduce the block structure of real inputs ([Section
+  4.5](#45-limits-of-synthetic-modeling)) or the correlation of neighboring lengths ([Table A3](#table-a3)); these are
+  covered by the real files ([Appendix B](#appendix-b-real-data-files)) and by the extended orderings ([Section
+  5.3.8](#538-extended-and-real-data-coverage)).
+- **Combinations of properties.** The presets vary one property at a time, around the means 4 and 64. A heavy tail
+  together with empty segments, as in `web-Google`, or a long mean together with a tail, as in `rail4284`, occurs only
+  in the real files.
+- **Values between the core benchmark points.** The presets are run at two sizes each, and no preset has a mean between
+  64 and 1024; the sweeps of the extended set fill these intervals ([Section
+  5.3.8](#538-extended-and-real-data-coverage)).
+
+#### 5.3.8 Extended and real-data coverage
 
 This subsection lists the axes that go beyond the core benchmark points of [Section 5.3.5](#535-offset-based-segments)
 and [Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection). Each row of [Table
-18](#table-18) names an additional axis and gives the reason for it or what it covers. These axes are optional.
+19](#table-19) names an additional axis and gives the reason for it or what it covers. These axes are optional.
 
-<a id="table-18"></a>**Table 18. Extended coverage.** One row per additional axis: what it covers and the reason for it.
+<a id="table-19"></a>**Table 19. Extended coverage.** One row per additional axis: what it covers and the reason for it.
 
 | Additional axis | Content and reason |
 |---|---|
@@ -1095,17 +1155,17 @@ How to proceed with the extended set:
 - **Supporting material.** The real-data files ([Appendix B](#appendix-b-real-data-files)) and the region files of the
   prototype remain supporting material.
 
-#### 5.3.8 Types and operations: a separate benchmark axis
+#### 5.3.9 Types and operations: a separate benchmark axis
 
 The core benchmark of [Section 5.3.1](#531-proposed-core-benchmark-inputs) varies only the layout of the segments. The
 [#2902 survey][usage] shows that real uses also differ in the types of the input values, of the accumulator and of the
 result (e.g. `int32` values summed into `int64`) and in the operation. These form a separate axis of the benchmark. Keep
 the type and the operation in the settings of the benchmark, not in the offsets generator or in the configuration of the
-fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 19](#table-19) proposes extended
+fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 20](#table-20) proposes extended
 cases; they depend on the support of the API and of the backend and are not combined with every one of the 54 core
 benchmark layouts.
 
-<a id="table-19"></a>**Table 19. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
+<a id="table-20"></a>**Table 20. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
 proposed coverage of types and operations.
 
 | Evidence from #2902 | Proposed type / operation coverage |
@@ -1136,10 +1196,10 @@ Measure **one completed algorithm call** on data that are already on the device.
 caller, rather than only the throughput of the main kernel (the function that runs on the device). [Appendix
 F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail) details the methodology; where this section
 and [Appendix F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail) differ, this section applies.
-[Table 20](#table-20) lists the decisions of the protocol with their reasons; the rules after it say how the existing
+[Table 21](#table-21) lists the decisions of the protocol with their reasons; the rules after it say how the existing
 harness is used and what is compared with what.
 
-<a id="table-20"></a>**Table 20. Decisions of the measurement protocol.** One row per decision: its rationale.
+<a id="table-21"></a>**Table 21. Decisions of the measurement protocol.** One row per decision: its rationale.
 
 | Decision | Rationale |
 |---|---|
@@ -1231,12 +1291,12 @@ Integration into the existing benchmark suite:
 
 #### 5.5.2 Implementation status
 
-[Table 21](#table-21) gives the state of every part that the two benchmarks need. A part is in one of three states: it
+[Table 22](#table-22) gives the state of every part that the two benchmarks need. A part is in one of three states: it
 exists in the oneDPL benchmark suite, it exists in a prototype that is not merged, or it is new, i.e. still to be
 written. The benchmark suite has the runner, the measurement harness and a benchmark of the key-based
 `reduce_by_segment`; everything else is in the prototype or is new.
 
-<a id="table-21"></a>**Table 21. Implementation status.** One row per area: its status.
+<a id="table-22"></a>**Table 22. Implementation status.** One row per area: its status.
 
 | Area | Status |
 |---|---|
@@ -1333,13 +1393,13 @@ family. The results per family and the worst regression show such a case.
 #### 6.3.1 Validate coverage before finalizing the core benchmark
 
 This section describes how to check, before the core benchmark is finalized, that it covers the performance behavior of
-real data. [Table 22](#table-22) lists five steps and the evidence that each step requires. Steps 1 and 2 check the
+real data. [Table 23](#table-23) lists five steps and the evidence that each step requires. Steps 1 and 2 check the
 setup and the timings. Steps 3 and 4 compare the core benchmark with the original reference layouts and with
 implementation variants. Step 3 is optional: it needs the real files, which are not part of the routine benchmark suite
 ([Appendix B](#appendix-b-real-data-files)), and it does not hold up the core benchmark. Step 5 changes the benchmark
 suite if needed. The text after the table says what counts as validated coverage.
 
-<a id="table-22"></a>**Table 22. Steps of the validation of the coverage.** One row per step: the evidence it requires.
+<a id="table-23"></a>**Table 23. Steps of the validation of the coverage.** One row per step: the evidence it requires.
 
 | Step | Evidence required |
 |---|---|
@@ -1379,62 +1439,6 @@ documented (L, M) anchors and selected length, segment-count and boundary sweeps
 practically meaningful performance responses to applicable implementation variants, including vectorization and
 alternative mappings of work-items, sub-groups and work-groups to segments. No increase of the core benchmark is
 required before the results of this validation are available.
-
-**Sufficiency argument.** That the 54 points are sufficient cannot be proved: sufficiency is relative to the real data
-and to the implementations considered, and a future implementation may change its behavior between two core benchmark
-points. The proposal therefore states the claim, gives the part of the argument that can be checked before any
-measurement, and names the known gaps.
-
-- **Claim.** The core benchmark is sufficient for a set of reference workloads and a set of implementation changes when,
-  for each practically significant regression that a change causes on a reference workload, at least one relevant core
-  benchmark point exhibits a regression that is distinguishable from measurement noise and sufficiently large to trigger
-  investigation (the criterion above). Measurements can refute this claim; they cannot establish it for all
-  implementations.
-- **Coverage by design.** Each of the five workload properties of [Table 1](#table-1) is varied by at least one matched
-  comparison of [Section 5.3.2](#532-controlled-comparisons). Each of the seven classes of reference distributions has a
-  preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each reporting family of the
-  fixed-length benchmark has core benchmark points at two numbers of segments ([Section
-  5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)). [Table 23](#table-23) compares the ranges
-  of the statistics.
-- **Empirical check.** The validation above, where step 3 is run, tests the claim on the reference inputs; the
-  sensitivity study of [Section 6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation
-  variants, and for the fixed-length part of the core benchmark on its documented anchors and sweeps.
-
-<a id="table-23"></a>**Table 23. Ranges of the statistics: the reference distributions and the core benchmark presets.**
-One row per statistic: its range over the 39 reference distributions of [Table E5](benchmarking_real_uses.md#table-e5)
-(for the input size, over the 16 reference inputs of [Table 2](#table-2)), its range over the presets of the offsets
-part of the core benchmark, and the reference distributions outside the range of the presets. A dominant segment and a
-tail of several rare long segments stress different behavior. So max/mean is compared for the layouts without a dominant
-segment, and a dominant segment is compared by its share of the elements.
-
-| Statistic | Reference distributions | Core benchmark presets | Outside the presets |
-|---|---|---|---|
-| Mean length | 0.03 to 2,634 | 0.25 to 4,096 | three mostly-empty collections (0.03 to 0.21) |
-| Max / mean, layouts without a dominant segment | 1 to about 120,000 | 1 to 1,500 | five distributions of the extreme-tail class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) |
-| Share of empty segments | 0 to 96.7 % | 0 to 81.25 % | three mostly-empty collections (83.0 % to 96.7 %) |
-| Share of the longest segment, layouts with a dominant segment | 89.6 % to 97.7 % | 90 % | the connected components of web-Google (97.7 %) |
-| Input size N | about 0.96 to 69 million | 1,024; 2<sup>16</sup> to 2<sup>24</sup> | `soc-LiveJournal1` (69 million) |
-
-The argument leaves these gaps; each is closed, in part or in full, outside the core benchmark:
-
-- **The edges of two classes.** The presets mostly_empty (81.25 % empty) and giant (90 % in one segment) lie at the
-  lower edge of their classes, whose members reach 96.7 % and 97.7 %. The extended values, a dominant share of 99 %
-  ([Section 5.2](#52-offsets-generator)) and other empty shares ([Section 5.3.7](#537-extended-and-real-data-coverage)),
-  reach further, but not to 96.7 % of empty segments.
-- **Tails beyond max/mean 1500.** The large max/mean of giant comes from its one dominant segment and does not cover a
-  tail of several rare long segments. The extended set extends the tail beyond max/mean 1500 ([Section
-  5.3.7](#537-extended-and-real-data-coverage)).
-- **Placement of the lengths.** The core benchmark controls only the placement of the empty segments, by the matched
-  ordering pair (the two layouts of empty_pair). It does not reproduce the block structure of real inputs ([Section
-  4.5](#45-limits-of-synthetic-modeling)) or the correlation of neighboring lengths ([Table A3](#table-a3)); these are
-  covered by the real files ([Appendix B](#appendix-b-real-data-files)) and by the extended orderings ([Section
-  5.3.7](#537-extended-and-real-data-coverage)).
-- **Combinations of properties.** The presets vary one property at a time, around the means 4 and 64. A heavy tail
-  together with empty segments, as in `web-Google`, or a long mean together with a tail, as in `rail4284`, occurs only
-  in the real files.
-- **Values between the core benchmark points.** The presets are run at two sizes each, and no preset has a mean between
-  64 and 1024; the sweeps of the extended set fill these intervals ([Section
-  5.3.7](#537-extended-and-real-data-coverage)).
 
 Validate a numerical threshold of [Appendix F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail)
 before it is used as a gate. Three checks are needed:
@@ -1490,7 +1494,7 @@ variant: the parameters and regimes in which it is expected to respond.
 | Several work-groups per segment | Very long L, limited M |
 
 Compare the applicable variants against a common baseline, as for the offsets overload, and use the extended workloads
-([Section 5.3.7](#537-extended-and-real-data-coverage)) to investigate any missed behavior.
+([Section 5.3.8](#538-extended-and-real-data-coverage)) to investigate any missed behavior.
 
 Rules of the study:
 
