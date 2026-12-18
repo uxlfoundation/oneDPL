@@ -1068,7 +1068,7 @@ measurement, and names the known gaps.
   benchmark point exhibits a regression that is distinguishable from measurement noise and sufficiently large to trigger
   investigation (the criterion of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)). Measurements can
   refute this claim; they cannot establish it for all implementations.
-- **Coverage by design.** Each of the five workload properties of [Table 1](#table-1) is varied by at least one matched
+- **Coverage by design.** Each of the five layout properties of [Table 1](#table-1) is varied by at least one matched
   comparison of [Section 5.3.2](#532-controlled-comparisons). Each of the seven classes of reference distributions has a
   preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each reporting family of the
   fixed-length benchmark has core benchmark points at two numbers of segments ([Section
