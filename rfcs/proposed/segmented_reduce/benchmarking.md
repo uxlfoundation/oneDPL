@@ -63,38 +63,33 @@ Table of contents:
 
 ## 1. Introduction
 
-A benchmark usually varies one quantity, the size of the input. That is enough when the performance depends on the size
-alone, as for a reduction of the whole input.
-
 The offset-based and fixed-length overloads of `reduce_by_segment`
-([RFC #2848](https://github.com/uxlfoundation/oneDPL/pull/2848)) need a more complex approach to benchmarking, because
-the performance of their implementations depends on more than one factor (the last three only for the offset-based
-overload):
+([RFC #2848](https://github.com/uxlfoundation/oneDPL/pull/2848)) introduce additional workload dimensions compared with
+a reduction of the whole input.
 
-- the size of the input;
-- the type of the elements and the reduction operation;
+In addition to the input size, the element types, and the reduction operation, the performance of a segmented reduction
+depends on:
+
 - the number of segments;
-- the distribution of the lengths of the segments;
-- the number of empty segments and their placement;
+- the distribution of segment lengths;
+- the proportion and placement of empty segments;
 - the order of the segments.
 
-Two inputs of the same size, with the same number of segments, can take very different times. So a benchmark of a
-segmented reduction has to vary the distribution of the lengths as an axis of its own, next to the sizes.
+The last three characteristics are specific to the offset-based overload. For it, workloads with the same input size and
+number of segments may therefore exhibit very different performance.
 
 ## 2. Problem statement
 
-The main problems of benchmarking the offset-based and fixed-length overloads of `reduce_by_segment` are:
+Exhaustive benchmarking of the workload parameters is impractical. At the same time, arbitrarily selected synthetic
+workloads may fail to reveal important performance regressions or the effects of algorithmic optimizations observed in
+real workloads.
 
-- the performance depends on many properties of the input, not only on its size;
-- the space of these properties is too large to be measured in full;
-- synthetic data reproduce only some of the properties of real data, so a benchmark on synthetic data alone can miss a
-  slowdown on real data;
-- the two overloads have different performance characteristics and need separate benchmarks.
+The challenge is to establish a compact, representative, and reproducible benchmark suite that:
 
-So the benchmarks of both overloads, which are to detect performance regressions and to evaluate implementation choices,
-need a design based on a study of the real uses: which properties of the data matter and which inputs represent them.
-The benchmark suite should cover the important ways in which real workloads differ, without trying to reproduce every
-application or every possible distribution.
+- covers the performance-related workload characteristics of both overloads;
+- detects practically significant performance changes;
+- enables consistent comparisons between implementations;
+- fits within a practical execution-time budget.
 
 ## 3. Main idea
 
