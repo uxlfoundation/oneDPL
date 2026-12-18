@@ -1072,23 +1072,6 @@ __is_backward_tag(_TagType)
 // early_exit (find_or)
 //------------------------------------------------------------------------
 
-template <typename _ElemType>
-constexpr bool
-__find_or_may_copy_elem()
-{
-    return std::is_trivially_copy_constructible_v<_ElemType> && std::is_trivially_destructible_v<_ElemType>;
-}
-
-template <typename _Range>
-constexpr bool
-__find_or_elems_stageable()
-{
-    using _SubscriptType = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
-    // if the subscript operator return type is not a reference, it is a prvalue and must be copy constructible to
-    // stage the prvalue by value
-    return std::is_reference_v<_SubscriptType> || std::is_copy_constructible_v<std::remove_cv_t<_SubscriptType>>;
-}
-
 template <typename _Range>
 using __find_or_subscript_t = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
 
@@ -1102,34 +1085,31 @@ struct __early_exit_find_or
     // Each iteration's matches are collected in a std::uint32_t bit mask.
     static_assert(__vector_size <= 32);
 
-    // staged element values or their addresses in registers
-    template <typename _SubscriptType, std::size_t __n>
+    // One iteration's elements of a range: references to them if the range returns references; otherwise the range
+    // itself, read when the predicate accesses an element.
+    template <typename _Range, std::size_t __n, bool = std::is_reference_v<__find_or_subscript_t<_Range>>>
     struct __staged_block
     {
-        using _ElemType = std::remove_cv_t<std::remove_reference_t<_SubscriptType>>;
+        using _Ref = __find_or_subscript_t<_Range>;
+        std::array<std::remove_reference_t<_Ref>*, __n> __elems;
 
-        static constexpr bool __by_address =
-            std::is_reference_v<_SubscriptType> && !__find_or_may_copy_elem<_ElemType>();
-        using _StagedItemType = std::conditional_t<__by_address, std::remove_reference_t<_SubscriptType>*, _ElemType>;
-
-        std::array<_StagedItemType, __n> __elems;
-
-        static _StagedItemType
-        __stage(_SubscriptType __subscript_result)
+        _Ref
+        operator[](std::size_t __j) const
         {
-            if constexpr (__by_address)
-                return std::addressof(__subscript_result);
-            else
-                return __subscript_result;
+            return static_cast<_Ref>(*__elems[__j]);
         }
+    };
 
-        _SubscriptType
-        operator[](std::size_t __j)
+    template <typename _Range, std::size_t __n>
+    struct __staged_block<_Range, __n, /*__by_reference=*/false>
+    {
+        const _Range* __rng;
+        std::size_t __base;
+
+        decltype(auto)
+        operator[](std::size_t __j) const
         {
-            if constexpr (__by_address)
-                return static_cast<_SubscriptType>(*__elems[__j]);
-            else
-                return static_cast<_SubscriptType>(__elems[__j]);
+            return (*__rng)[__base + __j];
         }
     };
 
@@ -1137,25 +1117,33 @@ struct __early_exit_find_or
     static auto
     __load_elems(const _Range& __rng, std::size_t __base, std::index_sequence<__j...>)
     {
-        using _BlockType = __staged_block<decltype(__rng[__base]), sizeof...(__j)>;
-        return _BlockType{{_BlockType::__stage(__rng[__base + __j])...}};
+        using _BlockType = __staged_block<_Range, sizeof...(__j)>;
+        if constexpr (std::is_reference_v<__find_or_subscript_t<_Range>>)
+            return _BlockType{{std::addressof(__rng[__base + __j])...}};
+        else
+            return _BlockType{&__rng, __base};
     }
 
-    // With __rng2[__i] being __rng1[__i + 1], stages __rng1's block plus the last element of __rng2's, and builds
-    // both blocks from those registers.
+    // With __rng2[__i] being __rng1[__i + 1], the two blocks of references share all but one element.
     template <typename _Range1, typename _Range2, std::size_t... __j>
     static auto
     __load_adjacent_pair(const _Range1& __rng1, const _Range2& __rng2, std::size_t __base, std::index_sequence<__j...>)
     {
-        static_assert(std::is_same_v<decltype(__rng1[__base]), decltype(__rng2[__base])>);
-        constexpr std::size_t __n = sizeof...(__j);
-        using _BlockType = __staged_block<decltype(__rng1[__base]), __n>;
-        const std::array<typename _BlockType::_StagedItemType, __n + 1> __items{
-            _BlockType::__stage(__rng1[__base + __j])..., _BlockType::__stage(__rng2[__base + __n - 1])};
-        return std::make_tuple(_BlockType{{__items[__j]...}}, _BlockType{{__items[__j + 1]...}});
+        static_assert(std::is_same_v<__find_or_subscript_t<_Range1>, __find_or_subscript_t<_Range2>>);
+        if constexpr (std::is_reference_v<__find_or_subscript_t<_Range1>>)
+        {
+            constexpr std::size_t __n = sizeof...(__j);
+            using _BlockType = __staged_block<_Range1, __n>;
+            const std::array<std::remove_reference_t<__find_or_subscript_t<_Range1>>*, __n + 1> __items{
+                std::addressof(__rng1[__base + __j])..., std::addressof(__rng2[__base + __n - 1])};
+            return std::make_tuple(_BlockType{{__items[__j]...}}, _BlockType{{__items[__j + 1]...}});
+        }
+        else
+            return std::make_tuple(__load_elems(__rng1, __base, std::index_sequence<__j...>{}),
+                                   __load_elems(__rng2, __base, std::index_sequence<__j...>{}));
     }
 
-    // One iteration's block of every range, in registers.
+    // One iteration's block of every range.
     template <typename... _Ranges>
     static auto
     __load_blocks(std::size_t __base, const _Ranges&... __rngs)
@@ -1285,8 +1273,7 @@ constexpr std::size_t
 __find_or_vector_size()
 {
 #if !(_ONEDPL_FPGA_DEVICE || _ONEDPL_FPGA_EMU)
-    if constexpr (oneapi::dpl::unseq_backend::__find_or_brick_vectorizable<_Brick>::value &&
-                  (__find_or_elems_stageable<_Ranges>() && ...))
+    if constexpr (oneapi::dpl::unseq_backend::__find_or_brick_vectorizable<_Brick>::value)
     {
         constexpr std::size_t __max_elem_size =
             std::max({oneapi::dpl::__internal::__max_loaded_size<__find_or_subscript_t<_Ranges>>::value...});
