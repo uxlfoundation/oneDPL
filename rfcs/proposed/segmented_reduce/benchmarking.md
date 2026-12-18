@@ -111,8 +111,7 @@ implementations, and fits within the available execution time.
 This RFC proposes two benchmarks that share configuration processing, input value generation, correctness checks,
 timing, and reporting. The offset-based benchmark generates reproducible offsets from a layout specification and a seed,
 as defined in [Section 5.2.3](#523-generator-contract). The fixed-length benchmark takes L and M directly and allocates
-no offsets. Both benchmarks give oneDPL and CUB the same segments, so that the two libraries are compared on identical
-inputs.
+no offsets. For each comparison, the oneDPL and CUB benchmarks use identical segment boundaries and input values.
 
 The workload study in [Section 4](#4-workload-characterization) identifies which layout properties vary across
 applications and over what ranges. These observations guide the selection of controlled comparisons that target specific
