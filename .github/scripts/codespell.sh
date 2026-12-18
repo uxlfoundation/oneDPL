@@ -14,12 +14,13 @@
 
 SCAN_TARGET=$1
 
-SKIP_PATTERN='*/.git/*,*/.github/*,*/examples/pSTL_offload/FileWordCount/*'
+SKIP_PATTERN='*/.git/*,*/.github/*,*/examples/pSTL_offload/FileWordCount/*,*/rfcs/proposed/segmented_reduce/figures/*.svg'
 
 # Ignored cases
 IGNORE_COMMAND="sed -e /.*windows.inc.*Od\\s*=.*/d \
 -e /.*README.md.*varN\\s*=.*/d \
--e /.*segmented_reduce\\/.*OffsetT\\s*==>\\s*offset$/d"
+-e /.*segmented_reduce\\/.*OffsetT\\s*==>\\s*offset$/d \
+-e /.*segmented_reduce\\/.*cant\\s*==>\\s*can't$/d"
 
 SCAN_RESULT=$(codespell -I ${GITHUB_WORKSPACE}/.github/scripts/allowed_words.txt --quiet-level=2 --skip "${SKIP_PATTERN}" ${SCAN_TARGET})
 SCAN_RESULT=$(echo -e "${SCAN_RESULT}" | ${IGNORE_COMMAND})
