@@ -773,19 +773,19 @@ __find_subrange(_RandomAccessIterator __first, _RandomAccessIterator __last, _Ra
         return __first; // According to the standard std::search_n shall return first when count < 1
     }
 
-    if (static_cast<_Size>(__global_last - __first) < __count)
+    if (__global_last - __first < __count)
     {
         return __last;
     }
 
     auto __unary_pred =
         [__pred, &__value](auto&& __val) mutable { return __pred(std::forward<decltype(__val)>(__val), __value); };
-    while (__first != __last && (static_cast<_Size>(__global_last - __first) >= __count))
+    while (__first != __last && __global_last - __first >= __count)
     {
         __first = __internal::__brick_find_if(__first, __last, __unary_pred, __is_vector);
 
         // check that all of elements in [first+1, first+count) equal to value
-        if (__first != __last && (__global_last - __first >= __count) &&
+        if (__first != __last && __global_last - __first >= __count &&
             !__internal::__brick_any_of(__first + 1, __first + __count,
                                         __not_pred<decltype(__unary_pred)&>(__unary_pred), __is_vector))
         {
