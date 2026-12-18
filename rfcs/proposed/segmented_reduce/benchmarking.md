@@ -59,7 +59,7 @@ Table of contents:
 - [Appendix F. Measurement methodology in
   detail](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail)
 - [Appendix G. The cop20k_A ordering experiment](#appendix-g-the-cop20k_a-ordering-experiment)
-- [References and provenance](#references-and-provenance)
+- [References](#references)
 
 ## 1. Introduction
 
@@ -1914,7 +1914,7 @@ D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-
 like this is found, it can be turned into a cheap synthetic layout, here a long run of empty segments; the real data
 mainly serves to discover such cases.
 
-## References and provenance
+## References
 
 The links below are the cited sources, not a claim that every upstream repository has been independently executed or
 revalidated. S1 preserves the usage survey of #2902; the other items identify supporting data, code and issues. For

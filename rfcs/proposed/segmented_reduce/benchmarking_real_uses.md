@@ -10,7 +10,7 @@ Table of contents:
 - [E.4 Concentration and placement of long segments in further
   data](#e4-concentration-and-placement-of-long-segments-in-further-data)
 - [E.5 Catalog of the reference distributions](#e5-catalog-of-the-reference-distributions)
-- [References and provenance](#references-and-provenance)
+- [References](#references)
 
 This appendix collects the documented uses of segmented reductions, the families of their segment lengths and the uses
 of segments of one length; the library call-site survey of #2902 ([S1][s1]) complements it.
@@ -305,11 +305,10 @@ by max/mean within a class.
 | CatBoost groups (Adult, native-country) | 42 | 775 | not published | 37.6 | 0.0 % | 89.59 % | Dominant segment | ([S1][s1], [S22][s22], [S23][s23]) |
 | web-Google, connected components | 2,746 | 319 | 51.2 | 2,684 | 0.0 % | 97.73 % | Dominant segment | ([S41][s41]) |
 
-## References and provenance
+## References
 
 This file lists and numbers the sources that it cites on its own, so a source may have another number in another file of
-this RFC. The notes on the provenance of the sources are in
-[benchmarking.md](benchmarking.md#references-and-provenance).
+this RFC. The notes on the provenance of the sources are in [benchmarking.md](benchmarking.md#references).
 
 - **S1.** [oneDPL PR #2902](https://github.com/uxlfoundation/oneDPL/pull/2902), [usage_pattern_study.md at commit
   11039f5](https://github.com/uxlfoundation/oneDPL/blob/11039f5f1809dff27e4d8cde5dddd5a8eabd3bf9/rfcs/proposed/segmented_reduce/usage_pattern_study.md).

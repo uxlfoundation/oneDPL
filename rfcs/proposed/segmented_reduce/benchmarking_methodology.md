@@ -11,7 +11,7 @@ Table of contents:
 - [F.5 How results are judged](#f5-how-results-are-judged)
 - [F.6 Measurement of the fixed-length overloads](#f6-measurement-of-the-fixed-length-overloads)
 - [F.7 Judging the fixed-length overloads](#f7-judging-the-fixed-length-overloads)
-- [References and provenance](#references-and-provenance)
+- [References](#references)
 
 This appendix details the measurement and judging methods behind Sections
 [5.3](benchmarking.md#53-measurement-methodology) and [6](benchmarking.md#6-evaluation-and-adoption); where it and
@@ -347,11 +347,10 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
   `segment_length` in place of that of the offsets; the report gives, on every point where both were measured, the ratio
   of the time of the fixed-length overload to that of the offsets overload (the same direction as new / old).
 
-## References and provenance
+## References
 
 This file lists and numbers the sources that it cites on its own, so a source may have another number in another file of
-this RFC. The notes on the provenance of the sources are in
-[benchmarking.md](benchmarking.md#references-and-provenance).
+this RFC. The notes on the provenance of the sources are in [benchmarking.md](benchmarking.md#references).
 
 - **S1.** [oneDPL fixed-length implementation PR #2951](https://github.com/uxlfoundation/oneDPL/pull/2951)
 - <a id="s2"></a>**S2.** NVIDIA CCCL, the fixed-size segmented reduction of CUB: [the

@@ -13,7 +13,7 @@ Table of contents:
 - [D.7 Data sources and their users](#d7-data-sources-and-their-users)
 - [D.8 How the libraries measure segmented reduction](#d8-how-the-libraries-measure-segmented-reduction)
 - [D.9 Summary](#d9-summary)
-- [References and provenance](#references-and-provenance)
+- [References](#references)
 
 This appendix reviews which data the libraries and the literature use to benchmark segmented reductions and SpMV, where
 these data come from, and how the libraries measure the time.
@@ -200,11 +200,10 @@ What this means for the oneDPL benchmarks:
   cold cache lengthens the times of the inputs that fit into the cache. Numbers of different harnesses are comparable
   only on large inputs or when one harness runs both libraries.
 
-## References and provenance
+## References
 
 This file lists and numbers the sources that it cites on its own, so a source may have another number in another file of
-this RFC. The notes on the provenance of the sources are in
-[benchmarking.md](benchmarking.md#references-and-provenance).
+this RFC. The notes on the provenance of the sources are in [benchmarking.md](benchmarking.md#references).
 
 - <a id="s1"></a>**S1.** T. A. Davis and Y. Hu, The University of Florida Sparse Matrix Collection, ACM Transactions on
   Mathematical Software 38(1), 2011: [the paper](https://doi.org/10.1145/2049662.2049663); [the SuiteSparse Matrix
