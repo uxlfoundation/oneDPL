@@ -8,7 +8,7 @@ Table of contents:
 - [2. Problem statement](#2-problem-statement)
 - [3. Main idea](#3-main-idea)
   - [3.1 Decisions requested](#31-decisions-requested)
-- [4. Observed segment-length distributions](#4-observed-segment-length-distributions)
+- [4. Workload characterization](#4-workload-characterization)
   - [4.1 Reference layouts](#41-reference-layouts)
   - [4.2 Classes of the reference distributions and their typical
     members](#42-classes-of-the-reference-distributions-and-their-typical-members)
@@ -119,9 +119,9 @@ workload: why it matters for the time of a call.
 | Ordering | Local imbalance and boundary processing |
 
 The [usage study in #2902](https://github.com/uxlfoundation/oneDPL/pull/2902) identifies actual library call sites,
-operations and types. [Section 4](#4-observed-segment-length-distributions) characterizes layouts from matrices, graphs
-and other applications. Neither establishes the frequency of these workloads in production. A mathematical reduction
-pattern is not necessarily a call to a library algorithm. ([S1][s1])
+operations and types. [Section 4](#4-workload-characterization) characterizes layouts from matrices, graphs and other
+applications. Neither establishes the frequency of these workloads in production. A mathematical reduction pattern is
+not necessarily a call to a library algorithm. ([S1][s1])
 
 **Evidence policy.** Source tags identify the exact study, dataset, issue or code location used for a claim. A source
 may be (a) observed layout, (b) documented benchmark, (c) application configuration or derived computational pattern, or
@@ -154,7 +154,7 @@ The appendices keep the supporting studies:
   methodology;
 - [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) describes the `cop20k_A` ordering experiment.
 
-## 4. Observed segment-length distributions
+## 4. Workload characterization
 
 ### 4.1 Reference layouts
 
@@ -526,7 +526,7 @@ The offsets generator turns the description of a layout into the offsets that ar
 The offsets generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
 nonnegative lengths, including the special case of equal lengths. Fixed-length configuration is described in [Section
 5.5](#55-two-benchmarks-shared-configuration-infrastructure). The design is a proposal motivated by the evidence in
-[Section 4](#4-observed-segment-length-distributions).
+[Section 4](#4-workload-characterization).
 
 Keep the input controls separate from the computed diagnostics. [Table 8](#table-8) lists the controls of the offsets
 generator. For each control, it gives the empirical motivation and the initial choice.
@@ -1474,8 +1474,8 @@ This RFC asks for the following decisions.
   coverage and suite cost.
 - **Decide the cache state.** Decide the cache state of the primary measurements: cold, as [Section
   7](#7-measurement-methodology) proposes, with warm-cache measurements as a diagnostic on selected points, or warm.
-- **Keep the evidence in this RFC.** Keep the workload evidence of [Section 4](#4-observed-segment-length-distributions)
-  and the supporting studies of the appendices in this RFC. The configuration syntax of [Section
+- **Keep the evidence in this RFC.** Keep the workload evidence of [Section 4](#4-workload-characterization) and the
+  supporting studies of the appendices in this RFC. The configuration syntax of [Section
   5.5](#55-two-benchmarks-shared-configuration-infrastructure) and [Appendix
   C](#appendix-c-proposed-configuration-files) is illustrative and is fixed with the implementation.
 - **Finalize the core late.** Finalize the core only after the checks of the offsets generator and the baseline
