@@ -57,92 +57,6 @@ struct __get_zeroth_element
     }
 };
 
-// Storage for per-element temporary data, set at reduce and read at scan by "input generators".
-// To support block processing like in reduce-then-scan, elements are accessible via global index.
-// The offset reserves extra space at the beginning of the buffer - it's needed for 'unique'.
-template <typename _T, std::size_t __offset>
-struct __block_storage : public __device_storage<_T>
-{
-    struct __view
-    {
-        using value_type = _T;
-        using __acc_t = sycl::accessor<_T, 1, sycl::access_mode::read_write, __dpl_sycl::__target_device>;
-        std::size_t __block_sz = 0;
-        _T* __data = nullptr;
-        __acc_t __acc;
-
-        // Element access is only valid in device code
-        _T&
-        operator[](std::size_t __lidx) const
-        {
-            // __lidx must be within [0, __block_sz + __offset)
-            return __data ? __data[__lidx] : __acc[__lidx];
-        }
-
-        // The elements addressable through the view: __parallel_for checks its ranges are not empty in debug builds
-        std::size_t
-        size() const
-        {
-            return __block_sz + __offset;
-        }
-
-        std::size_t
-        __local_index(std::size_t __gidx)
-        {
-            // If __offset is non-zero, __gidx should not be less than __offset.
-            // In practice, __offset is 1 for __is_unique_pattern_v, which handles the index 0 specially.
-            return (__gidx - __offset) % __block_sz + __offset;
-        }
-
-        // ADL-discoverable call used by __ranges::__require_access in utils_ranges_sycl.h
-        friend void
-        __require_access_range(sycl::handler& __cgh, __view& __v)
-        {
-            assert(__v.__block_sz > 0); // check that the view was properly constructed
-            if (__v.__acc.size() != 0)
-                __cgh.require(__v.__acc);
-        }
-    };
-
-    std::size_t __block_sz = 0;
-
-    __block_storage(const sycl::queue& __q, std::size_t __n) : __block_sz(__n)
-    {
-        this->__initialize(__q, __n + __offset);
-    }
-
-    __view
-    __all_view()
-    {
-        // checking the buffer size is the simplest way to cover both "no device USM"
-        // and _ONEDPL_SYCL2020_DEFAULT_ACCESSOR_CONSTRUCTOR_BROKEN
-        if (this->__sycl_buf.size() != 0)
-            return __view{__block_sz, this->__usm_buf.get(), {this->__sycl_buf}};
-        else
-            return __view{__block_sz, this->__usm_buf.get(), {}};
-    }
-};
-
-template <typename _Range, typename _T, std::size_t __offset>
-auto
-__zip_with_block_storage(_Range&& __rng, __block_storage<_T, __offset>& __blockbuf)
-{
-    return oneapi::dpl::__ranges::make_zip_view(std::forward<_Range>(__rng), __blockbuf.__all_view());
-}
-
-template <std::size_t __offset>
-struct __block_storage<void, __offset>
-{
-    __block_storage(const sycl::queue&, std::size_t) {}
-};
-
-template <typename _Range, std::size_t __offset>
-auto
-__zip_with_block_storage(_Range&& __rng, __block_storage<void, __offset>&)
-{
-    return std::forward<_Range>(__rng);
-}
-
 // *** Write Operations ***
 
 // Writes a single element to the output range at the specified index, `__id`. The value to write is passed in as `__v`.
@@ -860,50 +774,6 @@ struct __slm_or_subgroup_tag
     _ValueType* __value_ptr = nullptr;
 };
 
-// To workaround a hardware bug on certain Intel iGPUs with older driver versions and -O0 device compilation, use a
-// sub-group size of 16. Note this function may only be called on the device as _ONEDPL_DETECT_SPIRV_COMPILATION is only
-// valid here.
-constexpr inline std::uint8_t
-__get_reduce_then_scan_req_sg_sz_device()
-{
-#if _ONEDPL_DETECT_COMPILER_OPTIMIZATIONS_ENABLED || !_ONEDPL_DETECT_SPIRV_COMPILATION
-    return 32; // best value
-#else
-    return 16; // workaround value
-#endif
-}
-
-#if _ONEDPL_DETECT_SPIRV_COMPILATION
-
-// On SPIR-V, the reqd_sub_group_size attribute is honored, and we ensure the workgroup size is a multiple of the
-// subgroup size, so the sub-group size is a known fixed compile time constant for all subgroups.
-constexpr inline std::uint8_t
-__get_reduce_then_scan_actual_sub_group_size(const sycl::sub_group&)
-{
-    return __get_reduce_then_scan_req_sg_sz_device();
-}
-#else
-// When not compiling for SPIR-V, we must use the real subgroup size obtained at runtime, which may be
-// implementation-defined and may even differ between subgroups within a work-group per the SYCL spec.
-// This will cause performance degradation, but is required for correctness according to the sycl specification.
-// In practice, most implementations will have a fixed subgroup size, but this fallback ensures correctness even
-// if that is not the case.
-inline std::uint8_t
-__get_reduce_then_scan_actual_sub_group_size(const sycl::sub_group& __sg)
-{
-    return __sg.get_local_range()[0];
-}
-#endif
-
-// Work-group-local id of this sub-group's first work-item. This is the sub-group's contiguous base within
-// the work-group; it is used to index work-group-sized SLM and is valid for any (even non-uniform)
-// sub-group layout, unlike sub_group_id * size which assumes uniform sizes.
-inline std::uint32_t
-__get_sub_group_base(const sycl::nd_item<1>& __ndi)
-{
-    return static_cast<std::uint32_t>(__ndi.get_local_linear_id()) - __ndi.get_sub_group().get_local_linear_id();
-}
-
 inline std::uint32_t
 __count_active_sub_groups(const sycl::nd_item<1>& __ndi, std::size_t __inputs_remaining,
                           std::uint32_t __inputs_per_item, std::uint32_t __inputs_per_work_group)
@@ -1008,7 +878,7 @@ __sub_group_masked_scan(const sycl::nd_item<1>& __ndi, _MaskOp __mask_fn, _InitB
                         _CommTag __comm_tag)
 {
     std::uint8_t __sub_group_local_id = __ndi.get_sub_group().get_local_linear_id();
-    const std::uint8_t __sub_group_size = __get_reduce_then_scan_actual_sub_group_size(__ndi.get_sub_group());
+    const std::uint8_t __sub_group_size = __get_actual_sub_group_size(__ndi.get_sub_group());
     for (std::uint8_t __shift = 1; __shift < __sub_group_size; __shift <<= 1)
     {
         _ValueType __partial_carry_in = __shift_sub_group_right(__ndi, __value, __shift, __comm_tag);
@@ -1060,7 +930,7 @@ __sub_group_scan(const sycl::nd_item<1>& __ndi, _ValueType& __value, _BinaryOp _
                  _ScanOpsTag __comm_tag = {})
 {
     auto __mask_fn = [](auto __sub_group_local_id, auto __offset) { return __sub_group_local_id >= __offset; };
-    std::uint8_t __init_broadcast_id = __get_reduce_then_scan_actual_sub_group_size(__ndi.get_sub_group()) - 1;
+    std::uint8_t __init_broadcast_id = __get_actual_sub_group_size(__ndi.get_sub_group()) - 1;
     __sub_group_masked_scan<__is_inclusive>(__ndi, __mask_fn, __init_broadcast_id, __value, __binary_op,
                                             __init_and_carry, __comm_tag);
 }
@@ -1094,7 +964,7 @@ __scan_through_elements_impl(const sycl::nd_item<1>& __ndi, _GenInput __gen_inpu
     // Hoist the sub-group-ops vs SLM-fallback decision to here. The element-scan body below is instantiated
     // once per available communication path; the branch is taken a single time per call to this helper.
     __dispatch_comm_tag(__comm_tag, [&](auto __comm_tag_concrete) {
-        const std::uint8_t __sub_group_size = __get_reduce_then_scan_actual_sub_group_size(__ndi.get_sub_group());
+        const std::uint8_t __sub_group_size = __get_actual_sub_group_size(__ndi.get_sub_group());
         // For partial thread, we need to handle the partial subgroup at the end of the range
         const std::uint32_t __subgroup_n = static_cast<std::uint32_t>(
             std::min<std::size_t>(__n - __subgroup_start_id, __iters_per_item * __sub_group_size));
@@ -1263,9 +1133,9 @@ struct __parallel_reduce_then_scan_reduce_submitter<__is_inclusive, __is_unique_
             auto __temp_acc = __get_accessor(sycl::read_write, __scratch_storage, __cgh); // read for carry-in
             auto __stop_pos_acc = __get_accessor(sycl::write_only, __stop_pos_storage, __cgh);
             __cgh.parallel_for<_KernelName...>(__nd_range, [=, *this](sycl::nd_item<1> __ndi)
-                    [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_reduce_then_scan_req_sg_sz_device())]] {
+                    [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
                 const __dpl_sycl::__sub_group __sub_group = __ndi.get_sub_group();
-                const std::uint8_t __sub_group_size = __get_reduce_then_scan_actual_sub_group_size(__sub_group);
+                const std::uint8_t __sub_group_size = __get_actual_sub_group_size(__sub_group);
 
                 _InitValueType* __temp_ptr = __temp_acc.__data();
                 // The sub-group-ops vs SLM-fallback decision is dispatched at each sub-group-scan region
@@ -1439,7 +1309,7 @@ struct __parallel_reduce_then_scan_scan_submitter<_Bounded, __is_inclusive, __is
             // element is a diagonal written through __write_multiple_to_id. The estimate must account for
             // this many writes per scanned element, otherwise the unchecked write path could be selected for
             // set operations and overrun __out_rng (corrupting memory and skipping OOB position detection).
-            const std::uint8_t __sg_size = __get_reduce_then_scan_actual_sub_group_size(__ndi.get_sub_group());
+            const std::uint8_t __sg_size = __get_actual_sub_group_size(__ndi.get_sub_group());
             const std::size_t __max_write_offset =
                 std::size_t{__is_unique_pattern_v} + __iters_per_item * __sg_size * _TempData::__max_outputs_per_input;
 
@@ -1526,10 +1396,10 @@ struct __parallel_reduce_then_scan_scan_submitter<_Bounded, __is_inclusive, __is
             auto __stop_pos_acc = __get_accessor(sycl::read_write, __stop_pos_storage, __cgh);
 
             __cgh.parallel_for<_KernelName...>(__nd_range, [=, *this](sycl::nd_item<1> __ndi)
-                    [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_reduce_then_scan_req_sg_sz_device())]] {
+                    [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
                 _ScanOpsTag __comm_scan_tag = __comm_handler.__get_tag_with_workspace(__comm_acc_or_placeholder);
                 const __dpl_sycl::__sub_group __sub_group = __ndi.get_sub_group();
-                const std::uint8_t __sub_group_size = __get_reduce_then_scan_actual_sub_group_size(__sub_group);
+                const std::uint8_t __sub_group_size = __get_actual_sub_group_size(__sub_group);
 
                 const std::uint32_t __active_groups =
                     oneapi::dpl::__internal::__dpl_ceiling_div(__inputs_in_block, __inputs_per_work_group);
@@ -1801,7 +1671,7 @@ __parallel_transform_reduce_then_scan_impl(
 
     // Query the device's supported sub-group sizes to allocate storage conservatively and round
     // the work-group size appropriately. The actual sub-group size used by each kernel is determined
-    // on the device (see __get_reduce_then_scan_actual_sub_group_size): a compile-time constant on the SPIR-V path and
+    // on the device (see __get_actual_sub_group_size): a compile-time constant on the SPIR-V path and
     // the actual per-sub-group get_local_range() otherwise.
     const auto __supported_sg_sizes = __q.get_device().template get_info<sycl::info::device::sub_group_sizes>();
     const auto [__min_sg_it, __max_sg_it] =
@@ -1819,8 +1689,7 @@ __parallel_transform_reduce_then_scan_impl(
     const std::uint32_t __work_group_size = (__max_work_group_size / __max_sub_group_size) * __max_sub_group_size;
 
     // use work groups to match the number of compute units
-    const std::uint32_t __max_compute_units =
-        __q.get_device().template get_info<sycl::info::device::max_compute_units>();
+    const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
 
     std::size_t __inputs_remaining = __n;
     if constexpr (__is_unique_pattern_v)
@@ -1837,37 +1706,35 @@ __parallel_transform_reduce_then_scan_impl(
 
     if (__target_is_gpu)
     {
-        // Assume 8 compute units per GPU core
-        const std::uint32_t __num_xe_cores = std::max(1u, __max_compute_units / 8);
         std::size_t __last_level_cache_size_bytes =
             __q.get_device().template get_info<sycl::info::device::global_mem_cache_size>();
         if (__last_level_cache_size_bytes == 0)
         {
             // If the device doesn't report a cache size, it's likely somewhat old, assume 32K per CU
-            __last_level_cache_size_bytes = std::size_t{32} * 1024 * __max_compute_units;
+            __last_level_cache_size_bytes = std::size_t{32} * 1024 * __compute_units.__max_compute_units;
         }
         // Use half the cache as the target to leave room for other data
         const std::size_t __target_cache_size_bytes = __last_level_cache_size_bytes / 2;
         // Minimal LLC working set of a single work group
         const std::uint32_t __min_wg_cache_demand = __work_group_size * __bytes_per_work_item_iter;
 
-        if (std::size_t{__num_xe_cores} * __min_wg_cache_demand <= __target_cache_size_bytes)
+        if (std::size_t{__compute_units.__num_xe_cores} * __min_wg_cache_demand <= __target_cache_size_bytes)
         {
             // If minimal demand is within the cache target, launch 2 work groups per core (still fit full LLC)
-            __num_work_groups = __num_xe_cores * 2;
+            __num_work_groups = __compute_units.__num_xe_cores * 2;
             __max_inputs_per_block = std::max<std::size_t>(__target_cache_size_bytes / __bytes_per_work_item_iter,
                                                            __num_work_groups * __work_group_size);
         }
-        else if (std::size_t{__num_xe_cores} * __min_wg_cache_demand <= __last_level_cache_size_bytes)
+        else if (std::size_t{__compute_units.__num_xe_cores} * __min_wg_cache_demand <= __last_level_cache_size_bytes)
         {
             // Launching 1 work group per core with 1 iteration per item avoids spilling from LLC
-            __num_work_groups = __num_xe_cores;
+            __num_work_groups = __compute_units.__num_xe_cores;
             __max_inputs_per_block = __num_work_groups * __work_group_size;
         }
         else
         {
             // if we can't avoid spilling from LLC, use 2 work groups per core and a single block
-            __num_work_groups = __num_xe_cores * 2;
+            __num_work_groups = __compute_units.__num_xe_cores * 2;
             __max_inputs_per_block = __n;
         }
 
@@ -1891,7 +1758,7 @@ __parallel_transform_reduce_then_scan_impl(
     else // target is cpu
     {
         // use a large multiple of the number of cores (each WG is executed by a single thread)
-        __num_work_groups = oneapi::dpl::__internal::__dpl_bit_ceil(__max_compute_units * 64);
+        __num_work_groups = oneapi::dpl::__internal::__dpl_bit_ceil(__compute_units.__max_compute_units * 64);
         // use a large number of inputs per item to amortize the overhead
         __max_inputs_per_block = std::size_t{__num_work_groups} * __work_group_size *
                                  std::max<std::uint32_t>(1, 2048u / __bytes_per_work_item_iter);
