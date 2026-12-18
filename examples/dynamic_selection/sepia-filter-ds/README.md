@@ -105,6 +105,11 @@ make VERBOSE=1
 ```
 
 ## Run the Sample
+The executables are placed in `build/bin` together with a copy of the `input` images. Run them from that directory:
+```
+$ cd bin
+```
+
 1. Run the program.
 
    Usage: ./sepia_sycl <num_images> <image_mix>
