@@ -23,8 +23,9 @@ Table of contents:
 - [5. Benchmark design](#5-benchmark-design)
   - [5.1 Benchmark architecture](#51-benchmark-architecture)
   - [5.2 Offsets generator](#52-offsets-generator)
-    - [5.2.1 Options for the benchmark data](#521-options-for-the-benchmark-data)
-    - [5.2.2 Offsets generator contract](#522-offsets-generator-contract)
+    - [5.2.1 Selection of the workload generation approach](#521-selection-of-the-workload-generation-approach)
+    - [5.2.2 Generation inputs and outputs](#522-generation-inputs-and-outputs)
+    - [5.2.3 Generator contract](#523-generator-contract)
   - [5.3 Workload selection](#53-workload-selection)
     - [5.3.1 Numerical calibration](#531-numerical-calibration)
     - [5.3.2 Exact synthetic presets and diagnostics](#532-exact-synthetic-presets-and-diagnostics)
@@ -643,42 +644,9 @@ files above.
 
 ### 5.2 Offsets generator
 
-The offsets generator turns the description of a layout into the offsets that are passed to the algorithm:
+#### 5.2.1 Selection of the workload generation approach
 
-- **Input.** One benchmark point: the input size N, the number of segments M or the target mean length, the distribution
-  of the lengths (one fixed length, a uniform range or a histogram, optionally with one dominant segment), the order of
-  the segments and a seed. [Table 9](#table-9) lists these controls.
-- **Output.** An array of M+1 offsets: offset i is the position in the input at which segment i begins, the first offset
-  is 0 and the last is N. With it come N, M and the diagnostics of the layout (the realized statistics and both
-  histograms).
-- **Reproducibility.** The same input always gives the same offsets, in the oneDPL and in the CUB build ([Section
-  5.2.2](#522-offsets-generator-contract)).
-
-The offsets generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
-nonnegative lengths, including the special case of equal lengths. Fixed-length configuration is described in [Section
-5.1](#51-benchmark-architecture). The design is a proposal motivated by the evidence in [Section
-4](#4-workload-characterization).
-
-Keep the input controls separate from the computed diagnostics. [Table 9](#table-9) lists the controls of the offsets
-generator. For each control, it gives the empirical motivation and the initial choice.
-
-<a id="table-9"></a>**Table 9. Controls of the offsets generator.** One row per control: the observation that motivates
-it and the initial choice.
-
-| Control | Empirical motivation | Initial choice |
-|---|---|---|
-| `N` | Reference input sizes span about 1M-69M ([S4][s4], [S5][s5]) | 2<sup>16</sup> and 2<sup>24</sup>, plus small and memory-limited cases; larger extended points |
-| `M` or target mean | Means span 3-2634, and below 1 in event data ([S4][s4], [S5][s5], [S8][s8]) | Means 0.25, 2, 4, 64, 1024, 4096 in the core benchmark; extended logarithmic sweep |
-| `fixed(L)` | Regular and nearly regular layouts ([S4][s4]) | Exact length |
-| `uniform(a,b)` | Narrow and moderate spread ([S4][s4]) | At mean 64, [48,80] and [1,127]; at 1024, [768,1280] |
-| `histogram(length:weight)` | Zeros, multiple length scales, and long tails ([S4][s4], [S5][s5]) | Named exact-weight presets; vary weights and lengths in extended tests |
-| `dominant_share` | A few segments may contain most elements ([S5][s5], [S1][s1], [S37][s37]) | 90 % in one segment; extended 50 %, 99 % |
-| `order` | Equal histograms can have different runtimes ([Section 4.6](#46-empty-segments-and-ordering)) | Shuffle, cluster zeros; other orderings only if justified |
-| `seed` | Reproducible permutation and sampling | A fixed seed for the core benchmark, extra seeds on demand |
-
-#### 5.2.1 Options for the benchmark data
-
-The segment layouts can be provided in four ways ([Table 10](#table-10)). They were compared by five criteria:
+The segment layouts can be provided in four ways ([Table 9](#table-9)). They were compared by five criteria:
 
 1. **Real uses.** The data represent documented uses.
 2. **Reproducible.** A layout is the same on every machine.
@@ -686,7 +654,7 @@ The segment layouts can be provided in four ways ([Table 10](#table-10)). They w
 4. **No data files.** Nothing has to be delivered to the benchmark machines.
 5. **Identical inputs for oneDPL and CUB.** Both can be given the same inputs.
 
-<a id="table-10"></a>**Table 10. Options for the benchmark data.** One row per option: its strengths, its weaknesses and
+<a id="table-9"></a>**Table 9. Options for the benchmark data.** One row per option: its strengths, its weaknesses and
 the verdict.
 
 | Option | Strengths | Weaknesses | Verdict |
@@ -713,7 +681,42 @@ Instead, the offsets benchmark can load the offsets of a layout from a file, in 
 generator writes its layouts ([Appendix B.1](#b1-file-format-of-the-segments)). A real layout can then be run where it
 is needed, e.g. for the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark).
 
-#### 5.2.2 Offsets generator contract
+#### 5.2.2 Generation inputs and outputs
+
+The offsets generator turns the description of a layout into the offsets that are passed to the algorithm:
+
+- **Input.** One benchmark point: the input size N, the number of segments M or the target mean length, the distribution
+  of the lengths (one fixed length, a uniform range or a histogram, optionally with one dominant segment), the order of
+  the segments and a seed. [Table 10](#table-10) lists these controls.
+- **Output.** An array of M+1 offsets: offset i is the position in the input at which segment i begins, the first offset
+  is 0 and the last is N. With it come N, M and the diagnostics of the layout (the realized statistics and both
+  histograms).
+- **Reproducibility.** The same input always gives the same offsets, in the oneDPL and in the CUB build ([Section
+  5.2.3](#523-generator-contract)).
+
+The offsets generator is used **only by the offsets-based benchmark**. It creates explicit offsets for arbitrary
+nonnegative lengths, including the special case of equal lengths. Fixed-length configuration is described in [Section
+5.1](#51-benchmark-architecture). The design is a proposal motivated by the evidence in [Section
+4](#4-workload-characterization).
+
+Keep the input controls separate from the computed diagnostics. [Table 10](#table-10) lists the controls of the offsets
+generator. For each control, it gives the empirical motivation and the initial choice.
+
+<a id="table-10"></a>**Table 10. Controls of the offsets generator.** One row per control: the observation that
+motivates it and the initial choice.
+
+| Control | Empirical motivation | Initial choice |
+|---|---|---|
+| `N` | Reference input sizes span about 1M-69M ([S4][s4], [S5][s5]) | 2<sup>16</sup> and 2<sup>24</sup>, plus small and memory-limited cases; larger extended points |
+| `M` or target mean | Means span 3-2634, and below 1 in event data ([S4][s4], [S5][s5], [S8][s8]) | Means 0.25, 2, 4, 64, 1024, 4096 in the core benchmark; extended logarithmic sweep |
+| `fixed(L)` | Regular and nearly regular layouts ([S4][s4]) | Exact length |
+| `uniform(a,b)` | Narrow and moderate spread ([S4][s4]) | At mean 64, [48,80] and [1,127]; at 1024, [768,1280] |
+| `histogram(length:weight)` | Zeros, multiple length scales, and long tails ([S4][s4], [S5][s5]) | Named exact-weight presets; vary weights and lengths in extended tests |
+| `dominant_share` | A few segments may contain most elements ([S5][s5], [S1][s1], [S37][s37]) | 90 % in one segment; extended 50 %, 99 % |
+| `order` | Equal histograms can have different runtimes ([Section 4.6](#46-empty-segments-and-ordering)) | Shuffle, cluster zeros; other orderings only if justified |
+| `seed` | Reproducible permutation and sampling | A fixed seed for the core benchmark, extra seeds on demand |
+
+#### 5.2.3 Generator contract
 
 The contract states what every layout of the offsets generator must satisfy and how each property is checked ([Table
 11](#table-11)). The generator takes one validated point of the offsets benchmark and produces an ordered array of M+1
@@ -1200,8 +1203,8 @@ Checks before the allocation:
 
 Every point records:
 
-- **Layout identity.** The generator version and the layout hash ([Section 5.2.2](#522-offsets-generator-contract)) for
-  an offsets point, and the canonical identifier (L, M) for a fixed-length point.
+- **Layout identity.** The generator version and the layout hash ([Section 5.2.3](#523-generator-contract)) for an
+  offsets point, and the canonical identifier (L, M) for a fixed-length point.
 - **Statistics.** N, M, the mean, the CV, the extrema, the share of empty segments, the longest run of empty segments,
   the histograms of the segments and of the elements, and the concentration of the elements, as applicable. For a
   fixed-length point the statistics are computed from L and M.
@@ -1234,7 +1237,7 @@ written. The benchmark suite has the runner, the measurement harness and a bench
 
 | Area | Status |
 |---|---|
-| Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of [Section 5.2](#52-offsets-generator) and then checked again for identical offsets in the oneDPL and CUB builds ([Section 5.2.2](#522-offsets-generator-contract)). Writing a layout to a file ([Appendix B.1](#b1-file-format-of-the-segments)) is new |
+| Offsets generator (`segment_generator.hpp`, `seggen`) | Unmerged prototype; to be reduced to the primitives of [Section 5.2](#52-offsets-generator) and then checked again for identical offsets in the oneDPL and CUB builds ([Section 5.2.3](#523-generator-contract)). Writing a layout to a file ([Appendix B.1](#b1-file-format-of-the-segments)) is new |
 | Common configuration infrastructure | In the prototype: parsing and expansion of the region files; to be shared by the two benchmarks |
 | Offsets benchmark, oneDPL and CUB | Unmerged prototype; it can load a layout from a file ([Appendix B.1](#b1-file-format-of-the-segments)) |
 | Fixed-length benchmark, oneDPL and CUB | Unmerged prototype; it takes L and M directly, generates only the values and allocates no offsets |
