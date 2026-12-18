@@ -130,21 +130,6 @@ The primary metric is the completed-call latency: the elapsed time measured on t
 call until its completion. Results are reported for individual workloads and for workload families (groups of similar
 layouts, [Section 5.3.5](#535-offset-based-segments)), with a separate overall summary for each overload.
 
-The [usage study in #2902](https://github.com/uxlfoundation/oneDPL/pull/2902) identifies actual library call sites,
-operations and types. [Section 4](#4-workload-characterization) characterizes layouts from matrices, graphs and other
-applications. Neither establishes the frequency of these workloads in production. A mathematical reduction pattern is
-not necessarily a call to a library algorithm. ([S1][s1])
-
-**Evidence policy.** Source tags identify the exact study, dataset, issue or code location used for a claim. A source
-may be (a) observed layout, (b) documented benchmark, (c) application configuration or derived computational pattern, or
-(d) dispatch condition (the predicate selecting a code path). These are not interchangeable. All new presets, test
-counts, sweeps (series of points along one parameter) and acceptance rules in Sections
-[5](#5-benchmark-design)-[6](#6-evaluation-and-adoption) are proposals unless explicitly described as reported evidence;
-arithmetic derived from source values is labeled as such. #2902 is a secondary code/workload survey; its primary links
-are included where available. The prototype observations of Sections [4.5](#45-limits-of-synthetic-modeling) and
-[4.6](#46-empty-segments-and-ordering) and of [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) are earlier,
-preliminary measurements made with a prototype of the offsets implementation ([S49][s49]).
-
 ### 3.1 Decisions requested
 
 This RFC asks to approve the structure of the two benchmarks, the initial benchmark matrix and the measurement protocol,
@@ -166,6 +151,20 @@ The appendices keep the supporting studies:
 - [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) describes the `cop20k_A` ordering experiment.
 
 ## 4. Workload characterization
+
+The [usage study in #2902](https://github.com/uxlfoundation/oneDPL/pull/2902) identifies library call sites, operations,
+and types. This section examines segment layouts from matrices, graphs, and other applications. A computational pattern
+alone does not establish that an application calls a particular library algorithm. Neither study establishes how
+frequently these workloads occur in production ([S1][s1]).
+
+**Evidence policy.** Source tags identify the exact study, dataset, issue or code location used for a claim. They
+distinguish observed layouts, documented benchmarks, application configurations or derived computational patterns, and
+implementation dispatch conditions. Where available, the primary sources behind the survey in #2902 are included.
+Quantities derived from published values are labeled as such. The presets, test counts, parameter sweeps, and acceptance
+rules in [Section 5](#5-benchmark-design) and [Section 6](#6-evaluation-and-adoption) are proposals unless explicitly
+identified as reported results. The measurements in [Section 4.5](#45-limits-of-synthetic-modeling), [Section
+4.6](#46-empty-segments-and-ordering), and [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) are preliminary
+results from a prototype of the offset-based implementation ([S49][s49]).
 
 ### 4.1 Reference layouts
 
