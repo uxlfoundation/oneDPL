@@ -697,7 +697,7 @@ the verdict.
 | The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
 The offsets generator is chosen because it gives explicit control over the performance-relevant workload characteristics
-and is the only option that meets criteria 2 to 5:
+while meeting criteria 2 to 5:
 
 - **Reproducible.** A layout is defined by one line of text that includes its seed.
 - **Any size.** The same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements.
