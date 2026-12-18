@@ -71,6 +71,7 @@ the performance of their implementations depends on more than one factor (the la
 overload):
 
 - the size of the input;
+- the type of the elements and the reduction operation;
 - the number of segments;
 - the distribution of the lengths of the segments;
 - the number of empty segments and their placement;
@@ -1311,10 +1312,10 @@ names the known gaps.
   practically significant regression that a change causes on a reference workload, at least one relevant core point
   exhibits a regression that is distinguishable from measurement noise and sufficiently large to trigger investigation
   (the criterion above). Measurements can refute this claim; they cannot establish it for all implementations.
-- **Coverage by design.** Each of the five workload properties of [Section 1](#1-introduction) is varied by at least one
-  matched comparison of [Section 5.2.1](#521-controlled-comparisons). Each of the seven classes of reference
-  distributions has a preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each
-  reporting family of the fixed-length benchmark has core points at two numbers of segments ([Section
+- **Coverage by design.** Each of the five workload properties of [Table 1](#table-1) is varied by at least one matched
+  comparison of [Section 5.2.1](#521-controlled-comparisons). Each of the seven classes of reference distributions has a
+  preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each reporting family of the
+  fixed-length benchmark has core points at two numbers of segments ([Section
   5.2.3](#523-fixed-length-segments-parameters-and-core-selection)). [Table 23](#table-23) compares the ranges of the
   statistics.
 - **Empirical check.** The validation above, where step 3 is run, tests the claim on the reference inputs; the
