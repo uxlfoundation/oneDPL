@@ -35,6 +35,8 @@ This sample includes two versions:
 | Hardware       | Skylake with GEN9 or newer
 | Software       | Intel&reg; oneAPI DPC++/C++ Compiler
 
+The sample reads and writes images with `stb_image.h` and `stb_image_write.h` of [stb](https://github.com/nothings/stb). CMake downloads both files from a fixed commit when it configures the sample. To build without network access, pass `-DSTB_INCLUDE_DIR=<dir>`, where `<dir>` contains `stb/stb_image.h` and `stb/stb_image_write.h`.
+
 ## Key Implementation Details
 
 The basic SYCL standards implemented in the code include the use of the following:

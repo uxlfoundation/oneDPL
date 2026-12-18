@@ -11,8 +11,7 @@
 #include <oneapi/dpl/dynamic_selection>
 #include <oneapi/dpl/functional>
 
-// stb/*.h files can be found in the dev-utilities include folder.
-// e.g., $ONEAPI_ROOT/dev-utilities/<version>/include/stb/*.h
+// stb/*.h files are downloaded by the CMakeLists.txt of this sample, see STB_INCLUDE_DIR there.
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
