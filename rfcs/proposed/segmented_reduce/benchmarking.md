@@ -18,6 +18,8 @@ Table of contents:
   - [4.6 Empty segments and ordering](#46-empty-segments-and-ordering)
   - [4.7 Fixed-length workloads in practice](#47-fixed-length-workloads-in-practice)
   - [4.8 Additional evidence from library call sites (#2902)](#48-additional-evidence-from-library-call-sites-2902)
+  - [4.9 Key findings and recommendations for benchmark
+    design](#49-key-findings-and-recommendations-for-benchmark-design)
 - [5. Benchmark architecture](#5-benchmark-architecture)
   - [5.1 Offsets generator requirements](#51-offsets-generator-requirements)
     - [5.1.1 Options for the benchmark data](#511-options-for-the-benchmark-data)
@@ -516,6 +518,35 @@ What this means for the oneDPL benchmarks:
 - **Details.** See the #2902 survey for individual call-site details and limitations.
 - **Not in the core benchmark.** The core benchmark stays at 54 layouts; these additional anchors are extended
   candidates until measured.
+
+### 4.9 Key findings and recommendations for benchmark design
+
+The workload characterization identifies several properties that the benchmarks of segmented reduction should cover:
+
+- the input size and the segment count vary substantially across the investigated workloads;
+- the segment-length distributions range from nearly uniform to highly skewed, including extreme tails and dominant
+  segments;
+- both the distribution of the segments by length and the concentration of the input elements affect the amount and the
+  balance of the work;
+- empty segments and their placement can strongly affect the performance;
+- matching the statistical properties of synthetic and real layouts does not necessarily reproduce their performance
+  behavior;
+- fixed-length workloads span a wide range of segment lengths and segment counts;
+- real applications use different element types, accumulator types, and reduction operations.
+
+Based on these findings, this RFC makes the following recommendations for the benchmark design:
+
+- cover the identified workload characteristics with a compact set of representative configurations;
+- use controlled synthetic workloads to investigate individual performance-related properties;
+- support variations in the segment-length distribution, the element concentration, the empty segments, and the segment
+  ordering;
+- select the fixed-length workloads from documented applications, complemented by systematic parameter sweeps;
+- consider the data types and the reduction operations independently of the segment layouts;
+- ensure the reproducibility and the comparability of the benchmark inputs across implementations;
+- use the original reference layouts, where practical, to investigate the limits of the coverage by synthetic workloads;
+- keep the workload selection independent of the current algorithm implementation and its dispatch thresholds.
+
+These recommendations form the basis of the benchmark architecture proposed in [Section 5](#5-benchmark-architecture).
 
 ## 5. Benchmark architecture
 
