@@ -1277,13 +1277,8 @@ __find_or_vector_size()
     {
         constexpr std::size_t __max_elem_size =
             std::max({oneapi::dpl::__internal::__max_loaded_size<__find_or_subscript_t<_Ranges>>::value...});
-        constexpr std::size_t __max_bytes = 16;
-        constexpr std::size_t __max_vector_size = 4;
-        // Nothing loaded: only the vote frequency depends on the vector size
-        if constexpr (__max_elem_size == 0)
-            return __max_vector_size;
-        else
-            return std::clamp<std::size_t>(__max_bytes / __max_elem_size, 1, __max_vector_size);
+        // probe: vector size forced for every vectorizable call
+        return 2;
     }
 #endif
     return 1;
