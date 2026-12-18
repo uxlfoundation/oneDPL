@@ -103,9 +103,12 @@ optional. The layouts of the offsets benchmark come from an offsets generator: a
 offsets of a layout from a one-line description with a seed (the number that starts its random-number generator: the
 same seed gives the same layout), so that no data files are needed and oneDPL and CUB get the same segments ([Section
 5.1](#51-offsets-generator-requirements)). The fixed-length benchmark needs no generator: its layout is given by L and
-M. Use completed-call latency (the time on the host from the call until it has completed) as the primary metric; report
-performance per workload and per family (a group of similar layouts, [Section 5.2.2](#522-offset-based-segments)) as
-well as overall. Keep the suite independent of the current implementation and its dispatch thresholds.
+M. The core is the small set of benchmark configurations of both benchmarks for routine regression checks ([Section
+5.2](#52-proposed-core-benchmark-inputs)); other configurations extend it ([Section
+5.2.4](#524-extended-and-real-data-coverage)). Use completed-call latency (the time on the host from the call until it
+has completed) as the primary metric; report performance per workload and per family (a group of similar layouts,
+[Section 5.2.2](#522-offset-based-segments)) as well as overall. Keep the suite independent of the current
+implementation and its dispatch thresholds.
 
 For a contiguous partition, `N` is the input size, `M` the number of segments, and `L[i]` the length of segment `i`. The
 lengths are nonnegative integers, `sum(L) = N`, and their mean is `N/M` for `M > 0`. Only two of `N`, `M`, and mean

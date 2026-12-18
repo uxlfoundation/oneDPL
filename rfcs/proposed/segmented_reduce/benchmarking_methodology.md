@@ -40,8 +40,8 @@ that a result fails the change, they describe this candidate procedure, not a re
   - **Target estimator.** The target estimator is that of [Section 5.3](benchmarking.md#53-measurement-methodology).
 - **Cache state.** Cold by default.
   - **Cold state.** The benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the harness. This build
-    goes through a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per core,
-    at most 256 MB) before every call, with the aim of flushing the last-level cache, as NVBench ([S3][s3]) and
+    goes through a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per CPU
+    core, at most 256 MB) before every call, with the aim of flushing the last-level cache, as NVBench ([S3][s3]) and
     primbench ([S4][s4]) flush it by default.
   - **Which state is primary.** The existing workflow of the oneDPL benchmarks measures both states in its weekly run
     and the warm state by default in a run started by hand. Which state the primary measurements of these two benchmarks
