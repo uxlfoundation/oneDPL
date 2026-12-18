@@ -172,7 +172,7 @@ test(size_t bits, Compare comp)
     constexpr std::size_t max_size = 100000;
 
     // Sequence of odd values
-    Sequence<T> in(std::max(max_size, find_test_device_n(3)),
+    Sequence<T> in(std::max(max_size, early_exit_test_big_n + 3),
                    [bits](size_t k) { return T(2 * HashBits(k, bits - 1) ^ 1); });
     Sequence<T> inCopy(in);
 
@@ -180,7 +180,7 @@ test(size_t bits, Compare comp)
         test_size<invoke_on_all_policies, T>(n, in, inCopy, comp);
 #if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
     // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
-    test_size<invoke_on_all_hetero_policies, T>(find_test_device_n(3), in, inCopy, comp);
+    test_size<invoke_on_all_hetero_policies, T>(early_exit_test_big_n + 3, in, inCopy, comp);
 #endif
     // check different sized sequences
     invoke_on_all_policies<6>()(test_with_4_iters<T>(), in.begin(), in.begin() + max_size - 1, inCopy.begin(), inCopy.begin() + max_size, false);

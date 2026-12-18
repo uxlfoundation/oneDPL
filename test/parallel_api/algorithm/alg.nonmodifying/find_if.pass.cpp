@@ -99,7 +99,7 @@ test(Predicate pred, Hit hit, Miss miss)
         test_size<invoke_on_all_policies, T>(n, pred, hit, miss);
 #if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
     // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
-    test_size<invoke_on_all_hetero_policies, T>(find_test_device_n(2), pred, hit, miss);
+    test_size<invoke_on_all_hetero_policies, T>(early_exit_test_big_n + 2, pred, hit, miss);
 #endif
 }
 

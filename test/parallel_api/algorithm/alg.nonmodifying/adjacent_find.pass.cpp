@@ -98,7 +98,7 @@ test_adjacent_find_by_type()
 #if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
     // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
     // adjacent_find searches n - 1 adjacent pairs
-    const std::size_t n = find_test_device_n(0);
+    const std::size_t n = early_exit_test_big_n;
     test_adjacent_find_size<invoke_on_all_hetero_policies, T>(n + 1, {0, n / 2, n - 2, n - 1});
 #endif
 
