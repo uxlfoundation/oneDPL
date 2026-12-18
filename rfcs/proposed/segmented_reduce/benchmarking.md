@@ -1545,7 +1545,7 @@ This RFC asks for the following decisions.
 - **Approve the matrix and the protocol.** Approve the initial benchmark matrix ([Section
   5.3.1](#531-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common
   measurement protocol (Sections [5.4](#54-measurement-methodology) and [6](#6-evaluation-and-adoption)), subject to the
-  validation of the coverage and of the execution cost of the benchmark suite.
+  initial adoption criteria of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage).
 - **Decide the cache state.** Decide the cache state of the primary measurements: cold, as [Section
   5.4](#54-measurement-methodology) proposes, with warm-cache measurements as a diagnostic on selected points, or warm.
 - **Keep the evidence in this RFC.** Keep the workload evidence of [Section 4](#4-workload-characterization) and the
