@@ -70,19 +70,29 @@ Table of contents:
 ## 1. Introduction
 
 The offset-based and fixed-length overloads of `reduce_by_segment`
-([RFC #2848](https://github.com/uxlfoundation/oneDPL/pull/2848)) introduce additional workload dimensions compared with
-a reduction of the whole input.
+([RFC #2848](https://github.com/uxlfoundation/oneDPL/pull/2848)) reduce each segment of an input sequence to a single
+result.
 
-In addition to the input size, the element types, and the reduction operation, the performance of a segmented reduction
-depends on:
+A segment layout specifies how `N` input elements are partitioned into `M` contiguous segments. Each segment length
+`L[i]` is a nonnegative integer. The lengths sum to `N`, and the mean length is `N/M` for `M > 0`. For the fixed-length
+layouts considered here, every segment has length `L` and `N = M * L`.
 
-- the number of segments;
-- the distribution of segment lengths;
-- the proportion and placement of empty segments;
-- the order of the segments.
+A benchmark workload combines a layout with input values, data types, and a reduction operation. [Table 1](#table-1)
+summarizes how the layout can affect performance.
 
-The last three characteristics are specific to the offset-based overload. For it, workloads with the same input size and
-number of segments may therefore exhibit very different performance.
+<a id="table-1"></a>**Table 1. Segment layout properties and their effects on performance.** One row per property: its
+potential effect on performance.
+
+| Layout property | Potential effect on performance |
+|---|---|
+| Input size N | Determines the working set and the relative cost of call overhead |
+| Segment count M | Determines the number of outputs and the available parallelism across segments |
+| Segment length distribution | Affects load balance and parallelism within segments |
+| Empty segments | Require output and boundary processing even when there are no elements to reduce |
+| Segment order | Affects local load balance and boundary processing |
+
+For the offset-based overload, two layouts with the same N and M can differ substantially in performance. Even
+reordering the same segment lengths can change how evenly the work is distributed.
 
 ## 2. Problem statement
 
@@ -112,21 +122,6 @@ The core benchmark is the small set of configurations of both benchmarks for rou
 has completed) as the primary metric; report performance per workload and per family (a group of similar layouts,
 [Section 5.3.5](#535-offset-based-segments)) as well as overall. Keep the benchmark suite independent of the current
 implementation and its dispatch thresholds.
-
-For a contiguous partition, `N` is the input size, `M` the number of segments, and `L[i]` the length of segment `i`. The
-lengths are nonnegative integers, `sum(L) = N`, and their mean is `N/M` for `M > 0`. Only two of `N`, `M`, and mean
-length are independent. The regular fixed-length case has `N = M * L`.
-
-<a id="table-1"></a>**Table 1. Workload properties and their effect on performance.** One row per property of a
-workload: why it matters for the time of a call.
-
-| Workload property | Why it matters for performance |
-|---|---|
-| Input size N | Call overhead, cache capacity and throughput |
-| Segment count M | Output and boundary-processing costs; available inter-segment parallelism |
-| Length distribution | Load balance and intra-segment parallelism |
-| Empty segments | Segment-level work without input elements |
-| Ordering | Local imbalance and boundary processing |
 
 The [usage study in #2902](https://github.com/uxlfoundation/oneDPL/pull/2902) identifies actual library call sites,
 operations and types. [Section 4](#4-workload-characterization) characterizes layouts from matrices, graphs and other
