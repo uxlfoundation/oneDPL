@@ -1361,8 +1361,8 @@ How a change is checked for a regression:
   or silently exclude it.
 - **Decide by review.** Start with reporting and reviewer assessment rather than a universal numerical gate (a threshold
   that accepts or rejects a change automatically). In the initial protocol, reviewers accept or reject a change on the
-  basis of the report described at the beginning of [Section 6](#6-evaluation-and-adoption), and no numerical bound
-  decides automatically.
+  basis of the report described in [Section 6.1](#61-reporting-and-performance-metrics), and no numerical bound decides
+  automatically.
 
 What is required:
 
@@ -1380,9 +1380,9 @@ Performance regressions are evaluated against the baseline on the same device. C
 descriptive only. Cross-device normalization (the scaling of the results of one device to another) is outside the scope
 of the initial proposal.
 
-The report of a change is the one described at the beginning of [Section 6](#6-evaluation-and-adoption). Extended sweeps
-are diagnostic and do not enter the core benchmark aggregate or initial acceptance gates. Fixed-length families are
-reported separately even if no family-specific numerical gate is used.
+The report of a change is the one described in [Section 6.1](#61-reporting-and-performance-metrics). Extended sweeps are
+diagnostic and do not enter the core benchmark aggregate or initial acceptance gates. Fixed-length families are reported
+separately even if no family-specific numerical gate is used.
 
 A gain in one family must not automatically compensate for a loss in another. For example, 1.30x on one family and 0.85x
 on another give a geometric mean of about 1.05x if equally weighted, despite a 17.6 % increase in time in the second
