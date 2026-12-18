@@ -134,6 +134,13 @@ main()
     test_long_form(42, ::std::plus<std::int32_t>(), [](std::int32_t x) { return x; });
     test_long_form(42.0, ::std::plus<float64_t>(), [](float64_t x) { return x; });
 
+#if TEST_DPCPP_BACKEND_PRESENT
+    // A non-trivially-copyable value type large enough to make the local memory a limit of the work-group size
+    using SizedValueType512 = TestUtils::sized_arith_device_copyable<512>;
+    test_long_form(SizedValueType512(42), ::std::plus<SizedValueType512>(),
+                   [](std::int32_t x) { return SizedValueType512(x); });
+#endif
+
 #if !TEST_DPCPP_BACKEND_PRESENT
     // Test for strict types
     // Creation of temporary buffer from const iterators requires default ctor of Number

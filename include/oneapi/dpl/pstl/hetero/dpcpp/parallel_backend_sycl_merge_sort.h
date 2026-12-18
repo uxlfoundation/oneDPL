@@ -213,15 +213,29 @@ struct __merge_sort_leaf_submitter<__internal::__optional_kernel_name<_LeafSortN
 {
     template <typename _Range, typename _LeafSorter>
     sycl::event
-    operator()(sycl::queue& __q, _Range& __rng, _LeafSorter& __leaf_sorter) const
+    operator()(sycl::queue& __q, _Range& __rng, _LeafSorter& __leaf_sorter
+#if _ONEDPL_COMPILE_KERNEL
+               ,
+               [[maybe_unused]] const sycl::kernel& __precompiled_kernel
+#endif
+    ) const
     {
-        return __q.submit([&__rng, &__leaf_sorter](sycl::handler& __cgh) {
+        return __q.submit([&__rng, &__leaf_sorter
+#if _ONEDPL_COMPILE_KERNEL
+                           ,
+                           &__precompiled_kernel
+#endif
+        ](sycl::handler& __cgh) {
             oneapi::dpl::__ranges::__require_access(__cgh, __rng);
             auto __storage_acc = __leaf_sorter.create_storage_accessor(__cgh);
             const std::uint32_t __wg_count = oneapi::dpl::__internal::__dpl_ceiling_div(
                 oneapi::dpl::__ranges::__size(__rng), __leaf_sorter.__process_size);
             const sycl::nd_range<1> __nd_range(sycl::range<1>(__wg_count * __leaf_sorter.__workgroup_size),
                                                sycl::range<1>(__leaf_sorter.__workgroup_size));
+#if _ONEDPL_COMPILE_KERNEL && _ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT
+            // The kernel compiled for the query of its work-group size limit, not compiled again
+            __cgh.use_kernel_bundle(__precompiled_kernel.get_kernel_bundle());
+#endif
             __cgh.parallel_for<_LeafSortName...>(
                 __nd_range, [=](sycl::nd_item<1> __item) { __leaf_sorter.sort(__item, __storage_acc); });
         });
@@ -340,7 +354,8 @@ struct __merge_sort_global_submitter<_IndexT, __internal::__optional_kernel_name
     std::size_t
     get_max_base_diags_count(const sycl::queue& __q, const _IndexT __chunk, std::size_t __n) const
     {
-        const std::size_t __max_wg_size = oneapi::dpl::__internal::__max_work_group_size(__q);
+        const std::size_t __max_wg_size = oneapi::dpl::__internal::__select_work_group_size(
+            __q.get_device(), oneapi::dpl::__internal::__wg_size_limits());
         return oneapi::dpl::__internal::__dpl_ceiling_div(__n, __chunk * __max_wg_size);
     }
 
@@ -664,6 +679,12 @@ struct __merge_sort_copy_back_submitter<__internal::__optional_kernel_name<_Copy
 template <typename... _Name>
 class __sort_leaf_kernel;
 
+// The name of the leaf sort kernel: named also for a policy with the default name, so that it can be queried
+template <typename _CustomName, typename _Range, typename _Compare>
+using __sort_leaf_kernel_name =
+    oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_generator<__sort_leaf_kernel, _CustomName,
+                                                                           std::decay_t<_Range>, _Compare>;
+
 template <typename... _Name>
 class __diagonals_kernel_name_for_merge_sort;
 
@@ -679,12 +700,17 @@ class __sort_copy_back_kernel;
 template <typename _CustomName, typename _IndexT, typename _Range, typename _Compare, typename _LeafSorter>
 sycl::event
 __merge_sort(sycl::queue& __q, _Range&& __rng, _Compare __comp, _LeafSorter& __leaf_sorter,
-             __merge_sort_scratch_holder& __holder)
+             __merge_sort_scratch_holder& __holder
+#if _ONEDPL_COMPILE_KERNEL
+             ,
+             const sycl::kernel& __precompiled_kernel
+#endif
+)
 {
     using _Tp = oneapi::dpl::__internal::__value_t<_Range>;
 
-    using _LeafSortKernel =
-        oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<__sort_leaf_kernel<_CustomName>>;
+    using _LeafSortKernel = oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<
+        __sort_leaf_kernel_name<_CustomName, _Range, _Compare>>;
     using _DiagonalsKernelName = oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<
         __diagonals_kernel_name_for_merge_sort<_CustomName, _IndexT>>;
     using _GlobalSortKernel1 = oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<
@@ -699,7 +725,12 @@ __merge_sort(sycl::queue& __q, _Range&& __rng, _Compare __comp, _LeafSorter& __l
            "Leaf size must be a power of 2");
 
     // 1. Perform sorting of the leaves of the merge sort tree
-    sycl::event __event_leaf_sort = __merge_sort_leaf_submitter<_LeafSortKernel>()(__q, __rng, __leaf_sorter);
+    sycl::event __event_leaf_sort = __merge_sort_leaf_submitter<_LeafSortKernel>()(__q, __rng, __leaf_sorter
+#if _ONEDPL_COMPILE_KERNEL
+                                                                                   ,
+                                                                                   __precompiled_kernel
+#endif
+    );
 
     // 2. Merge sorting
     oneapi::dpl::__par_backend_hetero::__buffer<_Tp> __temp(oneapi::dpl::__ranges::__size(__rng));
@@ -728,20 +759,33 @@ __submit_selecting_leaf(sycl::queue& __q, _Range&& __rng, _Compare __comp, __mer
     const std::size_t __n = oneapi::dpl::__ranges::__size(__rng);
     sycl::device __device = __q.get_device();
 
-    const std::size_t __max_wg_size = __device.template get_info<sycl::info::device::max_work_group_size>();
+    // The user comparator runs in the kernel and may need many registers
+    constexpr std::size_t __wg_size_merge_sort_leaf_acpp_gpu_cap = 256;
+#if _ONEDPL_COMPILE_KERNEL
+    // The kernel may support fewer work-items per work-group, e.g. by the registers the user comparator needs
+    const sycl::kernel __precompiled_kernel_leaf_sort =
+        oneapi::dpl::__par_backend_hetero::__internal::__kernel_compiler<
+            __sort_leaf_kernel_name<_CustomName, _Range, _Compare>>::__compile(__q);
+    const std::size_t __max_wg_size = oneapi::dpl::__internal::__select_work_group_size(
+        __device,
+        oneapi::dpl::__internal::__wg_size_limits().__set_acpp_gpu_cap(__wg_size_merge_sort_leaf_acpp_gpu_cap),
+        __precompiled_kernel_leaf_sort);
+#else
+    const std::size_t __max_wg_size = oneapi::dpl::__internal::__select_work_group_size(
+        __device,
+        oneapi::dpl::__internal::__wg_size_limits().__set_acpp_gpu_cap(__wg_size_merge_sort_leaf_acpp_gpu_cap));
+#endif
 
     const bool __is_cpu = __device.is_cpu();
-    std::uint32_t __max_sg_size{};
-    if (__is_cpu)
-    {
-        const auto __sg_sizes = __device.template get_info<sycl::info::device::sub_group_sizes>();
-        __max_sg_size = *std::max_element(__sg_sizes.begin(), __sg_sizes.end());
-    }
+    // At least 1 even if the device reports no sub-group sizes
+    const std::uint32_t __max_sg_size = __is_cpu ? static_cast<std::uint32_t>(std::max<std::size_t>(
+                                                       1, oneapi::dpl::__internal::__max_sub_group_size(__device)))
+                                                 : 0;
     // Assume CPUs handle one sub-group (SIMD) per CU;
     // Assume GPUs handle multiple sub-groups per CU,
     // while the maximum work-group size takes hardware multithreading (occupancy) into account
     const std::size_t __max_hw_wg_size = __is_cpu ? __max_sg_size : __max_wg_size;
-    const auto __max_cu = __device.template get_info<sycl::info::device::max_compute_units>();
+    const auto __max_cu = oneapi::dpl::__internal::__max_compute_units(__device);
     // TODO: adjust the saturation point for Intel GPUs:
     // CU number is incorrect for Intel GPUs since it returns the number of VE instead of XC,
     // and max work-group size utilizes only a half of the XC resources for Data Center GPUs
@@ -758,8 +802,7 @@ __submit_selecting_leaf(sycl::queue& __q, _Range&& __rng, _Compare __comp, __mer
 
     // Pessimistically double the memory requirement to take into account memory used by compiled kernel.
     // TODO: investigate if the adjustment can be less conservative
-    const std::size_t __max_slm_items =
-        __device.template get_info<sycl::info::device::local_mem_size>() / (sizeof(_Tp) * 2);
+    const std::size_t __max_slm_items = oneapi::dpl::__internal::__local_mem_size(__device) / (sizeof(_Tp) * 2);
 
     const std::size_t __max_slm_wg_size = __max_slm_items / _Leaf::storage_size(__data_per_workitem, 1);
     // __n is taken as is because of the bit floor and processing at least 2 items per work-item
@@ -768,7 +811,12 @@ __submit_selecting_leaf(sycl::queue& __q, _Range&& __rng, _Compare __comp, __mer
     __wg_size = oneapi::dpl::__internal::__dpl_bit_floor(__wg_size);
 
     _Leaf __leaf(__rng, __comp, __data_per_workitem, __wg_size);
-    return __merge_sort<_CustomName, _IndexT>(__q, std::forward<_Range>(__rng), __comp, __leaf, __holder);
+    return __merge_sort<_CustomName, _IndexT>(__q, std::forward<_Range>(__rng), __comp, __leaf, __holder
+#if _ONEDPL_COMPILE_KERNEL
+                                              ,
+                                              __precompiled_kernel_leaf_sort
+#endif
+    );
 }
 
 template <typename _ExecutionPolicy, typename _Range, typename _Compare>

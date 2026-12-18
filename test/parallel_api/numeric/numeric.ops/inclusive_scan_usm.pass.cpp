@@ -83,6 +83,15 @@ run_test()
     test1buffer<alloc_type,
                 test_scan_inplace<ValueType, TestingAlgoritmInclusiveScanExt<BinaryOperation, 2, ValueType>>>();
 }
+
+// Only the forms with a binary operation, e.g. for an operation that needs many registers
+template <sycl::usm::alloc alloc_type, typename ValueType, typename BinaryOperation>
+void
+run_test_with_binary_op()
+{
+    test2buffers<alloc_type, test_scan_non_inplace<ValueType, TestingAlgoritmInclusiveScanExt<BinaryOperation, 2, ValueType>>>();
+    test1buffer<alloc_type, test_scan_inplace<ValueType, TestingAlgoritmInclusiveScanExt<BinaryOperation, 2, ValueType>>>();
+}
 #endif // TEST_DPCPP_BACKEND_PRESENT
 
 int
@@ -103,6 +112,17 @@ main()
     using NonTrivialBinaryOperation = std::plus<NonTrivialValueType>;
     run_test<sycl::usm::alloc::shared, NonTrivialValueType, NonTrivialBinaryOperation>();
     run_test<sycl::usm::alloc::device, NonTrivialValueType, NonTrivialBinaryOperation>();
+
+    // Run tests with non-trivially-copyable value types large enough to make the local memory a limit of the
+    // work-group size (USM shared memory and sycl::buffer)
+    using SizedValueType160 = sized_arith_device_copyable<160>;
+    run_test<sycl::usm::alloc::shared, SizedValueType160, std::plus<SizedValueType160>>();
+    using SizedValueType256 = sized_arith_device_copyable<256>;
+    run_test<sycl::usm::alloc::shared, SizedValueType256, std::plus<SizedValueType256>>();
+
+    // Run tests with a binary operation that needs many registers, which may not fit a work-group of the largest
+    // size of the device (USM shared memory and sycl::buffer)
+    run_test_with_binary_op<sycl::usm::alloc::shared, ValueType, register_heavy<BinaryOperation>>();
 
 #endif // TEST_DPCPP_BACKEND_PRESENT
 

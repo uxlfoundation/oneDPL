@@ -239,6 +239,14 @@ Equal(const T& x, const T& y, bool /*is_stable*/)
 }
 
 #if TEST_DPCPP_BACKEND_PRESENT
+template <std::size_t Bytes>
+bool
+Equal(const TestUtils::sized_arith_device_copyable<Bytes>& x, const TestUtils::sized_arith_device_copyable<Bytes>& y,
+      bool /*is_stable*/)
+{
+    return x == y;
+}
+
 inline bool
 Equal(const sycl::half& x, const sycl::half& y, bool /*is_stable*/)
 {

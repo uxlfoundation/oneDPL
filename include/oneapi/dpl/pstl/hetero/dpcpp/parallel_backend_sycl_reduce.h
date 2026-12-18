@@ -318,9 +318,11 @@ struct __parallel_transform_reduce_impl
         auto __reduce_pattern = unseq_backend::reduce_over_group<_ReduceOp, _Tp>{__reduce_op};
 
 #if _ONEDPL_COMPILE_KERNEL
-        auto __kernel = __internal::__kernel_compiler<_ReduceKernel>::__compile(__q);
-        _Size __adjusted_work_group_size = oneapi::dpl::__internal::__kernel_work_group_size(__q, __kernel);
-        __work_group_size = std::min(__work_group_size, __adjusted_work_group_size);
+        auto __precompiled_kernel_reduce = __internal::__kernel_compiler<_ReduceKernel>::__compile(__q);
+        // The kernel may support fewer work-items per work-group than chosen by the caller
+        __work_group_size = static_cast<_Size>(oneapi::dpl::__internal::__select_work_group_size(
+            __q.get_device(), oneapi::dpl::__internal::__wg_size_limits(static_cast<std::size_t>(__work_group_size)),
+            __precompiled_kernel_reduce));
 #endif
 
         const _Size __size_per_work_group =
@@ -355,11 +357,11 @@ struct __parallel_transform_reduce_impl
                 std::size_t __local_mem_size = __reduce_pattern.local_mem_req(__work_group_size);
                 __dpl_sycl::__local_accessor<_Tp> __temp_local(sycl::range<1>(__local_mem_size), __cgh);
 #if _ONEDPL_COMPILE_KERNEL && _ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT
-                __cgh.use_kernel_bundle(__kernel.get_kernel_bundle());
+                __cgh.use_kernel_bundle(__precompiled_kernel_reduce.get_kernel_bundle());
 #endif
                 __cgh.parallel_for<_ReduceKernel>(
 #if _ONEDPL_COMPILE_KERNEL && !_ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT && _ONEDPL_LIBSYCL_PROGRAM_PRESENT
-                    __kernel,
+                    __precompiled_kernel_reduce,
 #endif
                     sycl::nd_range<1>(sycl::range<1>(__n_groups * __work_group_size),
                                       sycl::range<1>(__work_group_size)),
@@ -444,25 +446,24 @@ __parallel_transform_reduce_async(oneapi::dpl::__internal::__device_backend_tag,
 
     // Empirically found tuning parameters for typical devices.
     constexpr _Size __max_iters_per_work_item = 32;
-    constexpr std::size_t __max_work_group_size = 256;
-    static_assert(__max_work_group_size * __max_iters_per_work_item <= std::numeric_limits<std::uint16_t>::max(),
+    constexpr std::size_t __wg_size_reduce_cap = 256;
+    static_assert(__wg_size_reduce_cap * __max_iters_per_work_item <= std::numeric_limits<std::uint16_t>::max(),
                   "Out of 16-bit addressing range");
     constexpr std::uint8_t __vector_size = 4;
     constexpr std::uint32_t __oversubscription = 2;
 
-    // Get the work group size adjusted to the local memory limit.
-    // Pessimistically double the memory requirement to take into account memory used by compiled kernel.
-    // TODO: find a way to generalize getting of reliable work-group size.
-    std::size_t __work_group_size =
-        oneapi::dpl::__internal::__slm_adjusted_work_group_size(__q_local, static_cast<std::size_t>(sizeof(_Tp) * 2));
-
-    // Limit work-group size to __max_work_group_size for performance on GPUs. Empirically tested.
-    __work_group_size = std::min(__work_group_size, __max_work_group_size);
+    // Get the work group size limited to __wg_size_reduce_cap for performance on GPUs (empirically tested) and adjusted
+    // to the local memory limit. Pessimistically double the memory requirement to take into account memory used by
+    // compiled kernel.
+    const std::size_t __work_group_size = oneapi::dpl::__internal::__select_work_group_size(
+        __q_local.get_device(), oneapi::dpl::__internal::__wg_size_limits(
+                                    std::min(__wg_size_reduce_cap, oneapi::dpl::__internal::__local_mem_work_group_size(
+                                                                       __q_local.get_device(), sizeof(_Tp) * 2))));
     const _Size __max_elements_per_wg = __work_group_size * __max_iters_per_work_item;
 
     // Use single work group implementation if less than __max_iters_per_work_item elements per work-group.
-    // We can use 16-bit addressing since we have at most __max_work_group_size * __max_iters_per_work_item elements.
-    // Update this in case of changing __max_work_group_size or __max_iters_per_work_item.
+    // We can use 16-bit addressing since we have at most __wg_size_reduce_cap * __max_iters_per_work_item elements.
+    // Update this in case of changing __wg_size_reduce_cap or __max_iters_per_work_item.
     if (__n <= __max_elements_per_wg)
     {
         const auto __n_short = static_cast<std::uint16_t>(__n);
@@ -476,16 +477,16 @@ __parallel_transform_reduce_async(oneapi::dpl::__internal::__device_backend_tag,
     // Use two-step tree reduction.
     // First step reduces __work_group_size * __iters_per_work_item_device_kernel elements.
     // Second step reduces __work_group_size * __iters_per_work_item_work_group_kernel elements.
-    // We can use 32-bit addressing since we have at most (__max_work_group_size * __max_iters_per_work_item) ^ 2
+    // We can use 32-bit addressing since we have at most (__wg_size_reduce_cap * __max_iters_per_work_item) ^ 2
     // elements.
-    // Update this in case of changing __max_work_group_size or __max_iters_per_work_item.
+    // Update this in case of changing __wg_size_reduce_cap or __max_iters_per_work_item.
     if (__n <= __max_elements_per_wg * __max_elements_per_wg)
     {
         const auto __n_short = static_cast<std::uint32_t>(__n);
         const auto __work_group_size_short = static_cast<std::uint32_t>(__work_group_size);
         // Fully-utilize the device by running a work-group per compute unit.
         // Add a factor more work-groups than compute units to fully utilizes the device and hide latencies.
-        const std::uint32_t __max_cu = oneapi::dpl::__internal::__max_compute_units(__q_local);
+        const std::uint32_t __max_cu = oneapi::dpl::__internal::__max_compute_units(__q_local.get_device());
         std::uint32_t __n_groups = __max_cu * __oversubscription;
         std::uint32_t __iters_per_work_item_device_kernel =
             oneapi::dpl::__internal::__dpl_ceiling_div(__n_short, __n_groups * __work_group_size_short);
