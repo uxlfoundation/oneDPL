@@ -9,8 +9,7 @@
 #include <iostream>
 #include <sycl/sycl.hpp>
 
-// stb/*.h files can be found in the dev-utilities include folder.
-// e.g., $ONEAPI_ROOT/dev-utilities/<version>/include/stb/*.h
+// stb/*.h files are in the third_party folder of this sample.
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb/stb_image.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION

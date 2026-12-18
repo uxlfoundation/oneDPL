@@ -3,6 +3,9 @@ project(sepia-filter-ds)
 add_executable(sepia_sycl src/sepia_sycl.cpp)
 add_executable (sepia_policies src/sepia_policies.cpp)
 
+target_include_directories(sepia_sycl PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+target_include_directories(sepia_policies PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
+
 target_link_libraries(sepia_sycl oneDPL)
 target_link_libraries(sepia_policies oneDPL)
 

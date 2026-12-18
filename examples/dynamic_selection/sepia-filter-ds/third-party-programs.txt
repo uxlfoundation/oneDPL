@@ -16,7 +16,7 @@ terms are listed below.
 
 1.  Nothings STB Libraries
    
-stb/LICENSE
+third_party/stb/LICENSE
 
  This software is available under 2 licenses -- choose whichever you prefer.
  ------------------------------------------------------------------------------
