@@ -1556,9 +1556,10 @@ This RFC asks for the following decisions.
   supporting studies of the appendices in this RFC. The configuration syntax of [Section
   5.1](#51-benchmark-architecture) and [Appendix C](#appendix-c-proposed-configuration-files) is illustrative and is
   fixed with the implementation.
-- **Finalize the core benchmark late.** Finalize the core benchmark only after the checks of the offsets generator and
-  the baseline measurements. A validation on the original layouts is optional and is not a condition ([Section
-  6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)).
+- **Adopt and validate the core benchmark.** Adopt the initial core benchmark after the setup checks and the baseline
+  runs (see [Section 6.3.1](#631-validate-coverage-before-finalizing-the-core-benchmark)). Refine the benchmark suite
+  based on the sensitivity and redundancy study (see [Section 6.3.2](#632-sensitivity-and-redundancy-study)). Validation
+  against the original reference layouts is optional and is not a prerequisite for the initial adoption.
 - **Leave out of scope.** Advanced fitting, exhaustive sweeps and detailed statistical gating stay out of the initial
   proposal and can be separate proposals.
 
