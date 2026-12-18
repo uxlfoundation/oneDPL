@@ -1413,9 +1413,11 @@ The validation target is **coverage of performance behavior**, not a requirement
 absolute runtime of a particular real layout. A similar response to a change (the ratio of the old time to the new time)
 on a few implementations is evidence, not proof of universal equivalence.
 
-The core benchmark can be finalized ([Section 6.5](#65-proposed-decision)) when the setup checks of step 1 pass and the
-baseline runs of step 2 are done. The coverage is considered validated on real data when step 3 has been run and the
-following holds for the implementation changes of steps 3 and 4.
+The initial core benchmark can be adopted for routine measurement (see [Section 6.5](#65-proposed-decision)) once the
+setup checks of step 1 pass and the baseline runs of step 2 establish stable timings and an acceptable execution cost.
+Its sensitivity to implementation changes is validated through the optimization experiments of step 4 and the subsequent
+review of the benchmark suite in step 5. The coverage of the real workload behavior is considered validated only when
+the optional step 3 has been run and the following criterion holds for the implementation changes of steps 3 and 4.
 
 For each practically significant performance regression observed on a reference workload, at least one relevant core
 benchmark point should exhibit a regression that is distinguishable from measurement noise and sufficiently large to
