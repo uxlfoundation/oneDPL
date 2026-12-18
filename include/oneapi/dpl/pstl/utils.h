@@ -1224,26 +1224,28 @@ struct __min_nested_type_size<oneapi::dpl::__internal::tuple<_T, _Ts...>>
         std::min({__min_nested_type_size<_T>::value, __min_nested_type_size<_Ts>::value...});
 };
 
-// The largest type within a set of potentially nested template types, explored as for __min_nested_type_size.
-template <typename _T>
-struct __max_nested_type_size
+// The largest object loaded by an element access returning _Ref (e.g. the subscript type of a range):
+// a referenced object is loaded whole, the members of a tuple returned by value (e.g. a zip) are loaded
+// separately, and any other value returned by value is computed rather than loaded, so it contributes 0.
+template <typename _Ref>
+struct __max_loaded_size
 {
-    constexpr static std::size_t value = sizeof(_T);
+    constexpr static std::size_t value = std::is_reference_v<_Ref> ? sizeof(std::remove_reference_t<_Ref>) : 0;
 };
 
 // The specializations below only handle non-empty tuples, tuple<> handled above.
 template <typename _T, typename... _Ts>
-struct __max_nested_type_size<std::tuple<_T, _Ts...>>
+struct __max_loaded_size<std::tuple<_T, _Ts...>>
 {
     constexpr static std::size_t value =
-        std::max({__max_nested_type_size<_T>::value, __max_nested_type_size<_Ts>::value...});
+        std::max({__max_loaded_size<_T>::value, __max_loaded_size<_Ts>::value...});
 };
 
 template <typename _T, typename... _Ts>
-struct __max_nested_type_size<oneapi::dpl::__internal::tuple<_T, _Ts...>>
+struct __max_loaded_size<oneapi::dpl::__internal::tuple<_T, _Ts...>>
 {
     constexpr static std::size_t value =
-        std::max({__max_nested_type_size<_T>::value, __max_nested_type_size<_Ts>::value...});
+        std::max({__max_loaded_size<_T>::value, __max_loaded_size<_Ts>::value...});
 };
 
 struct __swap_fn

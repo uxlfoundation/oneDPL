@@ -1089,19 +1089,8 @@ __find_or_elems_stageable()
     return std::is_reference_v<_SubscriptType> || std::is_copy_constructible_v<std::remove_cv_t<_SubscriptType>>;
 }
 
-// Bytes loaded per element of the range: a referenced element is loaded whole, while the components of a prvalue
-// (e.g. a zip tuple of references) are loaded separately, so the largest of them is used.
 template <typename _Range>
-constexpr std::size_t
-__find_or_elem_load_size()
-{
-    using _SubscriptType = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
-    if constexpr (std::is_reference_v<_SubscriptType>)
-        return sizeof(std::remove_reference_t<_SubscriptType>);
-    else
-        return oneapi::dpl::__internal::__max_nested_type_size<
-            oneapi::dpl::__internal::__value_t<std::decay_t<_Range>>>::value;
-}
+using __find_or_subscript_t = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
 
 // With __vector_size > 1, each work item reads __vector_size contiguous elements per iteration and votes less often.
 // Fewer, wider loads per element, at the cost of more registers and of reading a little past a match.
@@ -1299,9 +1288,15 @@ __find_or_vector_size()
     if constexpr (oneapi::dpl::unseq_backend::__find_or_brick_vectorizable<_Brick>::value &&
                   (__find_or_elems_stageable<_Ranges>() && ...))
     {
-        constexpr std::size_t __max_elem_size = std::max({__find_or_elem_load_size<_Ranges>()...});
+        constexpr std::size_t __max_elem_size =
+            std::max({oneapi::dpl::__internal::__max_loaded_size<__find_or_subscript_t<_Ranges>>::value...});
         constexpr std::size_t __max_bytes = 16;
-        return std::clamp<std::size_t>(__max_bytes / __max_elem_size, 1, 4);
+        constexpr std::size_t __max_vector_size = 4;
+        // Nothing loaded: only the vote frequency depends on the vector size
+        if constexpr (__max_elem_size == 0)
+            return __max_vector_size;
+        else
+            return std::clamp<std::size_t>(__max_bytes / __max_elem_size, 1, __max_vector_size);
     }
 #endif
     return 1;
