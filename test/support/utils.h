@@ -248,7 +248,9 @@ expect_equal(Iterator1 expected_first, Iterator2 actual_first, Size n, const cha
              const char* message)
 {
     size_t error_count = 0;
-    for (size_t k = 0; k < n && error_count < 10; ++k, ++expected_first, (void) ++actual_first)
+    // The cast is the conversion that the comparison did implicitly. An index of the type of n instead makes GCC 15
+    // report a false -Wstringop-overflow in callers that pass a signed distance
+    for (size_t k = 0; k < static_cast<size_t>(n) && error_count < 10; ++k, ++expected_first, (void) ++actual_first)
     {
         if (!is_equal_val(*expected_first, *actual_first))
         {
