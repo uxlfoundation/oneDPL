@@ -551,6 +551,28 @@ These recommendations form the basis of the benchmark design proposed in [Sectio
 
 ## 5. Benchmark design
 
+Based on the recommendations of [Section 4.9](#49-key-findings-and-recommendations-for-benchmark-design), this RFC
+proposes two separate benchmarks, one for the offset-based overload and one for the fixed-length overload of
+`reduce_by_segment`.
+
+The benchmarks share the infrastructure for configuration processing, input value generation, correctness verification,
+measurement, and reporting, while they specify the segment layouts in different ways.
+
+```mermaid
+flowchart TD
+    infra["Common benchmark infrastructure<br/>configuration, input values, verification, timing, reporting"]
+    offsets_bench["Offsets benchmark"]
+    fixed_bench["Fixed-length benchmark"]
+    offsets_gen["Offsets generator<br/>(layout from a one-line description and a seed)"]
+    fixed_layout["Layout from L and M<br/>(no generator)"]
+    offsets_overload["Offset-based overload"]
+    fixed_overload["Fixed-length overload"]
+    infra --> offsets_bench
+    infra --> fixed_bench
+    offsets_bench --> offsets_gen --> offsets_overload
+    fixed_bench --> fixed_layout --> fixed_overload
+```
+
 ### 5.1 Benchmark architecture
 
 The offset-based and fixed-length overloads have separate benchmarks: separate executables, or separate registrations in
