@@ -115,7 +115,7 @@ This section describes the shapes of the segment lengths over all the uses.
 
 - **Statistics.** The statistics of the 16 reference inputs, which set the ranges of the generated layouts, are in
   [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs).
-- **Relation to the other classifications.** These families describe the data. [Table 16](benchmarking.md#table-16)
+- **Relation to the other classifications.** These families describe the data. [Table 15](benchmarking.md#table-15)
   relates them to the reporting families of Sections [5.3.5](benchmarking.md#535-offset-based-segments) and
   [5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection) and to the classes of
   [Section 4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members).

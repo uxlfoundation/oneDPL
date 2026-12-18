@@ -560,7 +560,7 @@ how the segments are produced: each benchmark has one way only. The fixed-length
 from its configuration and computes `n = len * m` with a multiplication that is checked for overflow. It allocates no
 array of offsets or lengths.
 
-<a id="table-12"></a>**Table 12. Responsibilities of the two benchmarks.** One row per responsibility: how the offsets
+<a id="table-8"></a>**Table 8. Responsibilities of the two benchmarks.** One row per responsibility: how the offsets
 benchmark and the fixed-length benchmark handle it.
 
 | Responsibility | Offsets benchmark | Fixed-length benchmark |
@@ -625,7 +625,7 @@ The offsets generator turns the description of a layout into the offsets that ar
 
 - **Input.** One benchmark point: the input size N, the number of segments M or the target mean length, the distribution
   of the lengths (one fixed length, a uniform range or a histogram, optionally with one dominant segment), the order of
-  the segments and a seed. [Table 8](#table-8) lists these controls.
+  the segments and a seed. [Table 9](#table-9) lists these controls.
 - **Output.** An array of M+1 offsets: offset i is the position in the input at which segment i begins, the first offset
   is 0 and the last is N. With it come N, M and the diagnostics of the layout (the realized statistics and both
   histograms).
@@ -637,10 +637,10 @@ nonnegative lengths, including the special case of equal lengths. Fixed-length c
 5.1](#51-benchmark-architecture). The design is a proposal motivated by the evidence in [Section
 4](#4-workload-characterization).
 
-Keep the input controls separate from the computed diagnostics. [Table 8](#table-8) lists the controls of the offsets
+Keep the input controls separate from the computed diagnostics. [Table 9](#table-9) lists the controls of the offsets
 generator. For each control, it gives the empirical motivation and the initial choice.
 
-<a id="table-8"></a>**Table 8. Controls of the offsets generator.** One row per control: the observation that motivates
+<a id="table-9"></a>**Table 9. Controls of the offsets generator.** One row per control: the observation that motivates
 it and the initial choice.
 
 | Control | Empirical motivation | Initial choice |
@@ -656,7 +656,7 @@ it and the initial choice.
 
 #### 5.2.1 Options for the benchmark data
 
-The segment layouts can be provided in four ways ([Table 9](#table-9)). They were compared by five criteria:
+The segment layouts can be provided in four ways ([Table 10](#table-10)). They were compared by five criteria:
 
 1. **Real uses.** The data represent documented uses.
 2. **Reproducible.** A layout is the same on every machine.
@@ -664,7 +664,7 @@ The segment layouts can be provided in four ways ([Table 9](#table-9)). They wer
 4. **No data files.** Nothing has to be delivered to the benchmark machines.
 5. **Identical inputs for oneDPL and CUB.** Both can be given the same inputs.
 
-<a id="table-9"></a>**Table 9. Options for the benchmark data.** One row per option: its strengths, its weaknesses and
+<a id="table-10"></a>**Table 10. Options for the benchmark data.** One row per option: its strengths, its weaknesses and
 the verdict.
 
 | Option | Strengths | Weaknesses | Verdict |
@@ -790,11 +790,11 @@ suite does not cover the full Cartesian product of presets and sizes.
 
 #### 5.3.2 Exact synthetic presets and diagnostics
 
-All weighted histograms below specify `length:weight` with integer weights. [Table 10](#table-10) gives analytical
+All weighted histograms below specify `length:weight` with integer weights. [Table 12](#table-12) gives analytical
 statistics before measurement; uniform CV is a population target. Exact histogram counts require M to be a multiple of
 the sum of weights.
 
-<a id="table-10"></a>**Table 10. Presets of the offsets benchmark.** One row per preset: its definition and its
+<a id="table-12"></a>**Table 12. Presets of the offsets benchmark.** One row per preset: its definition and its
 analytical mean, CV and max/mean.
 
 | Preset | Definition | Mean | CV | Max / mean |
@@ -848,9 +848,9 @@ benchmark has 54 points: 30 of the offsets benchmark and 24 of the fixed-length 
 A controlled comparison changes one property of the input and keeps the others, so that a difference of the times can be
 attributed to that property. Choose such matched pairs before adding more combinations. A change of one property may
 force a change of another: e.g. with more empty segments at the same N and M the other segments are longer. [Table
-14](#table-14) states for every question what is changed and what really stays constant.
+13](#table-13) states for every question what is changed and what really stays constant.
 
-<a id="table-14"></a>**Table 14. Controlled comparisons.** One row per question: what is changed and what is held
+<a id="table-13"></a>**Table 13. Controlled comparisons.** One row per question: what is changed and what is held
 constant.
 
 | Question | Change | Hold constant |
@@ -868,11 +868,11 @@ effect of CV or of max/mean. Use further matched histograms in extended experime
 
 #### 5.3.5 Offset-based segments
 
-This subsection lists the benchmark points of the offsets overload. Each row of [Table 15](#table-15) gives one
+This subsection lists the benchmark points of the offsets overload. Each row of [Table 14](#table-14) gives one
 reporting family, the presets in it, and the number of elements N at which they are run. Where a row says "each", every
 preset of the row is run at each listed N. The notes below the table explain the choice of N.
 
-<a id="table-15"></a>**Table 15. Core benchmark points of the offsets overload.** One row per reporting family: its
+<a id="table-14"></a>**Table 14. Core benchmark points of the offsets overload.** One row per reporting family: its
 presets and the input sizes N at which they run.
 
 | Family | Presets | N (elements) |
@@ -891,7 +891,7 @@ presets and the input sizes N at which they run.
 **30 offset-based points.** Notes on the choice of N and on reporting:
 
 - **Lower N for fixed_4, short_tail and extreme_tail.** These three presets share the lower N of 2<sup>17</sup>, so that
-  they can be compared with one another (the tail comparison of [Table 14](#table-14)). The preset fixed_4 therefore
+  they can be compared with one another (the tail comparison of [Table 13](#table-13)). The preset fixed_4 therefore
   joins the mean-length comparison of the regular presets only at N = 2<sup>24</sup>.
 - **Why 2<sup>17</sup>.** One repetition of the histogram of extreme_tail has 32768 segments and 131072 elements, so
   2<sup>17</sup> is the smallest N at which its weights are exact. The largest length of extreme_tail remains 6000 as N
@@ -912,9 +912,9 @@ The same shapes are grouped in four ways in this document, each for its own purp
 - **Reporting families above.** They group the presets.
 - **Rows of the template of [Section 6.3](#63-sensitivity-and-redundancy-study).** They combine reporting families.
 
-[Table 16](#table-16) relates the four.
+[Table 15](#table-15) relates the four.
 
-<a id="table-16"></a>**Table 16. The reporting families and the other groupings.** One row per reporting family of the
+<a id="table-15"></a>**Table 15. The reporting families and the other groupings.** One row per reporting family of the
 offsets benchmark, or several with the same mapping: the class of [Section
 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members) that its presets represent, the family of
 [Table E2](benchmarking_real_uses.md#table-e2), and the row of the template of [Section
@@ -956,9 +956,9 @@ Use `L` and `M` as independent controls. `N=M*L` is derived.
 - **Changing M at fixed L changes N as well.** A fixed-N sweep changes L and M together, so neither sweep alone isolates
   all effects.
 
-The points can be selected in four ways ([Table 17](#table-17)).
+The points can be selected in four ways ([Table 16](#table-16)).
 
-<a id="table-17"></a>**Table 17. Ways to select fixed-length points.** One row per selection: the question it answers
+<a id="table-16"></a>**Table 16. Ways to select fixed-length points.** One row per selection: the question it answers
 and how to run it.
 
 | Selection | What it answers | How to run |
@@ -980,7 +980,7 @@ Core benchmark points are a compact initial subset, not the Cartesian product of
 - **Sources of the anchors.** [Appendix E.3](benchmarking_real_uses.md#e3-uses-of-segments-of-one-length) lists the
   documented uses behind the application anchors.
 
-<a id="table-18"></a>**Table 18. Core benchmark points of the fixed-length overload.** One row per length L: its small
+<a id="table-17"></a>**Table 17. Core benchmark points of the fixed-length overload.** One row per length L: its small
 and its large or anchor number of segments M, and the basis for including it.
 
 | L | Small M | Large / anchor M | Basis for inclusion |
@@ -1003,7 +1003,7 @@ and its large or anchor number of segments M, and the basis for including it.
 - **Anchors and other M values.** The exact documented anchors are the CuPy sweep at L=1 and 32, the CCCL L=2
   reproducer, conf5, and the CEED L=512 benchmark configuration; other M values are representative choices or
   application-scale configurations, not measured production calls. ([S2][s2], [S3][s3], [S4][s4], [S19][s19])
-- **L=1024.** It is the threshold of a code path (the MindSpore condition of [Table 18](#table-18)), not evidence that
+- **L=1024.** It is the threshold of a code path (the MindSpore condition of [Table 17](#table-17)), not evidence that
   this exact length is frequent.
 - **Points of L = 4,194,304.** These are trace columns of the Airbender prover. The points deliberately use fewer
   columns (M = 1 and 4) than the cited proof tree of 12 to 192 columns; a larger point at M=12 or 96 belongs to the
@@ -1044,9 +1044,9 @@ Compare the fixed-length results as follows:
 
 This subsection lists the axes that go beyond the core benchmark points of [Section 5.3.5](#535-offset-based-segments)
 and [Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection). Each row of [Table
-19](#table-19) names an additional axis and gives the reason for it or what it covers. These axes are optional.
+18](#table-18) names an additional axis and gives the reason for it or what it covers. These axes are optional.
 
-<a id="table-19"></a>**Table 19. Extended coverage.** One row per additional axis: what it covers and the reason for it.
+<a id="table-18"></a>**Table 18. Extended coverage.** One row per additional axis: what it covers and the reason for it.
 
 | Additional axis | Content and reason |
 |---|---|
@@ -1073,11 +1073,11 @@ The core benchmark of [Section 5.3.3](#533-proposed-core-benchmark-inputs) varie
 [#2902 survey][usage] shows that real uses also differ in the types of the input values, of the accumulator and of the
 result (e.g. `int32` values summed into `int64`) and in the operation. These form a separate axis of the benchmark. Keep
 the type and the operation in the settings of the benchmark, not in the offsets generator or in the configuration of the
-fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 21](#table-21) proposes extended
+fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 19](#table-19) proposes extended
 cases; they depend on the support of the API and of the backend and are not combined with every one of the 54 core
 benchmark layouts.
 
-<a id="table-21"></a>**Table 21. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
+<a id="table-19"></a>**Table 19. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
 proposed coverage of types and operations.
 
 | Evidence from #2902 | Proposed type / operation coverage |
@@ -1202,12 +1202,12 @@ Integration into the existing benchmark suite:
 
 #### 5.5.2 Implementation status
 
-[Table 13](#table-13) gives the state of every part that the two benchmarks need. A part is in one of three states: it
+[Table 21](#table-21) gives the state of every part that the two benchmarks need. A part is in one of three states: it
 exists in the oneDPL benchmark suite, it exists in a prototype that is not merged, or it is new, i.e. still to be
 written. The benchmark suite has the runner, the measurement harness and a benchmark of the key-based
 `reduce_by_segment`; everything else is in the prototype or is new.
 
-<a id="table-13"></a>**Table 13. Implementation status.** One row per area: its status.
+<a id="table-21"></a>**Table 21. Implementation status.** One row per area: its status.
 
 | Area | Status |
 |---|---|
@@ -1242,7 +1242,7 @@ same workloads and the same protocol.
 
 For a family of k points, report the geometric mean `G = exp(sum(log(S_i)) / k)`. The families are:
 
-- **Offsets overload.** The rows of [Table 15](#table-15) ([Section 5.3.5](#535-offset-based-segments)).
+- **Offsets overload.** The rows of [Table 14](#table-14) ([Section 5.3.5](#535-offset-based-segments)).
 - **Fixed-length overloads.** The short, medium and long reporting families of [Section
   5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection).
 
@@ -1445,7 +1445,7 @@ sub-groups and work-groups.
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
 - **Fill the table.** The rows of [Table 25](#table-25) group the families of [Section
-  5.3.5](#535-offset-based-segments) as [Table 16](#table-16) shows. The table is a template, not measured results;
+  5.3.5](#535-offset-based-segments) as [Table 15](#table-15) shows. The table is a template, not measured results;
   populate it with the percentage change in latency and uncertainty, or N/A if the variant is not applicable.
 
 <a id="table-25"></a>**Table 25. Template of the sensitivity study of the offsets overload.** One row per workload
