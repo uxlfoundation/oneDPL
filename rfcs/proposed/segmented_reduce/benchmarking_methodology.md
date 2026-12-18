@@ -13,14 +13,14 @@ Table of contents:
 - [F.7 Judging the fixed-length overloads](#f7-judging-the-fixed-length-overloads)
 - [References and provenance](#references-and-provenance)
 
-This appendix details the measurement and judging methods behind Sections [6](benchmarking.md#6-measurement-methodology)
-and [7](benchmarking.md#7-evaluation-and-adoption); where it and Sections
-[6](benchmarking.md#6-measurement-methodology)-[7](benchmarking.md#7-evaluation-and-adoption) differ, Sections
-[6](benchmarking.md#6-measurement-methodology)-[7](benchmarking.md#7-evaluation-and-adoption) apply. The statistical
+This appendix details the measurement and judging methods behind Sections [7](benchmarking.md#7-measurement-methodology)
+and [8](benchmarking.md#8-evaluation-and-adoption); where it and Sections
+[7](benchmarking.md#7-measurement-methodology)-[8](benchmarking.md#8-evaluation-and-adoption) differ, Sections
+[7](benchmarking.md#7-measurement-methodology)-[8](benchmarking.md#8-evaluation-and-adoption) apply. The statistical
 procedure of [F.5](#f5-how-results-are-judged) and [F.7](#f7-judging-the-fixed-length-overloads) is an optional
 candidate for future automation: it does not impose acceptance gates or mandatory A/A rounds on the initial
 implementation, and its thresholds are provisional until they are validated ([Section
-7.2](benchmarking.md#72-validate-coverage-before-finalizing-the-core)). Where [F.5](#f5-how-results-are-judged) and
+8.2](benchmarking.md#82-validate-coverage-before-finalizing-the-core)). Where [F.5](#f5-how-results-are-judged) and
 [F.7](#f7-judging-the-fixed-length-overloads) say that a run includes something, that a mean must not exceed a bound or
 that a result fails the change, they describe this candidate procedure, not a requirement of this RFC.
 
@@ -37,7 +37,7 @@ that a result fails the change, they describe this candidate procedure, not a re
     first, i.e. of the last four warm-up calls and the timed ones, together with the mean and the spread.
   - **The column `trial`.** The number of calls that the CSV reports (the column `trial`) is the number of these calls,
     i.e. 4 plus the timed calls.
-  - **Target estimator.** The target estimator is that of [Section 6](benchmarking.md#6-measurement-methodology).
+  - **Target estimator.** The target estimator is that of [Section 7](benchmarking.md#7-measurement-methodology).
 - **Cache state.** Cold by default.
   - **Cold state.** The benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the harness. This build
     goes through a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per core,
@@ -45,7 +45,7 @@ that a result fails the change, they describe this candidate procedure, not a re
     primbench ([S4][s4]) flush it by default.
   - **Which state is primary.** The existing workflow of the oneDPL benchmarks measures both states in its weekly run
     and the warm state by default in a run started by hand. Which state the primary measurements of these two benchmarks
-    use is one of the decisions requested ([Section 7.5](benchmarking.md#75-proposed-decision)).
+    use is one of the decisions requested ([Section 8.5](benchmarking.md#85-proposed-decision)).
   - **What the flush guarantees.** The flush aims to make every call read its input from memory, whatever the size of
     that cache, but it does not guarantee a particular state of the cache or that every access misses, and it does not
     make devices directly comparable.
@@ -66,7 +66,7 @@ that a result fails the change, they describe this candidate procedure, not a re
 - **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
   the input size and the number of offsets fit into 32 bits, as in most CSR data, else of the type `SEGTYPE` (default
   `std::size_t`); the CSV records the width (`offset_bits`).
-- **Included and excluded.** As defined in [Section 6](benchmarking.md#6-measurement-methodology), with the reasons in
+- **Included and excluded.** As defined in [Section 7](benchmarking.md#7-measurement-methodology), with the reasons in
   [F.2](#f2-what-the-time-of-a-call-consists-of); the reads back to the host are those of the small values that the
   algorithm needs there.
 - **Why.**
@@ -96,7 +96,7 @@ outside the timed call, so the times of CUB lack this part of the fixed cost.
 ## F.3 Normalization of the times across devices
 
 This section is descriptive: cross-device normalization is outside the scope of the initial proposal ([Section
-7.1](benchmarking.md#71-regression-policy)), and nothing in it is required of the initial implementation. oneDPL and CUB
+8.1](benchmarking.md#81-regression-policy)), and nothing in it is required of the initial implementation. oneDPL and CUB
 run on different GPUs, so their raw times compare both the code and the GPU. Decisions use the raw times
 ([F.5](#f5-how-results-are-judged)); two numbers can separate the speed of the memory of a GPU from the work of the
 code:
@@ -136,8 +136,8 @@ For every point and device the benchmark reports the median time, the number of 
 the warm-up calls; the `trial` column of the existing CSV also counts four warm-up calls,
 [F.1](#f1-measurement-protocol)), the number of segments, the width of the offsets, for the offsets benchmark the
 version of the generator and the layout hash, for the fixed-length benchmark the canonical (L, M) identifier (Sections
-[4.5](benchmarking.md#45-two-benchmarks-shared-configuration-infrastructure) and
-[4.6](benchmarking.md#46-reproducibility-and-integration)). The report adds the ratio to the key-based
+[5.5](benchmarking.md#55-two-benchmarks-shared-configuration-infrastructure) and
+[5.6](benchmarking.md#56-reproducibility-and-integration)). The report adds the ratio to the key-based
 `reduce_by_segment` on the same segments and the effective bandwidth `B / T`, with the logical byte count `B` of the
 call:
 
@@ -164,7 +164,7 @@ and over the set, and on every point of the core by a bound on a single point. T
 estimate of a point, these bounds, the re-measurement, the handling of failures, the comparison with CUB, the other
 points, where the rules apply, and the reasons for the bounds. A ratio here is new / old, so the geometric mean `G`
 below is the inverse of the geometric mean of the speedups `S = T_old / T_new` of [Section
-7](benchmarking.md#7-evaluation-and-adoption); cache modes, devices and overloads are not combined.
+8](benchmarking.md#8-evaluation-and-adoption); cache modes, devices and overloads are not combined.
 
 - **Rounds and a point.**
   - **Rounds.** A change is measured in at least 6 rounds, in pairs (an even number of rounds). A round runs every point
@@ -232,13 +232,13 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
     excluded from every rule and leaves the means, and the report lists it.
   - **Too few samples.** The number of samples of a version of a point is the number of its timed calls, without the
     warm-up calls, the smallest over its runs in the rounds of the A/B run, the re-measurement included. If either
-    version has fewer than 10 samples, the rule of [Section 6](benchmarking.md#6-measurement-methodology) applies: the
+    version has fewer than 10 samples, the rule of [Section 7](benchmarking.md#7-measurement-methodology) applies: the
     point is remeasured or reported as inconclusive. The report lists these points.
   - **The driver.** The driver of the A/B run starts every run itself, with the benchmark binary and its configuration
     of the point, or with the runner on a configuration of one point, in a data directory of its own for every run,
     because the runner erases the earlier files of the benchmark in its data directory; with the runner it passes `-e`,
     so that a failed or skipped run shows in the exit status, and `-t 600`.
-- **CUB.** This comparison is descriptive only ([Section 7.1](benchmarking.md#71-regression-policy)); the rule below
+- **CUB.** This comparison is descriptive only ([Section 8.1](benchmarking.md#81-regression-policy)); the rule below
   belongs to the candidate procedure.
   - **The rule.** A core point is slower than CUB when its time exceeds that of CUB on the paired device by more than
     `delta_i`. A change must not make slower than CUB a core point that was not slower before.
@@ -248,7 +248,7 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
     device, measured by the same protocol. The number of such points therefore does not grow through a significant
     slowdown.
   - **A tripwire.** The status depends on the pair of devices, so it is a tripwire, not a property of the code ([Section
-    6.1](benchmarking.md#61-types-and-operations-a-separate-benchmark-axis)).
+    7.1](benchmarking.md#71-types-and-operations-a-separate-benchmark-axis)).
   - **Points without a CUB time.** The CUB times lack the allocation of the temporary memory (see
     [F.2](#f2-what-the-time-of-a-call-consists-of)); a point without a CUB time (not measured, e.g. at its full size, a
     failure of CUB, no paired device or a layout hash different from that of the oneDPL result) is not judged by this
@@ -272,7 +272,7 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
   For the 54 core points this is at least 1,728 runs per device and cache state, up to about 1.4 hours of timed calls
   alone, before the warm-up calls, the preparation of the inputs, the cache flushes and the re-measurements. This cost
   is one reason why the procedure is a candidate and not a part of the initial protocol ([Section
-  7.4](benchmarking.md#74-suite-cost)).
+  8.4](benchmarking.md#84-suite-cost)).
 - **Why these bounds.** 3 % is the floor of `delta_i`: it equals `3 * sigma_i` for `sigma_i = 1 %`, a quiet point; `3 *
   sigma_i` widens it for a noisier one. The bounds on the means, 1.02 for a family and 1.00 for the set, are tighter
   than the 10 % bound for one point because a mean of several points is less noisy. The allowance for the noise of a
@@ -282,14 +282,14 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
   to a structural problem. The numbers of rounds (6 for an A/B run, 10 for an A/A run), the share 0.8 and the limit of
   5 % on `sigma_i` are engineering choices; the share 0.8 lets one round of six, or two of twelve, disagree with the
   verdict. These thresholds are provisional until they are validated ([Section
-  7.2](benchmarking.md#72-validate-coverage-before-finalizing-the-core)).
+  8.2](benchmarking.md#82-validate-coverage-before-finalizing-the-core)).
 
 ## F.6 Measurement of the fixed-length overloads
 
 - **Protocol.** The protocol of [F.1](#f1-measurement-protocol), with a device execution policy: cold by default and
   also warm as a separate diagnostic, the same harness and the same values, so that the fixed-length overloads, the
   offsets overload and CUB read identical inputs, laid out as described in [Section
-  4.5](benchmarking.md#45-two-benchmarks-shared-configuration-infrastructure). As for the offsets, `num_segments` and
+  5.5](benchmarking.md#55-two-benchmarks-shared-configuration-infrastructure). As for the offsets, `num_segments` and
   `segment_length` are passed in 32 bits when the input size fits into 32 bits, else in 64 bits; the CSV records the
   width. The benchmark verifies its result as `reduce_by_segment_offsets` does (the same reference, tolerance and NaN
   rule; the reference sums the segments of the layout).
@@ -320,7 +320,7 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
   take `delta_i = 3 %`. All core points of this benchmark are judged as one set, so the bound on the set (1.00, stricter
   than the 1.02 of a family) is the mean bound that decides for the later versions; the CUB rule and the 2x mark apply
   to the core points that have a CUB time; the other points are reported only. The reporting families of [Section
-  5.3](benchmarking.md#53-fixed-length-segments-parameters-and-core-selection) (short, medium, long) are reported
+  6.3](benchmarking.md#63-fixed-length-segments-parameters-and-core-selection) (short, medium, long) are reported
   separately, but not bounded separately when they have too few core points for a mean of their own; a loss in one
   family shows in the mean of the set, and a loss of one point beyond 10 % is caught by the 10 % rule.
 - **The first version.** The first implementation of these overloads for device policies ([S1][s1]) has no old version:
