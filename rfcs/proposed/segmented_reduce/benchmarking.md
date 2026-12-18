@@ -41,7 +41,7 @@ Table of contents:
   - [6.2 Validate coverage before finalizing the core
     benchmark](#62-validate-coverage-before-finalizing-the-core-benchmark)
   - [6.3 Sensitivity and redundancy study](#63-sensitivity-and-redundancy-study)
-  - [6.4 Suite cost](#64-suite-cost)
+  - [6.4 Benchmark suite execution cost](#64-benchmark-suite-execution-cost)
   - [6.5 Proposed decision](#65-proposed-decision)
 - [7. Open questions](#7-open-questions)
 - [Appendix A. Statistics and full distributions of the reference
@@ -104,11 +104,13 @@ optional. The layouts of the offsets benchmark come from an offsets generator: a
 offsets of a layout from a one-line description with a seed (the number that starts its random-number generator: the
 same seed gives the same layout), so that no data files are needed and oneDPL and CUB get the same segments ([Section
 5.1](#51-offsets-generator-requirements)). The fixed-length benchmark needs no generator: its layout is given by L and
-M. The core benchmark is the small set of configurations of both benchmarks for routine regression checks ([Section
+M.
+
+The core benchmark is the small set of configurations of both benchmarks for routine regression checks ([Section
 5.2](#52-proposed-core-benchmark-inputs)); other configurations extend it ([Section
 5.2.4](#524-extended-and-real-data-coverage)). Use completed-call latency (the time on the host from the call until it
 has completed) as the primary metric; report performance per workload and per family (a group of similar layouts,
-[Section 5.2.2](#522-offset-based-segments)) as well as overall. Keep the suite independent of the current
+[Section 5.2.2](#522-offset-based-segments)) as well as overall. Keep the benchmark suite independent of the current
 implementation and its dispatch thresholds.
 
 For a contiguous partition, `N` is the input size, `M` the number of segments, and `L[i]` the length of segment `i`. The
@@ -489,7 +491,7 @@ What this means for the oneDPL benchmarks:
 
 - **N is derived.** The fixed-length benchmarks use L and M directly; N follows from their product.
 - **Boundary cases stay separate.** Partial or empty trailing segments are separate boundary cases, not the regular
-  performance suite.
+  performance benchmark suite.
 
 ### 4.8 Additional evidence from library call sites (#2902)
 
@@ -573,7 +575,7 @@ the verdict.
 | Option | Strengths | Weaknesses | Verdict |
 |---|---|---|---|
 | Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs ([Section 4.5](#45-limits-of-synthetic-modeling)) | not required; the presets isolate one characteristic each instead ([Section 5.1.3](#513-exact-synthetic-presets-and-diagnostics)) |
-| Real files: the row offsets of matrices and graphs from public collections | real shapes, the common practice of the SpMV literature ([Appendix D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)) | one size per file, hundreds of MB to download and convert, few kinds of applications | not in the routine suite; used to validate the coverage and on demand ([Appendix B](#appendix-b-real-data-files)) |
+| Real files: the row offsets of matrices and graphs from public collections | real shapes, the common practice of the SpMV literature ([Appendix D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)) | one size per file, hundreds of MB to download and convert, few kinds of applications | not in the routine benchmark suite; used to validate the coverage and on demand ([Appendix B](#appendix-b-real-data-files)) |
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](benchmarking_existing_benchmarks.md#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
 | The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
@@ -588,10 +590,10 @@ Only the offsets generator meets criteria 2 to 5:
 It meets criterion 1 only in part. A generated layout reproduces what its parameters describe: the distribution of the
 lengths, the empty segments, the order and a dominant segment. Whatever else a real input has is lost. The offsets
 generator thus shares the weakness of any synthetic data: its times need not equal those of real inputs. Real data are
-nevertheless not delivered to the benchmark machines for the routine suite, which runs generated layouts only. Instead,
-the offsets benchmark can load the offsets of a layout from a file, in the format in which the offsets generator writes
-its layouts ([Appendix B.1](#b1-file-format-of-the-segments)). A real layout can then be run where it is needed, e.g.
-for the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark).
+nevertheless not delivered to the benchmark machines for the routine benchmark suite, which runs generated layouts only.
+Instead, the offsets benchmark can load the offsets of a layout from a file, in the format in which the offsets
+generator writes its layouts ([Appendix B.1](#b1-file-format-of-the-segments)). A real layout can then be run where it
+is needed, e.g. for the validation of [Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark).
 
 #### 5.1.2 Numerical calibration
 
@@ -621,8 +623,8 @@ The presets of [Section 5.1.3](#513-exact-synthetic-presets-and-diagnostics) are
 values (lengths, ranges and weights) are proposed by this RFC, and their statistics (mean, CV, max/mean) are derived
 from these values by arithmetic. The selected values of N are engineering starting points: they bracket many observed
 sizes and show the overhead of a call (small N) as well as its throughput (large N). 2<sup>16</sup> is smaller than the
-input size of every one of the 16 reference layouts and deliberately probes that regime. The regular suite is not a full
-Cartesian product of presets and sizes.
+input size of every one of the 16 reference layouts and deliberately probes that regime. A regular run of the benchmark
+suite does not cover the full Cartesian product of presets and sizes.
 
 #### 5.1.3 Exact synthetic presets and diagnostics
 
@@ -808,7 +810,7 @@ files above.
 #### 5.1.6 Reproducibility and integration
 
 This section lists what a benchmark checks before it allocates its input, what it records for every point so that a
-result can be reproduced, and how the benchmarks fit into the existing suite.
+result can be reproduced, and how the benchmarks fit into the existing benchmark suite.
 
 Checks before the allocation:
 
@@ -833,7 +835,7 @@ Every point records:
 A/B comparisons (the old and the new implementation on the same input) and comparisons of the two overloads must use
 identical values and identical segment boundaries.
 
-Integration into the existing suite:
+Integration into the existing benchmark suite:
 
 - **Reuse.** Reuse the region files (the configuration files of the benchmarks, `segment_regions*.txt`), the runner
   option `-g` (it selects the region file), `segment_generator.hpp` and `seggen` of the prototype ([Section
@@ -849,8 +851,8 @@ Integration into the existing suite:
 
 [Table 13](#table-13) gives the state of every part that the two benchmarks need. A part is in one of three states: it
 exists in the oneDPL benchmark suite, it exists in a prototype that is not merged, or it is new, i.e. still to be
-written. The suite has the runner, the measurement harness and a benchmark of the key-based `reduce_by_segment`;
-everything else is in the prototype or is new.
+written. The benchmark suite has the runner, the measurement harness and a benchmark of the key-based
+`reduce_by_segment`; everything else is in the prototype or is new.
 
 <a id="table-13"></a>**Table 13. Implementation status.** One row per area: its status.
 
@@ -863,11 +865,11 @@ everything else is in the prototype or is new.
 | Core benchmark configuration files | The prototype has files of an earlier set of points; files for the 30 + 24 points of [Appendix C](#appendix-c-proposed-configuration-files) in the syntax of the parser are new |
 | Measurement harness | Exists: warm-up, target time, cold and warm builds. It differs from the target protocol in two things: the reported median still includes the warm-up calls, and the cold build writes the buffer that it goes through before every call to evict the input from the cache, instead of reading it ([Section 5.3](#53-measurement-methodology), [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol)) |
 | Runner and reporting | The runner exists. In the prototype: its options for the region file, for a timeout and for a strict exit status (a failed or skipped run fails the whole run). New: the selection of the core benchmark or the extended set, the matching of the results by layout identifier, and the results per family |
-| Validation | New: coverage, with real data as an option ([Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)), optimization sensitivity ([Section 6.3](#63-sensitivity-and-redundancy-study)), elapsed suite cost ([Section 6.4](#64-suite-cost)) |
+| Validation | New: coverage, with real data as an option ([Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)), optimization sensitivity ([Section 6.3](#63-sensitivity-and-redundancy-study)), execution cost of the benchmark suite in elapsed time ([Section 6.4](#64-benchmark-suite-execution-cost)) |
 
 Which sets run weekly, which in the A/B runs of a change, which locally and which on demand is not decided here: it is
-decided together with the time budget, from the measured elapsed time ([Section 6.4](#64-suite-cost)), not from the
-number of layout points.
+decided together with the time budget, from the measured elapsed time ([Section
+6.4](#64-benchmark-suite-execution-cost)), not from the number of layout points.
 
 ### 5.2 Proposed core benchmark inputs
 
@@ -1198,8 +1200,8 @@ dominant-segment layouts for offsets. Further rules for these cases:
 This section says what is reported for every point and for a change, how a regression is judged ([Section
 6.1](#61-regression-policy)), how the coverage of the core benchmark is validated (Sections
 [6.2](#62-validate-coverage-before-finalizing-the-core-benchmark) and [6.3](#63-sensitivity-and-redundancy-study)), what
-the suite costs ([Section 6.4](#64-suite-cost)) and which decisions are requested ([Section
-6.5](#65-proposed-decision)).
+the benchmark suite costs to execute ([Section 6.4](#64-benchmark-suite-execution-cost)) and which decisions are
+requested ([Section 6.5](#65-proposed-decision)).
 
 For every point report the latency T, the throughputs in elements per second (N/T) and in segments per second (M/T), the
 number of samples and their spread, the identifier or the hash of the layout, N, M, the type, the operation, the cache
@@ -1270,19 +1272,19 @@ family. The results per family and the worst regression show such a case.
 This section describes how to check, before the core benchmark is finalized, that it covers the performance behavior of
 real data. [Table 22](#table-22) lists five steps and the evidence that each step requires. Steps 1 and 2 check the
 setup and the timings. Steps 3 and 4 compare the core benchmark with the original reference layouts and with
-implementation variants. Step 3 is optional: it needs the real files, which are not part of the routine suite ([Appendix
-B](#appendix-b-real-data-files)), and it does not hold up the core benchmark. Step 5 changes the suite if needed. The
-text after the table says what counts as validated coverage.
+implementation variants. Step 3 is optional: it needs the real files, which are not part of the routine benchmark suite
+([Appendix B](#appendix-b-real-data-files)), and it does not hold up the core benchmark. Step 5 changes the benchmark
+suite if needed. The text after the table says what counts as validated coverage.
 
 <a id="table-22"></a>**Table 22. Steps of the validation of the coverage.** One row per step: the evidence it requires.
 
 | Step | Evidence required |
 |---|---|
 | 1. Setup checks | Offsets generator: exact N and M, valid offsets, reproducibility, and the same multiset of lengths in the two layouts of the ordering pair (empty_pair). Fixed-length benchmark: validated L and M, N=L*M checked for overflow, no allocation of offsets. Both: the same values and the same segment boundaries in the comparisons of the two overloads. |
-| 2. Baseline runs | Stable timings and the measured elapsed time of the suite on the supported devices |
+| 2. Baseline runs | Stable timings and the measured elapsed time of the benchmark suite on the supported devices |
 | 3. Real-data validation (optional) | Where the real files are available, compare the ratios of the old time to the new time on the original reference layouts and on the synthetic families; investigate regressions or performance regimes not reproduced by the core benchmark |
 | 4. Optimization experiments | Evaluate implementation alternatives or disable optional optimizations; record which workloads distinguish them |
-| 5. Review the suite | Add or replace points if they expose a practically relevant missed behavior; remove redundant points only with evidence |
+| 5. Review the benchmark suite | Add or replace points if they expose a practically relevant missed behavior; remove redundant points only with evidence |
 
 The validation target is **coverage of performance behavior**, not a requirement for a synthetic point to match the
 absolute runtime of a particular real layout. A similar response to a change (the ratio of the old time to the new time)
@@ -1371,20 +1373,20 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
   64 and 1024; the sweeps of the extended set fill these intervals ([Section
   5.2.4](#524-extended-and-real-data-coverage)).
 
-The suite runs in three execution modes. [Table 24](#table-24) shows the purpose of each mode.
+The benchmark suite runs in three execution modes. [Table 24](#table-24) shows the purpose of each mode.
 
-<a id="table-24"></a>**Table 24. Execution modes of the suite.** One row per mode: its purpose.
+<a id="table-24"></a>**Table 24. Execution modes of the benchmark suite.** One row per mode: its purpose.
 
 | Execution mode | Purpose |
 |---|---|
-| Core benchmark | 54 initial configurations (30 offsets, 24 fixed), for routine regression checks once cost is validated |
+| Core benchmark | 54 initial configurations (30 offsets, 24 fixed), for routine regression checks once the execution cost is validated |
 | Extended | On-demand sweeps and type/operation coverage; selected warm-cache and boundary cases |
 | Real data | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
 
-About the cost of these modes:
+About the execution cost of these modes:
 
-- **Measure the cost.** Measure the actual elapsed time of the suite, including the preparation, the cache eviction and
-  the repetitions.
+- **Measure the execution cost.** Measure the actual elapsed time of the benchmark suite, including the preparation, the
+  cache eviction and the repetitions.
 - **If the budget is exceeded.** If the regular budget is exceeded, reduce the secondary points or run them in turn (a
   secondary point is a second size of a preset, or one of several presets of a family) while preserving every family and
   the matched ordering pair.
@@ -1460,13 +1462,13 @@ Rules of the study:
 - **Purpose.** Use these experiments for validation, not to define the offsets generator around the current
   implementation.
 
-### 6.4 Suite cost
+### 6.4 Benchmark suite execution cost
 
-This section gives the size of the suite. [Table 27](#table-27) counts layout configurations: 30 offsets and 24
-fixed-length layouts in the core benchmark, and an extended set that is not finalized. A layout count is not a cost. The
-text after the table says what multiplies it.
+This section gives the size of the benchmark suite. [Table 27](#table-27) counts layout configurations: 30 offsets and
+24 fixed-length layouts in the core benchmark, and an extended set that is not finalized. A layout count is not an
+execution cost. The text after the table says what multiplies it.
 
-<a id="table-27"></a>**Table 27. Size of the suite.** One row per set: its number of layout configurations.
+<a id="table-27"></a>**Table 27. Size of the benchmark suite.** One row per set: its number of layout configurations.
 
 | Set | Layout configurations |
 |---|---:|
@@ -1476,7 +1478,7 @@ text after the table says what multiplies it.
 - **More executions.** Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number
   of executions. For example, the candidate procedure of [Appendix
   F.5](benchmarking_methodology.md#f5-how-results-are-judged) needs at least 32 runs of every core benchmark point per
-  device (see Cost there).
+  device (see Execution cost there).
 - **Layouts are not time.** Layout counts are not execution counts or elapsed time.
 - **Next step.** Measure the elapsed time for equivalent devices, repetitions, cache modes, preparation and baselines
   before fixing the budget. The proposal itself only simplifies the requirements of the offsets generator and the
@@ -1490,8 +1492,8 @@ This RFC asks for the following decisions.
   for the offsets overload only, and the shared benchmark configuration infrastructure.
 - **Approve the matrix and the protocol.** Approve the initial benchmark matrix ([Section
   5.2](#52-proposed-core-benchmark-inputs)), including the fixed-length selection strategy, and the common measurement
-  protocol (Sections [5.3](#53-measurement-methodology) and [6](#6-evaluation-and-adoption)), subject to validation of
-  coverage and suite cost.
+  protocol (Sections [5.3](#53-measurement-methodology) and [6](#6-evaluation-and-adoption)), subject to the validation
+  of the coverage and of the execution cost of the benchmark suite.
 - **Decide the cache state.** Decide the cache state of the primary measurements: cold, as [Section
   5.3](#53-measurement-methodology) proposes, with warm-cache measurements as a diagnostic on selected points, or warm.
 - **Keep the evidence in this RFC.** Keep the workload evidence of [Section 4](#4-workload-characterization) and the
@@ -1511,8 +1513,8 @@ This RFC leaves the following questions open. They are grouped by what they conc
 Data and inputs:
 
 - **Real files on demand.** Whether the real files of [Appendix B](#appendix-b-real-data-files) should become part of
-  the suite for runs on demand. This needs a review of the licenses of the SuiteSparse and SNAP data, because the files
-  would be downloaded to the benchmark machines.
+  the benchmark suite for runs on demand. This needs a review of the licenses of the SuiteSparse and SNAP data, because
+  the files would be downloaded to the benchmark machines.
 - **More reference inputs.** Whether to extend the reference inputs beyond the Williams and Bell-Garland matrices, e.g.
   to a sample of the SuiteSparse collection, or to the whole collection as Merrill and Garland do ([S56][s56]).
 - **Values of the real inputs.** Whether to take the values of the real inputs from the matrices instead of generating
@@ -1524,10 +1526,10 @@ Data and inputs:
 - **Host policies.** Whether the same layouts should also be used in the benchmarks of the host policies (the execution
   policies that run on the CPU).
 
-Cost:
+Execution cost:
 
-- **What to drop first.** What to drop first if the measured cost on a device exceeds the budget, e.g. the warm-cache
-  pass or the secondary points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)).
+- **What to drop first.** What to drop first if the measured execution cost on a device exceeds the budget, e.g. the
+  warm-cache pass or the secondary points ([Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)).
 
 Procedure:
 
@@ -1734,10 +1736,10 @@ How to read [Figure A2](#figure-a2):
 ## Appendix B. Real data files
 
 The real matrices and graphs are the reference for the generated layouts. The use of real files described here is not
-part of the proposed routine suite: the files serve for the optional validation of the coverage of the generated layouts
-against the original layouts ([Section 6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)) and for runs on
-demand. This appendix describes the file format of the segments, how the data are prepared, and how they would be
-delivered to the benchmarks.
+part of the proposed routine benchmark suite: the files serve for the optional validation of the coverage of the
+generated layouts against the original layouts ([Section
+6.2](#62-validate-coverage-before-finalizing-the-core-benchmark)) and for runs on demand. This appendix describes the
+file format of the segments, how the data are prepared, and how they would be delivered to the benchmarks.
 
 ### B.1 File format of the segments
 
@@ -1801,8 +1803,8 @@ Downloading on every run is not proposed, for two reasons:
 
 What this means for the oneDPL benchmarks:
 
-- Since the routine suite runs only generated layouts, the files are needed only for the coverage validation and for
-  runs on demand. So the second option suffices and no data repository is needed.
+- Since the routine benchmark suite runs only generated layouts, the files are needed only for the coverage validation
+  and for runs on demand. So the second option suffices and no data repository is needed.
 
 ## Appendix C. Proposed configuration files
 

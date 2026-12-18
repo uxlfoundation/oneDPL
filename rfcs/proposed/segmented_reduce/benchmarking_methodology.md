@@ -269,12 +269,12 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
   the compiler, the runtime or shared code, and does not judge a change; its list of points more than 10 % slower is
   informative, with no noise rule: it triggers a look, not a verdict. A local check is advisory: it uses a stored
   `sigma` and does not replace the A/B run.
-- **Cost.** For every core benchmark point an A/B run takes at least 6 rounds of two runs and an A/A run of at least 10
-  rounds of two runs, i.e. at least 32 runs, each a process with up to about 3 s of timed calls
+- **Execution cost.** For every core benchmark point an A/B run takes at least 6 rounds of two runs and an A/A run of at
+  least 10 rounds of two runs, i.e. at least 32 runs, each a process with up to about 3 s of timed calls
   ([F.1](#f1-measurement-protocol)). For the 54 core benchmark points this is at least 1,728 runs per device and cache
   state, up to about 1.4 hours of timed calls alone, before the warm-up calls, the preparation of the inputs, the cache
-  flushes and the re-measurements. This cost is one reason why the procedure is a candidate and not a part of the
-  initial protocol ([Section 6.4](benchmarking.md#64-suite-cost)).
+  flushes and the re-measurements. This execution cost is one reason why the procedure is a candidate and not a part of
+  the initial protocol ([Section 6.4](benchmarking.md#64-benchmark-suite-execution-cost)).
 - **Why these bounds.** 3 % is the floor of `delta_i`: it equals `3 * sigma_i` for `sigma_i = 1 %`, a quiet point; `3 *
   sigma_i` widens it for a noisier one. The bounds on the means, 1.02 for a family and 1.00 for the set, are tighter
   than the 10 % bound for one point because a mean of several points is less noisy. The allowance for the noise of a
@@ -305,15 +305,15 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
   ([S2][s2]); its numbers are comparable with those of oneDPL only with the caveats of any comparison between different
   harnesses.
 - **One segment.** On the points with `m = 1` the call is also compared with `oneapi::dpl::reduce` over the whole input,
-  the `reduce` benchmark of the suite on the same size: a call with one segment is a full reduction and should not be
-  slower than it. The ratio is reported, not judged.
+  the `reduce` benchmark in the same benchmark suite on the same size: a call with one segment is a full reduction and
+  should not be slower than it. The ratio is reported, not judged.
 - **Metrics.** The effective bandwidth is `B_fixed / T` ([F.4](#f4-metrics-and-reporting)), and the normalization of
   [F.3](#f3-normalization-of-the-times-across-devices) uses `B_fixed` in place of `B`.
 - **Not benchmarked.** Every point has `n = m * L`. A last segment that crosses the end of the input, segments beyond
   it, `num_segments <= 0`, `segment_length < 0` and `segment_length == 0` follow the semantics of the RFC (the rules for
   the types and negative values of `num_segments` and `segment_length`, and for bounding the input and negative offsets)
-  and are checked by the tests of the implementation, not by these benchmarks; their cost is a few comparisons on the
-  host.
+  and are checked by the tests of the implementation, not by these benchmarks; their execution cost is a few comparisons
+  on the host.
 
 ## F.7 Judging the fixed-length overloads
 
