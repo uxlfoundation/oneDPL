@@ -132,23 +132,11 @@ layouts, [Section 5.3.5](#535-offset-based-segments)), with a separate overall s
 
 ### 3.1 Decisions requested
 
-This RFC asks to approve the structure of the two benchmarks, the initial benchmark matrix and the measurement protocol,
-and to decide the cache state of the primary measurements: cold or warm. In the cold state the cache is flushed before
-every call, so that the call reads its input from memory; in the warm state an input that fits into the cache may stay
-there between the calls. [Section 6.5](#65-proposed-decision) lists the requested decisions in full.
-
-The appendices keep the supporting studies:
-
-- [Appendix A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) gives the full statistics and
-  distributions of the reference inputs;
-- [Appendix B](#appendix-b-real-data-files) describes the preparation of the real data files;
-- [Appendix C](#appendix-c-proposed-configuration-files) gives the proposed configuration files;
-- [Appendix D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)
-  reviews the existing benchmarks of segmented reduction;
-- [Appendix E](benchmarking_real_uses.md#appendix-e-real-uses-and-their-data) collects the real uses and their data;
-- [Appendix F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail) details the measurement
-  methodology;
-- [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) describes the `cop20k_A` ordering experiment.
+This RFC seeks approval of the benchmark architecture, the initial workload selection, and the measurement protocol. It
+also asks reviewers to decide whether to use cold-cache or warm-cache conditions for primary measurements. In the cold
+state the cache is flushed before every call, so that the call reads its input from memory; in the warm state an input
+that fits into the cache may stay there between the calls. [Section 6.5](#65-proposed-decision) lists the proposed
+decisions and conditions for initial adoption.
 
 ## 4. Workload characterization
 
