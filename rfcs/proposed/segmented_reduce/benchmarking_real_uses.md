@@ -117,8 +117,8 @@ This section describes the shapes of the segment lengths over all the uses.
   [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs).
 - **Relation to the other classifications.** These families describe the data. [Table 16](benchmarking.md#table-16)
   relates them to the reporting families of Sections [5.2.2](benchmarking.md#522-offset-based-segments) and
-  [5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-selection) and to the classes of [Section
-  4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members).
+  [5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-benchmark-selection) and to the classes of
+  [Section 4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members).
 - **Heavy tail.** In the classes of [Section
   4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members), e.g. `rail4284` and the
   degrees of the PPI graph are in the heavy-tail class, and the heavy-tail and extreme-tail classes together correspond
@@ -140,7 +140,7 @@ and [Appendix C](benchmarking.md#appendix-c-proposed-configuration-files) that c
 | Moderate spread | degrees of a protein interaction graph of graph learning (median 15, average 28.3, maximum 721) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (CV 0.55 to 0.72) | `uniform(a,b)` with a moderate spread (`broad`) |
 | Heavy tail with hubs, maximum 60 to 1,500 times the average | web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | exact-weight histograms (`heavy_tail`, `short_tail`, `extreme_tail`) |
 | Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) | a histogram with a weight of length 0 and an ordering (`empty_pair`, `mostly_empty`) |
-| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | `dominant_share` (`giant`) for one dominant segment such as the giant component; `fixed_4096` and the extended long layouts for inputs of long segments such as `rail4284`; the moderate imbalance of a mixture of experts (about 17 % of the elements in the top segments) is not in the core, an extended `dominant_share` value can represent it |
+| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | `dominant_share` (`giant`) for one dominant segment such as the giant component; `fixed_4096` and the extended long layouts for inputs of long segments such as `rail4284`; the moderate imbalance of a mixture of experts (about 17 % of the elements in the top segments) is not in the core benchmark, an extended `dominant_share` value can represent it |
 | Small inputs, one call of up to a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none | the presets at a small N (`small_fixed_2`, `small_broad`) |
 
 [Table E1](#table-e1) uses the short names fixed length, narrow, moderate spread, heavy tail, many empty, few giant and
@@ -159,7 +159,7 @@ A length is important when a documented use has it: an application, a library or
 that length, with a source for `L` and for the number of segments or the input size. Where the source gives no number of
 segments, it is chosen at the scale of the application. Documented application lengths provide the primary workload
 anchors. Systematic length and segment-count sweeps complement these anchors as described in [Section
-5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-selection).
+5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-benchmark-selection).
 
 The documented lengths span 1 to 4,194,304. [Table E3](#table-e3) groups them into classes of length; each class
 suggests a mapping of the segments to work-items, sub-groups or work-groups. About the classes:
@@ -170,7 +170,7 @@ suggests a mapping of the segments to work-items, sub-groups or work-groups. Abo
 - **Not rules.** The classes and the suggested mappings explain possible algorithmic approaches; they do not restrict
   the choice of workloads and are not dispatch thresholds.
 - **Reporting families.** They also differ from the reporting families of [Section
-  5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-selection).
+  5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-benchmark-selection).
 
 <a id="table-e3"></a>**Table E3. Documented uses of segments of one length, by class of length.** One row per class: the
 mapping it suggests, the uses with their lengths, and the range of the number of segments in these uses (from the

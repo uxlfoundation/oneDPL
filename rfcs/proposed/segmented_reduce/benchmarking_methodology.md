@@ -20,9 +20,10 @@ Sections [5.3](benchmarking.md#53-measurement-methodology) and [6](benchmarking.
 statistical procedure of [F.5](#f5-how-results-are-judged) and [F.7](#f7-judging-the-fixed-length-overloads) is an
 optional candidate for future automation: it does not impose acceptance gates or mandatory A/A rounds on the initial
 implementation, and its thresholds are provisional until they are validated ([Section
-6.2](benchmarking.md#62-validate-coverage-before-finalizing-the-core)). Where [F.5](#f5-how-results-are-judged) and
-[F.7](#f7-judging-the-fixed-length-overloads) say that a run includes something, that a mean must not exceed a bound or
-that a result fails the change, they describe this candidate procedure, not a requirement of this RFC.
+6.2](benchmarking.md#62-validate-coverage-before-finalizing-the-core-benchmark)). Where
+[F.5](#f5-how-results-are-judged) and [F.7](#f7-judging-the-fixed-length-overloads) say that a run includes something,
+that a mean must not exceed a bound or that a result fails the change, they describe this candidate procedure, not a
+requirement of this RFC.
 
 ## F.1 Measurement protocol
 
@@ -159,11 +160,11 @@ and is excluded from the comparison there.
 
 In this candidate procedure (see the beginning of this appendix), results are judged against the old version of oneDPL,
 the merge base of the change (for the first version of the fixed-length overloads, the offsets overload; see
-[F.7](#f7-judging-the-fixed-length-overloads)), on the same device: on the core points by the geometric means per family
-and over the set, and on every point of the core by a bound on a single point. The items below define the rounds and the
-estimate of a point, these bounds, the re-measurement, the handling of failures, the comparison with CUB, the other
-points, where the rules apply, and the reasons for the bounds. A ratio here is new / old, so the geometric mean `G`
-below is the inverse of the geometric mean of the speedups `S = T_old / T_new` of [Section
+[F.7](#f7-judging-the-fixed-length-overloads)), on the same device: on the core benchmark points by the geometric means
+per family and over the set, and on every point of the core benchmark by a bound on a single point. The items below
+define the rounds and the estimate of a point, these bounds, the re-measurement, the handling of failures, the
+comparison with CUB, the other points, where the rules apply, and the reasons for the bounds. A ratio here is new / old,
+so the geometric mean `G` below is the inverse of the geometric mean of the speedups `S = T_old / T_new` of [Section
 6](benchmarking.md#6-evaluation-and-adoption); cache modes, devices and overloads are not combined.
 
 - **Rounds and a point.**
@@ -184,37 +185,38 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
     ratio of the two runs of the old version (`t_old` and `t_old'`) of a round, over at least 10 rounds of an A/A run of
     the point by the same scheme, in which the old version is run against itself; for small `sigma_i` it equals the
     relative noise of a ratio.
-  - **Which points have an A/A run.** Every A/B run includes the A/A run of the core points; the other points, which
-    have none, take `delta_i = 3 %`, which only decides whether the report calls a point significantly slower.
-  - **A noisy point.** When `sigma_i` of a core point exceeds 5 %, the A/A run of that point is repeated in new rounds
-    (at least 10), at most twice, and `sigma_i` is taken from the last repetition alone; until the repetition ends the
-    verdict of the device is not final.
+  - **Which points have an A/A run.** Every A/B run includes the A/A run of the core benchmark points; the other points,
+    which have none, take `delta_i = 3 %`, which only decides whether the report calls a point significantly slower.
+  - **A noisy point.** When `sigma_i` of a core benchmark point exceeds 5 %, the A/A run of that point is repeated in
+    new rounds (at least 10), at most twice, and `sigma_i` is taken from the last repetition alone; until the repetition
+    ends the verdict of the device is not final.
   - **A point that is not judged.** If `sigma_i` is still above 5 % after two repetitions, or if its old version fails
     in the A/A run but not in the A/B rounds, so that `sigma_i` is undefined, the point is not judged on this device: it
     leaves the means and the CUB rule, stays subject to the 10 % rule, takes `delta_i = 3 %` for the report, and the
-    report lists it as a candidate for a review of the core. If the old version fails in the A/B rounds too, the rule of
-    Failures applies.
+    report lists it as a candidate for a review of the core benchmark. If the old version fails in the A/B rounds too,
+    the rule of Failures applies.
   - **Use of the test.** The significantly slower points are reported; the rules below decide, some of them through this
     test.
-- **A family.** The geometric mean `G` of the estimates over the core points of each family must not exceed 1.02 by more
-  than its noise: with logarithms, `ln(G) <= ln(1.02) + 3 * sqrt(sum(pi/2 * sigma_i^2 / r_i)) / p` for its `p` points
-  that are still in the means, `pi/2 * sigma_i^2 / r_i` being the asymptotic variance, for normal noise, of the median
-  of the `r_i` logarithms of the ratios of point `i`; the errors of different points are taken as independent. So a loss
-  in one family is not hidden by gains in the others.
-- **The set.** The geometric mean of the estimates over the core points of an overload must not exceed 1.00 by more than
-  its noise, computed in the same way, with `p` the number of core points that are still in the means (all of them when
-  none has left). The families count in proportion to their numbers of points, and the bound per family protects the
-  families with few points. A family or the set with no point left in the means is not judged, and the report lists it.
-  The report gives, for the set and for every family, the number of its core points that are still in the means.
-- **Any single point (the 10 % rule).** No point of the core, at any of its sizes, may be more than 10 % slower than in
-  the old version: a point breaks the rule when at least `ceil(0.8 * r_i)` of its ratios exceed 1.10, which puts its
-  estimate above 1.10 too. The report lists the worst point, the 90th percentile of the estimates of these points (the
-  higher neighboring value, no interpolation, as in [Table A1](benchmarking.md#table-a1)) and the number of
-  significantly slower points.
+- **A family.** The geometric mean `G` of the estimates over the core benchmark points of each family must not exceed
+  1.02 by more than its noise: with logarithms, `ln(G) <= ln(1.02) + 3 * sqrt(sum(pi/2 * sigma_i^2 / r_i)) / p` for its
+  `p` points that are still in the means, `pi/2 * sigma_i^2 / r_i` being the asymptotic variance, for normal noise, of
+  the median of the `r_i` logarithms of the ratios of point `i`; the errors of different points are taken as
+  independent. So a loss in one family is not hidden by gains in the others.
+- **The set.** The geometric mean of the estimates over the core benchmark points of an overload must not exceed 1.00 by
+  more than its noise, computed in the same way, with `p` the number of core benchmark points that are still in the
+  means (all of them when none has left). The families count in proportion to their numbers of points, and the bound per
+  family protects the families with few points. A family or the set with no point left in the means is not judged, and
+  the report lists it. The report gives, for the set and for every family, the number of its core benchmark points that
+  are still in the means.
+- **Any single point (the 10 % rule).** No point of the core benchmark, at any of its sizes, may be more than 10 %
+  slower than in the old version: a point breaks the rule when at least `ceil(0.8 * r_i)` of its ratios exceed 1.10,
+  which puts its estimate above 1.10 too. The report lists the worst point, the 90th percentile of the estimates of
+  these points (the higher neighboring value, no interpolation, as in [Table A1](benchmarking.md#table-a1)) and the
+  number of significantly slower points.
 - **Re-measurement.** All rules are first evaluated on the rounds measured. The points named by the failed rules, i.e.
-  every point that breaks the 10 % rule, every core point of a family or of the set that fails, and every point whose
-  CUB status changed, are measured once more in 6 new rounds, which are added to their earlier ones (`r_i = 12` when the
-  first measurement had 6 rounds); then all rules are evaluated again, and this verdict is final.
+  every point that breaks the 10 % rule, every core benchmark point of a family or of the set that fails, and every
+  point whose CUB status changed, are measured once more in 6 new rounds, which are added to their earlier ones (`r_i =
+  12` when the first measurement had 6 rounds); then all rules are evaluated again, and this verdict is final.
 - **Failures.**
   - **Repeat.** A crash or a timeout of either version on any point is run once more, right after the failure, and the
     repeat takes the place of the failed run in its round. A failed verification is not repeated (a benchmark reports a
@@ -240,8 +242,8 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
     so that a failed or skipped run shows in the exit status, and `-t 600`.
 - **CUB.** This comparison is descriptive only ([Section 6.1](benchmarking.md#61-regression-policy)); the rule below
   belongs to the candidate procedure.
-  - **The rule.** A core point is slower than CUB when its time exceeds that of CUB on the paired device by more than
-    `delta_i`. A change must not make slower than CUB a core point that was not slower before.
+  - **The rule.** A core benchmark point is slower than CUB when its time exceeds that of CUB on the paired device by
+    more than `delta_i`. A change must not make slower than CUB a core benchmark point that was not slower before.
   - **Change of status.** The status of a point changes when `t_new > (1 + delta_i) * t_CUB` and `t_old <= (1 +
     delta_i) * t_CUB` and the point is significantly slower, where `t_old` and `t_new` are the medians of the times of
     the old and the new version over the rounds of the point and `t_CUB` is the cold time of the point on the paired
@@ -267,12 +269,12 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
   the compiler, the runtime or shared code, and does not judge a change; its list of points more than 10 % slower is
   informative, with no noise rule: it triggers a look, not a verdict. A local check is advisory: it uses a stored
   `sigma` and does not replace the A/B run.
-- **Cost.** For every core point an A/B run takes at least 6 rounds of two runs and an A/A run of at least 10 rounds of
-  two runs, i.e. at least 32 runs, each a process with up to about 3 s of timed calls ([F.1](#f1-measurement-protocol)).
-  For the 54 core points this is at least 1,728 runs per device and cache state, up to about 1.4 hours of timed calls
-  alone, before the warm-up calls, the preparation of the inputs, the cache flushes and the re-measurements. This cost
-  is one reason why the procedure is a candidate and not a part of the initial protocol ([Section
-  6.4](benchmarking.md#64-suite-cost)).
+- **Cost.** For every core benchmark point an A/B run takes at least 6 rounds of two runs and an A/A run of at least 10
+  rounds of two runs, i.e. at least 32 runs, each a process with up to about 3 s of timed calls
+  ([F.1](#f1-measurement-protocol)). For the 54 core benchmark points this is at least 1,728 runs per device and cache
+  state, up to about 1.4 hours of timed calls alone, before the warm-up calls, the preparation of the inputs, the cache
+  flushes and the re-measurements. This cost is one reason why the procedure is a candidate and not a part of the
+  initial protocol ([Section 6.4](benchmarking.md#64-suite-cost)).
 - **Why these bounds.** 3 % is the floor of `delta_i`: it equals `3 * sigma_i` for `sigma_i = 1 %`, a quiet point; `3 *
   sigma_i` widens it for a noisier one. The bounds on the means, 1.02 for a family and 1.00 for the set, are tighter
   than the 10 % bound for one point because a mean of several points is less noisy. The allowance for the noise of a
@@ -282,7 +284,7 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
   to a structural problem. The numbers of rounds (6 for an A/B run, 10 for an A/A run), the share 0.8 and the limit of
   5 % on `sigma_i` are engineering choices; the share 0.8 lets one round of six, or two of twelve, disagree with the
   verdict. These thresholds are provisional until they are validated ([Section
-  6.2](benchmarking.md#62-validate-coverage-before-finalizing-the-core)).
+  6.2](benchmarking.md#62-validate-coverage-before-finalizing-the-core-benchmark)).
 
 ## F.6 Measurement of the fixed-length overloads
 
@@ -315,29 +317,30 @@ below is the inverse of the geometric mean of the speedups `S = T_old / T_new` o
 
 ## F.7 Judging the fixed-length overloads
 
-- **The rules.** The rules of [F.5](#f5-how-results-are-judged) apply with the core points of the fixed-length benchmark
-  as the core. Every A/B run of the fixed-length benchmarks includes the A/A run of their core points. The other points
-  take `delta_i = 3 %`. All core points of this benchmark are judged as one set, so the bound on the set (1.00, stricter
-  than the 1.02 of a family) is the mean bound that decides for the later versions; the CUB rule and the 2x mark apply
-  to the core points that have a CUB time; the other points are reported only. The reporting families of [Section
-  5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-selection) (short, medium, long) are reported
-  separately, but not bounded separately when they have too few core points for a mean of their own; a loss in one
-  family shows in the mean of the set, and a loss of one point beyond 10 % is caught by the 10 % rule.
+- **The rules.** The rules of [F.5](#f5-how-results-are-judged) apply with the core benchmark points of the fixed-length
+  overload as the core benchmark. Every A/B run of the fixed-length benchmarks includes the A/A run of their core
+  benchmark points. The other points take `delta_i = 3 %`. All core benchmark points of the fixed-length overload are
+  judged as one set, so the bound on the set (1.00, stricter than the 1.02 of a family) is the mean bound that decides
+  for the later versions; the CUB rule and the 2x mark apply to the core benchmark points that have a CUB time; the
+  other points are reported only. The reporting families of [Section
+  5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-benchmark-selection) (short, medium, long) are
+  reported separately, but not bounded separately when they have too few core benchmark points for a mean of their own;
+  a loss in one family shows in the mean of the set, and a loss of one point beyond 10 % is caught by the 10 % rule.
 - **The first version.** The first implementation of these overloads for device policies ([S1][s1]) has no old version:
   the offsets overload takes the place of the old version in every rule that needs one, namely the rounds, the number of
   timed calls (Too few samples), the failures, the re-measurement, the 10 % rule and the CUB rule (`t_old` is the median
   time of the offsets overload on the same layouts). `sigma_i` comes from the A/A run of the offsets overload, the old
-  version, on the core points; the rules of the A/A run apply unchanged, including an old version that fails in it.
-  Under this candidate procedure the first version passes when no rule of Failures fails it (a crash or a timeout that
-  recurs, or a failed verification; too few timed calls make a point inconclusive, see Failures in
-  [F.5](#f5-how-results-are-judged)), it is significantly slower than the offsets overload on none of the core points
-  (the test of Rounds and a point in [F.5](#f5-how-results-are-judged)), and it breaks the 10 % rule on no point, a core
-  point included. This covers the CUB rule, whose change of status needs a significant slowdown. A core point that is
-  significantly slower than the offsets overload, and every point that breaks the 10 % rule, is measured once more in 6
-  new rounds, the tests are applied again to the 12 rounds, and this verdict is final. A core point that is not judged
-  on this device is subject to the 10 % rule only. The 2x mark against CUB is reported as for the later versions, on the
-  core points that have a CUB time. The mean bounds do not apply to the first version. The later versions are judged
-  against their old version, by all the rules.
+  version, on the core benchmark points; the rules of the A/A run apply unchanged, including an old version that fails
+  in it. Under this candidate procedure the first version passes when no rule of Failures fails it (a crash or a timeout
+  that recurs, or a failed verification; too few timed calls make a point inconclusive, see Failures in
+  [F.5](#f5-how-results-are-judged)), it is significantly slower than the offsets overload on none of the core benchmark
+  points (the test of Rounds and a point in [F.5](#f5-how-results-are-judged)), and it breaks the 10 % rule on no point,
+  a core benchmark point included. This covers the CUB rule, whose change of status needs a significant slowdown. A core
+  benchmark point that is significantly slower than the offsets overload, and every point that breaks the 10 % rule, is
+  measured once more in 6 new rounds, the tests are applied again to the 12 rounds, and this verdict is final. A core
+  benchmark point that is not judged on this device is subject to the 10 % rule only. The 2x mark against CUB is
+  reported as for the later versions, on the core benchmark points that have a CUB time. The mean bounds do not apply to
+  the first version. The later versions are judged against their old version, by all the rules.
 - **Runs.** The A/B run of the first version also measures the offsets overload on the points of the benchmark, as its
   old version; that of a later version does not measure it.
 - **Results.** They have the form of those of the offsets benchmark, with the widths of `num_segments` and
