@@ -116,8 +116,8 @@ This section describes the shapes of the segment lengths over all the uses.
 - **Statistics.** The statistics of the 16 reference inputs, which set the ranges of the generated layouts, are in
   [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs).
 - **Relation to the other classifications.** These families describe the data. [Table 16](benchmarking.md#table-16)
-  relates them to the reporting families of Sections [5.2.2](benchmarking.md#522-offset-based-segments) and
-  [5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-benchmark-selection) and to the classes of
+  relates them to the reporting families of Sections [5.3.5](benchmarking.md#535-offset-based-segments) and
+  [5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection) and to the classes of
   [Section 4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members).
 - **Heavy tail.** In the classes of [Section
   4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members), e.g. `rail4284` and the
@@ -130,7 +130,7 @@ segmented reductions in applications, from the survey of #2902 and the sources o
 lengths fall into a few families:
 
 <a id="table-e2"></a>**Table E2. Families of segment lengths.** One row per family: the domains and examples where it
-occurs, the reference inputs that have it, and the presets of [Section 5.2.2](benchmarking.md#522-offset-based-segments)
+occurs, the reference inputs that have it, and the presets of [Section 5.3.5](benchmarking.md#535-offset-based-segments)
 and [Appendix C](benchmarking.md#appendix-c-proposed-configuration-files) that cover it.
 
 | Family | Domains and examples | Reference inputs | Covered by |
@@ -159,7 +159,7 @@ A length is important when a documented use has it: an application, a library or
 that length, with a source for `L` and for the number of segments or the input size. Where the source gives no number of
 segments, it is chosen at the scale of the application. Documented application lengths provide the primary workload
 anchors. Systematic length and segment-count sweeps complement these anchors as described in [Section
-5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-benchmark-selection).
+5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection).
 
 The documented lengths span 1 to 4,194,304. [Table E3](#table-e3) groups them into classes of length; each class
 suggests a mapping of the segments to work-items, sub-groups or work-groups. About the classes:
@@ -170,7 +170,7 @@ suggests a mapping of the segments to work-items, sub-groups or work-groups. Abo
 - **Not rules.** The classes and the suggested mappings explain possible algorithmic approaches; they do not restrict
   the choice of workloads and are not dispatch thresholds.
 - **Reporting families.** They also differ from the reporting families of [Section
-  5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-benchmark-selection).
+  5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection).
 
 <a id="table-e3"></a>**Table E3. Documented uses of segments of one length, by class of length.** One row per class: the
 mapping it suggests, the uses with their lengths, and the range of the number of segments in these uses (from the
@@ -219,7 +219,7 @@ the others do not, and the 16th, `dense2`, is generated.
 [Table E4](#table-e4) gives the concentration of the elements and the placement of the long segments in real data beyond
 the 16 reference inputs. The values are computed from the public files, except those of Circuit5M, which are derived
 from its published histogram of row lengths. They back the tail presets and `dominant_share` ([Section
-5.1.2](benchmarking.md#512-numerical-calibration)) with real maxima and concentrations, the empty shares of [Section
+5.3.1](benchmarking.md#531-numerical-calibration)) with real maxima and concentrations, the empty shares of [Section
 4.6](benchmarking.md#46-empty-segments-and-ordering), and the orderings: the long segments of real data are often not
 placed at random, but gathered at one end of the index.
 
@@ -242,7 +242,7 @@ features), 7, 8, 9, 10, 12, 27 and 100, in all 214 lookups per sample, 46.7 % of
 global batch of 65,536 samples gives 1,703,936 segments and 14,024,704 elements, and the segments of a feature form one
 run. As an extended layout of the offsets benchmark this is the exact-weight histogram
 `1:11,2:2,3:3,5:1,6:2,7:1,8:1,9:1,10:1,12:1,27:1,100:1` with the segments grouped by length, an ordering beyond shuffle
-and cluster_zero ([Section 5.2.4](benchmarking.md#524-extended-and-real-data-coverage)). ([S39][s39], [S10][s10])
+and cluster_zero ([Section 5.3.7](benchmarking.md#537-extended-and-real-data-coverage)). ([S39][s39], [S10][s10])
 
 ## E.5 Catalog of the reference distributions
 

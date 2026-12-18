@@ -14,9 +14,9 @@ Table of contents:
 - [References](#references)
 
 This appendix details the measurement and judging methods behind Sections
-[5.3](benchmarking.md#53-measurement-methodology) and [6](benchmarking.md#6-evaluation-and-adoption); where it and
-Sections [5.3](benchmarking.md#53-measurement-methodology) and [6](benchmarking.md#6-evaluation-and-adoption) differ,
-Sections [5.3](benchmarking.md#53-measurement-methodology) and [6](benchmarking.md#6-evaluation-and-adoption) apply. The
+[5.4](benchmarking.md#54-measurement-methodology) and [6](benchmarking.md#6-evaluation-and-adoption); where it and
+Sections [5.4](benchmarking.md#54-measurement-methodology) and [6](benchmarking.md#6-evaluation-and-adoption) differ,
+Sections [5.4](benchmarking.md#54-measurement-methodology) and [6](benchmarking.md#6-evaluation-and-adoption) apply. The
 statistical procedure of [F.5](#f5-how-results-are-judged) and [F.7](#f7-judging-the-fixed-length-overloads) is an
 optional candidate for future automation: it does not impose acceptance gates or mandatory A/A rounds on the initial
 implementation, and its thresholds are provisional until they are validated ([Section
@@ -38,7 +38,7 @@ requirement of this RFC.
     first, i.e. of the last four warm-up calls and the timed ones, together with the mean and the spread.
   - **The column `trial`.** The number of calls that the CSV reports (the column `trial`) is the number of these calls,
     i.e. 4 plus the timed calls.
-  - **Target estimator.** The target estimator is that of [Section 5.3](benchmarking.md#53-measurement-methodology).
+  - **Target estimator.** The target estimator is that of [Section 5.4](benchmarking.md#54-measurement-methodology).
 - **Cache state.** Cold by default.
   - **Cold state.** The benchmarks are built with `CACHE_FLUSHING_LEVEL=1`, the build default of the harness. This build
     goes through a buffer 40 times the size of the cache that the GPU reports (on the host, a buffer of 4 MB per CPU
@@ -67,7 +67,7 @@ requirement of this RFC.
 - **Types.** The values are `float`, the default of the harness build (`VALTYPE`). The offsets are `std::uint32_t` when
   the input size and the number of offsets fit into 32 bits, as in most CSR data, else of the type `SEGTYPE` (default
   `std::size_t`); the CSV records the width (`offset_bits`).
-- **Included and excluded.** As defined in [Section 5.3](benchmarking.md#53-measurement-methodology), with the reasons
+- **Included and excluded.** As defined in [Section 5.4](benchmarking.md#54-measurement-methodology), with the reasons
   in [F.2](#f2-what-the-time-of-a-call-consists-of); the reads back to the host are those of the small values that the
   algorithm needs there.
 - **Why.**
@@ -137,10 +137,9 @@ For every point and device the benchmark reports the median time, the number of 
 the warm-up calls; the `trial` column of the existing CSV also counts four warm-up calls,
 [F.1](#f1-measurement-protocol)), the number of segments, the width of the offsets, for the offsets benchmark the
 version of the generator and the layout hash, for the fixed-length benchmark the canonical (L, M) identifier (Sections
-[5.1.5](benchmarking.md#515-two-benchmarks-shared-configuration-infrastructure) and
-[5.1.6](benchmarking.md#516-reproducibility-and-integration)). The report adds the ratio to the key-based
-`reduce_by_segment` on the same segments and the effective bandwidth `B / T`, with the logical byte count `B` of the
-call:
+[5.1](benchmarking.md#51-benchmark-architecture) and [5.5.1](benchmarking.md#551-reproducibility-and-integration)). The
+report adds the ratio to the key-based `reduce_by_segment` on the same segments and the effective bandwidth `B / T`,
+with the logical byte count `B` of the call:
 
 ```text
 B_offsets = N * sizeof(input_type) + (M + 1) * sizeof(offset_type)
@@ -234,7 +233,7 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
     excluded from every rule and leaves the means, and the report lists it.
   - **Too few samples.** The number of samples of a version of a point is the number of its timed calls, without the
     warm-up calls, the smallest over its runs in the rounds of the A/B run, the re-measurement included. If either
-    version has fewer than 10 samples, the rule of [Section 5.3](benchmarking.md#53-measurement-methodology) applies:
+    version has fewer than 10 samples, the rule of [Section 5.4](benchmarking.md#54-measurement-methodology) applies:
     the point is remeasured or reported as inconclusive. The report lists these points.
   - **The driver.** The driver of the A/B run starts every run itself, with the benchmark binary and its configuration
     of the point, or with the runner on a configuration of one point, in a data directory of its own for every run,
@@ -250,7 +249,7 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
     device, measured by the same protocol. The number of such points therefore does not grow through a significant
     slowdown.
   - **A tripwire.** The status depends on the pair of devices, so it is a tripwire, not a property of the code ([Section
-    5.3.1](benchmarking.md#531-types-and-operations-a-separate-benchmark-axis)).
+    5.3.8](benchmarking.md#538-types-and-operations-a-separate-benchmark-axis)).
   - **Points without a CUB time.** The CUB times lack the allocation of the temporary memory (see
     [F.2](#f2-what-the-time-of-a-call-consists-of)); a point without a CUB time (not measured, e.g. at its full size, a
     failure of CUB, no paired device or a layout hash different from that of the oneDPL result) is not judged by this
@@ -291,10 +290,10 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
 - **Protocol.** The protocol of [F.1](#f1-measurement-protocol), with a device execution policy: cold by default and
   also warm as a separate diagnostic, the same harness and the same values, so that the fixed-length overloads, the
   offsets overload and CUB read identical inputs, laid out as described in [Section
-  5.1.5](benchmarking.md#515-two-benchmarks-shared-configuration-infrastructure). As for the offsets, `num_segments` and
-  `segment_length` are passed in 32 bits when the input size fits into 32 bits, else in 64 bits; the CSV records the
-  width. The benchmark verifies its result as `reduce_by_segment_offsets` does (the same reference, tolerance and NaN
-  rule; the reference sums the segments of the layout).
+  5.1](benchmarking.md#51-benchmark-architecture). As for the offsets, `num_segments` and `segment_length` are passed in
+  32 bits when the input size fits into 32 bits, else in 64 bits; the CSV records the width. The benchmark verifies its
+  result as `reduce_by_segment_offsets` does (the same reference, tolerance and NaN rule; the reference sums the
+  segments of the layout).
 - **Comparisons.** The fixed-length overload is compared with the offsets overload on the same layout, by running the
   benchmark of the offsets overload on the same fixed-length configuration; this shows what the known length gains and
   how much the offsets overload loses on segments of one length. Where available, it is also compared with the
@@ -323,7 +322,7 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
   judged as one set, so the bound on the set (1.00, stricter than the 1.02 of a family) is the mean bound that decides
   for the later versions; the CUB rule and the 2x mark apply to the core benchmark points that have a CUB time; the
   other points are reported only. The reporting families of [Section
-  5.2.3](benchmarking.md#523-fixed-length-segments-parameters-and-core-benchmark-selection) (short, medium, long) are
+  5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection) (short, medium, long) are
   reported separately, but not bounded separately when they have too few core benchmark points for a mean of their own;
   a loss in one family shows in the mean of the set, and a loss of one point beyond 10 % is caught by the 10 % rule.
 - **The first version.** The first implementation of these overloads for device policies ([S1][s1]) has no old version:
