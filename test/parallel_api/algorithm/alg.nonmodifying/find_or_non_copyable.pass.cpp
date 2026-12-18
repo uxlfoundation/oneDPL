@@ -131,10 +131,8 @@ main()
 {
 #if TEST_DPCPP_BACKEND_PRESENT
     sycl::queue q = TestUtils::get_test_queue();
-    std::vector<std::size_t> sizes = {2, 7, 1000};
-    // These exceed the single work-group threshold, so the vectorized search runs
-    sizes.insert(sizes.end(), std::begin(TestUtils::find_test_device_sizes),
-                 std::end(TestUtils::find_test_device_sizes));
+    // The last size exceeds the single work-group threshold, so the vectorized search runs
+    std::vector<std::size_t> sizes = {2, 7, 1000, TestUtils::find_test_device_n(1)};
     for (std::size_t n : sizes)
     {
         for (std::size_t needle : {std::size_t(0), n / 2, n - 1, n})

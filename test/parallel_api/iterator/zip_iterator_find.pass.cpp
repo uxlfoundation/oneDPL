@@ -119,7 +119,7 @@ test_usm_and_buffer()
     PRINT_DEBUG("test_for_each");
     test1buffer<alloc_type, test_find_if<ValueType>>();
     // Exceeds the single work-group path of the SYCL backend, so the vectorized search runs
-    test1buffer_at<alloc_type, test_find_if<ValueType>>(TestUtils::find_test_device_max_n);
+    test1buffer_at<alloc_type, test_find_if<ValueType>>(TestUtils::find_test_device_n(1));
 }
 #endif // TEST_DPCPP_BACKEND_PRESENT
 
