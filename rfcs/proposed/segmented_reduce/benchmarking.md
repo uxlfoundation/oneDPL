@@ -132,10 +132,9 @@ layouts, [Section 5.3.5](#535-offset-based-segments)), with a separate overall s
 ### 3.1 Decisions requested
 
 This RFC seeks approval of the benchmark architecture, the initial workload selection, and the measurement protocol. It
-also asks reviewers to decide whether to use cold-cache or warm-cache conditions for primary measurements. In the cold
-state the cache is flushed before every call, so that the call reads its input from memory; in the warm state an input
-that fits into the cache may stay there between the calls. [Section 6.5](#65-proposed-decision) lists the proposed
-decisions and conditions for initial adoption.
+also asks reviewers to decide whether to use cold-cache or warm-cache conditions for primary measurements ([Section
+5.4](#54-measurement-methodology)). [Section 6.5](#65-proposed-decision) lists the proposed decisions and conditions for
+initial adoption.
 
 ## 4. Workload characterization
 
