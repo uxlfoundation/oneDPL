@@ -542,12 +542,9 @@ These recommendations form the basis of the benchmark design proposed in [Sectio
 
 ## 5. Benchmark design
 
-Based on the recommendations of [Section 4.9](#49-key-findings-and-recommendations-for-benchmark-design), this RFC
-proposes two separate benchmarks, one for the offset-based overload and one for the fixed-length overload of
-`reduce_by_segment`.
-
-The benchmarks share the infrastructure for configuration processing, input value generation, correctness verification,
-measurement, and reporting, while they specify the segment layouts in different ways.
+Based on the recommendations of [Section 4.9](#49-key-findings-and-recommendations-for-benchmark-design), this section
+describes the two benchmarks outlined in [Section 3](#3-proposal-overview): their shared infrastructure and their
+different ways of specifying the segment layouts.
 
 ```mermaid
 flowchart TD
