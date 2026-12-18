@@ -696,7 +696,8 @@ the verdict.
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](benchmarking_existing_benchmarks.md#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
 | The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
-Only the offsets generator meets criteria 2 to 5:
+The offsets generator is chosen because it gives explicit control over the performance-relevant workload characteristics
+and is the only option that meets criteria 2 to 5:
 
 - **Reproducible.** A layout is defined by one line of text that includes its seed.
 - **Any size.** The same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements.
