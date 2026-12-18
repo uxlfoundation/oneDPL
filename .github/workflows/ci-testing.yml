@@ -272,6 +272,7 @@ jobs:
         with:
           tbb: true
           compiler: true
+          dev_utilities: true
       - name: Build and run examples
         shell: bash
         run: .github/scripts/build-run-examples.sh
