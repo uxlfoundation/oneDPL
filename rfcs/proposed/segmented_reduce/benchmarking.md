@@ -20,7 +20,12 @@ Table of contents:
   - [4.8 Additional evidence from library call sites (#2902)](#48-additional-evidence-from-library-call-sites-2902)
   - [4.9 Key findings and recommendations for benchmark
     design](#49-key-findings-and-recommendations-for-benchmark-design)
-- [5. Benchmark architecture](#5-benchmark-architecture)
+- [5. Benchmark design](#5-benchmark-design)
+  - [5.1] Benchmarking architecture  // <- 5.1.5
+  - [5.2] Offset generator           // <- 5.1, 5.1.1, 5.1.4
+  - [5.3] Workload selection         // <- 5.1.2, 5.1.3, 5.2, 5.3.1
+  - [5.4] Measurement methodology    // <- 5.3
+  - [5.5] Implementation and integration // <- 5.1.6, 5.1.7
   - [5.1 Offsets generator requirements](#51-offsets-generator-requirements)
     - [5.1.1 Options for the benchmark data](#511-options-for-the-benchmark-data)
     - [5.1.2 Numerical calibration](#512-numerical-calibration)
