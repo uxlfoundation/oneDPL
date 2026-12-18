@@ -11,6 +11,7 @@ Table of contents:
 - [F.5 How results are judged](#f5-how-results-are-judged)
 - [F.6 Measurement of the fixed-length overloads](#f6-measurement-of-the-fixed-length-overloads)
 - [F.7 Judging the fixed-length overloads](#f7-judging-the-fixed-length-overloads)
+- [F.8 Validation of the thresholds](#f8-validation-of-the-thresholds)
 - [References](#references)
 
 This appendix details the measurement and judging methods behind Sections
@@ -345,6 +346,20 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
 - **Results.** They have the form of those of the offsets benchmark, with the widths of `num_segments` and
   `segment_length` in place of that of the offsets; the report gives, on every point where both were measured, the ratio
   of the time of the fixed-length overload to that of the offsets overload (the same direction as new / old).
+
+## F.8 Validation of the thresholds
+
+Validate a numerical threshold of this appendix before it is used as a gate. Three checks are needed:
+
+- **Noise.** Take the distribution of the noise from A/A runs on every device.
+- **A change without effect.** Run a change without effect about 20 times: the new version is a rebuild of the old one,
+  not the same binary. The threshold passes this check when at most one of these runs fails. Report the observed share
+  of failing runs with its interval.
+- **Artificial slowdowns.** Run artificial slowdowns of 2, 5 and 10 %, stating before the runs the share that has to be
+  detected.
+
+Both shares, of the failing runs and of the detected slowdowns, are counted on the final verdict of the procedure, after
+its re-measurement ([F.5](#f5-how-results-are-judged)).
 
 ## References
 

@@ -1440,19 +1440,6 @@ practically meaningful performance responses to applicable implementation varian
 alternative mappings of work-items, sub-groups and work-groups to segments. No increase of the core benchmark is
 required before the results of this validation are available.
 
-Validate a numerical threshold of [Appendix F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail)
-before it is used as a gate. Three checks are needed:
-
-- **Noise.** Take the distribution of the noise from A/A runs on every device.
-- **A change without effect.** Run a change without effect about 20 times: the new version is a rebuild of the old one,
-  not the same binary. The threshold passes this check when at most one of these runs fails. Report the observed share
-  of failing runs with its interval.
-- **Artificial slowdowns.** Run artificial slowdowns of 2, 5 and 10 %, stating before the runs the share that has to be
-  detected.
-
-Both shares, of the failing runs and of the detected slowdowns, are counted on the final verdict of the procedure, after
-its re-measurement ([Appendix F.5](benchmarking_methodology.md#f5-how-results-are-judged)).
-
 #### 6.3.2 Sensitivity and redundancy study
 
 This study answers two questions: do the core benchmark points respond to a change of the implementation (sensitivity),
