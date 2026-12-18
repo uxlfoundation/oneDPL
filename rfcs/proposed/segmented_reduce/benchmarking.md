@@ -6,7 +6,7 @@ Table of contents:
 
 - [1. Introduction](#1-introduction)
 - [2. Problem statement](#2-problem-statement)
-- [3. Main idea](#3-main-idea)
+- [3. Proposal overview](#3-proposal-overview)
   - [3.1 Decisions requested](#31-decisions-requested)
 - [4. Workload characterization](#4-workload-characterization)
   - [4.1 Reference layouts](#41-reference-layouts)
@@ -106,21 +106,29 @@ The challenge is to design a compact, reproducible benchmark suite that covers t
 both overloads, detects practically significant performance changes, supports consistent comparisons between
 implementations, and fits within the available execution time.
 
-## 3. Main idea
+## 3. Proposal overview
 
-This RFC proposes to use observed segment-length distributions to identify workload characteristics, generate a small
-set of controlled synthetic layouts, and validate their coverage; a check against the original reference layouts is
-optional. The layouts of the offsets benchmark come from an offsets generator: a part of the benchmark that builds the
-offsets of a layout from a one-line description with a seed (the number that starts its random-number generator: the
-same seed gives the same layout), so that no data files are needed and oneDPL and CUB get the same segments ([Section
-5.2](#52-offsets-generator)). The fixed-length benchmark needs no generator: its layout is given by L and M.
+This RFC proposes two benchmarks that share configuration processing, input value generation, correctness checks,
+timing, and reporting. The offset-based benchmark generates reproducible offsets from a layout specification and a seed
+(the number that starts its random-number generator: the same seed gives the same layout). The fixed-length benchmark
+takes L and M directly and allocates no offsets. Both benchmarks give oneDPL and CUB the same segments, so that the two
+libraries are compared on identical inputs.
 
-The core benchmark is the small set of configurations of both benchmarks for routine regression checks ([Section
-5.3.1](#531-proposed-core-benchmark-inputs)); other configurations extend it ([Section
-5.3.8](#538-extended-and-real-data-coverage)). Use completed-call latency (the time on the host from the call until it
-has completed) as the primary metric; report performance per workload and per family (a group of similar layouts,
-[Section 5.3.5](#535-offset-based-segments)) as well as overall. Keep the benchmark suite independent of the current
-implementation and its dispatch thresholds.
+The workload study in [Section 4](#4-workload-characterization) identifies which layout properties vary across
+applications and over what ranges. These observations guide the selection of controlled comparisons that target specific
+properties while holding others constant where feasible. The selection is independent of the dispatch thresholds of the
+current implementation.
+
+The [initial core benchmark](#531-proposed-core-benchmark-inputs) is the small set of configurations for routine
+regression checks: 54 layout configurations, 30 for the offset-based overload and 24 for the fixed-length overload.
+Extended workloads probe additional regimes ([Section 5.3.8](#538-extended-and-real-data-coverage)). The [validation
+study](#63-benchmark-validation) assesses how the selected workloads respond to implementation changes. An optional
+comparison with the original reference layouts checks whether the core benchmark detects regressions observed on those
+layouts.
+
+The primary metric is the completed-call latency: the elapsed time measured on the host from the start of an algorithm
+call until its completion. Results are reported for individual workloads and for workload families (groups of similar
+layouts, [Section 5.3.5](#535-offset-based-segments)), with a separate overall summary for each overload.
 
 The [usage study in #2902](https://github.com/uxlfoundation/oneDPL/pull/2902) identifies actual library call sites,
 operations and types. [Section 4](#4-workload-characterization) characterizes layouts from matrices, graphs and other
