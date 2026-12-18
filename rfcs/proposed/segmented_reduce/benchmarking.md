@@ -537,6 +537,7 @@ The workload characterization identifies several properties that the benchmarks 
 Based on these findings, this RFC makes the following recommendations for the benchmark design:
 
 - cover the identified workload characteristics with a compact set of representative configurations;
+- cover multiple input sizes and segment counts, using controlled comparisons where feasible;
 - use controlled synthetic workloads to investigate individual performance-related properties;
 - support variations in the segment-length distribution, the element concentration, the empty segments, and the segment
   ordering;
@@ -544,7 +545,8 @@ Based on these findings, this RFC makes the following recommendations for the be
 - consider the data types and the reduction operations independently of the segment layouts;
 - ensure the reproducibility and the comparability of the benchmark inputs across implementations;
 - use the original reference layouts, where practical, to investigate the limits of the coverage by synthetic workloads;
-- keep the workload selection independent of the current algorithm implementation and its dispatch thresholds.
+- keep the workload selection independent of the current algorithm implementation and its dispatch thresholds;
+- do not use the frequencies of the workload classes among the reference inputs as weights of production workloads.
 
 These recommendations form the basis of the benchmark architecture proposed in [Section 5](#5-benchmark-architecture).
 
