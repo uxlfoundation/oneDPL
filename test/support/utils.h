@@ -248,7 +248,9 @@ expect_equal(Iterator1 expected_first, Iterator2 actual_first, Size n, const cha
              const char* message)
 {
     size_t error_count = 0;
-    for (size_t k = 0; k < n && error_count < 10; ++k, ++expected_first, (void) ++actual_first)
+    // The cast is the conversion that the comparison did implicitly. An index of the type of n instead makes GCC 15
+    // report a false -Wstringop-overflow in callers that pass a signed distance
+    for (size_t k = 0; k < static_cast<size_t>(n) && error_count < 10; ++k, ++expected_first, (void) ++actual_first)
     {
         if (!is_equal_val(*expected_first, *actual_first))
         {
@@ -776,6 +778,36 @@ template <typename T>
 
 template <typename T>
 ::std::atomic<size_t> Wrapper<T>::move_count = {0};
+
+// A trivially copyable value type of a given size, e.g. to test the algorithms with large value types.
+// It is made from an index and compared with "==".
+template <std::size_t Bytes>
+struct SizedValue
+{
+    static_assert(Bytes > 0);
+
+    std::uint8_t v[Bytes] = {};
+
+    SizedValue() = default;
+    explicit SizedValue(std::size_t x)
+    {
+        static_assert(std::is_trivially_copyable_v<SizedValue>);
+
+        for (std::size_t k = 0; k < Bytes; ++k)
+            v[k] = static_cast<std::uint8_t>(x + k);
+    }
+
+    friend bool
+    operator==(const SizedValue& a, const SizedValue& b)
+    {
+        for (std::size_t k = 0; k < Bytes; ++k)
+        {
+            if (a.v[k] != b.v[k])
+                return false;
+        }
+        return true;
+    }
+};
 
 template <typename InputIterator, typename T, typename BinaryOperation, typename UnaryOperation>
 T
