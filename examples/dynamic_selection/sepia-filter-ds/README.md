@@ -42,9 +42,9 @@ The basic SYCL standards implemented in the code include the use of the followin
 - Dynamic policies Round Robin, Load, and Auto-tune.
 - Basic structure: header, namespace, define universe, setup policies, wrap kernel, and return event. **Note: a return event is required for all Dynamic Device Selection usage.**
 
-The sample distribution includes some sample images in the **/input** folder. An image file, **silverfalls1.png**, is specified as the default input image to be converted in the `CMakeList.txt` file in the **/src** folder.
+The sample distribution includes two uncompressed 24-bit BMP images in the **/input** folder: **silver512.bmp** (512x512) is the small image and **silverfalls1.bmp** (3264x2448) is the large image. Images are read and written with the dependency-free BMP helpers in `examples/common`.
 
-By default, three output images are written to the same folder as the application.
+The filtered images are written as **out0.bmp** through **out3.bmp** to the directory the application is run from.
 
 #### Troubleshooting
 If you receive an error message, troubleshoot the problem using the Diagnostics Utility for Intel&reg; oneAPI Toolkits, which provides system checks to find missing
@@ -193,5 +193,3 @@ Total time == 1871249 us
 ## License
 Code samples are licensed under the MIT license. See
 [License.txt](License.txt) for details.
-
-Third party program licenses are at [third-party-programs.txt](third-party-programs.txt).

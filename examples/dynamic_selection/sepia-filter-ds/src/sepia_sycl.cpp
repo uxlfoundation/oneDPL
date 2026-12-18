@@ -3,39 +3,32 @@
 //
 // SPDX-License-Identifier: MIT
 // =============================================================
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <exception>
 #include <iostream>
+#include <utility>
+#include <vector>
 #include <sycl/sycl.hpp>
 
-// dpc_common.hpp can be found in the dev-utilities include folder.
-// e.g., $ONEAPI_ROOT/dev-utilities/<version>/include/dpc_common.hpp
-#include "dpc_common.hpp"
-
-// stb/*.h files can be found in the dev-utilities include folder.
-// e.g., $ONEAPI_ROOT/dev-utilities/<version>/include/stb/*.h
-#define STB_IMAGE_IMPLEMENTATION
-#include "stb/stb_image.h"
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb/stb_image_write.h"
+#include "Img.hpp"
+#include "ImgFormat.hpp"
 
 using namespace std;
 using namespace sycl;
 
-// Few useful acronyms.
-constexpr auto sycl_read = access::mode::read;
-constexpr auto sycl_write = access::mode::write;
-constexpr auto sycl_device = access::target::device;
+using Image = Img<ImgFormat::BMP>;
 
 int g_num_images = 4;
-const char* g_fnames[3] = {"input/silver512.png", "input/nahelam512.bmp", "input/silverfalls1.png"};
-int g_width[4] = {0, 0, 0, 0};
-int g_height[4] = {0, 0, 0, 0};
-int g_channels[4] = {0, 0, 0, 0};
+
+const char* g_fnames[3] = {"input/silver512.bmp", "input/silver512.bmp", "input/silverfalls1.bmp"};
 
 void
-fillVectors(int mix, std::vector<size_t>& num_pixels, std::vector<sycl::buffer<uint8_t>>& input_buffers,
-            std::vector<sycl::buffer<uint8_t>>& output_buffers)
+fillVectors(int mix, std::vector<Image>& input_images, std::vector<Image>& output_images,
+            std::vector<sycl::buffer<ImgPixel>>& input_buffers, std::vector<sycl::buffer<ImgPixel>>& output_buffers)
 {
 
     if (mix > 3)
@@ -45,7 +38,6 @@ fillVectors(int mix, std::vector<size_t>& num_pixels, std::vector<sycl::buffer<u
 
     for (int i = 0; i < g_num_images; ++i)
     {
-        int img_width, img_height, channels;
         int index = 0;
         switch (mix)
         {
@@ -71,58 +63,41 @@ fillVectors(int mix, std::vector<size_t>& num_pixels, std::vector<sycl::buffer<u
             break;
         }
 
-        uint8_t* image = stbi_load(g_fnames[index], &img_width, &img_height, &channels, 0);
-        if (image == NULL)
-        {
-            cout << "Error in loading the image " << g_fnames[index] << "\n";
+        Image image{0, 0};
+        if (!image.read(g_fnames[index]))
             exit(1);
-        }
-        g_width[i] = img_width;
-        g_height[i] = img_height;
-        g_channels[i] = channels;
-        size_t npixels = img_width * img_height;
-        size_t img_size = img_width * img_height * channels;
-        input_buffers.push_back(sycl::buffer{image, sycl::range(img_size)});
-        num_pixels.push_back(npixels);
-        uint8_t* out_data = new uint8_t[img_size];
-        memset(out_data, 0, img_size * sizeof(uint8_t));
-        output_buffers.push_back(sycl::buffer{out_data, sycl::range(img_size)});
+        output_images.emplace_back(image.width(), image.height());
+        input_images.push_back(std::move(image));
+    }
+
+    // Buffers are created after the image vectors are complete so that their host pointers stay valid.
+    for (int i = 0; i < g_num_images; ++i)
+    {
+        const Image& in = input_images[i];
+        sycl::range<1> num_pixels(size_t(in.width()) * in.height());
+        input_buffers.emplace_back(in.data(), num_pixels);
+        output_buffers.emplace_back(output_images[i].data(), num_pixels);
     }
 }
 
 void
-writeImages(std::vector<sycl::buffer<uint8_t>>& output_buffers)
+writeImages(const std::vector<Image>& output_images)
 {
-    const char* out_names[4] = {"out0.png", "out1.png", "out2.png", "out3.png"};
+    const char* out_names[4] = {"out0.bmp", "out1.bmp", "out2.bmp", "out3.bmp"};
     for (int i = 0; i < g_num_images; ++i)
-    {
-        stbi_write_png(out_names[i], g_width[i], g_height[i], g_channels[i],
-                       reinterpret_cast<uint8_t*>(output_buffers[i].get_host_access().get_pointer()),
-                       g_width[i] * g_channels[i]);
-    }
+        output_images[i].write(out_names[i]);
 }
 
-// SYCL does not need any special mark-up for functions which are called from
-// SYCL kernel and defined in the same compilation unit. SYCL compiler must be
-// able to find the full call graph automatically.
-// always_inline as calls are expensive on Gen GPU.
-// Notes:
-// - coeffs can be declared outside of the function, but still must be constant
-// - SYCL compiler will automatically deduce the address space for the two
-//   pointers; sycl::multi_ptr specialization for particular address space
-//   can used for more control
-__attribute__((always_inline)) static void
-ApplyFilter(sycl::multi_ptr<const unsigned char, access::address_space::global_space, sycl::access::decorated::no> src_image,
-            sycl::multi_ptr<unsigned char, access::address_space::global_space, sycl::access::decorated::no> dst_image, int i)
+static ImgPixel
+ApplyFilter(ImgPixel src)
 {
-    i *= 3;
-    float temp;
-    temp = (0.393f * src_image[i]) + (0.769f * src_image[i + 1]) + (0.189f * src_image[i + 2]);
-    dst_image[i] = temp > 255 ? 255 : temp;
-    temp = (0.349f * src_image[i]) + (0.686f * src_image[i + 1]) + (0.168f * src_image[i + 2]);
-    dst_image[i + 1] = temp > 255 ? 255 : temp;
-    temp = (0.272f * src_image[i]) + (0.534f * src_image[i + 1]) + (0.131f * src_image[i + 2]);
-    dst_image[i + 2] = temp > 255 ? 255 : temp;
+    auto clamp = [](float v) { return static_cast<uint8_t>(v > 255.f ? 255.f : v); };
+    ImgPixel dst;
+    dst.set(clamp(0.272f * src.r + 0.534f * src.g + 0.131f * src.b), // blue
+            clamp(0.349f * src.r + 0.686f * src.g + 0.168f * src.b), // green
+            clamp(0.393f * src.r + 0.769f * src.g + 0.189f * src.b), // red
+            src.a);
+    return dst;
 }
 
 void
@@ -173,11 +148,28 @@ main(int argc, char** argv)
 {
     int num_offloads{100}, mix{2};
 
-    std::vector<sycl::buffer<uint8_t>> input_buffers;
-    std::vector<size_t> npixels;
-    std::vector<sycl::buffer<uint8_t>> output_buffers;
+    std::vector<Image> input_images;
+    std::vector<Image> output_images;
+    std::vector<sycl::buffer<ImgPixel>> input_buffers;
+    std::vector<sycl::buffer<ImgPixel>> output_buffers;
+
+    auto exception_handler = [](sycl::exception_list exceptions) {
+        for (const std::exception_ptr& e : exceptions)
+        {
+            try
+            {
+                std::rethrow_exception(e);
+            }
+            catch (const std::exception& failure)
+            {
+                std::cerr << "Asynchronous SYCL exception caught: " << failure.what() << "\n";
+            }
+        }
+        if (exceptions.size() > 0)
+            std::terminate();
+    };
     auto prop_list = property_list{property::queue::enable_profiling()};
-    queue q(default_selector_v, dpc_common::exception_handler, prop_list);
+    queue q(default_selector_v, exception_handler, prop_list);
 
     if (argc < 3)
     {
@@ -210,16 +202,16 @@ main(int argc, char** argv)
     }
 
     displayConfig(mix, q, num_offloads);
-    fillVectors(mix, npixels, input_buffers, output_buffers);
+    fillVectors(mix, input_images, output_images, input_buffers, output_buffers);
 
     auto t_begin = std::chrono::high_resolution_clock::now();
     for (int i = 0; i < num_offloads; ++i)
     {
         try
         {
-            sycl::buffer<uint8_t>& in = input_buffers[i % g_num_images];
-            sycl::buffer<uint8_t>& out = output_buffers[i % g_num_images];
-            size_t num_pixels = npixels[i % g_num_images];
+            sycl::buffer<ImgPixel>& in = input_buffers[i % g_num_images];
+            sycl::buffer<ImgPixel>& out = output_buffers[i % g_num_images];
+            size_t num_pixels = in.size();
 
             q.submit([&](auto& h) {
                  // This lambda defines a "command group" - a set of commands for the
@@ -238,10 +230,8 @@ main(int argc, char** argv)
                  //   limited API; see the spec for more complex forms
                  // the lambda parameter of the parallel_for is the kernel, which
                  // actually executes on device
-                 h.parallel_for(range<1>(num_pixels), [=](auto i) {
-                     ApplyFilter(image_acc.template get_multi_ptr<sycl::access::decorated::no>(),
-                                 image_exp_acc.template get_multi_ptr<sycl::access::decorated::no>(), i);
-                 });
+                 h.parallel_for(range<1>(num_pixels),
+                                [=](sycl::id<1> i) { image_exp_acc[i] = ApplyFilter(image_acc[i]); });
              }).wait();
         }
         catch (const sycl::exception& e)
@@ -261,7 +251,10 @@ main(int argc, char** argv)
     auto total_time = std::chrono::duration_cast<std::chrono::microseconds>(t_end - t_begin).count();
 
     cout << "Total time == " << total_time << " us\n";
-    writeImages(output_buffers);
+    // Destroying the buffers writes the results back to output_images.
+    input_buffers.clear();
+    output_buffers.clear();
+    writeImages(output_images);
 
     return 0;
 }
