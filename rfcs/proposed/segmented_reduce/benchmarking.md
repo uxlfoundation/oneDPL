@@ -1218,8 +1218,8 @@ Use the existing harness and document what it actually reports as the latency (i
   remeasure with a suitable time budget or report an inconclusive result; do not infer a regression from the sample
   count alone.
 - **Cold and warm cache.** Use cold-cache measurements as the primary regular protocol, with warm-cache measurements as
-  a separate diagnostic on selected points ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)). The cache
-  state of the primary measurements is one of the requested decisions ([Section 6.5](#65-proposed-decision)).
+  a separate diagnostic on selected points ([Section 6.4](#64-execution-strategy-and-cost)). The cache state of the
+  primary measurements is one of the requested decisions ([Section 6.5](#65-proposed-decision)).
 - **Eviction.** The eviction is the flush of the cache before a cold call. Record its method and the size of its buffer,
   and finish it before the timing starts. A flush that reads its buffer is preferred to one that writes it, but it is
   not required. [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol) describes the flush, what it does
@@ -1582,7 +1582,7 @@ Data and inputs:
 Execution cost:
 
 - **What to drop first.** What to drop first if the measured execution cost on a device exceeds the budget, e.g. the
-  warm-cache pass or the secondary points ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)).
+  warm-cache pass or the secondary points ([Section 6.4](#64-execution-strategy-and-cost)).
 
 Procedure:
 
