@@ -1277,7 +1277,9 @@ __find_or_vector_size()
     {
         constexpr std::size_t __max_elem_size =
             std::max({oneapi::dpl::__internal::__max_loaded_size<__find_or_subscript_t<_Ranges>>::value...});
+        // empirical: 8-byte types gained at 2 elements per iteration and lost at 4, measured on BMG and PVC
         constexpr std::size_t __max_bytes = 16;
+        // empirical: 2-byte types at 8 elements per iteration lost to 4 on BMG
         constexpr std::size_t __max_vector_size = 4;
         // Nothing loaded: only the vote frequency depends on the vector size
         if constexpr (__max_elem_size == 0)
