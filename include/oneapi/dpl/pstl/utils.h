@@ -1224,9 +1224,8 @@ struct __min_nested_type_size<oneapi::dpl::__internal::tuple<_T, _Ts...>>
         std::min({__min_nested_type_size<_T>::value, __min_nested_type_size<_Ts>::value...});
 };
 
-// The largest object loaded by an element access returning _Ref (e.g. the subscript type of a range):
-// a referenced object is loaded whole, the members of a tuple returned by value (e.g. a zip) are loaded
-// separately, and any other value returned by value is computed rather than loaded, so it contributes 0.
+// The largest individual reference element loaded by of the subscript type of a range. prvalue tuples are recursed
+// into, other non-references type elements are listed as 0 size (counting_iterator, transform_iterator...)
 template <typename _Ref>
 struct __max_loaded_size
 {
