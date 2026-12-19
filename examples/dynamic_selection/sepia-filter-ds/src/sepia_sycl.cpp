@@ -160,7 +160,7 @@ main(int argc, char** argv)
             {
                 std::rethrow_exception(e);
             }
-            catch (const std::exception& failure)
+            catch (const sycl::exception& failure)
             {
                 std::cerr << "Asynchronous SYCL exception caught: " << failure.what() << "\n";
             }
