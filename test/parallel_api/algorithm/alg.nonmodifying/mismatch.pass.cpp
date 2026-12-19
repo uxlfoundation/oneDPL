@@ -80,90 +80,108 @@ struct test_mismatch_predicate
     }
 };
 
+template <template <std::size_t> class Invoke, typename T>
+void
+test_size(std::size_t size)
+{
+    using namespace std;
+    const T val = T(-1);
+    Sequence<T> in(size, [](size_t v) -> T { return T(v % 100); });
+    {
+        Sequence<T> in2(in);
+        Invoke<0>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin(), in2.end());
+#if !ONEDPL_FPGA_DEVICE
+        Invoke<1>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin());
+        Invoke<2>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin(), in2.end());
+#endif
+        Invoke<3>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin());
+
+        // A single difference in the last element
+        if (size > 0)
+        {
+            in2[size - 1] = val;
+            Invoke<26>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin(), in2.end());
+            Invoke<27>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin());
+            in2[size - 1] = in[size - 1];
+
+            // Sequences of different lengths: the search covers the shorter one
+            Invoke<28>()(test_mismatch<T>(), in.begin(), in.end() - 1, in2.begin(), in2.end());
+            Invoke<29>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin(), in2.end() - 1);
+        }
+
+        const size_t min_size = 3;
+        if (size > min_size)
+        {
+            const size_t idx_for_1 = size / min_size;
+            in[idx_for_1] = val, in[idx_for_1 + 1] = val, in[idx_for_1 + 2] = val;
+            Invoke<4>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin(), in2.end());
+            Invoke<5>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin());
+            Invoke<6>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin(), in2.end());
+            Invoke<7>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin());
+        }
+
+        const size_t idx_for_2 = 500;
+        if (size >= idx_for_2 - 1)
+        {
+            in2[size / idx_for_2] = val;
+            Invoke<8>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin(), in2.cend());
+#if !ONEDPL_FPGA_DEVICE
+            Invoke<9>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin());
+            Invoke<10>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin(), in2.cend());
+#endif
+            Invoke<11>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin());
+        }
+    }
+    {
+        Sequence<T> in2(100, [](size_t v) -> T { return T(v); });
+        Invoke<12>()(test_mismatch<T>(), in2.begin(), in2.end(), in.begin(), in.end());
+        Invoke<13>()(test_mismatch_predicate<T>(), in2.begin(), in2.end(), in.begin(), in.end());
+        // We can't call std::mismatch with semantic below when size of second sequence less than size of first sequence
+        if (in2.size() <= in.size())
+        {
+            Invoke<14>()(test_mismatch<T>(), in2.begin(), in2.end(), in.begin());
+            Invoke<15>()(test_mismatch_predicate<T>(), in2.begin(), in2.end(), in.begin());
+        }
+
+        const size_t idx = 97;
+        in2[idx] = val;
+        in2[idx + 1] = val;
+        Invoke<16>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin(), in2.cend());
+        Invoke<17>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin(), in2.cend());
+
+        if (in.size() <= in2.size())
+        {
+            Invoke<18>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin());
+            Invoke<19>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin());
+        }
+    }
+    {
+        Sequence<T> in2({});
+        Invoke<20>()(test_mismatch<T>(), in2.begin(), in2.end(), in.begin(), in.end());
+#if !ONEDPL_FPGA_DEVICE
+        Invoke<21>()(test_mismatch_predicate<T>(), in2.begin(), in2.end(), in.begin(), in.end());
+        Invoke<22>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin(), in2.cend());
+#endif
+        Invoke<23>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin(), in2.cend());
+
+        if (in.size() == 0)
+        {
+            Invoke<24>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin());
+            Invoke<25>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin());
+        }
+    }
+}
+
 template <typename T>
 void
 test_mismatch_by_type()
 {
-    using namespace std;
     for (size_t size = 0; size <= 100000; size = size <= 16 ? size + 1 : size_t(3.1415 * size))
-    {
-        const T val = T(-1);
-        Sequence<T> in(size, [](size_t v) -> T { return T(v % 100); });
-        {
-            Sequence<T> in2(in);
-            invoke_on_all_policies<0>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin(), in2.end());
-#if !ONEDPL_FPGA_DEVICE
-            invoke_on_all_policies<1>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin());
-            invoke_on_all_policies<2>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin(), in2.end());
+        test_size<invoke_on_all_policies, T>(size);
+#if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
+    // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
+    test_size<invoke_on_all_hetero_policies, T>(early_exit_test_big_n + 2);
 #endif
-            invoke_on_all_policies<3>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin());
-
-            const size_t min_size = 3;
-            if (size > min_size)
-            {
-                const size_t idx_for_1 = size / min_size;
-                in[idx_for_1] = val, in[idx_for_1 + 1] = val, in[idx_for_1 + 2] = val;
-                invoke_on_all_policies<4>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin(), in2.end());
-                invoke_on_all_policies<5>()(test_mismatch<T>(), in.begin(), in.end(), in2.begin());
-                invoke_on_all_policies<6>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin(),
-                                            in2.end());
-                invoke_on_all_policies<7>()(test_mismatch_predicate<T>(), in.begin(), in.end(), in2.begin());
-            }
-
-            const size_t idx_for_2 = 500;
-            if (size >= idx_for_2 - 1)
-            {
-                in2[size / idx_for_2] = val;
-                invoke_on_all_policies<8>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin(), in2.cend());
-#if !ONEDPL_FPGA_DEVICE
-                invoke_on_all_policies<9>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin());
-                invoke_on_all_policies<10>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin(),
-                                             in2.cend());
-#endif
-                invoke_on_all_policies<11>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin());
-            }
-        }
-        {
-            Sequence<T> in2(100, [](size_t v) -> T { return T(v); });
-            invoke_on_all_policies<12>()(test_mismatch<T>(), in2.begin(), in2.end(), in.begin(), in.end());
-            invoke_on_all_policies<13>()(test_mismatch_predicate<T>(), in2.begin(), in2.end(), in.begin(), in.end());
-            //  We can't call ::std::mismatch with semantic below when size of second sequence less than size of first sequence
-            if (in2.size() <= in.size())
-            {
-                invoke_on_all_policies<14>()(test_mismatch<T>(), in2.begin(), in2.end(), in.begin());
-                invoke_on_all_policies<15>()(test_mismatch_predicate<T>(), in2.begin(), in2.end(), in.begin());
-            }
-
-            const size_t idx = 97;
-            in2[idx] = val;
-            in2[idx + 1] = val;
-            invoke_on_all_policies<16>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin(), in2.cend());
-            invoke_on_all_policies<17>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin(),
-                                         in2.cend());
-
-            if (in.size() <= in2.size())
-            {
-                invoke_on_all_policies<18>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin());
-                invoke_on_all_policies<19>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin());
-            }
-        }
-        {
-            Sequence<T> in2({});
-            invoke_on_all_policies<20>()(test_mismatch<T>(), in2.begin(), in2.end(), in.begin(), in.end());
-#if !ONEDPL_FPGA_DEVICE
-            invoke_on_all_policies<21>()(test_mismatch_predicate<T>(), in2.begin(), in2.end(), in.begin(), in.end());
-            invoke_on_all_policies<22>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin(), in2.cend());
-#endif
-            invoke_on_all_policies<23>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin(),
-                                         in2.cend());
-
-            if (in.size() == 0)
-            {
-                invoke_on_all_policies<24>()(test_mismatch<T>(), in.cbegin(), in.cend(), in2.cbegin());
-                invoke_on_all_policies<25>()(test_mismatch_predicate<T>(), in.cbegin(), in.cend(), in2.cbegin());
-            }
-        }
-    }
 }
 
 template <typename T>
