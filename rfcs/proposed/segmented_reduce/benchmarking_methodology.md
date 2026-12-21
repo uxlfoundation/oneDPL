@@ -164,8 +164,8 @@ per family and over the set, and on every point of the core benchmark by a bound
 define the rounds and the estimate of a point, these bounds, the re-measurement, the handling of failures, the
 comparison with CUB, the other points, where the rules apply, and the reasons for the bounds. A ratio here is the
 latency ratio `R = T_new / T_old` of [Section 6](benchmarking.md#6-evaluation-and-adoption), and the geometric mean
-below is `G_R`. It equals `1 / G_S` only when both are computed over the same points from reciprocal point estimates.
-Cache modes, devices and overloads are not combined.
+below is `G_R`; with the speedup `S_i = 1 / R_i` of a point (Estimate below), the geometric mean of the speedups over
+the same points is `1 / G_R`. Cache modes, devices and overloads are not combined.
 
 - **Rounds and a point.**
   - **Rounds.** A change is measured in at least 6 rounds, in pairs (an even number of rounds). A round runs every point
@@ -177,8 +177,9 @@ Cache modes, devices and overloads are not combined.
     generator and configuration files, so that only the oneDPL headers differ (for the first version of the fixed-length
     overloads, whose old version is the offsets overload, the two versions are two benchmarks of the same headers, run
     on the same layouts), and run on the same device in the same job.
-  - **Estimate.** The estimate of a point `i` is the median of its ratios new / old over its `r_i` rounds (at least 6,
-    and 6 more after a re-measurement).
+  - **Estimate.** For the rounds j of a point `i`, `d_ij = ln(t_new_ij / t_old_ij)`. The estimate of the point is `R_i =
+    exp(median_j(d_ij))` over its `r_i` rounds (at least 6, and 6 more after a re-measurement); for an even number of
+    rounds the median is the mean of the two central values of `d_ij`. Its speedup is `S_i = 1 / R_i`.
   - **Significantly slower.** The point is significantly slower when at least `ceil(0.8 * r_i)` of its ratios (5 of 6
     rounds) exceed `1 + delta_i`, with `delta_i = max(3 %, 3 * sigma_i)`.
   - **The noise `sigma_i`.** `sigma_i` is the sample standard deviation of `ln(t_old / t_old')`, the logarithm of the
@@ -201,7 +202,8 @@ Cache modes, devices and overloads are not combined.
   1.02 by more than its noise: with logarithms, `ln(G_R) <= ln(1.02) + 3 * sqrt(sum(pi/2 * sigma_i^2 / r_i)) / p` for
   its `p` points that are still in the means, `pi/2 * sigma_i^2 / r_i` being the asymptotic variance, for normal noise,
   of the median of the `r_i` logarithms of the ratios of point `i`; the errors of different points are taken as
-  independent. So a loss in one family is not hidden by gains in the others.
+  independent, an assumption that [F.8](#f8-validation-of-the-thresholds) has to check, because a drift of the device
+  affects all points of a round alike. So a loss in one family is not hidden by gains in the others.
 - **The set.** The geometric mean of the estimates over the core benchmark points of an overload must not exceed 1.00 by
   more than its noise, computed in the same way, with `p` the number of core benchmark points that are still in the
   means (all of them when none has left). The families count in proportion to their numbers of points, and the bound per
