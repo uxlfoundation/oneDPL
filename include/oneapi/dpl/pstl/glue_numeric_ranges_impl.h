@@ -55,6 +55,13 @@ concept __has_runtime_identity =
         __op.identity;
     };
 
+template <typename _BinaryOperation, typename _Tp>
+concept __has_compile_identity =
+    requires
+    {
+        _BinaryOperation::template operation_identity<_Tp>;
+    };
+
 // The exposition-only concepts indirectly-binary-foldable-impl and indirectly-binary-foldable of P3732R2, stated for
 // the type _Ref of the reduced elements instead of an iterator type, so that they also apply to the results of the
 // transformations of transform_reduce
