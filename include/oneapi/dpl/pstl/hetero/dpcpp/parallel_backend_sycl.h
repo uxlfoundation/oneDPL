@@ -1085,23 +1085,10 @@ struct __early_exit_find_or
     // Each iteration's matches are collected in a std::uint32_t bit mask.
     static_assert(__vector_size <= 32);
 
-    // One iteration's elements of a range: references to them if the range returns references; otherwise the range
-    // itself, read when the predicate accesses an element.
-    template <typename _Range, std::size_t __n, bool = std::is_reference_v<__find_or_subscript_t<_Range>>>
-    struct __staged_block
-    {
-        using _Ref = __find_or_subscript_t<_Range>;
-        std::array<std::remove_reference_t<_Ref>*, __n> __elems;
-
-        _Ref
-        operator[](std::size_t __j) const
-        {
-            return static_cast<_Ref>(*__elems[__j]);
-        }
-    };
-
+    // One iteration's elements of a range: the range itself and the first index, read when the predicate accesses
+    // an element.
     template <typename _Range, std::size_t __n>
-    struct __staged_block<_Range, __n, /*__by_reference=*/false>
+    struct __staged_block
     {
         const _Range* __rng;
         std::size_t __base;
@@ -1117,30 +1104,35 @@ struct __early_exit_find_or
     static auto
     __load_elems(const _Range& __rng, std::size_t __base, std::index_sequence<__j...>)
     {
-        using _BlockType = __staged_block<_Range, sizeof...(__j)>;
-        if constexpr (std::is_reference_v<__find_or_subscript_t<_Range>>)
-            return _BlockType{{std::addressof(__rng[__base + __j])...}};
-        else
-            return _BlockType{&__rng, __base};
+        return __staged_block<_Range, sizeof...(__j)>{&__rng, __base};
     }
 
-    // With __rng2[__i] being __rng1[__i + 1], the two blocks of references share all but one element.
+    // With __rng2[__i] being __rng1[__i + 1], the second block reads all its elements but the last one from __rng1,
+    // so that the two blocks share all but one element.
+    template <typename _Range1, typename _Range2, std::size_t __n>
+    struct __shifted_block
+    {
+        const _Range1* __rng1;
+        const _Range2* __rng2;
+        std::size_t __base;
+
+        decltype(auto)
+        operator[](std::size_t __j) const
+        {
+            if (__j + 1 < __n)
+                return (*__rng1)[__base + __j + 1];
+            return (*__rng2)[__base + __j];
+        }
+    };
+
     template <typename _Range1, typename _Range2, std::size_t... __j>
     static auto
     __load_adjacent_pair(const _Range1& __rng1, const _Range2& __rng2, std::size_t __base, std::index_sequence<__j...>)
     {
         static_assert(std::is_same_v<__find_or_subscript_t<_Range1>, __find_or_subscript_t<_Range2>>);
-        if constexpr (std::is_reference_v<__find_or_subscript_t<_Range1>>)
-        {
-            constexpr std::size_t __n = sizeof...(__j);
-            using _BlockType = __staged_block<_Range1, __n>;
-            const std::array<std::remove_reference_t<__find_or_subscript_t<_Range1>>*, __n + 1> __items{
-                std::addressof(__rng1[__base + __j])..., std::addressof(__rng2[__base + __n - 1])};
-            return std::make_tuple(_BlockType{{__items[__j]...}}, _BlockType{{__items[__j + 1]...}});
-        }
-        else
-            return std::make_tuple(__load_elems(__rng1, __base, std::index_sequence<__j...>{}),
-                                   __load_elems(__rng2, __base, std::index_sequence<__j...>{}));
+        constexpr std::size_t __n = sizeof...(__j);
+        return std::make_tuple(__staged_block<_Range1, __n>{&__rng1, __base},
+                               __shifted_block<_Range1, _Range2, __n>{&__rng1, &__rng2, __base});
     }
 
     // One iteration's block of every range.
