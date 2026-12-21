@@ -1236,15 +1236,13 @@ struct __max_loaded_size
 template <typename _T, typename... _Ts>
 struct __max_loaded_size<std::tuple<_T, _Ts...>>
 {
-    constexpr static std::size_t value =
-        std::max({__max_loaded_size<_T>::value, __max_loaded_size<_Ts>::value...});
+    constexpr static std::size_t value = std::max({__max_loaded_size<_T>::value, __max_loaded_size<_Ts>::value...});
 };
 
 template <typename _T, typename... _Ts>
 struct __max_loaded_size<oneapi::dpl::__internal::tuple<_T, _Ts...>>
 {
-    constexpr static std::size_t value =
-        std::max({__max_loaded_size<_T>::value, __max_loaded_size<_Ts>::value...});
+    constexpr static std::size_t value = std::max({__max_loaded_size<_T>::value, __max_loaded_size<_Ts>::value...});
 };
 
 struct __swap_fn
