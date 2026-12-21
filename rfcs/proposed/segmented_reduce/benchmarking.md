@@ -354,7 +354,10 @@ fitted to three statistics of the input:
 Each copy and its original were timed in the same rounds on one GPU, and their median times were compared. Twelve copies
 were close to their originals. Four differed beyond the noise of the runs: `rail4284`, `rma10`, `soc-LiveJournal1` and
 `webbase-1M`. These inputs have a block structure (rows that repeat in blocks, or related rows that lie together), which
-the statistics above do not capture. This is a preliminary prototype observation.
+the statistics above do not capture; one possible explanation of the differences is that the copies do not preserve this
+structure. Further experiments are needed to establish its contribution. This is a preliminary prototype observation:
+its measurements are not published with this RFC, so the size of the differences and their uncertainty are not given
+here.
 
 What this means for the oneDPL benchmarks:
 
