@@ -1072,9 +1072,6 @@ __is_backward_tag(_TagType)
 // early_exit (find_or)
 //------------------------------------------------------------------------
 
-template <typename _Range>
-using __find_or_subscript_t = decltype(std::declval<const std::decay_t<_Range>&>()[0]);
-
 // With __vector_size > 1, each work item reads __vector_size contiguous elements per iteration and votes less often.
 // Fewer, wider loads per element, at the cost of more registers and of reading a little past a match.
 template <typename _Pred, std::size_t __vector_size>
@@ -1195,8 +1192,8 @@ __find_or_vector_size()
 #if !(_ONEDPL_FPGA_DEVICE || _ONEDPL_FPGA_EMU)
     if constexpr (oneapi::dpl::unseq_backend::__find_or_brick_vectorizable<_Brick>::value)
     {
-        constexpr std::size_t __max_elem_size =
-            std::max({oneapi::dpl::__internal::__max_loaded_size<__find_or_subscript_t<_Ranges>>::value...});
+        constexpr std::size_t __max_elem_size = std::max({oneapi::dpl::__internal::__max_loaded_size<
+            decltype(std::declval<const std::decay_t<_Ranges>&>()[0])>::value...});
         constexpr std::size_t __max_bytes = 16;
         constexpr std::size_t __max_vector_size = 4;
         if constexpr (__max_elem_size == 0)
