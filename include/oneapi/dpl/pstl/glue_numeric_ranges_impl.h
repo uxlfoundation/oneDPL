@@ -149,9 +149,8 @@ struct __internal::__transform_reduce_fn
     {
         using _Result =
             __fold_result_t<_BinaryOperation1, _Tp, __binary_transform_reference_t<_BinaryOperation2, _R1, _R2>>;
-        using _Size = std::common_type_t<std::ranges::range_size_t<_R1>, std::ranges::range_size_t<_R2>>;
 
-        const _Size __n = std::min<_Size>(std::ranges::size(__r1), std::ranges::size(__r2));
+        const auto __n = oneapi::dpl::__ranges::__min_size_calc{}(__r1, __r2);
 
         const auto __dispatch_tag = oneapi::dpl::__ranges::__select_backend(__exec);
         return oneapi::dpl::__internal::__ranges::__pattern_transform_reduce_ranges(
