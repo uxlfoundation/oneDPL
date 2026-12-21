@@ -577,27 +577,22 @@ struct __find_or_brick_vectorizable<single_match_pred<_Pred>> : std::true_type
 {
 };
 
-// Whether the brick takes two ranges where element __idx of the second is element __idx + 1 of the first.
-template <typename _Brick>
-struct __brick_second_range_shifted_by_one : std::false_type
-{
-};
-
-// single_match_pred whose second range is the first shifted by one element (adjacent_find, is_sorted,
-// is_sorted_until).
+// Applies its predicate to elements __idx and __idx + 1 of one range (adjacent_find, is_sorted, is_sorted_until).
 template <typename _Pred>
-struct adjacent_match_pred : single_match_pred<_Pred>
+struct adjacent_match_pred
 {
-    adjacent_match_pred(_Pred __p) : single_match_pred<_Pred>(__p) {}
+    _Pred __pred;
+
+    template <typename _Idx, typename _Range>
+    bool
+    operator()(const _Idx __idx, const _Range& __rng) const
+    {
+        return __pred(__rng[__idx], __rng[__idx + 1]);
+    }
 };
 
 template <typename _Pred>
 struct __find_or_brick_vectorizable<adjacent_match_pred<_Pred>> : std::true_type
-{
-};
-
-template <typename _Pred>
-struct __brick_second_range_shifted_by_one<adjacent_match_pred<_Pred>> : std::true_type
 {
 };
 

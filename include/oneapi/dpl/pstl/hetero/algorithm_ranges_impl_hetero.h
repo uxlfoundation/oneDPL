@@ -594,16 +594,11 @@ __pattern_adjacent_find(__hetero_tag<_BackendTag>, _ExecutionPolicy&& __exec, _R
     //C++ standard libraries (f.e libstdc++ 10), where the implementation might throw C++ exceptions, that is an issue,
     //because "SYCL kernel cannot use exceptions".
 
-    auto __rng1 = oneapi::dpl::__ranges::take_view_simple(__rng, __n - 1);
-    auto __rng2 = oneapi::dpl::__ranges::drop_view_simple(__rng, 1);
-
-    using __size_calc = oneapi::dpl::__ranges::__first_size_calc;
-
-    assert(oneapi::dpl::__ranges::__size(__rng1) == oneapi::dpl::__ranges::__size(__rng2));
+    using __size_calc = oneapi::dpl::__ranges::__adjacent_pairs_size_calc;
 
     auto result = oneapi::dpl::__par_backend_hetero::__parallel_find_or(
-        _BackendTag{}, std::forward<_ExecutionPolicy>(__exec), _Predicate{__pred}, _TagType{}, __size_calc{}, __rng1,
-        __rng2);
+        _BackendTag{}, std::forward<_ExecutionPolicy>(__exec), _Predicate{__pred}, _TagType{}, __size_calc{},
+        std::forward<_Range>(__rng));
 
     // inverted conditional because of
     // reorder_predicate in glue_algorithm_impl.h

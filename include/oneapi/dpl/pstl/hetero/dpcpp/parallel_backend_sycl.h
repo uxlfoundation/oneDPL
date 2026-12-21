@@ -1085,58 +1085,6 @@ struct __early_exit_find_or
     // Each iteration's matches are collected in a std::uint32_t bit mask.
     static_assert(__vector_size <= 32);
 
-    // One iteration's elements of a range.
-    template <typename _Range>
-    struct __block
-    {
-        const _Range* __rng;
-        std::size_t __base;
-
-        decltype(auto)
-        operator[](std::size_t __j) const
-        {
-            return (*__rng)[__base + __j];
-        }
-    };
-
-    // The block of a range whose element __i is element __i + 1 of __rng1: all but the last element are read through
-    // __rng1, so that both blocks access one contiguous run of elements.
-    template <typename _Range1, typename _Range2>
-    struct __shifted_block
-    {
-        const _Range1* __rng1;
-        const _Range2* __rng2;
-        std::size_t __base;
-
-        decltype(auto)
-        operator[](std::size_t __j) const
-        {
-            static_assert(std::is_same_v<__find_or_subscript_t<_Range1>, __find_or_subscript_t<_Range2>>);
-            if (__j + 1 < __vector_size)
-                return (*__rng1)[__base + __j + 1];
-            return (*__rng2)[__base + __j];
-        }
-    };
-
-    // Whether element __j of the iteration starting at __base matches.
-    template <typename... _Ranges>
-    bool
-    __match_at(std::size_t __base, std::size_t __j, const _Ranges&... __rngs) const
-    {
-        if constexpr (oneapi::dpl::unseq_backend::__brick_second_range_shifted_by_one<_Pred>::value)
-            return __match_adjacent_at(__base, __j, __rngs...);
-        else
-            return __pred(__base + __j, __rngs...);
-    }
-
-    template <typename _Range1, typename _Range2>
-    bool
-    __match_adjacent_at(std::size_t __base, std::size_t __j, const _Range1& __rng1, const _Range2& __rng2) const
-    {
-        return __pred(__j, __block<_Range1>{&__rng1, __base},
-                      __shifted_block<_Range1, _Range2>{&__rng1, &__rng2, __base});
-    }
-
     template <typename _NDItemId, typename _SrcDataSize, typename _IterationDataSize, typename _LocalFoundState,
               typename _BrickTag, typename... _Ranges>
     void
@@ -1205,7 +1153,7 @@ struct __early_exit_find_or
                 std::uint32_t __hits = 0;
                 _ONEDPL_PRAGMA_UNROLL
                 for (std::size_t __j = 0; __j < __vector_size; ++__j)
-                    __hits |= std::uint32_t{__match_at(__base, __j, __rngs...)} << __j;
+                    __hits |= std::uint32_t{__pred(__base + __j, __rngs...)} << __j;
                 return __record(__base, __hits);
             };
             // A vector partially out of bounds is tested element by element
