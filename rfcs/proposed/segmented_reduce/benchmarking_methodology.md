@@ -222,16 +222,24 @@ Cache modes, devices and overloads are not combined.
     repeat takes the place of the failed run in its round. A failed verification is not repeated (a benchmark reports a
     failed verification by the message `FAILED` that it prints to the standard error before it aborts, so the driver of
     the A/B run tells it from a crash by that message, not by the exit status).
-  - **The new version fails.** A failure of the new version that recurs, or a failed verification of it, fails the
-    change. The report lists every failure, also one that did not recur.
+  - **The new version fails.** Failures are reported apart from the ratios. A failed verification of the new version
+    fails the change, even if the old version fails on that point too. A crash or a timeout of the new version that
+    recurs fails the change unless the old version fails there as well (Both versions fail). The report lists every
+    failure, also one that did not recur.
   - **Timeout.** A timeout is a process that runs longer than 600 s (the option `-t` of the runner).
   - **Verification.** The verification of `reduce_by_segment_offsets` compares every sum with a reference summed in
     `long double` within a relative 10<sup>-3</sup>, which assumes that long sums are formed from partial sums combined
     in a tree, as parallel implementations do (the input values are not negative, so a sum has no cancellation, and an
     empty segment must give exactly the initial value), and fails on a NaN or an infinity.
-  - **The old version fails.** If the old version fails on a point (a crash or a timeout that recurs, or a failed
-    verification), whatever the new version does there, the change does not fail through that point: the whole point is
-    excluded from every rule and leaves the means, and the report lists it.
+  - **The old version fails.** If only the old version fails on a point (a crash or a timeout that recurs, or a failed
+    verification), the change does not fail through that point: the whole point is excluded from every rule and leaves
+    the means, the aggregates that contain it are marked incomplete ([Section
+    6.1](benchmarking.md#61-reporting-and-performance-metrics)), and the report lists it.
+  - **Both versions fail.** If both versions fail on a point and the new version does not fail its verification, the
+    point is excluded in the same way; the report lists it as a shared failure, apart from the points that pass, for the
+    reviewers to assess.
+  - **No comparable point.** If no core benchmark point of an overload remains comparable, the performance verdict for
+    that overload is inconclusive.
   - **Too few samples.** The number of samples of a version of a point is the number of its timed calls, without the
     warm-up calls, the smallest over its runs in the rounds of the A/B run, the re-measurement included. If either
     version has fewer than 10 samples, the rule of [Section 5.4](benchmarking.md#54-measurement-methodology) applies:
