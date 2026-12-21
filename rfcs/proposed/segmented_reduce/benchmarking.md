@@ -1664,8 +1664,7 @@ The columns of [Table A1](#table-a1) that need an explanation:
 - "Length 1" is the share of the segments of one element.
 - "Longest empty run" is the largest number of consecutive empty segments.
 
-<a id="table-a1"></a>**Table A1. Distribution of the segment lengths of the reference inputs.** One row per input,
-sorted by CV; the columns that need an explanation are explained above.
+<a id="table-a1"></a>**Table A1. Distribution of the segment lengths of the reference inputs.** Sorted by CV.
 
 | Input | Elements | Segments | Length: avg | p10 / p50 / p90 / p99 | max | CV | Gini | Length 1 | Empty segments | Longest empty run |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -1699,10 +1698,9 @@ the elements. [Table A1](#table-a1) describes the segments. [Table A2](#table-a2
 the segments of different lengths, as the share of the elements, in percent, that lie in the segments of each length
 range.
 
-<a id="table-a2"></a>**Table A2. Share of the elements by segment length, in percent.** One row per input, in the order
-of [Table A1](#table-a1); a column is a range of segment lengths (K is 1,024, and each range ends one below the start of
-the next), and a cell is the share of the elements of the input that lie in segments of that range; an empty cell is
-zero, and <1 is below one percent.
+<a id="table-a2"></a>**Table A2. Share of the elements by segment length, in percent.** In the order of [Table
+A1](#table-a1). K is 1,024, and each range ends one below the start of the next. An empty cell is zero, and <1 is a
+nonzero share below 1 %.
 
 | Input | 1-3 | 4-15 | 16-63 | 64-255 | 256-1K | 1K-4K | 4K-16K | 16K-64K |
 |---|---|---|---|---|---|---|---|---|
@@ -1747,8 +1745,8 @@ Observations:
   the input and the correlation of neighboring lengths matter as well (Sections [4.5](#45-limits-of-synthetic-modeling)
   and [4.6](#46-empty-segments-and-ordering), [Appendix G](#appendix-g-the-cop20k_a-ordering-experiment)).
 
-<a id="table-a3"></a>**Table A3. Correlation of neighboring lengths of the reference inputs.** One row per input, in the
-order of [Table A1](#table-a1); "one length" means that all segments have the same length, so there is no correlation.
+<a id="table-a3"></a>**Table A3. Correlation of neighboring lengths of the reference inputs.** In the order of [Table
+A1](#table-a1); "one length" marks a constant sequence of lengths, for which the correlation is undefined.
 
 | Input | Correlation of neighboring lengths |
 |---|---|
