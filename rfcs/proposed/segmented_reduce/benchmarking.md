@@ -80,8 +80,7 @@ layouts considered here, every segment has length `L` and `N = M * L`.
 A benchmark workload combines a layout with input values, data types, and a reduction operation. [Table 1](#table-1)
 summarizes how the layout can affect performance.
 
-<a id="table-1"></a>**Table 1. Segment layout properties and their effects on performance.** One row per property: its
-potential effect on performance.
+<a id="table-1"></a>**Table 1. Segment layout properties and their effects on performance.**
 
 | Layout property | Potential effect on performance |
 |---|---|
@@ -1550,8 +1549,7 @@ Rules of the study:
 The benchmark suite runs in three execution modes. [Table 26](#table-26) shows the number of layout configurations and
 the purpose of each mode. A layout count is not an execution cost; the list below says what multiplies it.
 
-<a id="table-26"></a>**Table 26. Execution modes of the benchmark suite.** One row per mode: its number of layout
-configurations and its purpose.
+<a id="table-26"></a>**Table 26. Execution modes of the benchmark suite.**
 
 | Execution mode | Layout configurations | Purpose |
 |---|---|---|
