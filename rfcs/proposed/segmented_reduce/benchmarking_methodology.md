@@ -99,8 +99,8 @@ outside the timed call, so the times of CUB lack this part of the fixed cost.
 This section is descriptive: cross-device normalization is outside the scope of the initial proposal ([Section
 6.2](benchmarking.md#62-regression-policy)), and nothing in it is required of the initial implementation. oneDPL and CUB
 run on different GPUs, so their raw times compare both the code and the GPU. Decisions use the raw times
-([F.5](#f5-how-results-are-judged)); two numbers can separate the speed of the memory of a GPU from the work of the
-code:
+([F.5](#f5-how-results-are-judged)); two numbers give a diagnostic estimate of the part of the time that is due to the
+speed of the memory of a GPU:
 
 ```
 T_norm = T - R(B) + R_ref(B)        E = R(B) / T
@@ -116,9 +116,11 @@ T_norm = T - R(B) + R_ref(B)        E = R(B) / T
 
 How the two numbers read:
 
-- **`T_norm`.** The normalized time replaces what even an ideal call needs on the GPU on which oneDPL runs with what it
-  needs on the paired device, so what is left is the extra work of the code of oneDPL: more kernels, waits,
-  computations. It is compared with the time of the CUB counterpart on the paired device.
+- **`T_norm`.** The normalization estimates how the measured time would change if the reference cost of moving the data
+  replaced the corresponding cost on the GPU on which oneDPL runs. The residual `T - R(B)` includes the extra work of
+  the code of oneDPL (more kernels, waits, computations) as well as differences in the patterns of memory access, in the
+  parallelism and in the efficiency of execution, so `T_norm` is a diagnostic only. It is compared with the time of the
+  CUB counterpart on the paired device.
 - **`E`.** The efficiency needs no paired device: 1 means that the call is as fast as moving its bytes once, 0.5 that it
   takes twice as long; it can exceed 1 when the input of the call stays in the cache.
 - **Limits.** Both are approximate: the ideal call `R(B)` profits from the caches of its own GPU, and on a GPU reading
@@ -129,7 +131,8 @@ of the last-level cache. A pair of devices may differ in it several times over, 
 rather than the code ([F.1](#f1-measurement-protocol), Why). In the cold state every call is meant to read its input
 from memory on both, so the comparison depends less on the sizes of their caches, provided that the flush leaves no
 modified lines in the cache ([F.1](#f1-measurement-protocol)). The speed of the memory and the fixed cost of a call stay
-in the raw times, and the normalization above separates the first. This does not make the devices directly comparable.
+in the raw times, and the normalization above estimates the first, as a diagnostic. This does not make the devices
+directly comparable.
 
 ## F.4 Metrics and reporting
 
