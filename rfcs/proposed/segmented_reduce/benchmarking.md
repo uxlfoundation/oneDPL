@@ -716,7 +716,7 @@ accepts it.
 |---|---|
 | Exact N and M | Offsets size M+1, nondecreasing, first 0, last N |
 | Exact histogram | Integer counts proportional to the weights; reject an M that is not a multiple of the sum of the weights |
-| Uniform | Bounds respected after the scaling to N; report the realized CV and extrema |
+| Uniform | `a*M <= N <= b*M`; after the deterministic correction every length is within [a,b] and the sum is exactly N; report the realized CV and extrema |
 | Reproducibility | Same specification, layout seed and generator version yield the same ordered lengths and offsets |
 | Order independent of the lengths | Reordering preserves the multiset of the lengths, N and M |
 | Implementation independence | No dependency on dispatch thresholds, sub-group width or algorithm internals |
@@ -743,7 +743,8 @@ The prototype of the offsets generator shows what exact agreement takes:
 - **The rule.** Steps with real numbers must therefore keep a fixed order of operations and use only correctly rounded
   operations, or the generator must use integer arithmetic only.
 - **Integer arithmetic is possible.** The primitives of [Section 5.2](#52-offsets-generator) allow it: the lengths are
-  scaled to the sum N in exact integer arithmetic, so that every length is the floor or the ceiling of its exact share.
+  scaled to the sum N in exact integer arithmetic, so that every length is the floor or the ceiling of its exact share;
+  for a uniform, the correction below can then move a length further, to keep it within the bounds.
 - **The prototype result.** In the prototype, an independent Python implementation of the generator and builds with
   several compilers gave byte-identical layouts; a self-check compares the hashes of a set of test layouts with built-in
   values, and the runner (the script that starts the benchmark binaries and collects their results) skips the generated
@@ -752,9 +753,14 @@ The prototype of the offsets generator shows what exact agreement takes:
 
 The primitives are built by these rules:
 
-- **Uniforms.** Draw the lengths of a uniform independently within its bounds, then scale them to the sum N in integer
-  arithmetic, as described above, keeping every length within the bounds. The mean N/M is then exact; the realized CV is
-  reported.
+- **Uniforms.** Require `a*M <= N <= b*M` for a uniform on [a,b] and reject other points. Draw the M initial lengths
+  independently from the discrete uniform distribution on [a,b], then scale them to the sum N in integer arithmetic, as
+  described above. The scaling alone can leave the bounds: for [48,80], M = 3 and N = 192, the draw [48,48,80] has the
+  exact shares [52.36,52.36,87.27]. Therefore clamp every length to [a,b], then spread the difference to N evenly over
+  the lengths that are not at the bound, the remainder by one unit each in an order that the generator version specifies
+  (in the prototype, by the remainders of the exact shares, ties by the index); the draw above gives [56,56,80]. The
+  final lengths are within the bounds and sum exactly to N, so the mean N/M is exact. The initial draws are independent;
+  enforcing the sum makes the final lengths dependent. The realized CV and extrema are reported.
 - **Histograms.** Use exact integer histogram counts for the core benchmark. Reject an M that is not a multiple of the
   sum of the weights rather than silently changing the last segment.
 - **Dominant segment.** The dominant segment gets `dominant_share * N` elements, rounded; the remaining elements are
