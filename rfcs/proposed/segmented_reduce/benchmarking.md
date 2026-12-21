@@ -1733,8 +1733,9 @@ Observations:
   empty segments; the other three are described in [Section 4.6](#46-empty-segments-and-ordering).
 - **Heavy tails.** Four inputs (`scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M`) have a maximum of 60 to
   1,500 times the average; a maximum likelihood fit of a power law ([S55][s55]) to the lengths of at least 10 gives
-  exponents from about 2 to 3.4 (a rough estimate). The Gini coefficient tells what share of the elements the long
-  segments hold: `webbase-1M` has an extreme maximum but a moderate Gini (0.35), `soc-LiveJournal1` a high one (0.72).
+  exponents from about 2 to 3.4 (a rough estimate). The Gini coefficient characterizes the overall inequality of the
+  segment lengths, and the share of the elements held by the longest segments is a complementary measure of
+  concentration: `webbase-1M` has an extreme maximum but a moderate Gini (0.35), `soc-LiveJournal1` a high one (0.72).
 - **Neighboring lengths.** [Table A3](#table-a3) gives the correlation of neighboring lengths, i.e. the correlation
   coefficient of each length with the next one. It is high (0.72 to 0.93) for the finite-element and similar matrices,
   whose neighboring rows are alike, and low (at most 0.23) for `mac_econ_fwd500`, `mc2depi`, `scircuit` and
