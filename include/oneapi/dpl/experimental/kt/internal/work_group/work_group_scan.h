@@ -69,15 +69,18 @@ __work_group_scan_impl(const _NdItem& __item, _SlmAcc __local_acc,
             oneapi::dpl::__internal::__dpl_ceiling_div(__active_sub_groups, __sub_group_size);
         oneapi::dpl::__internal::__lazy_ctor_storage<_InputType> __wg_carry;
         std::uint8_t __idx = __sub_group.get_local_linear_id();
-        _InputType __val = __local_acc[__idx];
         if (__num_iters == 1)
         {
+            const bool __in_bounds = __idx < __active_sub_groups;
+            _InputType __val = __local_acc[__in_bounds ? __idx : 0];
             __single_sub_group_scan_partial<__sub_group_size, /*__is_inclusive*/ true, /*__init_present*/ false>(
                 __item, __val, __binary_op, __wg_carry, __active_sub_groups);
-            __local_acc[__idx] = __val;
+            if (__in_bounds)
+                __local_acc[__idx] = __val;
         }
         else
         {
+            _InputType __val = __local_acc[__idx];
             __single_sub_group_scan<__sub_group_size, /*__is_inclusive*/ true, /*__init_present*/ false>(
                 __item, __val, __binary_op, __wg_carry);
             __local_acc[__idx] = __val;
@@ -90,10 +93,12 @@ __work_group_scan_impl(const _NdItem& __item, _SlmAcc __local_acc,
                 __local_acc[__idx] = __val;
                 __idx += __sub_group_size;
             }
-            __val = __local_acc[__idx];
+            const bool __in_bounds = __idx < __active_sub_groups;
+            __val = __local_acc[__in_bounds ? __idx : 0];
             __single_sub_group_scan_partial<__sub_group_size, /*__is_inclusive*/ true, /*__init_present*/ true>(
                 __item, __val, __binary_op, __wg_carry, __active_sub_groups - (__num_iters - 1) * __sub_group_size);
-            __local_acc[__idx] = __val;
+            if (__in_bounds)
+                __local_acc[__idx] = __val;
         }
         // Init callback, most common case is expected to be a decoupled lookback to achieve a global scan between
         // work-groups.
