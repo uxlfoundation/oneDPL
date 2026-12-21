@@ -1845,6 +1845,9 @@ A segments file is little-endian binary. It holds, in this order:
 - a `uint64` number of elements `nnz`;
 - `m + 1` `int64` offsets with `offsets[0] = 0` and `offsets[m] = nnz`.
 
+The offsets must be non-decreasing; equal consecutive offsets represent empty segments. The value of `nnz` must fit in
+`int64`, because the final offset equals `nnz`. A reader must reject a file that violates these invariants.
+
 Other facts about the files:
 
 - **Conversion.** A conversion script produces the file from the Matrix Market files of SuiteSparse, including the SNAP
