@@ -1521,15 +1521,17 @@ Rules of the study:
 
 ### 6.4 Execution strategy and cost
 
-The benchmark suite runs in three execution modes. [Table 26](#table-26) shows the purpose of each mode.
+The benchmark suite runs in three execution modes. [Table 26](#table-26) shows the number of layout configurations and
+the purpose of each mode. A layout count is not an execution cost; the list below says what multiplies it.
 
-<a id="table-26"></a>**Table 26. Execution modes of the benchmark suite.** One row per mode: its purpose.
+<a id="table-26"></a>**Table 26. Execution modes of the benchmark suite.** One row per mode: its number of layout
+configurations and its purpose.
 
-| Execution mode | Purpose |
-|---|---|
-| Core benchmark | 54 initial configurations (30 offsets, 24 fixed), for routine regression checks once the execution cost is validated |
-| Extended | On-demand sweeps and type/operation coverage; selected warm-cache and boundary cases |
-| Real data | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
+| Execution mode | Layout configurations | Purpose |
+|---|---|---|
+| Core benchmark | 30 offsets + 24 fixed-length = 54 (in which runs it is included is not decided, [Section 5.5.2](#552-implementation-status)) | Routine regression checks once the execution cost is validated |
+| Extended | Not finalized | On-demand sweeps and type/operation coverage; selected warm-cache and boundary cases |
+| Real data | The real files of [Appendix B](#appendix-b-real-data-files) | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
 
 About the execution cost of these modes:
 
@@ -1540,18 +1542,6 @@ About the execution cost of these modes:
   the matched ordering pair. Such a run is a scheduled subset and is reported as described in [Section
   6.1](#61-reporting-and-performance-metrics).
 - **Status of the 54 points.** The 54 points are proposed, not a validated CI budget or a claim of optimal coverage.
-
-This section gives the size of the benchmark suite. [Table 27](#table-27) counts layout configurations: 30 offsets and
-24 fixed-length layouts in the core benchmark, and an extended set that is not finalized. A layout count is not an
-execution cost. The text after the table says what multiplies it.
-
-<a id="table-27"></a>**Table 27. Size of the benchmark suite.** One row per set: its number of layout configurations.
-
-| Set | Layout configurations |
-|---|---:|
-| Core benchmark, offsets + fixed-length | 30 + 24 = 54 (in which runs it is included is not decided, [Section 5.5.2](#552-implementation-status)) |
-| Extended | Not finalized |
-
 - **More executions.** Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number
   of executions. For example, the candidate procedure of [Appendix
   F.5](benchmarking_methodology.md#f5-how-results-are-judged) needs at least 32 runs of every core benchmark point per
