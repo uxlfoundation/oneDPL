@@ -1464,6 +1464,19 @@ The terms and the scope of this requirement are the following:
 - **Scope.** This is a requirement on the validation of the coverage, not an automated acceptance gate; the regression
   policy of [Section 6.2](#62-regression-policy) is unchanged.
 
+Report this check by its outcomes, with the criteria of practical significance and of noise fixed before the results are
+interpreted:
+
+- **No opportunity.** No tested change causes a qualifying regression on a reference workload: the detection coverage is
+  untested for that scope, not validated.
+- **Detected.** A qualifying regression on a reference workload has a counterpart on a relevant core benchmark point.
+- **Missed.** A qualifying regression has no such counterpart: a missed regime.
+- **Inconclusive.** The comparison on the reference workload or on the core benchmark point is inconclusive; it is
+  recorded separately and counts as neither detected nor missed.
+
+The report gives the number of qualifying reference regressions, the number detected by relevant core benchmark points,
+the number missed and the number of inconclusive comparisons.
+
 **Fixed-length part of the core benchmark.** Validate the fixed-length part of the core benchmark independently using
 documented (L, M) anchors and selected length, segment-count and boundary sweeps. Verify that the core benchmark detects
 practically meaningful performance responses to applicable implementation variants, including vectorization and
