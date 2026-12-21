@@ -242,10 +242,12 @@ the same points is `1 / G_R`. Cache modes, devices and overloads are not combine
     reviewers to assess.
   - **No comparable point.** If no core benchmark point of an overload remains comparable, the performance verdict for
     that overload is inconclusive.
-  - **Too few samples.** The number of samples of a version of a point is the number of its timed calls, without the
-    warm-up calls, the smallest over its runs in the rounds of the A/B run, the re-measurement included. If either
-    version has fewer than 10 samples, the rule of [Section 5.4](benchmarking.md#54-measurement-methodology) applies:
-    the point is remeasured or reported as inconclusive. The report lists these points.
+  - **Too few samples.** Every run of a version of a point must have at least 10 timed calls, without the warm-up calls.
+    A run with fewer is repeated once with a larger time budget: the repeat takes the place of the run in its round, the
+    original run is left out of every statistic, and the report records both attempts. If the repeat still has fewer
+    than 10 timed calls, the point is reported as inconclusive ([Section
+    5.4](benchmarking.md#54-measurement-methodology)). Such a repeat does not count towards the 6 rounds of a
+    re-measurement. The report lists these points.
   - **The driver.** The driver of the A/B run starts every run itself, with the benchmark binary and its configuration
     of the point, or with the runner on a configuration of one point, in a data directory of its own for every run,
     because the runner erases the earlier files of the benchmark in its data directory; with the runner it passes `-e`,
