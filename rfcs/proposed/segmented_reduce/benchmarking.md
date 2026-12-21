@@ -219,8 +219,9 @@ other scalings. In the dominant-segment class both members are medoids, because 
 the connected components of web-Google are named as its typical member. The classes, their ranges and the presets do not
 depend on which member is named typical. The range gives the members with the smallest and the largest value of the
 statistic that defines the class. The criteria are applied in the order dominant segment, mostly empty, extreme tail,
-heavy tail, fixed or nearly fixed length, narrow, moderate spread; a distribution without a published CV is classed by
-max/mean alone.
+heavy tail, fixed or nearly fixed length, narrow, moderate spread. The tests of a dominant segment and of mostly empty
+segments come first wherever their inputs are available; for a distribution without a published CV the tests on CV are
+omitted, and the thresholds of max/mean are applied in the same order.
 
 <a id="table-3"></a>**Table 3. Classes of the reference distributions.** One row per class: its criterion, the number of
 known distributions in it, its typical member, the range over its members, and the presets of the core benchmark that
