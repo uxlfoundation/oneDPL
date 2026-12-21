@@ -1087,7 +1087,7 @@ struct __early_exit_find_or
 
     // One iteration's elements of a range: the range itself and the first index, read when the predicate accesses
     // an element.
-    template <typename _Range, std::size_t __n>
+    template <typename _Range>
     struct __staged_block
     {
         const _Range* __rng;
@@ -1100,11 +1100,11 @@ struct __early_exit_find_or
         }
     };
 
-    template <typename _Range, std::size_t... __j>
+    template <typename _Range>
     static auto
-    __load_elems(const _Range& __rng, std::size_t __base, std::index_sequence<__j...>)
+    __load_elems(const _Range& __rng, std::size_t __base)
     {
-        return __staged_block<_Range, sizeof...(__j)>{&__rng, __base};
+        return __staged_block<_Range>{&__rng, __base};
     }
 
     // With __rng2[__i] being __rng1[__i + 1], the second block reads all its elements but the last one from __rng1,
@@ -1131,7 +1131,7 @@ struct __early_exit_find_or
     {
         static_assert(std::is_same_v<__find_or_subscript_t<_Range1>, __find_or_subscript_t<_Range2>>);
         constexpr std::size_t __n = sizeof...(__j);
-        return std::make_tuple(__staged_block<_Range1, __n>{&__rng1, __base},
+        return std::make_tuple(__staged_block<_Range1>{&__rng1, __base},
                                __shifted_block<_Range1, _Range2, __n>{&__rng1, &__rng2, __base});
     }
 
@@ -1140,14 +1140,13 @@ struct __early_exit_find_or
     static auto
     __load_blocks(std::size_t __base, const _Ranges&... __rngs)
     {
-        constexpr auto __seq = std::make_index_sequence<__vector_size>{};
         if constexpr (oneapi::dpl::unseq_backend::__brick_second_range_shifted_by_one<_Pred>::value)
         {
             static_assert(sizeof...(_Ranges) == 2);
-            return __load_adjacent_pair(__rngs..., __base, __seq);
+            return __load_adjacent_pair(__rngs..., __base, std::make_index_sequence<__vector_size>{});
         }
         else
-            return std::make_tuple(__load_elems(__rngs, __base, __seq)...);
+            return std::make_tuple(__load_elems(__rngs, __base)...);
     }
 
     template <typename _NDItemId, typename _SrcDataSize, typename _IterationDataSize, typename _LocalFoundState,
