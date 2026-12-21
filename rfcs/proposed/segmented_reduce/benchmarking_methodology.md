@@ -323,11 +323,14 @@ the same points is `1 / G_R`. Cache modes, devices and overloads are not combine
   should not be slower than it. The ratio is reported, not judged.
 - **Metrics.** The effective bandwidth is `B_fixed / T` ([F.4](#f4-metrics-and-reporting)), and the normalization of
   [F.3](#f3-normalization-of-the-times-across-devices) uses `B_fixed` in place of `B`.
-- **Not benchmarked.** Every point has `n = m * L`. A last segment that crosses the end of the input, segments beyond
-  it, `num_segments <= 0`, `segment_length < 0` and `segment_length == 0` follow the semantics of the RFC (the rules for
-  the types and negative values of `num_segments` and `segment_length`, and for bounding the input and negative offsets)
-  and are checked by the tests of the implementation, not by these benchmarks; their execution cost is a few comparisons
-  on the host.
+- **Not benchmarked.** Every fixed-length benchmark point satisfies `n = m * L`, with positive `m` and `L`. The tests of
+  the implementation cover non-positive segment counts, negative or zero segment lengths, and segments that extend
+  partially or entirely beyond the input range; these cases are outside the regular benchmark matrix. Under the
+  semantics of the RFC, if `num_segments <= 0` or `segment_length < 0`, the algorithm returns immediately after
+  constant-time checks on the host. If `segment_length == 0` and `m > 0`, all segments are empty, and the algorithm
+  writes `init` to all `m` output elements, which requires O(m) work. Each segment entirely beyond the input range also
+  receives `init`, and for a segment that crosses the end of the input the algorithm reduces only the elements within
+  the input range.
 
 ## F.7 Judging the fixed-length overloads
 
