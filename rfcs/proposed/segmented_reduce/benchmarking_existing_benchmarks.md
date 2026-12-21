@@ -163,8 +163,9 @@ Two differences matter most for a comparison with oneDPL:
 
 What this means for the oneDPL benchmarks:
 
-- The numbers of different harnesses are comparable only on large inputs, unless the same harness runs both libraries,
-  as it does for the CUB counterpart of the oneDPL benchmarks.
+- Differences in the fixed cost of a call generally matter less for large, bandwidth-bound inputs, but direct
+  comparisons still require compatible timing protocols, cache states and workload configurations; the CUB counterpart
+  of the oneDPL benchmarks gets them by running both libraries in the same harness.
 
 ## D.9 Summary
 
@@ -197,8 +198,8 @@ What this means for the oneDPL benchmarks:
   high tolerance (see [D.5 Real workloads in the CUB benchmarks](#d5-real-workloads-in-the-cub-benchmarks)). A benchmark
   needs more than the distribution of the lengths.
 - **Harnesses differ.** They differ in what they count: a batch or a loop of calls hides the fixed cost of a call, and a
-  cold cache lengthens the times of the inputs that fit into the cache. Numbers of different harnesses are comparable
-  only on large inputs or when one harness runs both libraries.
+  cold cache lengthens the times of the inputs that fit into the cache. Before comparing results, check what each
+  harness times, how it prepares the cache and whether it measures individual calls or batches.
 
 ## References
 
