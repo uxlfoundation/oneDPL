@@ -1364,7 +1364,8 @@ The report of a change contains:
 - **Every measured point.**
 - **The geometric mean of every family.**
 - **The overall geometric mean of each overload.** It gives equal weight to each core benchmark point of the overload.
-- **The largest individual slowdown.** It is `max(R_i) - 1`.
+- **The worst signed latency change.** It is `max(R_i) - 1`, with the identifier of its point; a negative value means
+  that every matched point improved. With no valid matched point it is N/A.
 
 When results are incomplete:
 
