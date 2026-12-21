@@ -292,17 +292,6 @@ struct __nth_range_size
 };
 
 using __first_size_calc = __nth_range_size<0>;
-
-// The number of adjacent element pairs of the first range, which must not be empty
-struct __adjacent_pairs_size_calc
-{
-    template <typename... _Ranges>
-    auto
-    operator()(const _Ranges&... __rngs) const
-    {
-        return __first_size_calc{}(__rngs...) - 1;
-    }
-};
 using __second_size_calc = __nth_range_size<1>;
 
 struct __min_size_calc
