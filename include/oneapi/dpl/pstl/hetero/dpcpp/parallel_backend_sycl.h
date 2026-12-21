@@ -1085,7 +1085,7 @@ struct __early_exit_find_or
     // Each iteration's matches are collected in a std::uint32_t bit mask.
     static_assert(__vector_size <= 32);
 
-    // One iteration's elements of a range, read when the predicate accesses them.
+    // One iteration's elements of a range.
     template <typename _Range>
     struct __block
     {
@@ -1118,23 +1118,23 @@ struct __early_exit_find_or
         }
     };
 
-    // One iteration's block of every range.
+    // Whether element __j of the iteration starting at __base matches.
     template <typename... _Ranges>
-    static auto
-    __load_blocks(std::size_t __base, const _Ranges&... __rngs)
+    bool
+    __match_at(std::size_t __base, std::size_t __j, const _Ranges&... __rngs) const
     {
         if constexpr (oneapi::dpl::unseq_backend::__brick_second_range_shifted_by_one<_Pred>::value)
-            return __load_adjacent_pair(__base, __rngs...);
+            return __match_adjacent_at(__base, __j, __rngs...);
         else
-            return std::make_tuple(__block<_Ranges>{&__rngs, __base}...);
+            return __pred(__base + __j, __rngs...);
     }
 
     template <typename _Range1, typename _Range2>
-    static auto
-    __load_adjacent_pair(std::size_t __base, const _Range1& __rng1, const _Range2& __rng2)
+    bool
+    __match_adjacent_at(std::size_t __base, std::size_t __j, const _Range1& __rng1, const _Range2& __rng2) const
     {
-        return std::make_tuple(__block<_Range1>{&__rng1, __base},
-                               __shifted_block<_Range1, _Range2>{&__rng1, &__rng2, __base});
+        return __pred(__j, __block<_Range1>{&__rng1, __base},
+                      __shifted_block<_Range1, _Range2>{&__rng1, &__rng2, __base});
     }
 
     template <typename _NDItemId, typename _SrcDataSize, typename _IterationDataSize, typename _LocalFoundState,
@@ -1185,7 +1185,7 @@ struct __early_exit_find_or
         }
         else
         {
-            // Vectorized implementation: vector loads into registers per iteration to maximize memory throughput.
+            // Vectorized implementation: each work item tests __vector_size contiguous elements per iteration.
             // No vectorizable brick searches backward, but it could be added
             static_assert(!__is_backward_tag(__brick_tag), "Backward search is not supported by the vectorized path");
             const std::size_t __vector_iters =
@@ -1203,18 +1203,12 @@ struct __early_exit_find_or
             };
             auto __check_vector = [&](std::size_t __base) {
                 std::uint32_t __hits = 0;
-                auto __tuple_of_blocks = __load_blocks(__base, __rngs...);
-                // Then apply the predicate to each element in the loaded blocks.
-                std::apply(
-                    [&](auto&... __range_blocks) {
-                        _ONEDPL_PRAGMA_UNROLL
-                        for (std::size_t __j = 0; __j < __vector_size; ++__j)
-                            __hits |= std::uint32_t{__pred(__j, __range_blocks...)} << __j;
-                    },
-                    __tuple_of_blocks);
+                _ONEDPL_PRAGMA_UNROLL
+                for (std::size_t __j = 0; __j < __vector_size; ++__j)
+                    __hits |= std::uint32_t{__match_at(__base, __j, __rngs...)} << __j;
                 return __record(__base, __hits);
             };
-            // When the vector is partially out of bounds, we cannot preload a vector into registers
+            // A vector partially out of bounds is tested element by element
             auto __check_tail = [&](std::size_t __base) {
                 std::uint32_t __hits = 0;
                 for (std::size_t __j = 0; __base + __j < __source_data_size; ++__j)
