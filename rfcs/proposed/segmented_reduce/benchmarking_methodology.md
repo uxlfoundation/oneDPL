@@ -333,8 +333,8 @@ the same points is `1 / G_R`. Cache modes, devices and overloads are not combine
   for the later versions; the CUB rule and the 2x mark apply to the core benchmark points that have a CUB time; the
   other points are reported only. The reporting families of [Section
   5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection) (short, medium, long) are
-  reported separately, but not bounded separately when they have too few core benchmark points for a mean of their own;
-  a loss in one family shows in the mean of the set, and a loss of one point beyond 10 % is caught by the 10 % rule.
+  reported separately but not bounded separately: the bound on the set decides; a loss in one family shows in the mean
+  of the set, and a loss of one point beyond 10 % is caught by the 10 % rule.
 - **The first version.** The first implementation of these overloads for device policies ([S1][s1]) has no old version:
   the offsets overload takes the place of the old version in every rule that needs one, namely the rounds, the number of
   timed calls (Too few samples), the failures, the re-measurement, the 10 % rule and the CUB rule (`t_old` is the median
@@ -343,13 +343,13 @@ the same points is `1 / G_R`. Cache modes, devices and overloads are not combine
   in it. Under this candidate procedure the first version passes when no rule of Failures fails it (a crash or a timeout
   that recurs, or a failed verification; too few timed calls make a point inconclusive, see Failures in
   [F.5](#f5-how-results-are-judged)), it is significantly slower than the offsets overload on none of the core benchmark
-  points (the test of Rounds and a point in [F.5](#f5-how-results-are-judged)), and it breaks the 10 % rule on no point,
-  a core benchmark point included. This covers the CUB rule, whose change of status needs a significant slowdown. A core
-  benchmark point that is significantly slower than the offsets overload, and every point that breaks the 10 % rule, is
-  measured once more in 6 new rounds, the tests are applied again to the 12 rounds, and this verdict is final. A core
-  benchmark point that is not judged on this device is subject to the 10 % rule only. The 2x mark against CUB is
-  reported as for the later versions, on the core benchmark points that have a CUB time. The mean bounds do not apply to
-  the first version. The later versions are judged against their old version, by all the rules.
+  points (the test of Rounds and a point in [F.5](#f5-how-results-are-judged)), and it breaks the 10 % rule on no core
+  benchmark point. This covers the CUB rule, whose change of status needs a significant slowdown. A core benchmark point
+  that is significantly slower than the offsets overload or breaks the 10 % rule is measured once more in 6 new rounds,
+  the tests are applied again to the 12 rounds, and this verdict is final. A core benchmark point that is not judged on
+  this device is subject to the 10 % rule only. The 2x mark against CUB is reported as for the later versions, on the
+  core benchmark points that have a CUB time. The mean bounds do not apply to the first version. The later versions are
+  judged against their old version, by all the rules, with the bound on the set as their only mean bound.
 - **Runs.** The A/B run of the first version also measures the offsets overload on the points of the benchmark, as its
   old version; that of a later version does not measure it.
 - **Results.** They have the form of those of the offsets benchmark, with the widths of `num_segments` and
@@ -361,14 +361,18 @@ the same points is `1 / G_R`. Cache modes, devices and overloads are not combine
 Validate a numerical threshold of this appendix before it is used as a gate. Three checks are needed:
 
 - **Noise.** Take the distribution of the noise from A/A runs on every device.
-- **A change without effect.** Run a change without effect about 20 times: the new version is a rebuild of the old one,
-  not the same binary. The threshold passes this check when at most one of these runs fails. Report the observed share
-  of failing runs with its interval.
-- **Artificial slowdowns.** Run artificial slowdowns of 2, 5 and 10 %, stating before the runs the share that has to be
-  detected.
+- **A change without effect.** Run a change without effect about 20 times, as a pilot: the new version is a rebuild of
+  the old one, not the same binary. The pilot passes when at most one of these runs fails. One failure in 20 runs is an
+  observed rate of 5 %, with a 95 % Wilson interval of about 0.9 % to 23.6 %, so the pilot bounds the rate of false
+  rejections only loosely. Report the observed share of failing runs with its interval.
+- **Artificial slowdowns.** Run artificial slowdowns of 2, 5, 10 and 12 %, stating before the runs the share that has to
+  be detected. A noiseless slowdown of 10 % lies exactly on the strict bound of the 10 % rule; the 12 % case tests that
+  rule above its bound.
 
 Both shares, of the failing runs and of the detected slowdowns, are counted on the final verdict of the procedure, after
-its re-measurement ([F.5](#f5-how-results-are-judged)).
+its re-measurement ([F.5](#f5-how-results-are-judged)). Record before the runs the decision unit (the final verdict on
+one device), the number of runs, the interval method and the target share of detections, and record for every final
+verdict the rule that triggered it: a rule of a family or of the set can trigger before the 10 % rule.
 
 ## References
 
