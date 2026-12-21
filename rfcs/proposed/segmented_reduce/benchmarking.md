@@ -1336,10 +1336,11 @@ number of samples and their spread, the identifier or the hash of the layout, N,
 mode, the device and the revision of the software. The throughputs are computed from T; they are not additional
 independent measurements.
 
-The speedup of a change is `S = T_old / T_new`, the ratio of the old time to the new time on the same device, with the
-same workloads and the same protocol.
+The speedup of a change is `S = T_old / T_new` and its latency ratio is `R = T_new / T_old`, on the same device, with
+the same workloads and the same protocol. A value above one is a gain for S and a slowdown for R.
 
-For a family of k points, report the geometric mean `G = exp(sum(log(S_i)) / k)`. The families are:
+For a family of k points, report the geometric mean `G_S = exp(sum(log(S_i)) / k)`; the geometric mean of the latency
+ratios is `G_R = exp(sum(log(R_i)) / k)`. The families are:
 
 - **Offsets overload.** The rows of [Table 14](#table-14) ([Section 5.3.5](#535-offset-based-segments)).
 - **Fixed-length overloads.** The short, medium and long reporting families of [Section
@@ -1350,7 +1351,7 @@ The report of a change contains:
 - **Every measured point.**
 - **The geometric mean of every family.**
 - **The overall geometric mean of each overload.** It gives equal weight to each core benchmark point of the overload.
-- **The largest individual slowdown.** It is `max(T_new/T_old - 1)`.
+- **The largest individual slowdown.** It is `max(R_i) - 1`.
 
 When results are incomplete:
 

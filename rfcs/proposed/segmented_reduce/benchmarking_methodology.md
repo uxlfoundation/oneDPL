@@ -162,9 +162,10 @@ the merge base of the change (for the first version of the fixed-length overload
 [F.7](#f7-judging-the-fixed-length-overloads)), on the same device: on the core benchmark points by the geometric means
 per family and over the set, and on every point of the core benchmark by a bound on a single point. The items below
 define the rounds and the estimate of a point, these bounds, the re-measurement, the handling of failures, the
-comparison with CUB, the other points, where the rules apply, and the reasons for the bounds. A ratio here is new / old,
-so the geometric mean `G` below is the inverse of the geometric mean of the speedups `S = T_old / T_new` of [Section
-6](benchmarking.md#6-evaluation-and-adoption); cache modes, devices and overloads are not combined.
+comparison with CUB, the other points, where the rules apply, and the reasons for the bounds. A ratio here is the
+latency ratio `R = T_new / T_old` of [Section 6](benchmarking.md#6-evaluation-and-adoption), and the geometric mean
+below is `G_R`. It equals `1 / G_S` only when both are computed over the same points from reciprocal point estimates.
+Cache modes, devices and overloads are not combined.
 
 - **Rounds and a point.**
   - **Rounds.** A change is measured in at least 6 rounds, in pairs (an even number of rounds). A round runs every point
@@ -196,10 +197,10 @@ so the geometric mean `G` below is the inverse of the geometric mean of the spee
     the rule of Failures applies.
   - **Use of the test.** The significantly slower points are reported; the rules below decide, some of them through this
     test.
-- **A family.** The geometric mean `G` of the estimates over the core benchmark points of each family must not exceed
-  1.02 by more than its noise: with logarithms, `ln(G) <= ln(1.02) + 3 * sqrt(sum(pi/2 * sigma_i^2 / r_i)) / p` for its
-  `p` points that are still in the means, `pi/2 * sigma_i^2 / r_i` being the asymptotic variance, for normal noise, of
-  the median of the `r_i` logarithms of the ratios of point `i`; the errors of different points are taken as
+- **A family.** The geometric mean `G_R` of the estimates over the core benchmark points of each family must not exceed
+  1.02 by more than its noise: with logarithms, `ln(G_R) <= ln(1.02) + 3 * sqrt(sum(pi/2 * sigma_i^2 / r_i)) / p` for
+  its `p` points that are still in the means, `pi/2 * sigma_i^2 / r_i` being the asymptotic variance, for normal noise,
+  of the median of the `r_i` logarithms of the ratios of point `i`; the errors of different points are taken as
   independent. So a loss in one family is not hidden by gains in the others.
 - **The set.** The geometric mean of the estimates over the core benchmark points of an overload must not exceed 1.00 by
   more than its noise, computed in the same way, with `p` the number of core benchmark points that are still in the
