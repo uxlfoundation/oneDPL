@@ -639,7 +639,8 @@ The segment layouts can be provided in four ways ([Table 9](#table-9)). They wer
 
 1. **Real uses.** The data represent documented uses.
 2. **Reproducible.** A layout is the same on every machine.
-3. **Any size.** A layout can be measured at any size.
+3. **Scalability.** The same layout model can be evaluated at multiple input sizes, subject to its distribution and
+   integer-count constraints.
 4. **No data files.** Nothing has to be delivered to the benchmark machines.
 5. **Identical inputs for oneDPL and CUB.** Both can be given the same inputs.
 
@@ -651,13 +652,15 @@ the verdict.
 | Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs ([Section 4.5](#45-limits-of-synthetic-modeling)) | not required; instead, the presets target one characteristic each and hold the others constant where feasible ([Section 5.3.4](#534-exact-synthetic-presets-and-diagnostics)) |
 | Real files: the row offsets of matrices and graphs from public collections | real shapes, the common practice of the SpMV literature ([Appendix D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)) | one size per file, hundreds of MB to download and convert, few kinds of applications | not in the routine benchmark suite; used to validate the coverage and on demand ([Appendix B](#appendix-b-real-data-files)) |
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](benchmarking_existing_benchmarks.md#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
-| The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
+| The offsets generator: segment layouts, each described by one line of text | the shapes of its primitives at many sizes, within their integer-count constraints, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
 
 The offsets generator is chosen because it gives explicit control over the performance-relevant workload characteristics
 while meeting criteria 2 to 5:
 
 - **Reproducible.** A layout is defined by one line of text that includes its seed.
-- **Any size.** The same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements.
+- **Scalability.** The same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements where its integer
+  counts allow it: e.g. extreme_tail needs a multiple of 2<sup>17</sup> elements ([Section
+  5.3.5](#535-offset-based-segments)).
 - **No data files.** Nothing has to be downloaded, converted or stored.
 - **Identical inputs for oneDPL and CUB.** The CUB counterpart of the benchmark is built on the same harness and the
   same generator.
