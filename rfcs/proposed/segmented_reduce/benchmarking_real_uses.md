@@ -86,8 +86,8 @@ The benchmarks should represent what applications run. The uses are chosen as fo
 - **Coverage of the families.** Every family of lengths of [Table E2](#table-e2) has at least one of the documented uses
   of [Table E1](#table-e1):
 
-<a id="table-e1"></a>**Table E1. The documented uses.** One row per domain: the use, its family of lengths, what a
-segment is, its sizes (those of the source where it gives them, else chosen at its scale) and the main sources.
+<a id="table-e1"></a>**Table E1. Documented uses of segmented reduction.** Where sources omit input sizes, the proposed
+sizes reflect the scale of the application.
 
 | Domain | Use | Family of lengths | A segment is | Sizes | Sources |
 |---|---|---|---|---|---|
@@ -129,9 +129,9 @@ A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference
 segmented reductions in applications, from the survey of #2902 and the sources of [Table E1](#table-e1). Their segment
 lengths fall into a few families:
 
-<a id="table-e2"></a>**Table E2. Families of segment lengths.** One row per family: the domains and examples where it
-occurs, the reference inputs that have it, and the presets of [Section 5.3.5](benchmarking.md#535-offset-based-segments)
-and [Appendix C](benchmarking.md#appendix-c-proposed-configuration-files) that cover it.
+<a id="table-e2"></a>**Table E2. Families of segment lengths.** For the corresponding presets, see [Section
+5.3.5](benchmarking.md#535-offset-based-segments) and [Appendix
+C](benchmarking.md#appendix-c-proposed-configuration-files).
 
 | Family | Domains and examples | Reference inputs | Covered by |
 |---|---|---|---|
@@ -172,9 +172,8 @@ suggests a mapping of the segments to work-items, sub-groups or work-groups. Abo
 - **Reporting families.** They also differ from the reporting families of [Section
   5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection).
 
-<a id="table-e3"></a>**Table E3. Documented uses of segments of one length, by class of length.** One row per class: the
-mapping it suggests, the uses with their lengths, and the range of the number of segments in these uses (from the
-source, or chosen at the scale of the application).
+<a id="table-e3"></a>**Table E3. Documented uses of fixed-length segments by length range.** Where sources omit segment
+counts, the proposed counts reflect the scale of the application.
 
 | Length `L` | Mapping | Uses (lengths) | Segments `m` |
 |---|---|---|---|
@@ -223,9 +222,7 @@ from its published histogram of row lengths. They back the tail presets and `dom
 4.6](benchmarking.md#46-empty-segments-and-ordering), and the orderings: the long segments of real data are often not
 placed at random, but gathered at one end of the index.
 
-<a id="table-e4"></a>**Table E4. Concentration and placement of long segments in further real data.** One row per data
-set: the number of segments, the mean length, the maximum over the mean, the share of the elements in the longest 1 % of
-the segments, the share of empty segments, and where the longest segments lie.
+<a id="table-e4"></a>**Table E4. Concentration and placement of long segments in additional datasets.**
 
 | Data and segments | Segments | Mean | Max / mean | Elements in the longest 1 % | Empty | Placement of the longest segments | Source |
 |---|---|---|---|---|---|---|---|
@@ -262,8 +259,8 @@ and cluster_zero ([Section 5.3.8](benchmarking.md#538-extended-and-real-data-cov
   has the same distance to the other; [Section
   4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members) says which one is named.
 
-<a id="table-e5"></a>**Table E5. The reference distributions and their classes.** One row per distribution, by class and
-by max/mean within a class.
+<a id="table-e5"></a>**Table E5. Reference distributions by class.** Within each class, distributions are sorted by
+max/mean.
 
 | Distribution | Segments | Mean | CV | Max / mean | Empty | Longest segment | Class | Source |
 |---|---:|---:|---:|---:|---:|---:|---|---|
