@@ -1818,9 +1818,10 @@ How to read [Figure A2](#figure-a2):
   longest segment of the input.
 - **A vertical drop.** All segments have about one length: 2,000 in `dense2`, 39 in `conf5_4-8x8-05`, 4 in `mc2depi`.
 - **A steep fall after a plateau.** The lengths are narrow, as in the finite-element matrices.
-- **A long straight decline.** On these log10 axes it is a power-law tail, as in `scircuit`, `web-Google` and
-  `soc-LiveJournal1`. Its slope is `-(alpha - 1)`, where `alpha` is the exponent of a power-law tail, estimated in the
-  observations of [A.1](#a1-statistics-of-the-reference-inputs).
+- **A long straight decline.** A long, approximately straight decline on these log10 axes is consistent with a power-law
+  tail, as in `scircuit`, `web-Google` and `soc-LiveJournal1`. For a power-law probability mass function with the
+  exponent `alpha`, the asymptotic slope of the CCDF on log-log axes is `-(alpha - 1)`;
+  [A.1](#a1-statistics-of-the-reference-inputs) gives rough estimates of `alpha`.
 - **The height of a curve at a length.** It is the share of the segments at least that long: in `soc-LiveJournal1`,
   1.1 % of the non-empty segments have 142 elements or more, and the longest has 20,293.
 - **Two special cases.** `rail4284` lies far to the right: most of its segments are long. `webbase-1M` falls sharply at
