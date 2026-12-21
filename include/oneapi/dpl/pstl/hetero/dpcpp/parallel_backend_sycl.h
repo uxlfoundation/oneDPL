@@ -1155,7 +1155,7 @@ __find_or_vector_size()
     if constexpr (oneapi::dpl::unseq_backend::__find_or_brick_vectorizable<_Brick>::value)
     {
         constexpr std::size_t __max_elem_size = std::max({oneapi::dpl::__internal::__max_loaded_size<
-            decltype(std::declval<const std::decay_t<_Ranges>&>()[0])>::value...});
+            decltype(std::declval<std::decay_t<_Ranges>&>()[0])>::value...});
         constexpr std::size_t __max_bytes = 16;
         constexpr std::size_t __max_vector_size = 4;
         if constexpr (__max_elem_size == 0)
