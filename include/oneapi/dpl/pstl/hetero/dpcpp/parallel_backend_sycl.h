@@ -1148,14 +1148,7 @@ struct __early_exit_find_or
     static auto
     __load_blocks(std::size_t __base, const _Ranges&... __rngs)
     {
-        constexpr auto __seq = std::make_index_sequence<__vector_size>{};
-        if constexpr (oneapi::dpl::unseq_backend::__brick_second_range_shifted_by_one<_Pred>::value)
-        {
-            static_assert(sizeof...(_Ranges) == 2);
-            return __load_adjacent_pair(__rngs..., __base, __seq);
-        }
-        else
-            return std::make_tuple(__load_elems(__rngs, __base, __seq)...);
+        return std::make_tuple(__staged_block<_Ranges, __vector_size, /*__by_reference=*/false>{&__rngs, __base}...);
     }
 
     template <typename _NDItemId, typename _SrcDataSize, typename _IterationDataSize, typename _LocalFoundState,
