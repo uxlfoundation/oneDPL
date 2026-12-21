@@ -763,14 +763,22 @@ The prototype of the offsets generator shows what exact agreement takes:
 
 The primitives are built by these rules:
 
-- **Uniforms.** Require `a*M <= N <= b*M` for a uniform on [a,b] and reject other points. Draw the M initial lengths
-  independently from the discrete uniform distribution on [a,b], then scale them to the sum N in integer arithmetic, as
-  described above. The scaling alone can leave the bounds: for [48,80], M = 3 and N = 192, the draw [48,48,80] has the
-  exact shares [52.36,52.36,87.27]. Therefore clamp every length to [a,b], then spread the difference to N evenly over
-  the lengths that are not at the bound, the remainder by one unit each in an order that the generator version specifies
-  (in the prototype, by the remainders of the exact shares, ties by the index); the draw above gives [56,56,80]. The
-  final lengths are within the bounds and sum exactly to N, so the mean N/M is exact. The initial draws are independent;
-  enforcing the sum makes the final lengths dependent. The realized CV and extrema are reported.
+- **Uniforms.** A uniform on [a,b] requires `1 <= a <= b` (empty segments are given by the weights of a histogram,
+  [Section 5.3.3](#533-numerical-calibration)) and `a*M <= N <= b*M`; other points are rejected. Draw the M initial
+  lengths independently from the discrete uniform distribution on [a,b], then scale them to the sum N in integer
+  arithmetic, as described above; in the prototype the rounding is that of the running sum, `s_i = floor(P_i * N / T) -
+  floor(P_(i-1) * N / T)`, where `P_i` is the sum of the first i initial lengths and T their total. The scaling alone
+  can leave the bounds: for [48,80], M = 3 and N = 192, the draw [48,48,80] has the scaled shares [52.36,52.36,87.27]
+  (rounded to two decimals). Therefore clamp every length to [a,b]; then, while the sum differs from N, spread the
+  residual over the lengths that still have capacity in the required direction, cap every move at that capacity, and
+  repeat with the residual that is left. The generator version specifies the rounding, the order in which the remaining
+  units are assigned and the tie-break; in the prototype, every pass gives each length with capacity an equal share of
+  the residual, the remaining units go by the remainders of the exact shares, and ties by the index. The draw above
+  gives [56,56,80]. For [1,10], M = 4 and N = 30, the draw [10,6,2,2] scales to [15,9,3,3], is clamped to [10,9,3,3] and
+  corrected to [10,10,6,4]: the first pass cannot give 9 more than one unit. The final lengths are within the bounds and
+  sum exactly to N, so the mean N/M is exact. The initial draws are independent; enforcing the sum makes the final
+  lengths dependent. The realized CV and extrema are reported. The test vectors of the generator must cover positive and
+  negative residuals, N = a*M, N = b*M, ties and the two examples above.
 - **Histograms.** Use exact integer histogram counts for the core benchmark. Reject an M that is not a multiple of the
   sum of the weights rather than silently changing the last segment.
 - **Dominant segment.** The dominant segment gets `dominant_share * N` elements, rounded; the remaining elements are
