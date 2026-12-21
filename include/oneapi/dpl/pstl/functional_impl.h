@@ -58,6 +58,19 @@ struct minimum
     }
 };
 
+template <class BinaryOp, class Identity>
+struct binary_operation
+{
+    decltype(auto)
+    operator()(auto&& a, auto&& b) const
+    {
+        return op(std::forward<decltype(a)>(a), std::forward<decltype(b)>(b));
+    }
+
+    [[no_unique_address]] BinaryOp op;
+    [[no_unique_address]] Identity identity;
+};
+
 } // namespace dpl
 } // namespace oneapi
 
