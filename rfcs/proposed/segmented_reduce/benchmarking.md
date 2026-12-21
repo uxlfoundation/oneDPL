@@ -783,7 +783,7 @@ The primitives are built by these rules:
 - **Histograms.** Use exact integer histogram counts for the core benchmark. Reject an M that is not a multiple of the
   sum of the weights rather than silently changing the last segment.
 - **Dominant segment.** The dominant segment gets `dominant_share * N` elements, rounded; the remaining elements are
-  distributed evenly over the other segments.
+  distributed as evenly as possible over the other segments.
 - **`cluster_zero`.** For `cluster_zero`, start from the shuffled layout and move all empty segments into one contiguous
   run, keeping the order of the other segments.
 - **Varying the empty share.** Since `mean = (1 - empty_share) * mean_positive`, where `mean_positive` is the mean
@@ -859,8 +859,9 @@ suite does not cover the full Cartesian product of presets and sizes.
 #### 5.3.4 Exact synthetic presets and diagnostics
 
 All weighted histograms below specify `length:weight` with integer weights. [Table 13](#table-13) gives analytical
-statistics before measurement; uniform CV is a population target. Exact histogram counts require M to be a multiple of
-the sum of weights.
+targets before measurement; uniform CV is a population target. The realized integer statistics of a generated layout,
+which every point records ([Section 5.5.1](#551-reproducibility-and-integration)), can differ from them. Exact histogram
+counts require M to be a multiple of the sum of weights.
 
 <a id="table-13"></a>**Table 13. Presets of the offsets benchmark.** One row per preset: its definition and its
 analytical mean, CV and max/mean.
@@ -879,7 +880,7 @@ analytical mean, CV and max/mean.
 | mostly_empty | 0:13, 1:2, 2:1 | 0.25 | 2.236 | 8 |
 | fixed_2 | 2 | 2 | 0 | 1 |
 | fixed_4096 | 4096 | 4096 | 0 | 1 |
-| giant | one segment of 0.9 N, the other segments equal | 64 | 28.8 at N = 2<sup>16</sup>, 460.8 at N = 2<sup>24</sup> | 0.9 M (0.9 times the number of segments) |
+| giant | one segment of 0.9 N, rounded; the remaining elements distributed as evenly as possible over the other segments | 64 | about 28.8 at N = 2<sup>16</sup>, 460.8 at N = 2<sup>24</sup> | about 0.9 M (0.9 times the number of segments) |
 
 The two orderings of `empty_pair` (shuffle, a random order, and cluster_zero, the same order with all empty segments
 moved into one contiguous run) are two layouts of one histogram. `small_fixed_2` and `small_broad` are `fixed_2` and
@@ -895,9 +896,9 @@ real-data curves. Both axes are log10. [Open the figure](figures/synthetic_ccdf.
 mouse pointer.*
 
 Presets with the same mean segment length can exhibit substantially different tail behavior. For example, narrow, broad
-and heavy_tail all have a mean length of 64, while their maximum segment lengths are 80, 127 and 2752, respectively.
-Such differences may lead to different load balancing and parallelization requirements ([Table 1](#table-1)), even with
-the same N and M.
+and heavy_tail all have a mean length of 64, while their theoretical maximum lengths are 80, 127 and 2752, respectively;
+the realized extrema of a generated layout are reported. Such differences may lead to different load balancing and
+parallelization requirements ([Table 1](#table-1)), even with the same N and M.
 
 The share of long segments alone does not determine the share of the elements that they hold: [Figure 7](#figure-7)
 shows how the segments and the elements of the preset heavy_tail are spread over its lengths. The horizontal axis is not
