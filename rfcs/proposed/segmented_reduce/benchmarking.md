@@ -657,7 +657,8 @@ the verdict.
 The offsets generator is chosen because it gives explicit control over the performance-relevant workload characteristics
 while meeting criteria 2 to 5:
 
-- **Reproducible.** A layout is defined by one line of text that includes its seed.
+- **Reproducible.** A layout is defined by one line of text and a layout seed: the seed given in the line, or the
+  documented default seed.
 - **Scalability.** The same description works for 2<sup>16</sup> and for 2<sup>28</sup> elements where its integer
   counts allow it: e.g. extreme_tail needs a multiple of 2<sup>17</sup> elements ([Section
   5.3.5](#535-offset-based-segments)).
@@ -706,7 +707,7 @@ motivates it and the initial choice.
 | `histogram(length:weight)` | Zeros, multiple length scales, and long tails ([S4][s4], [S5][s5]) | Named exact-weight presets; vary weights and lengths in extended tests |
 | `dominant_share` | A few segments may contain most elements ([S5][s5], [S1][s1], [S37][s37]) | 90 % in one segment; extended 50 %, 99 % |
 | `order` | Equal histograms can have different runtimes ([Section 4.6](#46-empty-segments-and-ordering)) | Shuffle, cluster zeros; other orderings only if justified |
-| `seed` | Reproducible permutation and sampling | A fixed seed for the core benchmark, extra seeds on demand |
+| `seed` | Reproducible permutation and sampling | Fixed, documented default seeds for the core benchmark unless explicitly overridden; extra seeds on demand |
 
 #### 5.2.3 Generator contract
 
@@ -1277,7 +1278,10 @@ Every point records:
   fixed-length point the statistics are computed from L and M.
 - **Seeds.** Two seeds, recorded separately so that either can be changed without the other: the seed of the layout,
   from which the offsets generator draws the lengths and their order, and the seed of the values, from which the input
-  values are generated. A fixed-length point has only the seed of the values.
+  values are generated. A fixed-length point has only the seed of the values. The core benchmark uses fixed, documented
+  default seeds for the layouts and for the values unless they are explicitly overridden; the defaults are defined with
+  the configuration files, and every point records its effective seeds. Both orderings of empty_pair use the same layout
+  seed.
 
 A/B comparisons (the old and the new implementation on the same input) and comparisons of the two overloads must use
 identical values and identical segment boundaries.
@@ -1888,6 +1892,7 @@ Proposed configuration files for the two benchmarks, in the syntax of the exampl
 
 ```text
 # Proposed core benchmark, offsets overload (30 points); illustrative syntax, not parser-tested.
+# No line sets seed=: every point uses the default layout seed and the default value seed; the report records both.
 fixed_2: n=2^16,2^24 len=2
 fixed_64: n=2^16,2^24 len=64
 fixed_4096: n=2^16,2^24 len=4096
@@ -1909,6 +1914,7 @@ small_broad: n=1024 uniform=1:127
 
 ```text
 # Proposed core benchmark, fixed-length overload (24 points); illustrative syntax, not parser-tested.
+# No line sets a seed: every point uses the default value seed; the report records it.
 fixed_1: len=1 m=64,16777216
 fixed_2: len=2 m=64,1000000
 fixed_7: len=7 m=64,1048576
