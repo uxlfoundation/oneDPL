@@ -1984,9 +1984,11 @@ lengths independently and did not show the effect.
 
 **Method.** The times were medians of repeated calls in the oneDPL benchmark harness ([Section
 5.4](#54-measurement-methodology), [F.1](benchmarking_methodology.md#f1-measurement-protocol)), on the real files of
-[Appendix B](#appendix-b-real-data-files) and on synthetic layouts of 100,000 segments of lengths 1 to 40 with one run
-of R empty segments placed at 20 % of the input, on a GPU and on the CPU device. The prototype was the implementation of
-PR #2875 at that time ([S49][s49]); the change that removed the effect is part of the same pull request.
+[Appendix B](#appendix-b-real-data-files) and on synthetic layouts of 100,000 non-empty segments of lengths 1 to 40,
+drawn independently, with an additional contiguous run of R empty segments inserted after the first 20,000 non-empty
+segments, so that the total number of segments was 100,000 + R, on a GPU and on the CPU device. The prototype was the
+implementation of PR #2875 at that time ([S49][s49]); the change that removed the effect is part of the same pull
+request.
 
 **Variants.** To separate the distribution of the lengths from their placement, the input was run in four variants with
 the same elements: the original order of the rows; the same row lengths shuffled; the same row lengths sorted; and the
@@ -1995,10 +1997,10 @@ sorted, it was slow again. The cause was therefore not the distribution of the l
 
 **Cause.** `cop20k_A` has all of its 21,349 empty rows (17.6 %) in one contiguous run ([Table A1](#table-a1), "Longest
 empty run"). `web-Google` and `soc-LiveJournal1` have more empty rows, but in short runs (at most 9 and 84), and were
-fast. A synthetic check with one run of R empty segments among short ones, R from 0 to about one million, reproduced the
-effect: the time grew in proportion to R. The implementation was then changed to skip a long run of empty segments: it
-searches the end of the run near its start and writes the initial values of the run with wide stores. After the change
-the time no longer depended on the length of the run in the studied range, R up to about one million.
+fast. A synthetic check with one run of R empty segments among short ones, R from 0 to 2<sup>20</sup> (1,048,576),
+reproduced the effect: the time grew in proportion to R. The implementation was then changed to skip a long run of empty
+segments: it searches the end of the run near its start and writes the initial values of the run with wide stores. After
+the change the time no longer depended on the length of the run in the studied range, R up to 2<sup>20</sup>.
 
 **Lessons.** Generators that draw the lengths independently practically never produce such a run, so the benchmarks need
 controls of the placement (the matched ordering pair and the clustered zeros of [Section 5.2](#52-offsets-generator))
