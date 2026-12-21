@@ -1118,7 +1118,7 @@ segment, and a dominant segment is compared by its share of the elements.
 | Mean length | 0.03 to 2,634 | 0.25 to 4,096 | three mostly-empty collections (0.03 to 0.21) |
 | Max / mean, layouts without a dominant segment | 1 to about 120,000 | 1 to 1,500 | five distributions of the extreme-tail class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) |
 | Share of empty segments | 0 to 96.7 % | 0 to 81.25 % | three mostly-empty collections (83.0 % to 96.7 %) |
-| Share of the longest segment, layouts with a dominant segment | 89.6 % to 97.7 % | 90 % | the connected components of web-Google (97.7 %) |
+| Share of the longest segment, layouts with a dominant segment | 89.6 % to 97.7 % | 90 % | the CatBoost groups (89.6 %, represented approximately by 90 %) and the connected components of web-Google (97.7 %) |
 | Input size N | about 0.96 to 69 million | 1,024; 2<sup>16</sup> to 2<sup>24</sup> | `soc-LiveJournal1` (69 million) |
 
 The argument leaves these gaps; each is closed, in part or in full, outside the core benchmark:

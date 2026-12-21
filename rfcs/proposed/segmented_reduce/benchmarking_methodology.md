@@ -259,8 +259,8 @@ the same points is `1 / G_R`. Cache modes, devices and overloads are not combine
     the old and the new version over the rounds of the point and `t_CUB` is the cold time of the point on the paired
     device, measured by the same protocol. The number of such points therefore does not grow through a significant
     slowdown.
-  - **A tripwire.** The status depends on the pair of devices, so it is a tripwire, not a property of the code ([Section
-    5.3.9](benchmarking.md#539-types-and-operations-a-separate-benchmark-axis)).
+  - **A tripwire.** The status depends on the pair of devices, so it is a tripwire, not a property of the code
+    ([F.3](#f3-normalization-of-the-times-across-devices)).
   - **Points without a CUB time.** The CUB times lack the allocation of the temporary memory (see
     [F.2](#f2-what-the-time-of-a-call-consists-of)); a point without a CUB time (not measured, e.g. at its full size, a
     failure of CUB, no paired device or a layout hash different from that of the oneDPL result) is not judged by this
