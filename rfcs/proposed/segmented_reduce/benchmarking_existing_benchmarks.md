@@ -40,9 +40,9 @@ of Florida Sparse Matrix Collection, now the SuiteSparse Matrix Collection ([S1]
 is a segment: "Rows" is the number of segments, "Nonzeros" is the input size, and "Row length" is the segment length,
 whose average is Nonzeros / Rows.
 
-<a id="table-d1"></a>**Table D1. The matrices of the Williams and Bell-Garland set.** One row per matrix: its domain
-(FEM is the finite element method ([S19][s19]), QCD quantum chromodynamics ([S23][s23])), its numbers of rows and
-nonzeros, and the average and the maximum row length; a row is a segment, and the nonzeros are the input size.
+<a id="table-d1"></a>**Table D1. The matrices of the Williams and Bell-Garland set.** FEM stands for the finite element
+method ([S19][s19]) and QCD for quantum chromodynamics ([S23][s23]). A row is a segment, and the nonzeros are the input
+size.
 
 | Matrix | Domain | Rows | Nonzeros | Row length: avg / max |
 |---|---|---|---|---|
@@ -77,9 +77,8 @@ whose degree distributions ([S17][s17]) are heavy-tailed and often modeled by po
 short, some are empty, and a few rows have hundreds to tens of thousands of entries. Several SNAP graphs are also part
 of SuiteSparse (group `SNAP`); [Table D2](#table-d2) lists two of them.
 
-<a id="table-d2"></a>**Table D2. Two SNAP graphs.** One row per graph, as in [Table D1](#table-d1), with the number of
-empty rows. The rows follow the numbering of SuiteSparse, in which 40,715 of the empty rows of web-Google are unused
-ids; SNAP lists 875,713 nodes.
+<a id="table-d2"></a>**Table D2. Two SNAP graphs.** Rows follow the SuiteSparse numbering. In web-Google, 40,715 empty
+rows correspond to unused IDs. SNAP lists 875,713 nodes.
 
 | Graph | Rows | Nonzeros | Row length: avg / max | Empty rows |
 |---|---|---|---|---|
@@ -119,8 +118,7 @@ Sparse and graph libraries take their real inputs from a few sources, listed bel
   published numbers themselves are mostly for SpMV or graph algorithms on other hardware and are not directly
   comparable.
 
-<a id="table-d3"></a>**Table D3. Sources of matrices and graphs.** One row per source: where to get it, what it contains
-and who uses it.
+<a id="table-d3"></a>**Table D3. Sources of matrices and graphs.**
 
 | Source | Link | Content | Used, for example, by |
 |---|---|---|---|
@@ -137,9 +135,8 @@ The libraries above measure their segmented reductions with different benchmark 
 they time, in the state of the caches, and in when they stop, so the numbers of two libraries are comparable only where
 these choices agree. [Table D4](#table-d4) compares the harnesses whose code is open.
 
-<a id="table-d4"></a>**Table D4. Benchmark harnesses of the libraries.** One row per harness: how it times a call, how
-many calls make one sample, the state of the caches, when it stops, and which memory traffic it counts in the reported
-bandwidth.
+<a id="table-d4"></a>**Table D4. Benchmark harnesses of the libraries.** The column "Traffic counted" gives the memory
+traffic that the reported bandwidth includes.
 
 | Harness | Timer | Calls per sample | Caches | Stop | Traffic counted |
 |---|---|---|---|---|---|
@@ -172,8 +169,7 @@ What this means for the oneDPL benchmarks:
 [Table D5](#table-d5) compares the approaches reviewed above: whether they reproduce skewed distributions and empty
 segments, whether they need external data, and who uses them.
 
-<a id="table-d5"></a>**Table D5. The reviewed approaches to the data.** One row per approach: whether it covers skewed
-lengths and empty segments, whether it needs external data, and who uses it.
+<a id="table-d5"></a>**Table D5. Comparison of benchmark input generation and data sources.**
 
 | Approach | Covers skew | Empty segments | External data | Used by |
 |---|---|---|---|---|
