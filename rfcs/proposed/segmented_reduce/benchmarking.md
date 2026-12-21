@@ -1138,9 +1138,11 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
   4.5](#45-limits-of-synthetic-modeling)) or the correlation of neighboring lengths ([Table A3](#table-a3)); these are
   covered by the real files ([Appendix B](#appendix-b-real-data-files)) and by the extended orderings ([Section
   5.3.8](#538-extended-and-real-data-coverage)).
-- **Combinations of properties.** The presets vary one property at a time, around the means 4 and 64. A heavy tail
-  together with empty segments, as in `web-Google`, or a long mean together with a tail, as in `rail4284`, occurs only
-  in the real files.
+- **Combinations of properties.** The comparisons at the mean lengths 4 and 64 target individual layout properties where
+  feasible. Some properties vary together, and the core benchmark covers only selected combinations: only the ordering
+  pair keeps the same lengths and changes their order, while the comparisons of the spread and of the tail compare
+  different distributions. A heavy tail together with empty segments, as in `web-Google`, or a long mean together with a
+  tail, as in `rail4284`, occurs only in the real files.
 - **Values between the core benchmark points.** The presets are run at two sizes each, and no preset has a mean between
   64 and 1024; the sweeps of the extended set fill these intervals ([Section
   5.3.8](#538-extended-and-real-data-coverage)).
