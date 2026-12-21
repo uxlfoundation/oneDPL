@@ -1854,7 +1854,7 @@ Other facts about the files:
 - **Manifest.** It records the source URL, the checksum of the source archive and of the result, the application and the
   reason the input is in the set, and the statistics of the rows: `m`, `nnz`, the number of empty rows, and the minimum,
   average, median, 99th percentile and maximum row length.
-- **Size.** The 16 segment files take about 67 MB together.
+- **Size.** The 16 segment files occupy approximately 64.3 MiB in total.
 - **Generated layouts.** The offsets generator utility is to write a generated layout in the same format, so that a
   generated and a real layout are loaded in the same way.
 
@@ -1893,7 +1893,7 @@ Two options are considered:
 Downloading on every run is not proposed, for two reasons:
 
 - **Size.** The archives total about 0.5 GB, of which the 13 matrix archives take about 260 MB and the two SNAP archives
-  the rest. (Converted, the 16 segment files take about 68 MB.)
+  the rest.
 - **Availability.** An unavailable server would break the runs.
 
 What this means for the oneDPL benchmarks:
