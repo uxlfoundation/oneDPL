@@ -1338,6 +1338,16 @@ The report of a change contains:
 - **The overall geometric mean of each overload.** It gives equal weight to each core benchmark point of the overload.
 - **The largest individual slowdown.** It is `max(T_new/T_old - 1)`.
 
+When results are incomplete:
+
+- **Matched points only.** Compute speedups only for points with valid, matched baseline and candidate results.
+- **Incomplete aggregates.** Mark a family or overload aggregate as incomplete if any of its required points is missing,
+  invalid or inconclusive.
+- **Counts.** Report the identifiers of the included points and the measured and expected numbers of points.
+- **Identical sets.** Compare partial aggregates only over identical sets of points.
+- **Scheduled subsets.** Label a scheduled subset ([Section 6.4](#64-execution-strategy-and-cost)) separately from the
+  full core benchmark.
+
 Do not combine cache modes, devices or overloads into one score. The aggregate describes the chosen points; it is not
 weighted by how often the layouts occur in production.
 
@@ -1510,7 +1520,8 @@ About the execution cost of these modes:
   cache eviction and the repetitions.
 - **If the budget is exceeded.** If the regular budget is exceeded, reduce the secondary points or run them in turn (a
   secondary point is a second size of a preset, or one of several presets of a family) while preserving every family and
-  the matched ordering pair.
+  the matched ordering pair. Such a run is a scheduled subset and is reported as described in [Section
+  6.1](#61-reporting-and-performance-metrics).
 - **Status of the 54 points.** The 54 points are proposed, not a validated CI budget or a claim of optimal coverage.
 
 This section gives the size of the benchmark suite. [Table 27](#table-27) counts layout configurations: 30 offsets and
