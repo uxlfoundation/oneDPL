@@ -1854,7 +1854,7 @@ Other facts about the files:
 - **Manifest.** It records the source URL, the checksum of the source archive and of the result, the application and the
   reason the input is in the set, and the statistics of the rows: `m`, `nnz`, the number of empty rows, and the minimum,
   average, median, 99th percentile and maximum row length.
-- **Size.** The 16 segment files take about 68 MB together.
+- **Size.** The 16 segment files take about 67 MB together.
 - **Generated layouts.** The offsets generator utility is to write a generated layout in the same format, so that a
   generated and a real layout are loaded in the same way.
 
