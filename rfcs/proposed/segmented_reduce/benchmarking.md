@@ -868,9 +868,14 @@ that long.
 real-data curves. Both axes are log10. [Open the figure](figures/synthetic_ccdf.svg?raw=true) to see the value under the
 mouse pointer.*
 
-[Figure 7](#figure-7) shows how the segments and the elements of the preset heavy_tail are spread over its lengths. The
-horizontal axis is not a numeric scale: it has one position for each of the four lengths of the preset (4, 32, 128 and
-2752).
+Presets with the same mean segment length can exhibit substantially different tail behavior. For example, narrow, broad
+and heavy_tail all have a mean length of 64, while their maximum segment lengths are 80, 127 and 2752, respectively.
+Such differences may lead to different load balancing and parallelization requirements ([Table 1](#table-1)), even with
+the same N and M.
+
+The share of long segments alone does not determine the share of the elements that they hold: [Figure 7](#figure-7)
+shows how the segments and the elements of the preset heavy_tail are spread over its lengths. The horizontal axis is not
+a numeric scale: it has one position for each of the four lengths of the preset (4, 32, 128 and 2752).
 
 <a id="figure-7"></a>![Synthetic heavy tail shares](figures/synthetic_heavy_tail.svg)
 
