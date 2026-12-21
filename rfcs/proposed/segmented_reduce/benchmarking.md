@@ -360,8 +360,9 @@ What this means for the oneDPL benchmarks:
 
 - **Do not imitate real inputs.** A layout generated to match the statistics of a real input can still run at a
   different speed, so the benchmarks do not try to reproduce every reference input.
-- **Use synthetic layouts for controlled experiments.** They isolate one characteristic at a time, such as the spread,
-  the tail or the empty segments ([Section 5.3.2](#532-controlled-comparisons)).
+- **Use synthetic layouts for controlled experiments.** Each comparison targets one characteristic, such as the spread,
+  the tail or the empty segments, and holds the others constant where feasible ([Section
+  5.3.2](#532-controlled-comparisons)).
 - **Real layouts can check the coverage.** The original reference inputs show whether the synthetic set covers the
   behavior of real data; this check is optional ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)).
 
@@ -644,7 +645,7 @@ the verdict.
 
 | Option | Strengths | Weaknesses | Verdict |
 |---|---|---|---|
-| Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs ([Section 4.5](#45-limits-of-synthetic-modeling)) | not required; the presets isolate one characteristic each instead ([Section 5.3.4](#534-exact-synthetic-presets-and-diagnostics)) |
+| Distributions fitted to real data, as models of it | cheap, any size, easy to reason about | miss the irregular shapes of real data; the times of inputs drawn from fitted distributions differ from those of the real inputs ([Section 4.5](#45-limits-of-synthetic-modeling)) | not required; instead, the presets target one characteristic each and hold the others constant where feasible ([Section 5.3.4](#534-exact-synthetic-presets-and-diagnostics)) |
 | Real files: the row offsets of matrices and graphs from public collections | real shapes, the common practice of the SpMV literature ([Appendix D](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)) | one size per file, hundreds of MB to download and convert, few kinds of applications | not in the routine benchmark suite; used to validate the coverage and on demand ([Appendix B](#appendix-b-real-data-files)) |
 | Recorded workloads of applications, as planned for the CUB benchmarks ([Appendix D.5](benchmarking_existing_benchmarks.md#d5-real-workloads-in-the-cub-benchmarks)) | the exact data of the users | not public | not available |
 | The offsets generator: segment layouts, each described by one line of text | any shape and size, reproducible from a seed, no data files, the same segments for oneDPL and CUB | imitates real data only up to its parameters | chosen for the offsets benchmark |
@@ -784,10 +785,11 @@ benchmark has 54 points: 30 of the offsets benchmark and 24 of the fixed-length 
 
 #### 5.3.2 Controlled comparisons
 
-A controlled comparison changes one property of the input and keeps the others, so that a difference of the times can be
-attributed to that property. Choose such matched pairs before adding more combinations. A change of one property may
-force a change of another: e.g. with more empty segments at the same N and M the other segments are longer. [Table
-12](#table-12) states for every question what is changed and what really stays constant.
+A controlled comparison targets one characteristic of the input and holds the other characteristics constant where
+feasible. Choose such matched pairs before adding more combinations. A change of one property may force a change of
+another: e.g. with more empty segments at the same N and M the other segments are longer. When several characteristics
+change together, interpret the timing difference as their combined effect. [Table 12](#table-12) states for every
+question what is changed and what really stays constant.
 
 <a id="table-12"></a>**Table 12. Controlled comparisons.** One row per question: what is changed and what is held
 constant.
@@ -796,8 +798,8 @@ constant.
 |---|---|---|
 | Scale | N and M proportionally | Target mean and shape; exact multiset proportions for histograms |
 | Mean length | Mean and hence M | N and comparable shape, where feasible |
-| Spread | fixed_64, narrow, broad (mean 64) | N, M, type, operation |
-| Tail | fixed_4, short_tail, extreme_tail | N, M, mean 4 |
+| Spread | fixed_64, narrow, broad (mean 64) | N, M, type, operation; CV and max/mean change together |
+| Tail | fixed_4, short_tail, extreme_tail | N, M, mean 4; CV and max/mean change together |
 | Empty fraction | fixed_64 versus empty_pair | N, M; the non-empty segments are longer to make up for the empty ones |
 | Ordering | shuffle versus cluster_zero | Exact multiset of the lengths, N, M; the relative order of the non-empty segments |
 | Concentration | giant versus fixed_64 | N, M; tail and spread also change |
