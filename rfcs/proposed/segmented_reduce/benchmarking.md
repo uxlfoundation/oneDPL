@@ -215,10 +215,12 @@ and the share of the longest segment ([Appendix
 E.5](benchmarking_real_uses.md#e5-catalog-of-the-reference-distributions) gives the exact distance). Two of these
 choices are close and depend on how the statistics are scaled: in the narrow class `cant` is almost as central as
 `shipsec1`, and in the heavy-tail class `scircuit` takes the place of the PPI (protein-protein interaction) graph under
-other scalings. The classes, their ranges and the presets do not depend on which member is named typical. The range
-gives the members with the smallest and the largest value of the statistic that defines the class. The criteria are
-applied in the order dominant segment, mostly empty, extreme tail, heavy tail, one length, narrow, moderate spread; a
-distribution without a published CV is classed by max/mean alone.
+other scalings. In the dominant-segment class both members are medoids, because each has the same distance to the other;
+the connected components of web-Google are named as its typical member. The classes, their ranges and the presets do not
+depend on which member is named typical. The range gives the members with the smallest and the largest value of the
+statistic that defines the class. The criteria are applied in the order dominant segment, mostly empty, extreme tail,
+heavy tail, fixed or nearly fixed length, narrow, moderate spread; a distribution without a published CV is classed by
+max/mean alone.
 
 <a id="table-3"></a>**Table 3. Classes of the reference distributions.** One row per class: its criterion, the number of
 known distributions in it, its typical member, the range over its members, and the presets of the core benchmark that
@@ -230,10 +232,10 @@ the class.
 
 | Class | Criterion | Known distributions | Typical member | Range over the class | Core benchmark presets |
 |---|---|---:|---|---|---|
-| One length | max/mean <= 1.1 and CV <= 0.03 | 4 | `conf5_4-8x8-05` (mean 39) | mean 4 (`mc2depi`) to 2000 (`dense2`) | fixed_2, fixed_4, fixed_64, fixed_4096 |
+| Fixed or nearly fixed length | max/mean <= 1.1 and CV <= 0.03 | 4 | `conf5_4-8x8-05` (mean 39) | mean 4 (`mc2depi`) to 2000 (`dense2`) | fixed_2, fixed_4, fixed_64, fixed_4096 |
 | Narrow | max/mean < 4 and CV <= 0.3 | 7 | `shipsec1` (CV 0.20) | CV 0.09 (`pwtk`) to 0.27 (`pdb1HYS`) | narrow, narrow_1024 |
 | Moderate spread | max/mean < 20 | 9 | atoms per molecule of ogbg-molhiv (CV 0.47, max/mean 8.7) | max/mean 2.1 (half neighbor lists of molecular dynamics) to 12.1 (embedding bags of DLRM-DCNv2, a deep learning recommendation model) | broad (1.98) |
-| Heavy tail | max/mean from 20 to 1000 | 5 | degrees of the PPI graph (CV 1.39, max/mean 25.5) | max/mean 21 (`rail4284`) to about 390 (soc-orkut) | heavy_tail (43), short_tail (96) |
+| Heavy tail | 20 <= max/mean < 1000 | 5 | degrees of the PPI graph (CV 1.39, max/mean 25.5) | max/mean 21 (`rail4284`) to about 390 (soc-orkut) | heavy_tail (43), short_tail (96) |
 | Extreme tail | max/mean >= 1000 | 8 | degrees of com-Youtube (max/mean 5461) | max/mean 1085 (in-degrees of web-Google) to about 120,000 (Circuit5M) | extreme_tail (1500) |
 | Mostly empty | at least 50 % of the segments are empty | 4 | CMS (the Compact Muon Solenoid experiment) fat jets per event (92.2 % empty) | 81.2 % (photons) to 96.7 % (FSR, final-state radiation, photons) | mostly_empty (81.25 %) |
 | Dominant segment | one segment holds at least 50 % of the elements | 2 | connected components of web-Google (97.7 %) | 89.6 % (CatBoost groups) to 97.7 % | giant (90 %) |
@@ -272,9 +274,9 @@ precision. Bars and lines may not sum to exactly 100 % due to rounding. The bins
 
 What this means for the oneDPL benchmarks:
 
-- **Regular lengths.** The classes of one length and of narrow lengths motivate the fixed and bounded-uniform primitives
-  (the building blocks of the offsets generator, [Section 5.2](#52-offsets-generator)), and the class of moderate spread
-  a wider uniform distribution.
+- **Regular lengths.** The classes of fixed or nearly fixed length and of narrow lengths motivate the fixed and
+  bounded-uniform primitives (the building blocks of the offsets generator, [Section 5.2](#52-offsets-generator)), and
+  the class of moderate spread a wider uniform distribution.
 - **Tails.** The two tail classes motivate independent controls over tail lengths and weights.
 - **Empty and dominant segments.** The classes with empty and dominant segments motivate the histogram weight of length
   0 and `dominant_share` (the share of the elements in one dominant segment).
@@ -953,7 +955,7 @@ offsets benchmark, or several with the same mapping: the class of [Section
 
 | Reporting family | Class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) | Family ([Table E2](benchmarking_real_uses.md#table-e2)) | Row of [Section 6.3.2](#632-sensitivity-and-redundancy-study) |
 |---|---|---|---|
-| Regular; Regular / tail control | One length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
+| Regular; Regular / tail control | Fixed or nearly fixed length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
 | Variable spread | Narrow (narrow, narrow_1024); Moderate spread (broad) | Narrow; Moderate spread | Narrow / broad (narrow, broad); Intermediate / long length (narrow_1024) |
 | Skewed / long tail; Skewed / short tail | Heavy tail | Heavy tail with hubs | Heavy / extreme tail |
 | Skewed / extreme tail | Extreme tail | Heavy tail with hubs | Heavy / extreme tail |

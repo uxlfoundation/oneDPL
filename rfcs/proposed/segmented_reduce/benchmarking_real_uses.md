@@ -258,17 +258,19 @@ and cluster_zero ([Section 5.3.8](benchmarking.md#538-extended-and-real-data-cov
   member with the smallest sum of Euclidean distances to the other members of its class, between the vectors
   `(log10(mean), log10(max/mean), 3 * e, 0.5 * log10(max(s, 1e-6)))`, where `e` is the share of empty segments, taken as
   0 where it is not published, and `s` is the share of the elements in the longest segment. The weights 3 and 0.5 are a
-  choice that brings the four features to comparable ranges.
+  choice that brings the four features to comparable ranges. In a class of two members both are medoids, because each
+  has the same distance to the other; [Section
+  4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members) says which one is named.
 
 <a id="table-e5"></a>**Table E5. The reference distributions and their classes.** One row per distribution, by class and
 by max/mean within a class.
 
 | Distribution | Segments | Mean | CV | Max / mean | Empty | Longest segment | Class | Source |
 |---|---:|---:|---:|---:|---:|---:|---|---|
-| `conf5_4-8x8-05` | 49,152 | 39.0 | 0.00 | 1.00 | 0.0 % | < 0.01 % | One length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| `dense2` | 2,000 | 2,000 | 0.00 | 1.00 | 0.0 % | 0.05 % | One length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| `mc2depi` | 525,825 | 3.99 | 0.02 | 1.00 | 0.0 % | < 0.01 % | One length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| LAMMPS rhodopsin, full neighbor lists | 32,000 | 752 | 0.03 | 1.10 | 0.0 % | < 0.01 % | One length | ([S8][s8]) |
+| `conf5_4-8x8-05` | 49,152 | 39.0 | 0.00 | 1.00 | 0.0 % | < 0.01 % | Fixed or nearly fixed length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
+| `dense2` | 2,000 | 2,000 | 0.00 | 1.00 | 0.0 % | 0.05 % | Fixed or nearly fixed length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
+| `mc2depi` | 525,825 | 3.99 | 0.02 | 1.00 | 0.0 % | < 0.01 % | Fixed or nearly fixed length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
+| LAMMPS rhodopsin, full neighbor lists | 32,000 | 752 | 0.03 | 1.10 | 0.0 % | < 0.01 % | Fixed or nearly fixed length | ([S8][s8]) |
 | `consph` | 83,334 | 72.1 | 0.26 | 1.12 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
 | `cant` | 62,451 | 64.2 | 0.22 | 1.22 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
 | `pdb1HYS` | 36,417 | 119 | 0.27 | 1.71 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
