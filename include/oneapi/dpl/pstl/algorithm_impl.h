@@ -965,17 +965,18 @@ __pattern_search(__parallel_tag<_IsVector> __tag, _ExecutionPolicy&& __exec, _Ra
 template <class _ForwardIterator, class _Size, class _Tp, class _BinaryPredicate>
 _ForwardIterator
 __brick_search_n(_ForwardIterator __first, _ForwardIterator __last, _Size __count, const _Tp& __value,
-                 _BinaryPredicate __pred, /*vector=*/::std::false_type) noexcept
+                 _BinaryPredicate __pred, /*vector=*/std::false_type) noexcept
 {
-    return ::std::search_n(__first, __last, __count, __value, __pred);
+    return std::search_n(__first, __last, __count, __value, __pred);
 }
 
 template <class _RandomAccessIterator, class _Size, class _Tp, class _BinaryPredicate>
 _RandomAccessIterator
 __brick_search_n(_RandomAccessIterator __first, _RandomAccessIterator __last, _Size __count, const _Tp& __value,
-                 _BinaryPredicate __pred, /*vector=*/::std::true_type) noexcept
+                 _BinaryPredicate __pred, /*vector=*/std::true_type) noexcept
 {
-    return __internal::__find_subrange(__first, __last, __last, __count, __value, __pred, ::std::true_type());
+    using __diff_t = typename std::iterator_traits<_RandomAccessIterator>::difference_type;
+    return __internal::__find_subrange(__first, __last, __last, __diff_t(__count), __value, __pred, std::true_type());
 }
 
 template <class _Tag, class _ExecutionPolicy, class _ForwardIterator, class _Size, class _Tp, class _BinaryPredicate>
@@ -994,7 +995,9 @@ _RandomAccessIterator
 __pattern_search_n(__parallel_tag<_IsVector> __tag, _ExecutionPolicy&& __exec, _RandomAccessIterator __first,
                    _RandomAccessIterator __last, _Size __count, const _Tp& __value, _BinaryPredicate __pred)
 {
-    if (__last - __first == __count)
+    using __diff_t = typename std::iterator_traits<_RandomAccessIterator>::difference_type;
+    const __diff_t __cnt = __count; // prevent -Wsign-compare warnings
+    if (__last - __first == __cnt)
     {
         const bool __result = !__internal::__pattern_any_of(__tag, std::forward<_ExecutionPolicy>(__exec), __first,
             __last, [&__value, __pred](auto&& __val) mutable { return !__pred(std::forward<decltype(__val)>(__val),
@@ -1003,13 +1006,13 @@ __pattern_search_n(__parallel_tag<_IsVector> __tag, _ExecutionPolicy&& __exec, _
     }
     else
     {
-        return __internal::__except_handler([__tag, &__exec, __first, __last, __count, &__value, __pred]() {
+        return __internal::__except_handler([__tag, &__exec, __first, __last, __cnt, &__value, __pred]() {
             return __internal::__parallel_find(
-                __tag, ::std::forward<_ExecutionPolicy>(__exec), __first, __last,
-                [__last, __count, &__value, __pred](_RandomAccessIterator __i, _RandomAccessIterator __j) {
-                    return __internal::__find_subrange(__i, __j, __last, __count, __value, __pred, _IsVector{});
+                __tag, std::forward<_ExecutionPolicy>(__exec), __first, __last,
+                [__last, __cnt, &__value, __pred](_RandomAccessIterator __i, _RandomAccessIterator __j) {
+                    return __internal::__find_subrange(__i, __j, __last, __cnt, __value, __pred, _IsVector{});
                 },
-                ::std::true_type{});
+                std::true_type{});
         });
     }
 }
