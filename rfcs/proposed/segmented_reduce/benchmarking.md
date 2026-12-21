@@ -232,7 +232,7 @@ the class.
 |---|---|---:|---|---|---|
 | One length | max/mean <= 1.1 and CV <= 0.03 | 4 | `conf5_4-8x8-05` (mean 39) | mean 4 (`mc2depi`) to 2000 (`dense2`) | fixed_2, fixed_4, fixed_64, fixed_4096 |
 | Narrow | max/mean < 4 and CV <= 0.3 | 7 | `shipsec1` (CV 0.20) | CV 0.09 (`pwtk`) to 0.27 (`pdb1HYS`) | narrow, narrow_1024 |
-| Moderate spread | max/mean < 20 | 9 | atoms per molecule of ogbg-molhiv (CV 0.47, max/mean 8.7) | max/mean 2.1 (half neighbor lists of molecular dynamics) to 12.1 (embedding bags of DLRM-DCNv2, a deep learning recommendation model) | broad |
+| Moderate spread | max/mean < 20 | 9 | atoms per molecule of ogbg-molhiv (CV 0.47, max/mean 8.7) | max/mean 2.1 (half neighbor lists of molecular dynamics) to 12.1 (embedding bags of DLRM-DCNv2, a deep learning recommendation model) | broad (1.98) |
 | Heavy tail | max/mean from 20 to 1000 | 5 | degrees of the PPI graph (CV 1.39, max/mean 25.5) | max/mean 21 (`rail4284`) to about 390 (soc-orkut) | heavy_tail (43), short_tail (96) |
 | Extreme tail | max/mean >= 1000 | 8 | degrees of com-Youtube (max/mean 5461) | max/mean 1085 (in-degrees of web-Google) to about 120,000 (Circuit5M) | extreme_tail (1500) |
 | Mostly empty | at least 50 % of the segments are empty | 4 | CMS (the Compact Muon Solenoid experiment) fat jets per event (92.2 % empty) | 81.2 % (photons) to 96.7 % (FSR, final-state radiation, photons) | mostly_empty (81.25 %) |
@@ -1081,10 +1081,10 @@ measurement, and names the known gaps.
   refute this claim; they cannot establish it for all implementations.
 - **Coverage by design.** Each of the five layout properties of [Table 1](#table-1) is varied by at least one matched
   comparison of [Section 5.3.2](#532-controlled-comparisons). Each of the seven classes of reference distributions has a
-  preset that represents it by the statistic that defines the class ([Table 3](#table-3)). Each reporting family of the
-  fixed-length benchmark has core benchmark points at two numbers of segments ([Section
-  5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)). [Table 18](#table-18) compares the ranges
-  of the statistics.
+  preset that represents it by the statistic that defines the class ([Table 3](#table-3)); broad lies below the observed
+  range of its class (see the gaps below). Each reporting family of the fixed-length benchmark has core benchmark points
+  at two numbers of segments ([Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)).
+  [Table 18](#table-18) compares the ranges of the statistics.
 - **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
   is run, tests the claim on the reference inputs; the sensitivity study of [Section
   6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
@@ -1111,6 +1111,10 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
   lower edge of their classes, whose members reach 96.7 % and 97.7 %. The extended values, a dominant share of 99 %
   ([Section 5.2](#52-offsets-generator)) and other empty shares ([Section 5.3.8](#538-extended-and-real-data-coverage)),
   reach further, but not to 96.7 % of empty segments.
+- **Moderate spread below its observed range.** The broad preset represents moderate spread at a fixed mean of 64. Its
+  max/mean of 1.98 falls below the observed range of this class (2.1 to 12.1), whose typical member has max/mean 8.7. An
+  extended comparison near max/mean 8 to 10 could test whether that gap affects the sensitivity to implementation
+  changes; it stays optional until measurements justify a core benchmark point.
 - **Tails beyond max/mean 1500.** The large max/mean of giant comes from its one dominant segment and does not cover a
   tail of several rare long segments. The extended set extends the tail beyond max/mean 1500 ([Section
   5.3.8](#538-extended-and-real-data-coverage)).
