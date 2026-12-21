@@ -1124,8 +1124,8 @@ struct __early_exit_find_or
             return __record(__base, __hits);
         };
 
-        // A backward search starts with the last vector. After each vector, the sub-group stops if any item matched;
-        // __found_local is combined across the work-group by the caller.
+        // Forward or backward, every element of an iteration precedes every element of the next one across the whole
+        // grid in the search order, so if something was found, we can exit early.
         bool __something_was_found = false;
         if constexpr (__backward)
             __something_was_found = __dpl_sycl::__any_of_group(__item.get_sub_group(), __check_last());
