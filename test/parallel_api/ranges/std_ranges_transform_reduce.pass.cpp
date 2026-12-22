@@ -20,11 +20,13 @@
 #include "std_ranges_test.h"
 
 #if _ENABLE_STD_RANGES_TESTING
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <list>
 #include <numeric>
 #include <ranges>
+#include <string>
 #include <type_traits>
 #include <vector>
 
@@ -111,6 +113,27 @@ test_result_and_init_types()
                                        std::list<int>&, int, std::plus<>, std::multiplies<>>,
                   "random access ranges are required");
 }
+
+// The identity given with binary_operation is taken: -0.0, the identity of IEEE 754 addition, keeps a sum of negative
+// zeros negative; the vectorized reductions of std::plus start from +0.0 (TEST_SIMD_PLUS_NEGATIVE_ZERO_BROKEN)
+void
+test_negative_zero_identity()
+{
+    namespace dpl_ranges = oneapi::dpl::ranges;
+
+    std::vector<float> v(1000, -0.0f);
+    oneapi::dpl::binary_operation plus_negative_zero{std::plus{}, -0.0f};
+    auto check = [&](auto&& policy, const char* name) {
+        float res = dpl_ranges::transform_reduce(policy, v, -0.0f, plus_negative_zero, std::identity{});
+        EXPECT_TRUE(std::signbit(res), (std::string("a sum of negative zeros is not -0.0 with ") + name).c_str());
+    };
+    check(oneapi::dpl::execution::seq, "seq");
+    check(oneapi::dpl::execution::par, "par");
+#if !TEST_SIMD_PLUS_NEGATIVE_ZERO_BROKEN
+    check(oneapi::dpl::execution::unseq, "unseq");
+    check(oneapi::dpl::execution::par_unseq, "par_unseq");
+#endif
+}
 #endif //_ENABLE_STD_RANGES_TESTING
 
 std::int32_t
@@ -187,6 +210,7 @@ main()
     test_range_algo<54, int, data_in_in>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, Stats{}, add_to_stats, mul_mod100);
 
     test_result_and_init_types();
+    test_negative_zero_identity();
 #endif //_ENABLE_STD_RANGES_TESTING
 
     return TestUtils::done(_ENABLE_STD_RANGES_TESTING);
