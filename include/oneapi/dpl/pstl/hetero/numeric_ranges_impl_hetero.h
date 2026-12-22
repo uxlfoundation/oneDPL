@@ -138,9 +138,9 @@ __pattern_transform_scan(__hetero_tag<_BackendTag> __tag, _ExecutionPolicy&& __e
     using _RepackedType = __internal::__repacked_tuple_t<_Type>;
     using _InitType = unseq_backend::__init_value<_RepackedType>;
 
-    return __pattern_transform_scan_base(__tag, std::forward<_ExecutionPolicy>(__exec),
-                                         std::forward<_Range1>(__rng1), std::forward<_Range2>(__rng2), __unary_op,
-                                         _InitType{__init}, __binary_op, _Inclusive{});
+    return __pattern_transform_scan_base(__tag, std::forward<_ExecutionPolicy>(__exec), std::forward<_Range1>(__rng1),
+                                         std::forward<_Range2>(__rng2), __unary_op, _InitType{__init}, __binary_op,
+                                         _Inclusive{});
 }
 
 // scan without initial element
