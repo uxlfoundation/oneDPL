@@ -121,14 +121,33 @@ struct __has_runtime_identity<_BinaryOp, std::void_t<decltype(std::declval<const
 {
 };
 
+// Whether operation_identity names a member that is not a template, e.g. a run-time identity (P3732R2, section 3.2)
+template <typename _BinaryOp, typename = void>
+struct __has_non_template_operation_identity : std::false_type
+{
+};
+
+template <typename _BinaryOp>
+struct __has_non_template_operation_identity<_BinaryOp, std::void_t<decltype(&_BinaryOp::operation_identity)>>
+    : std::true_type
+{
+};
+
 template <typename _BinaryOp, typename _Tp, typename = void>
-struct __has_compile_identity : std::false_type
+struct __has_compile_identity_impl : std::false_type
 {
 };
 
 template <typename _BinaryOp, typename _Tp>
-struct __has_compile_identity<_BinaryOp, _Tp, std::void_t<decltype(_BinaryOp::template operation_identity<_Tp>)>>
+struct __has_compile_identity_impl<_BinaryOp, _Tp, std::void_t<decltype(_BinaryOp::template operation_identity<_Tp>)>>
     : std::true_type
+{
+};
+
+// The template keyword is not applied to a member that is not a template: GCC rejects it as a hard error
+template <typename _BinaryOp, typename _Tp>
+struct __has_compile_identity : std::conjunction<std::negation<__has_non_template_operation_identity<_BinaryOp>>,
+                                                 __has_compile_identity_impl<_BinaryOp, _Tp>>
 {
 };
 
