@@ -23,6 +23,8 @@
 #include <cstdint>
 #include <functional>
 #include <list>
+#include <numeric>
+#include <ranges>
 #include <type_traits>
 #include <vector>
 
@@ -87,29 +89,33 @@ main()
     using namespace test_std_ranges;
     namespace dpl_ranges = oneapi::dpl::ranges;
 
-    // Serial references; the type of the result is deduced as by std::ranges::fold_left
-    auto transform_reduce_unary_checker = [](auto&& r, auto init, auto reduce_op, auto transform_op)
+    // Serial references: there is no std::ranges::transform_reduce, so std::accumulate and std::inner_product, which
+    // reduce in order as std::ranges::fold_left does; the initial value is converted to the type of the result, which
+    // ranges::transform_reduce deduces as std::ranges::fold_left does
+    auto transform_reduce_unary_checker = [](std::ranges::random_access_range auto&& r, auto init, auto reduce_op,
+                                             auto transform_op)
     {
-        using ref_t = std::invoke_result_t<decltype(transform_op)&, std::ranges::range_reference_t<decltype(r)>>;
-        using result_t = std::decay_t<std::invoke_result_t<decltype(reduce_op)&, decltype(init), ref_t>>;
-
-        result_t acc = std::move(init);
-        for (auto&& val : r)
-            acc = std::invoke(reduce_op, std::move(acc), std::invoke(transform_op, val));
-        return acc;
+        auto transformed = std::views::transform(r, transform_op);
+        using result_t = std::decay_t<std::invoke_result_t<decltype(reduce_op)&, decltype(init),
+                                                           std::ranges::range_reference_t<decltype(transformed)>>>;
+        return std::accumulate(transformed.begin(), transformed.end(), static_cast<result_t>(std::move(init)),
+                               reduce_op);
     };
-    auto transform_reduce_binary_checker = [](auto&& r1, auto&& r2, auto init, auto reduce_op, auto transform_op)
+    auto transform_reduce_binary_checker = [](std::ranges::random_access_range auto&& r1,
+                                              std::ranges::random_access_range auto&& r2, auto init, auto reduce_op,
+                                              auto transform_op)
     {
         using ref_t = std::invoke_result_t<decltype(transform_op)&, std::ranges::range_reference_t<decltype(r1)>,
                                            std::ranges::range_reference_t<decltype(r2)>>;
         using result_t = std::decay_t<std::invoke_result_t<decltype(reduce_op)&, decltype(init), ref_t>>;
 
-        result_t acc = std::move(init);
-        auto it1 = std::ranges::begin(r1);
-        auto it2 = std::ranges::begin(r2);
-        for (; it1 != std::ranges::end(r1) && it2 != std::ranges::end(r2); ++it1, ++it2)
-            acc = std::invoke(reduce_op, std::move(acc), std::invoke(transform_op, *it1, *it2));
-        return acc;
+        // std::inner_product calls the transformation directly, so a pointer to a member function needs std::invoke
+        auto transform = [&transform_op](auto&& a, auto&& b) -> decltype(auto) {
+            return std::invoke(transform_op, std::forward<decltype(a)>(a), std::forward<decltype(b)>(b));
+        };
+        const auto size = std::ranges::min(std::ranges::distance(r1), std::ranges::distance(r2));
+        return std::inner_product(std::ranges::begin(r1), std::ranges::begin(r1) + size, std::ranges::begin(r2),
+                                  static_cast<result_t>(std::move(init)), reduce_op, transform);
     };
 
     // Reductions without a known identity; the sums of the small integers are exact in float
