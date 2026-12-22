@@ -100,10 +100,6 @@ using __binary_transform_reference_t =
 // TODO: P3732R2 has no wording for transform_reduce yet. The signatures, the default type of the initial value and the
 // number of the reduced elements of the binary version (the size of the shorter range) are extrapolated from
 // ranges::reduce, std::views::transform and std::views::zip_transform; revisit them when the wording appears.
-// TODO: the operation identity of P3732R2 (sections 3.2 and 5.10) is not supported: the identity of the reduction is
-// not looked up (a run-time operation_identity, otherwise a compile-time one), and binary_operation and no_identity are
-// not provided. The results are correct without it, as the identity is only an optimization; when it is added, a
-// binary_operation wrapping e.g. std::plus has to be unwrapped to keep the paths the backends have for such operations.
 // TODO: bump ONEDPL_HAS_RANGE_ALGORITHMS and describe transform_reduce in parallel_range_algorithms.rst.
 struct __internal::__transform_reduce_fn
 {
