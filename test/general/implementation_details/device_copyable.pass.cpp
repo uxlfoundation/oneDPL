@@ -351,6 +351,37 @@ test_device_copyable()
                   noop_device_copyable, noop_device_copyable>>,
                   "__binary_op is not device copyable with device copyable types");
 
+#if !_PSTL_ICPX_DEVICE_COPYABLE_SUBMITTER_BROKEN
+    //__segmented_reduce_flat_submitter
+    static_assert(
+        sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_flat_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_device_copyable,
+            oneapi::dpl::__par_backend_hetero::__segmented_reduce_flat_tuning>>,
+        "__segmented_reduce_flat_submitter is not device copyable with device copyable types");
+    //__segmented_reduce_work_group_submitter
+    static_assert(
+        sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_work_group_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_device_copyable,
+            oneapi::dpl::__par_backend_hetero::__segmented_reduce_work_group_tuning>>,
+        "__segmented_reduce_work_group_submitter is not device copyable with device copyable types");
+    //__segmented_reduce_sub_group_submitter
+    static_assert(
+        sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_sub_group_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_device_copyable,
+            oneapi::dpl::__par_backend_hetero::__segmented_reduce_sub_group_tuning>>,
+        "__segmented_reduce_sub_group_submitter is not device copyable with device copyable types");
+    //__segmented_reduce_lane_submitter
+    static_assert(
+        sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_lane_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_device_copyable,
+            oneapi::dpl::__par_backend_hetero::__segmented_reduce_lane_tuning>>,
+        "__segmented_reduce_lane_submitter is not device copyable with device copyable types");
+#endif
+
     // ignore_copyable
     static_assert(sycl::is_device_copyable_v<oneapi::dpl::internal::ignore_copyable>,
                   "ignore_copyable is device copyable");
@@ -676,6 +707,37 @@ test_non_device_copyable()
     static_assert(!sycl::is_device_copyable_v<oneapi::dpl::__internal::__binary_op<noop_non_device_copyable,
                   noop_non_device_copyable, noop_non_device_copyable>>,
                   "__binary_op is device copyable with non device copyable types");
+
+#if !_PSTL_ICPX_DEVICE_COPYABLE_SUBMITTER_BROKEN
+    //__segmented_reduce_flat_submitter
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_flat_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_non_device_copyable,
+            oneapi::dpl::__par_backend_hetero::__segmented_reduce_flat_tuning>>,
+        "__segmented_reduce_flat_submitter is device copyable with non device copyable types");
+    //__segmented_reduce_work_group_submitter
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_work_group_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_non_device_copyable,
+            oneapi::dpl::__par_backend_hetero::__segmented_reduce_work_group_tuning>>,
+        "__segmented_reduce_work_group_submitter is device copyable with non device copyable types");
+    //__segmented_reduce_sub_group_submitter
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_sub_group_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_non_device_copyable,
+            oneapi::dpl::__par_backend_hetero::__segmented_reduce_sub_group_tuning>>,
+        "__segmented_reduce_sub_group_submitter is device copyable with non device copyable types");
+    //__segmented_reduce_lane_submitter
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_lane_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_non_device_copyable,
+            oneapi::dpl::__par_backend_hetero::__segmented_reduce_lane_tuning>>,
+        "__segmented_reduce_lane_submitter is device copyable with non device copyable types");
+#endif
 }
 
 #endif // TEST_DPCPP_BACKEND_PRESENT
