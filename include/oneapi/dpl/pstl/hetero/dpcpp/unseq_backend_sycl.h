@@ -116,20 +116,17 @@ using __can_use_group_reduce_scan = std::false_type;
 // takes the identity from __known_or_given_identity and calls them with the native operation: for an operation wrapped
 // into oneapi::dpl::binary_operation, the operation it wraps (oneapi::dpl::__internal::__native_binary_op)
 
-// The identity the code using the group algorithms works with: the one given together with the operation in
-// oneapi::dpl::binary_operation (P3732R2, section 3.2), otherwise the known identity of the operation
+// The identity the code using the group algorithms works with: the identity of the operation by the rules of
+// P3732R2 (section 3.2), e.g. the one given with it in oneapi::dpl::binary_operation, otherwise the known identity of
+// the native operation
 template <typename _Tp, typename _BinaryOp>
 constexpr _Tp
-__known_or_given_identity(const _BinaryOp&)
+__known_or_given_identity(const _BinaryOp& __op)
 {
-    return sycl::known_identity<_BinaryOp, _Tp>::value;
-}
-
-template <typename _Tp, typename _BinaryOp, typename _Identity>
-constexpr _Tp
-__known_or_given_identity(const oneapi::dpl::binary_operation<_BinaryOp, _Identity>& __op)
-{
-    return static_cast<_Tp>(__op.identity);
+    if constexpr (oneapi::dpl::__internal::__has_identity_v<_BinaryOp, _Tp>)
+        return oneapi::dpl::__internal::__identity_value<_Tp>(__op);
+    else
+        return sycl::known_identity<oneapi::dpl::__internal::__native_binary_op_t<_BinaryOp>, _Tp>::value;
 }
 
 template <typename _F>
