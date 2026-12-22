@@ -7,10 +7,10 @@
 #ifndef _GAMMA_UTILS_HPP
 #define _GAMMA_UTILS_HPP
 
-#include "utils/Img.hpp"
+#include "Img.hpp"
 #include "utils/ImgAlgorithm.hpp"
-#include "utils/ImgFormat.hpp"
-#include "utils/ImgPixel.hpp"
+#include "ImgFormat.hpp"
+#include "ImgPixel.hpp"
 
 #include "utils/Other.hpp"
 
