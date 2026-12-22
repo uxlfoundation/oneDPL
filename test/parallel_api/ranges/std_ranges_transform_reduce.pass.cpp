@@ -228,13 +228,17 @@ main()
     test_range_algo<0>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, std::int64_t(3), std::plus{}, proj);
     test_range_algo<1>{}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, 1.5f, plus_lambda, mod10);
     test_range_algo<2, P2>{}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, std::int64_t(0), std::plus{}, &P2::x);
+#if !TEST_ICX_WINDOWS_PAR_UNSEQ_MEMBER_FUNCTION_POINTER_BROKEN
     test_range_algo<3, P2>{}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, std::int64_t(0), std::plus{}, &P2::proj);
+#endif
 
     // Binary transform_reduce
     test_range_algo<4, int, data_in_in>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, std::int64_t(3), std::plus{}, mul_mod100);
     test_range_algo<5, int, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, 0, std::bit_xor{}, std::plus{});
     test_range_algo<6, int, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, 1.5f, plus_lambda, plus_mod10);
+#if !TEST_ICX_WINDOWS_PAR_UNSEQ_MEMBER_FUNCTION_POINTER_BROKEN
     test_range_algo<7, P4, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, std::int64_t(0), std::plus{}, &P4::mul);
+#endif
 
     // Reductions wrapped into oneapi::dpl::binary_operation together with their identity (P3732R2, section 3.2):
     // transform_reduce starts the partial results from the identity, so it calls the operation only with a partial

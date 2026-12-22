@@ -80,6 +80,10 @@
 // start the private copies of the OpenMP reduction clause from +0.0, so a sum of negative zeros may be +0.0 with the
 // unseq and par_unseq policies (see the Known Limitations of the library guide)
 #define TEST_SIMD_PLUS_NEGATIVE_ZERO_BROKEN 1
+// With icx on Windows and the SIMD pragmas enabled, transform_reduce with the par_unseq policy gives wrong results
+// for a transformation that calls a member function through a pointer to it
+#define TEST_ICX_WINDOWS_PAR_UNSEQ_MEMBER_FUNCTION_POINTER_BROKEN                                                      \
+    (_MSC_VER && __INTEL_LLVM_COMPILER && __INTEL_LLVM_COMPILER <= _PSTL_TEST_LATEST_INTEL_LLVM_COMPILER)
 // GCC7 std::get doesn't return const rvalue reference from const rvalue reference of tuple
 #define _PSTL_TEST_GCC7_RVALUE_TUPLE_GET_BROKEN (_GLIBCXX_RELEASE > 0 && _GLIBCXX_RELEASE < 8)
 
