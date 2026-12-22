@@ -43,8 +43,7 @@ _Tp
 __pattern_transform_reduce_ranges(_Tag __tag, _ExecutionPolicy&& __exec, _R&& __r, _Tp __init,
                                   _BinaryOperation __binary_op, _UnaryOperation __unary_op)
 {
-    // TODO uncomment later
-    //static_assert(__is_host_dispatch_tag_v<_Tag>);
+    static_assert(oneapi::dpl::__internal::__is_host_dispatch_tag_v<_Tag>);
 
     return oneapi::dpl::__internal::__pattern_transform_reduce(
         __tag, std::forward<_ExecutionPolicy>(__exec), std::ranges::begin(__r),
@@ -61,8 +60,7 @@ _Tp
 __pattern_transform_reduce_ranges(_Tag __tag, _ExecutionPolicy&& __exec, _R1&& __r1, _R2&& __r2, _Tp __init,
                                   _BinaryOperation1 __binary_op1, _BinaryOperation2 __binary_op2)
 {
-    // TODO uncomment later
-    //static_assert(__is_host_dispatch_tag_v<_Tag>);
+    static_assert(oneapi::dpl::__internal::__is_host_dispatch_tag_v<_Tag>);
 
     return oneapi::dpl::__internal::__pattern_transform_reduce(
         __tag, std::forward<_ExecutionPolicy>(__exec), std::ranges::begin(__r1),
