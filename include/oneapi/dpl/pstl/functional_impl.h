@@ -18,8 +18,9 @@
 
 #include "onedpl_config.h"
 
-#include <utility>    // for std::forward
-#include <functional> // for std::greater, std::less, std::invoke
+#include <utility>     // for std::forward
+#include <functional>  // for std::greater, std::less, std::invoke
+#include <type_traits> // for std::invoke_result_t
 
 namespace oneapi
 {
@@ -68,19 +69,20 @@ struct minimum
 #    define _ONEDPL_NO_UNIQUE_ADDRESS
 #endif
 
-template <class BinaryOp, class Identity>
+template <typename _BinaryOp, typename _Identity>
 struct binary_operation
 {
-    decltype(auto)
-    operator()(auto&& a, auto&& b) const
+    // std::invoke, as the algorithms constrain their operations with std::invocable; the return type keeps the call
+    // operator SFINAE-friendly, so that the constraints of an algorithm see whether the wrapped operation is invocable
+    template <typename _T1, typename _T2>
+    std::invoke_result_t<const _BinaryOp&, _T1, _T2>
+    operator()(_T1&& __t1, _T2&& __t2) const
     {
-        // TODO why without std::invoke in P3732R2 ?
-        //return op(std::forward<decltype(a)>(a), std::forward<decltype(b)>(b));
-        return std::invoke(op, std::forward<decltype(a)>(a), std::forward<decltype(b)>(b));
+        return std::invoke(op, std::forward<_T1>(__t1), std::forward<_T2>(__t2));
     }
 
-    _ONEDPL_NO_UNIQUE_ADDRESS BinaryOp op;
-    _ONEDPL_NO_UNIQUE_ADDRESS Identity identity;
+    _ONEDPL_NO_UNIQUE_ADDRESS _BinaryOp op;
+    _ONEDPL_NO_UNIQUE_ADDRESS _Identity identity;
 };
 
 } // namespace dpl
