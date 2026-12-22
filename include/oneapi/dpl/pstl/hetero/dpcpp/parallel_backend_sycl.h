@@ -1912,7 +1912,8 @@ __parallel_reduce_by_segment(oneapi::dpl::__internal::__device_backend_tag, _Exe
         oneapi::dpl::__internal::__device_backend_tag{}, std::forward<_ExecutionPolicy>(__exec),
         std::forward<_Range1>(__keys), std::forward<_Range2>(__values), std::forward<_Range3>(__out_keys),
         std::forward<_Range4>(__out_values), __binary_pred, __binary_op,
-        oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<_BinaryOperator, __val_type>{});
+        oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<
+            oneapi::dpl::__internal::__native_binary_op_t<_BinaryOperator>, __val_type>{});
 #endif
 }
 
