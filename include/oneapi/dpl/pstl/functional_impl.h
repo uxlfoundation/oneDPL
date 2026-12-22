@@ -85,6 +85,29 @@ struct binary_operation
     _ONEDPL_NO_UNIQUE_ADDRESS _Identity identity;
 };
 
+namespace __internal
+{
+// The operation a backend recognizes for its dedicated code paths and passes to the native algorithms, e.g. the SYCL
+// group algorithms, which accept only their own operations: the operation wrapped into binary_operation, or the
+// operation itself
+template <typename _BinaryOp>
+const _BinaryOp&
+__native_binary_op(const _BinaryOp& __op)
+{
+    return __op;
+}
+
+template <typename _BinaryOp, typename _Identity>
+const _BinaryOp&
+__native_binary_op(const binary_operation<_BinaryOp, _Identity>& __op)
+{
+    return __op.op;
+}
+
+template <typename _BinaryOp>
+using __native_binary_op_t = std::decay_t<decltype(__native_binary_op(std::declval<const _BinaryOp&>()))>;
+} // namespace __internal
+
 } // namespace dpl
 } // namespace oneapi
 
