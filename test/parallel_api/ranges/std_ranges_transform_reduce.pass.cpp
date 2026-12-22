@@ -23,6 +23,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <list>
 #include <numeric>
 #include <ranges>
@@ -57,6 +58,20 @@ struct AddToStats
     Stats operator()(int, int) const = delete;
 };
 static_assert(!std::is_convertible_v<int, Stats>);
+
+// The same reduction with a compile-time identity (P3732R2, section 3.2) instead of the one of binary_operation
+struct AddToStatsWithCompileIdentity : AddToStats
+{
+    template <typename T>
+    static constexpr T operation_identity = T{};
+};
+
+// A type whose member function serves as the reduction
+struct P5 : test_std_ranges::P2
+{
+    using P2::P2;
+    P5 add(const P5& other) const { return P5((x + other.x) % 1000); }
+};
 
 // test_range_algo expects a result of a class type to consist of iterators, which dangle for an rvalue range; Stats
 // holds no iterators, so there is nothing to dangle
@@ -112,6 +127,33 @@ test_result_and_init_types()
     static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::vector<int>&,
                                        std::list<int>&, int, std::plus<>, std::multiplies<>>,
                   "random access ranges are required");
+    using string_op_t = decltype([](const std::string& a, const std::string&) { return a; });
+    static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::vector<int>&, int,
+                                       oneapi::dpl::binary_operation<string_op_t, std::string>, std::identity>,
+                  "binary_operation keeps the constraints seeing whether the wrapped operation is invocable");
+}
+
+// A pointer to a member function as the reduction, wrapped into binary_operation together with its identity; the host
+// policies only, as a SYCL kernel cannot call through a pointer to a function
+void
+test_member_function_reduction()
+{
+    namespace dpl_ranges = oneapi::dpl::ranges;
+
+    std::vector<P5> v;
+    for (int i = 0; i < 1000; ++i)
+        v.emplace_back(i * 7);
+    const P5 expected = std::accumulate(v.begin(), v.end(), P5(3), [](const P5& a, const P5& b) { return a.add(b); });
+
+    oneapi::dpl::binary_operation add_with_id{&P5::add, P5(0)};
+    auto check = [&](auto&& policy, const char* name) {
+        P5 res = dpl_ranges::transform_reduce(policy, v, P5(3), add_with_id, std::identity{});
+        EXPECT_EQ(expected, res, (std::string("wrong result of a reduction by a member function, ") + name).c_str());
+    };
+    check(oneapi::dpl::execution::seq, "seq");
+    check(oneapi::dpl::execution::unseq, "unseq");
+    check(oneapi::dpl::execution::par, "par");
+    check(oneapi::dpl::execution::par_unseq, "par_unseq");
 }
 
 // The identity given with binary_operation is taken: -0.0, the identity of IEEE 754 addition, keeps a sum of negative
@@ -209,8 +251,15 @@ main()
     test_range_algo<53>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, Stats{3, 1}, add_to_stats, mod10);
     test_range_algo<54, int, data_in_in>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, Stats{}, add_to_stats, mul_mod100);
 
+    // A compile-time identity; the identity of an operation without a known identity
+    auto max_lambda = [](auto a, auto b) { return a < b ? b : a; };
+    oneapi::dpl::binary_operation max_with_id{max_lambda, std::numeric_limits<std::int64_t>::lowest()};
+    test_range_algo<55>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, Stats{}, AddToStatsWithCompileIdentity{}, mod10);
+    test_range_algo<56>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, std::int64_t(3), max_with_id, proj);
+
     test_result_and_init_types();
     test_negative_zero_identity();
+    test_member_function_reduction();
 #endif //_ENABLE_STD_RANGES_TESTING
 
     return TestUtils::done(_ENABLE_STD_RANGES_TESTING);
