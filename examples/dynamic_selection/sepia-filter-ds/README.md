@@ -44,7 +44,7 @@ The basic SYCL standards implemented in the code include the use of the followin
 
 The sample distribution includes two uncompressed 24-bit BMP images in the **/input** folder: **silver512.bmp** (512x512) is the small image and **silverfalls1.bmp** (3264x2448) is the large image. Images are read and written with the dependency-free BMP helpers in `examples/common`.
 
-The filtered images are written as **out0.bmp** through **out3.bmp** to the directory the application is run from.
+The filtered images are written as **out0.bmp** through **out3.bmp** (**out0.bmp** through **out2.bmp** for mixes 4 and 5) to the directory the application is run from.
 
 #### Troubleshooting
 If you receive an error message, troubleshoot the problem using the Diagnostics Utility for Intel&reg; oneAPI Toolkits, which provides system checks to find missing
