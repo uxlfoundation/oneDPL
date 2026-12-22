@@ -439,9 +439,10 @@ __simd_adjacent_find(_Index __first, _Index __last, _BinaryPredicate __pred, boo
 
 // It was created to reduce the code inside ::std::enable_if
 template <typename _Tp, typename _BinaryOperation>
-using is_arithmetic_plus = ::std::integral_constant<bool, ::std::is_arithmetic_v<_Tp> &&
-                                                              (::std::is_same_v<_BinaryOperation, ::std::plus<_Tp>> ||
-                                                               ::std::is_same_v<_BinaryOperation, ::std::plus<void>>)>;
+using is_arithmetic_plus = std::integral_constant<
+    bool, std::is_arithmetic_v<_Tp> &&
+              (std::is_same_v<oneapi::dpl::__internal::__native_binary_op_t<_BinaryOperation>, std::plus<_Tp>> ||
+               std::is_same_v<oneapi::dpl::__internal::__native_binary_op_t<_BinaryOperation>, std::plus<void>>)>;
 
 template <typename _Tp, typename _BinaryOperation>
 inline constexpr bool is_arithmetic_plus_v = is_arithmetic_plus<_Tp, _BinaryOperation>::value;
