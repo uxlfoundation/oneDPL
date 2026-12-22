@@ -888,6 +888,12 @@ class permutation_iterator;
 template <typename _BinaryOp, typename _Identity>
 struct binary_operation;
 
+namespace __internal
+{
+template <typename _BinaryOp>
+struct __reduction_with_identity;
+} // namespace __internal
+
 } // namespace oneapi::dpl
 
 template <typename... _Types>
@@ -911,6 +917,12 @@ struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::permutation_
 template <typename _BinaryOp, typename _Identity>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::binary_operation, _BinaryOp, _Identity)>
     : oneapi::dpl::__internal::__are_all_device_copyable<_BinaryOp, _Identity>
+{
+};
+
+template <typename _BinaryOp>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__internal::__reduction_with_identity, _BinaryOp)>
+    : oneapi::dpl::__internal::__are_all_device_copyable<_BinaryOp>
 {
 };
 

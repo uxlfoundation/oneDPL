@@ -114,7 +114,8 @@ using __can_use_group_reduce_scan = std::false_type;
 
 // The group algorithms accept only their own operations, so the code using them checks __can_use_group_reduce_scan,
 // takes the identity from __known_or_given_identity and calls them with the native operation: for an operation wrapped
-// into oneapi::dpl::binary_operation, the operation it wraps (oneapi::dpl::__internal::__native_binary_op)
+// into oneapi::dpl::binary_operation or into the reduction of a range algorithm, the operation it wraps
+// (oneapi::dpl::__internal::__native_binary_op)
 
 // Whether __known_or_given_identity has an identity to return for the operation
 template <typename _BinaryOp, typename _Tp>
@@ -122,9 +123,9 @@ inline constexpr bool __has_known_or_given_identity_v =
     oneapi::dpl::__internal::__has_identity_v<_BinaryOp, _Tp> ||
     sycl::has_known_identity<oneapi::dpl::__internal::__native_binary_op_t<_BinaryOp>, _Tp>::value;
 
-// The identity the code using the group algorithms works with: the identity of the operation by the rules of
-// P3732R2 (section 3.2), e.g. the one given with it in oneapi::dpl::binary_operation, otherwise the known identity of
-// the native operation
+// The identity the code using the group algorithms works with: the identity of the reduction of a range algorithm by
+// the rules of P3732R2 (section 3.2), e.g. the one given with it in oneapi::dpl::binary_operation, otherwise the known
+// identity of the native operation
 template <typename _Tp, typename _BinaryOp>
 constexpr _Tp
 __known_or_given_identity(const _BinaryOp& __op)

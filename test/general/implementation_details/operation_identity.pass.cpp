@@ -9,7 +9,9 @@
 
 // Checks of the identity rules of P3732R2 (section 3.2) in oneapi::dpl::__internal: a run-time identity, the member
 // operation_identity of the operation object, otherwise a compile-time one, the variable template operation_identity of
-// the operation type; and of the identity the code using the SYCL group algorithms takes with them.
+// the operation type; of the identity the backends take, only the one of the reduction of a range algorithm
+// (__reduction_with_identity), not the one of an operation of a C++17 algorithm; and of the identity the code using the
+// SYCL group algorithms takes with them.
 
 #include "support/test_config.h"
 
@@ -90,6 +92,7 @@ class op_with_private_identity
 };
 
 using plus_binop = oneapi::dpl::binary_operation<std::plus<>, int>;
+using plus_reduction = dpl_internal::__reduction_with_identity<plus_binop>;
 
 static_assert(dpl_internal::__has_runtime_identity<plus_binop>::value, "binary_operation has a run-time identity");
 static_assert(!dpl_internal::__has_compile_identity<plus_binop, int>::value);
@@ -97,31 +100,46 @@ static_assert(!dpl_internal::__has_runtime_identity<plus_with_compile_identity>:
 static_assert(dpl_internal::__has_compile_identity<plus_with_compile_identity, float>::value);
 static_assert(dpl_internal::__has_runtime_identity<max_with_static_identity>::value);
 static_assert(!dpl_internal::__has_compile_identity<max_with_static_identity, int>::value);
-static_assert(!dpl_internal::__has_identity_v<std::plus<>, int>, "std::plus has no identity of P3732R2");
+static_assert(!dpl_internal::__has_operation_identity_v<std::plus<>, int>, "std::plus has no identity of P3732R2");
 static_assert(!dpl_internal::__has_runtime_identity<op_with_identity_function>::value);
-static_assert(!dpl_internal::__has_identity_v<op_with_identity_function, int>);
-static_assert(!dpl_internal::__has_identity_v<op_with_identity_member, int>);
-static_assert(!dpl_internal::__has_identity_v<op_with_private_identity, int>);
+static_assert(!dpl_internal::__has_operation_identity_v<op_with_identity_function, int>);
+static_assert(!dpl_internal::__has_operation_identity_v<op_with_identity_member, int>);
+static_assert(!dpl_internal::__has_operation_identity_v<op_with_private_identity, int>);
 
-static_assert(dpl_internal::__identity_value<long>(plus_binop{std::plus<>{}, 7}) == 7L);
-static_assert(dpl_internal::__identity_value<double>(plus_with_compile_identity{}) == 0.0);
-static_assert(dpl_internal::__identity_value<int>(max_with_static_identity{}) == -100);
+static_assert(dpl_internal::__operation_identity_value<long>(plus_binop{std::plus<>{}, 7}) == 7L);
+static_assert(dpl_internal::__operation_identity_value<double>(plus_with_compile_identity{}) == 0.0);
+static_assert(dpl_internal::__operation_identity_value<int>(max_with_static_identity{}) == -100);
+
+// The backends take the identity of the reduction of a range algorithm only
+static_assert(dpl_internal::__has_identity_v<plus_reduction, int>);
+static_assert(!dpl_internal::__has_identity_v<plus_binop, int>, "the identity of a C++17 algorithm is taken");
+static_assert(!dpl_internal::__has_identity_v<dpl_internal::__reduction_with_identity<std::plus<>>, int>);
+static_assert(dpl_internal::__identity_value<long>(plus_reduction{plus_binop{std::plus<>{}, 7}}) == 7L);
+static_assert(std::is_same_v<dpl_internal::__native_binary_op_t<plus_reduction>, std::plus<>>);
 
 #if TEST_DPCPP_BACKEND_PRESENT
 namespace dpl_unseq = oneapi::dpl::unseq_backend;
 
 static_assert(dpl_unseq::__known_or_given_identity<int>(std::multiplies<>{}) == 1, "the known identity");
-static_assert(dpl_unseq::__known_or_given_identity<int>(plus_binop{std::plus<>{}, 0}) == 0, "the given identity");
+static_assert(dpl_unseq::__known_or_given_identity<int>(plus_reduction{plus_binop{std::plus<>{}, 0}}) == 0,
+              "the given identity");
+static_assert(dpl_unseq::__known_or_given_identity<int>(plus_binop{std::plus<>{}, 1000}) == 0,
+              "the identity given with the operation of a C++17 algorithm is taken");
 #endif // TEST_DPCPP_BACKEND_PRESENT
 
 int
 main()
 {
 #if TEST_DPCPP_BACKEND_PRESENT
-    // The identity given with the operation is taken: -0.0f, unlike the known identity 0.0f of floating-point addition
+    // The identity given with the reduction of a range algorithm is taken: -0.0f, unlike the known identity 0.0f of
+    // floating-point addition
     const oneapi::dpl::binary_operation<std::plus<>, float> plus_negative_zero{std::plus<>{}, -0.0f};
-    EXPECT_TRUE(std::signbit(dpl_unseq::__known_or_given_identity<float>(plus_negative_zero)),
+    const dpl_internal::__reduction_with_identity<oneapi::dpl::binary_operation<std::plus<>, float>> reduction{
+        plus_negative_zero};
+    EXPECT_TRUE(std::signbit(dpl_unseq::__known_or_given_identity<float>(reduction)),
                 "the identity given with binary_operation is not taken");
+    EXPECT_TRUE(!std::signbit(dpl_unseq::__known_or_given_identity<float>(plus_negative_zero)),
+                "the identity given with the operation of a C++17 algorithm is taken");
     EXPECT_TRUE(!std::signbit(dpl_unseq::__known_or_given_identity<float>(std::plus<>{})),
                 "the known identity of std::plus is not taken");
 #endif // TEST_DPCPP_BACKEND_PRESENT

@@ -87,6 +87,22 @@ struct binary_operation
 
 namespace __internal
 {
+// The reduction of a range algorithm of P3732R2 with an identity by the rules of P3732R2 (section 3.2): the backends
+// take the identity only of such a reduction, while the C++17 algorithms pass their operations as they are, so an
+// operation_identity of them is not taken
+template <typename _BinaryOp>
+struct __reduction_with_identity
+{
+    template <typename _T1, typename _T2>
+    std::invoke_result_t<const _BinaryOp&, _T1, _T2>
+    operator()(_T1&& __t1, _T2&& __t2) const
+    {
+        return std::invoke(__op, std::forward<_T1>(__t1), std::forward<_T2>(__t2));
+    }
+
+    _BinaryOp __op;
+};
+
 // The operation a backend recognizes for its dedicated code paths and passes to the native algorithms, e.g. the SYCL
 // group algorithms, which accept only their own operations: the operation wrapped into binary_operation, or the
 // operation itself
@@ -102,6 +118,13 @@ const _BinaryOp&
 __native_binary_op(const binary_operation<_BinaryOp, _Identity>& __op)
 {
     return __op.op;
+}
+
+template <typename _BinaryOp>
+decltype(auto)
+__native_binary_op(const __reduction_with_identity<_BinaryOp>& __op)
+{
+    return __native_binary_op(__op.__op);
 }
 
 template <typename _BinaryOp>
@@ -153,18 +176,33 @@ struct __has_compile_identity : std::conjunction<std::negation<__has_non_templat
 };
 
 template <typename _BinaryOp, typename _Tp>
-inline constexpr bool __has_identity_v =
+inline constexpr bool __has_operation_identity_v =
     __has_runtime_identity<_BinaryOp>::value || __has_compile_identity<_BinaryOp, _Tp>::value;
 
 template <typename _Tp, typename _BinaryOp>
 constexpr _Tp
-__identity_value(const _BinaryOp& __op)
+__operation_identity_value(const _BinaryOp& __op)
 {
-    static_assert(__has_identity_v<_BinaryOp, _Tp>, "the operation has no identity");
+    static_assert(__has_operation_identity_v<_BinaryOp, _Tp>, "the operation has no identity");
     if constexpr (__has_runtime_identity<_BinaryOp>::value)
         return static_cast<_Tp>(__op.operation_identity);
     else
         return static_cast<_Tp>(_BinaryOp::template operation_identity<_Tp>);
+}
+
+// The identity the backends take: only the one of the reduction of a range algorithm
+template <typename _BinaryOp, typename _Tp>
+inline constexpr bool __has_identity_v = false;
+
+template <typename _BinaryOp, typename _Tp>
+inline constexpr bool __has_identity_v<__reduction_with_identity<_BinaryOp>, _Tp> =
+    __has_operation_identity_v<_BinaryOp, _Tp>;
+
+template <typename _Tp, typename _BinaryOp>
+constexpr _Tp
+__identity_value(const __reduction_with_identity<_BinaryOp>& __op)
+{
+    return __operation_identity_value<_Tp>(__op.__op);
 }
 } // namespace __internal
 

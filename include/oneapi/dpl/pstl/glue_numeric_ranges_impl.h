@@ -124,6 +124,18 @@ struct __internal::__transform_reduce_fn
             return __f;
     }
 
+    // The reduction: one with an identity by the rules of P3732R2 (section 3.2) is wrapped into
+    // __reduction_with_identity, so that the backends take the identity, which they do not for the C++17 algorithms
+    template <typename _Result, typename _F>
+    static auto
+    __reduction(_F __f)
+    {
+        if constexpr (oneapi::dpl::__internal::__has_operation_identity_v<_F, _Result>)
+            return oneapi::dpl::__internal::__reduction_with_identity<_F>{__f};
+        else
+            return __callable(__f);
+    }
+
   public:
     // The default type of the initial value is the value type of std::views::transform(__r, __unary_op),
     // as the default type of the initial value of ranges::reduce in P3732R2 is the value type of the input range
@@ -142,7 +154,7 @@ struct __internal::__transform_reduce_fn
         const auto __dispatch_tag = oneapi::dpl::__ranges::__select_backend(__exec);
         return oneapi::dpl::__internal::__ranges::__pattern_transform_reduce_ranges(
             __dispatch_tag, std::forward<_ExecutionPolicy>(__exec), std::forward<_R>(__r),
-            static_cast<_Result>(std::move(__init)), __callable(__binary_op), __callable(__unary_op));
+            static_cast<_Result>(std::move(__init)), __reduction<_Result>(__binary_op), __callable(__unary_op));
     }
 
     // Reduces the results of __binary_op2 for the pairs of elements of __r1 and __r2 with the same index, up to the
@@ -168,7 +180,7 @@ struct __internal::__transform_reduce_fn
             __dispatch_tag, std::forward<_ExecutionPolicy>(__exec),
             std::ranges::subrange(std::ranges::begin(__r1), std::ranges::begin(__r1) + __n),
             std::ranges::subrange(std::ranges::begin(__r2), std::ranges::begin(__r2) + __n),
-            static_cast<_Result>(std::move(__init)), __callable(__binary_op1), __callable(__binary_op2));
+            static_cast<_Result>(std::move(__init)), __reduction<_Result>(__binary_op1), __callable(__binary_op2));
     }
 }; //__transform_reduce_fn
 inline constexpr __internal::__transform_reduce_fn transform_reduce;
