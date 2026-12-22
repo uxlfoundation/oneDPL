@@ -948,9 +948,16 @@ template <typename _AtomicType>
 using __find_or_global_atomic_t = sycl::atomic_ref<_AtomicType, sycl::memory_order::relaxed, sycl::memory_scope::device,
                                                    sycl::access::address_space::global_space>;
 
+template <bool _IsFindTag, bool _IsBackwardTag>
+struct __parallel_find_tag_base
+{
+    static constexpr bool __is_find_tag = _IsFindTag;
+    static constexpr bool __is_backward_tag = _IsBackwardTag;
+};
+
 // Tag for __parallel_find_or to find the first element that satisfies predicate
 template <typename _IndexType>
-struct __parallel_find_forward_tag
+struct __parallel_find_forward_tag : public __parallel_find_tag_base<true, false>
 {
 // FPGA devices don't support 64-bit atomics
 #if _ONEDPL_FPGA_DEVICE
@@ -988,7 +995,7 @@ struct __parallel_find_forward_tag
 
 // Tag for __parallel_find_or to find the last element that satisfies predicate
 template <typename _IndexType>
-struct __parallel_find_backward_tag
+struct __parallel_find_backward_tag : public __parallel_find_tag_base<true, true>
 {
 // FPGA devices don't support 64-bit atomics
 #if _ONEDPL_FPGA_DEVICE
@@ -1024,7 +1031,7 @@ struct __parallel_find_backward_tag
 };
 
 // Tag for __parallel_find_or for or-semantic
-struct __parallel_or_tag
+struct __parallel_or_tag : public __parallel_find_tag_base<false, false>
 {
     using _AtomicType = int32_t;
 
@@ -1054,19 +1061,10 @@ struct __parallel_or_tag
     }
 };
 
-template <typename _RangeType>
-constexpr bool
-__is_backward_tag(__parallel_find_backward_tag<_RangeType>)
-{
-    return true;
-}
-
-template <typename _TagType>
-constexpr bool
-__is_backward_tag(_TagType)
-{
-    return false;
-}
+// Converts the general semantics of adjacent_find into a proper tag
+template <typename _Semantics, typename _IndexType>
+using __parallel_adjacent_find_tag = std::conditional_t<_Semantics::value, __parallel_or_tag,
+                                                        __parallel_find_forward_tag<_IndexType>>;
 
 //------------------------------------------------------------------------
 // early_exit (find_or)
@@ -1086,10 +1084,10 @@ struct __early_exit_find_or
               typename _BrickTag, typename... _Ranges>
     void
     operator()(const _NDItemId __item, const _SrcDataSize __source_data_size, const std::size_t __iters_per_work_item,
-               const _IterationDataSize __iteration_data_size, _LocalFoundState& __found_local, _BrickTag __brick_tag,
+               const _IterationDataSize __iteration_data_size, _LocalFoundState& __found_local, _BrickTag,
                _Ranges&&... __rngs) const
     {
-        constexpr bool __backward = __is_backward_tag(__brick_tag);
+        constexpr bool __backward_search = _BrickTag::__is_backward_tag;
         const std::size_t __global_id = __item.get_global_linear_id();
         const std::size_t __last = oneapi::dpl::__internal::__dpl_ceiling_div(__iters_per_work_item, __vector_size) - 1;
 
@@ -1098,10 +1096,10 @@ struct __early_exit_find_or
             if (__hits == 0)
                 return false;
             std::size_t __hit_offset = 0;
-            if constexpr (__backward)
+            if constexpr (__backward_search)
                 __hit_offset = 31 - sycl::clz(__hits);
             // The offset is ignored for __parallel_or, so skip its calculation
-            else if constexpr (!std::is_same_v<_BrickTag, __parallel_or_tag>)
+            else if constexpr (_BrickTag::__is_find_tag)
                 __hit_offset = sycl::ctz(__hits);
             _BrickTag::__save_state_to(__found_local, __base + __hit_offset);
             return true;
@@ -1127,15 +1125,15 @@ struct __early_exit_find_or
         // Forward or backward, every element of an iteration precedes every element of the next one across the whole
         // grid in the search order, so if something was found, we can exit early.
         bool __something_was_found = false;
-        if constexpr (__backward)
+        if constexpr (__backward_search)
             __something_was_found = __dpl_sycl::__any_of_group(__item.get_sub_group(), __check_last());
         for (std::size_t __i = 0; !__something_was_found && __i < __last; ++__i)
         {
-            const std::size_t __idx = __backward ? __last - 1 - __i : __i;
+            const std::size_t __idx = __backward_search ? __last - 1 - __i : __i;
             const std::size_t __base = __vector_size * (__global_id + __idx * __iteration_data_size);
             __something_was_found = __dpl_sycl::__any_of_group(__item.get_sub_group(), __check_vector(__base));
         }
-        if constexpr (!__backward)
+        if constexpr (!__backward_search)
         {
             if (!__something_was_found)
                 __check_last();

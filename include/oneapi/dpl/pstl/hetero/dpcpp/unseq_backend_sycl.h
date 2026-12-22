@@ -599,11 +599,11 @@ struct __find_or_brick_vectorizable<adjacent_match_pred<_Pred>> : std::true_type
 // The search size for adjacent_match_pred: the number of adjacent element pairs of a non-empty range
 struct __adjacent_match_size_calc
 {
-    template <typename... _Ranges>
+    template <typename _Range>
     auto
-    operator()(const _Ranges&... __rngs) const
+    operator()(const _Range& __rng) const
     {
-        return oneapi::dpl::__ranges::__first_size_calc{}(__rngs...) - 1;
+        return oneapi::dpl::__ranges::__size(__rng) - 1;
     }
 };
 
