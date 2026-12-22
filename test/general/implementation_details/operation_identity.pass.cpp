@@ -1,0 +1,104 @@
+// -*- C++ -*-
+//===----------------------------------------------------------------------===//
+//
+// Copyright (C) Intel Corporation
+//
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+//
+//===----------------------------------------------------------------------===//
+
+// Checks of the identity rules of P3732R2 (section 3.2) in oneapi::dpl::__internal: a run-time identity, the member
+// identity of the operation object, otherwise a compile-time one, the variable template operation_identity of the
+// operation type; and of the identity the code using the SYCL group algorithms takes with them.
+
+#include "support/test_config.h"
+
+#include _PSTL_TEST_HEADER(execution)
+#include _PSTL_TEST_HEADER(functional)
+
+#include <cmath>      // for std::signbit
+#include <functional> // for std::plus, std::multiplies
+
+#include "support/utils.h"
+
+namespace dpl_internal = oneapi::dpl::__internal;
+
+// An operation with a compile-time identity, as P3732R2 sketches it for std::plus
+struct plus_with_compile_identity
+{
+    template <typename T>
+    static constexpr T operation_identity = T(0);
+
+    template <typename T>
+    T
+    operator()(T a, T b) const
+    {
+        return a + b;
+    }
+};
+
+// An operation with both identities: the run-time one takes precedence
+struct max_with_both_identities
+{
+    template <typename T>
+    static constexpr T operation_identity = T(-1);
+    int identity = -100;
+
+    int
+    operator()(int a, int b) const
+    {
+        return a < b ? b : a;
+    }
+};
+
+// A member function named identity is not an identity
+struct op_with_identity_function
+{
+    int
+    identity() const
+    {
+        return 0;
+    }
+    int
+    operator()(int a, int b) const
+    {
+        return a + b;
+    }
+};
+
+using plus_binop = oneapi::dpl::binary_operation<std::plus<>, int>;
+
+static_assert(dpl_internal::__has_runtime_identity<plus_binop>::value, "binary_operation has a run-time identity");
+static_assert(!dpl_internal::__has_compile_identity<plus_binop, int>::value);
+static_assert(!dpl_internal::__has_runtime_identity<plus_with_compile_identity>::value);
+static_assert(dpl_internal::__has_compile_identity<plus_with_compile_identity, float>::value);
+static_assert(dpl_internal::__has_identity_v<max_with_both_identities, int>);
+static_assert(!dpl_internal::__has_identity_v<std::plus<>, int>, "std::plus has no identity of P3732R2");
+static_assert(!dpl_internal::__has_runtime_identity<op_with_identity_function>::value);
+static_assert(!dpl_internal::__has_identity_v<op_with_identity_function, int>);
+
+static_assert(dpl_internal::__identity_value<long>(plus_binop{std::plus<>{}, 7}) == 7L);
+static_assert(dpl_internal::__identity_value<double>(plus_with_compile_identity{}) == 0.0);
+static_assert(dpl_internal::__identity_value<int>(max_with_both_identities{}) == -100,
+              "the run-time identity takes precedence over the compile-time one");
+
+#if TEST_DPCPP_BACKEND_PRESENT
+namespace dpl_unseq = oneapi::dpl::unseq_backend;
+
+static_assert(dpl_unseq::__known_or_given_identity<int>(std::multiplies<>{}) == 1, "the known identity");
+static_assert(dpl_unseq::__known_or_given_identity<int>(plus_binop{std::plus<>{}, 0}) == 0, "the given identity");
+#endif // TEST_DPCPP_BACKEND_PRESENT
+
+int
+main()
+{
+#if TEST_DPCPP_BACKEND_PRESENT
+    // The identity given with the operation is taken: -0.0f, unlike the known identity 0.0f of floating-point addition
+    const oneapi::dpl::binary_operation<std::plus<>, float> plus_negative_zero{std::plus<>{}, -0.0f};
+    EXPECT_TRUE(std::signbit(dpl_unseq::__known_or_given_identity<float>(plus_negative_zero)),
+                "the identity given with binary_operation is not taken");
+    EXPECT_TRUE(!std::signbit(dpl_unseq::__known_or_given_identity<float>(std::plus<>{})),
+                "the known identity of std::plus is not taken");
+#endif // TEST_DPCPP_BACKEND_PRESENT
+    return TestUtils::done();
+}
