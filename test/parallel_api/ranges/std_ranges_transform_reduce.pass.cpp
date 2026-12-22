@@ -21,6 +21,7 @@
 
 #if _ENABLE_STD_RANGES_TESTING
 #include <cmath>
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -156,8 +157,11 @@ test_member_function_reduction()
     check(oneapi::dpl::execution::par_unseq, "par_unseq");
 }
 
+struct NegativeZeroTest;
+
 // The identity given with binary_operation is taken: -0.0, the identity of IEEE 754 addition, keeps a sum of negative
-// zeros negative; the vectorized reductions of std::plus start from +0.0 (TEST_SIMD_PLUS_NEGATIVE_ZERO_BROKEN)
+// zeros negative; the vectorized reductions of std::plus start from +0.0 (TEST_SIMD_PLUS_NEGATIVE_ZERO_BROKEN), and so
+// do the SYCL group reductions (TEST_SYCL_GROUP_REDUCE_PLUS_NEGATIVE_ZERO_BROKEN)
 void
 test_negative_zero_identity()
 {
@@ -175,6 +179,25 @@ test_negative_zero_identity()
     check(oneapi::dpl::execution::unseq, "unseq");
     check(oneapi::dpl::execution::par_unseq, "par_unseq");
 #endif
+
+#if TEST_DPCPP_BACKEND_PRESENT
+    auto policy = TestUtils::get_dpcpp_test_policy<0, NegativeZeroTest>();
+    sycl::queue q = policy.queue();
+    float* usm = sycl::malloc_shared<float>(v.size(), q);
+    std::fill(usm, usm + v.size(), -0.0f);
+    std::ranges::subrange r(usm, usm + v.size());
+
+    // An operation without a known identity: the device code does not use the SYCL group algorithms for it
+    auto plus_lambda = [](float a, float b) { return a + b; };
+    float res = dpl_ranges::transform_reduce(TestUtils::get_dpcpp_test_policy<1, NegativeZeroTest>(), r, -0.0f,
+                                             oneapi::dpl::binary_operation{plus_lambda, -0.0f}, std::identity{});
+    EXPECT_TRUE(std::signbit(res), "a sum of negative zeros is not -0.0 with a device policy and a lambda");
+#    if !TEST_SYCL_GROUP_REDUCE_PLUS_NEGATIVE_ZERO_BROKEN
+    res = dpl_ranges::transform_reduce(policy, r, -0.0f, plus_negative_zero, std::identity{});
+    EXPECT_TRUE(std::signbit(res), "a sum of negative zeros is not -0.0 with a device policy and std::plus");
+#    endif
+    sycl::free(usm, q);
+#endif // TEST_DPCPP_BACKEND_PRESENT
 }
 #endif //_ENABLE_STD_RANGES_TESTING
 
