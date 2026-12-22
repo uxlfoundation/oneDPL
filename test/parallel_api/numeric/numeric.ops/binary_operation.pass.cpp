@@ -7,9 +7,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-// oneapi::dpl::binary_operation with the algorithms whose backends take the operation it wraps (the SIMD reductions and
-// scans, the SYCL group reductions and scans) or the identity given with it (the parallel and the SIMD reductions, the
-// device reduce_by_segment): the results are the ones of the wrapped operation, with every policy.
+// oneapi::dpl::binary_operation with the C++17 algorithms, whose backends take the operation it wraps (the SIMD
+// reductions and scans, the SYCL group reductions and scans), but not the identity given with it, which only the range
+// algorithms of P3732R2 take: with a wrong identity the results are still the ones of the wrapped operation, with every
+// policy.
 
 #include "support/test_config.h"
 
@@ -136,13 +137,16 @@ test_operation(BinaryOp op, const std::string& name)
 int
 main()
 {
-    // std::plus, which the backends have dedicated code paths for, e.g. the SYCL group algorithms
-    test_operation<0>(oneapi::dpl::binary_operation<std::plus<>, int>{std::plus<>{}, 0}, "binary_operation{std::plus}");
+    // 1000 is not an identity of the addition: a C++17 algorithm must not take it
 
-    // An operation without a known identity: the backends take the identity given with it
+    // std::plus, which the backends have dedicated code paths for, e.g. the SYCL group algorithms
+    test_operation<0>(oneapi::dpl::binary_operation<std::plus<>, int>{std::plus<>{}, 1000},
+                      "binary_operation{std::plus, 1000}");
+
+    // An operation without a known identity
     auto plus_lambda = [](int a, int b) { return a + b; };
-    test_operation<10>(oneapi::dpl::binary_operation<decltype(plus_lambda), int>{plus_lambda, 0},
-                       "binary_operation{lambda}");
+    test_operation<10>(oneapi::dpl::binary_operation<decltype(plus_lambda), int>{plus_lambda, 1000},
+                       "binary_operation{lambda, 1000}");
 
     return TestUtils::done();
 }
