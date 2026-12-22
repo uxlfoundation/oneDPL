@@ -8,8 +8,8 @@
 //===----------------------------------------------------------------------===//
 
 // Checks of the identity rules of P3732R2 (section 3.2) in oneapi::dpl::__internal: a run-time identity, the member
-// identity of the operation object, otherwise a compile-time one, the variable template operation_identity of the
-// operation type; and of the identity the code using the SYCL group algorithms takes with them.
+// operation_identity of the operation object, otherwise a compile-time one, the variable template operation_identity of
+// the operation type; and of the identity the code using the SYCL group algorithms takes with them.
 
 #include "support/test_config.h"
 
@@ -37,12 +37,10 @@ struct plus_with_compile_identity
     }
 };
 
-// An operation with both identities: the run-time one takes precedence
-struct max_with_both_identities
+// A static data member is a run-time identity too: the expression op.operation_identity is well-formed
+struct max_with_static_identity
 {
-    template <typename T>
-    static constexpr T operation_identity = T(-1);
-    int identity = -100;
+    static constexpr int operation_identity = -100;
 
     int
     operator()(int a, int b) const
@@ -51,14 +49,26 @@ struct max_with_both_identities
     }
 };
 
-// A member function named identity is not an identity
+// A member function named operation_identity is not an identity
 struct op_with_identity_function
 {
     int
-    identity() const
+    operation_identity() const
     {
         return 0;
     }
+    int
+    operator()(int a, int b) const
+    {
+        return a + b;
+    }
+};
+
+// A data member of another name is not an identity, e.g. one named identity
+struct op_with_identity_member
+{
+    int identity = 1000;
+
     int
     operator()(int a, int b) const
     {
@@ -72,15 +82,16 @@ static_assert(dpl_internal::__has_runtime_identity<plus_binop>::value, "binary_o
 static_assert(!dpl_internal::__has_compile_identity<plus_binop, int>::value);
 static_assert(!dpl_internal::__has_runtime_identity<plus_with_compile_identity>::value);
 static_assert(dpl_internal::__has_compile_identity<plus_with_compile_identity, float>::value);
-static_assert(dpl_internal::__has_identity_v<max_with_both_identities, int>);
+static_assert(dpl_internal::__has_runtime_identity<max_with_static_identity>::value);
+static_assert(!dpl_internal::__has_compile_identity<max_with_static_identity, int>::value);
 static_assert(!dpl_internal::__has_identity_v<std::plus<>, int>, "std::plus has no identity of P3732R2");
 static_assert(!dpl_internal::__has_runtime_identity<op_with_identity_function>::value);
 static_assert(!dpl_internal::__has_identity_v<op_with_identity_function, int>);
+static_assert(!dpl_internal::__has_identity_v<op_with_identity_member, int>);
 
 static_assert(dpl_internal::__identity_value<long>(plus_binop{std::plus<>{}, 7}) == 7L);
 static_assert(dpl_internal::__identity_value<double>(plus_with_compile_identity{}) == 0.0);
-static_assert(dpl_internal::__identity_value<int>(max_with_both_identities{}) == -100,
-              "the run-time identity takes precedence over the compile-time one");
+static_assert(dpl_internal::__identity_value<int>(max_with_static_identity{}) == -100);
 
 #if TEST_DPCPP_BACKEND_PRESENT
 namespace dpl_unseq = oneapi::dpl::unseq_backend;
