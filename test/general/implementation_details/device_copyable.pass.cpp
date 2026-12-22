@@ -358,6 +358,10 @@ test_device_copyable()
                   "binary_operation is not device copyable with device copyable types");
 #endif // _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 
+    //__reduction_with_identity
+    static_assert(sycl::is_device_copyable_v<oneapi::dpl::__internal::__reduction_with_identity<noop_device_copyable>>,
+                  "__reduction_with_identity is not device copyable with a device copyable operation");
+
     // ignore_copyable
     static_assert(sycl::is_device_copyable_v<oneapi::dpl::internal::ignore_copyable>,
                   "ignore_copyable is device copyable");
@@ -691,6 +695,11 @@ test_non_device_copyable()
     static_assert(!sycl::is_device_copyable_v<oneapi::dpl::binary_operation<noop_device_copyable, int_non_device_copyable>>,
                   "binary_operation is device copyable with a non device copyable identity");
 #endif // _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
+
+    //__reduction_with_identity
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__internal::__reduction_with_identity<noop_non_device_copyable>>,
+        "__reduction_with_identity is device copyable with a non device copyable operation");
 }
 
 #endif // TEST_DPCPP_BACKEND_PRESENT
