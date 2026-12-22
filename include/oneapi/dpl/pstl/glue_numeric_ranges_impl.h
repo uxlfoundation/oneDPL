@@ -49,6 +49,10 @@ namespace ranges
 namespace __internal
 {
 // The concepts of the identity rules of P3732R2 (section 3.2); the backends use the traits they are defined with
+// TODO: nothing uses these concepts yet. P3732R2 (section 5.10.2.3) dispatches on the identity inside the definitions
+// of the algorithms, and the code that would use an identity here (the local accumulators of the host backends, the
+// device kernels) is also built in C++17, so it uses the traits. Use the concepts for a dispatch at the level of the
+// C++20 range patterns, if one is needed.
 template <typename _BinaryOperation>
 concept __has_runtime_identity = oneapi::dpl::__internal::__has_runtime_identity<_BinaryOperation>::value;
 
