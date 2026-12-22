@@ -75,9 +75,10 @@ concept __binary_foldable =
     std::invocable<_F&, _Ref, _Tp> &&
     std::convertible_to<std::invoke_result_t<_F&, _Ref, _Tp>, std::decay_t<std::invoke_result_t<_F&, _Ref, _Tp>>> &&
     __binary_foldable_impl<_F, _Tp, _Ref, std::decay_t<std::invoke_result_t<_F&, _Tp, _Ref>>>;
-// TODO: the parallel implementations also call the reduction with two partial results and with two transformed
-// elements, and convert a transformed element to the type of the result, which these concepts do not require (nor do
-// the concepts of P3732R2). Decide whether to require it here or to report the gap to the authors of the paper.
+// TODO: the parallel implementations also call the reduction with two partial results, which these concepts do not
+// require (nor do the concepts of P3732R2); for an operation without an identity (P3732R2, section 3.2) they also call
+// it with two transformed elements and convert a transformed element to the type of the result. Decide whether to
+// require it here or to report the gap to the authors of the paper.
 
 // The type of the result of a reduction, deduced as std::ranges::fold_left does
 template <typename _F, typename _Tp, typename _Ref>
