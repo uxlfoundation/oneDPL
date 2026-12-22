@@ -885,8 +885,10 @@ class transform_iterator;
 template <typename SourceIterator, typename _Permutation>
 class permutation_iterator;
 
+#if _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 template <typename _BinaryOp, typename _Identity>
 struct binary_operation;
+#endif // _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 
 namespace __internal
 {
@@ -914,11 +916,13 @@ struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::permutation_
 {
 };
 
+#if _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 template <typename _BinaryOp, typename _Identity>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::binary_operation, _BinaryOp, _Identity)>
     : oneapi::dpl::__internal::__are_all_device_copyable<_BinaryOp, _Identity>
 {
 };
+#endif // _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 
 template <typename _BinaryOp>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__internal::__reduction_with_identity, _BinaryOp)>

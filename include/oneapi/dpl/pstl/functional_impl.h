@@ -59,16 +59,18 @@ struct minimum
     }
 };
 
+#if _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 // [[no_unique_address]] is ignored with the MSVC ABI, while the SYCL device compiler honors it, so the layouts of
 // the host and the device would differ; [[msvc::no_unique_address]] is honored by both there
-#if defined(_MSC_VER)
-#    define _ONEDPL_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
-#elif __has_cpp_attribute(no_unique_address)
-#    define _ONEDPL_NO_UNIQUE_ADDRESS [[no_unique_address]]
-#else
-#    define _ONEDPL_NO_UNIQUE_ADDRESS
-#endif
+#    if defined(_MSC_VER)
+#        define _ONEDPL_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+#    elif __has_cpp_attribute(no_unique_address)
+#        define _ONEDPL_NO_UNIQUE_ADDRESS [[no_unique_address]]
+#    else
+#        define _ONEDPL_NO_UNIQUE_ADDRESS
+#    endif
 
+// binary_operation of P3732R2 serves the numeric range algorithms
 template <typename _BinaryOp, typename _Identity>
 struct binary_operation
 {
@@ -84,6 +86,7 @@ struct binary_operation
     _ONEDPL_NO_UNIQUE_ADDRESS _BinaryOp op;
     _ONEDPL_NO_UNIQUE_ADDRESS _Identity operation_identity;
 };
+#endif // _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 
 namespace __internal
 {
@@ -113,12 +116,14 @@ __native_binary_op(const _BinaryOp& __op)
     return __op;
 }
 
+#if _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 template <typename _BinaryOp, typename _Identity>
 const _BinaryOp&
 __native_binary_op(const binary_operation<_BinaryOp, _Identity>& __op)
 {
     return __op.op;
 }
+#endif // _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 
 template <typename _BinaryOp>
 decltype(auto)

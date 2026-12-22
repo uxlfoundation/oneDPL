@@ -31,6 +31,8 @@
 #    include "support/utils_sycl.h"
 #endif
 
+// binary_operation is available with the numeric range algorithms
+#if _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 struct BinaryOperationTest;
 
 // A policy with a kernel name of its own for every call of an algorithm with a device policy
@@ -134,9 +136,14 @@ test_operation(BinaryOp op, const std::string& name)
     }
 }
 
+#endif // _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
+
 int
 main()
 {
+    bool bProcessed = false;
+
+#if _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
     // 1000 is not an identity of the addition: a C++17 algorithm must not take it
 
     // std::plus, which the backends have dedicated code paths for, e.g. the SYCL group algorithms
@@ -147,6 +154,8 @@ main()
     auto plus_lambda = [](int a, int b) { return a + b; };
     test_operation<10>(oneapi::dpl::binary_operation<decltype(plus_lambda), int>{plus_lambda, 1000},
                        "binary_operation{lambda, 1000}");
+    bProcessed = true;
+#endif // _ONEDPL_CPP20_NUMERIC_RANGE_ALGORITHMS_PRESENT
 
-    return TestUtils::done();
+    return TestUtils::done(bProcessed);
 }
