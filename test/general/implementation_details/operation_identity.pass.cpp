@@ -76,6 +76,19 @@ struct op_with_identity_member
     }
 };
 
+// A private member is not an identity
+class op_with_private_identity
+{
+    int operation_identity = 0;
+
+  public:
+    int
+    operator()(int a, int b) const
+    {
+        return a + b + operation_identity;
+    }
+};
+
 using plus_binop = oneapi::dpl::binary_operation<std::plus<>, int>;
 
 static_assert(dpl_internal::__has_runtime_identity<plus_binop>::value, "binary_operation has a run-time identity");
@@ -88,6 +101,7 @@ static_assert(!dpl_internal::__has_identity_v<std::plus<>, int>, "std::plus has 
 static_assert(!dpl_internal::__has_runtime_identity<op_with_identity_function>::value);
 static_assert(!dpl_internal::__has_identity_v<op_with_identity_function, int>);
 static_assert(!dpl_internal::__has_identity_v<op_with_identity_member, int>);
+static_assert(!dpl_internal::__has_identity_v<op_with_private_identity, int>);
 
 static_assert(dpl_internal::__identity_value<long>(plus_binop{std::plus<>{}, 7}) == 7L);
 static_assert(dpl_internal::__identity_value<double>(plus_with_compile_identity{}) == 0.0);
