@@ -106,6 +106,46 @@ __native_binary_op(const binary_operation<_BinaryOp, _Identity>& __op)
 
 template <typename _BinaryOp>
 using __native_binary_op_t = std::decay_t<decltype(__native_binary_op(std::declval<const _BinaryOp&>()))>;
+
+// The identity of an operation by the rules of P3732R2 (section 3.2): a run-time value, the member identity of the
+// operation object (as of binary_operation), otherwise a compile-time one, the variable template operation_identity of
+// the operation type for the type of the result; without either, the operation has no identity
+template <typename _BinaryOp, typename = void>
+struct __has_runtime_identity : std::false_type
+{
+};
+
+template <typename _BinaryOp>
+struct __has_runtime_identity<_BinaryOp, std::void_t<decltype(std::declval<const _BinaryOp&>().identity)>>
+    : std::true_type
+{
+};
+
+template <typename _BinaryOp, typename _Tp, typename = void>
+struct __has_compile_identity : std::false_type
+{
+};
+
+template <typename _BinaryOp, typename _Tp>
+struct __has_compile_identity<_BinaryOp, _Tp, std::void_t<decltype(_BinaryOp::template operation_identity<_Tp>)>>
+    : std::true_type
+{
+};
+
+template <typename _BinaryOp, typename _Tp>
+inline constexpr bool __has_identity_v =
+    __has_runtime_identity<_BinaryOp>::value || __has_compile_identity<_BinaryOp, _Tp>::value;
+
+template <typename _Tp, typename _BinaryOp>
+constexpr _Tp
+__identity_value(const _BinaryOp& __op)
+{
+    static_assert(__has_identity_v<_BinaryOp, _Tp>, "the operation has no identity");
+    if constexpr (__has_runtime_identity<_BinaryOp>::value)
+        return static_cast<_Tp>(__op.identity);
+    else
+        return static_cast<_Tp>(_BinaryOp::template operation_identity<_Tp>);
+}
 } // namespace __internal
 
 } // namespace dpl
