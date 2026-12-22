@@ -949,7 +949,7 @@ using __find_or_global_atomic_t = sycl::atomic_ref<_AtomicType, sycl::memory_ord
                                                    sycl::access::address_space::global_space>;
 
 template <bool _IsFindTag, bool _IsBackwardTag>
-struct __parallel_find_tag_base
+struct __find_or_tag_base
 {
     static constexpr bool __is_find_tag = _IsFindTag;
     static constexpr bool __is_backward_tag = _IsBackwardTag;
@@ -957,7 +957,7 @@ struct __parallel_find_tag_base
 
 // Tag for __parallel_find_or to find the first element that satisfies predicate
 template <typename _IndexType>
-struct __parallel_find_forward_tag : public __parallel_find_tag_base<true, false>
+struct __parallel_find_forward_tag : public __find_or_tag_base<true, false>
 {
 // FPGA devices don't support 64-bit atomics
 #if _ONEDPL_FPGA_DEVICE
@@ -995,7 +995,7 @@ struct __parallel_find_forward_tag : public __parallel_find_tag_base<true, false
 
 // Tag for __parallel_find_or to find the last element that satisfies predicate
 template <typename _IndexType>
-struct __parallel_find_backward_tag : public __parallel_find_tag_base<true, true>
+struct __parallel_find_backward_tag : public __find_or_tag_base<true, true>
 {
 // FPGA devices don't support 64-bit atomics
 #if _ONEDPL_FPGA_DEVICE
@@ -1031,7 +1031,7 @@ struct __parallel_find_backward_tag : public __parallel_find_tag_base<true, true
 };
 
 // Tag for __parallel_find_or for or-semantic
-struct __parallel_or_tag : public __parallel_find_tag_base<false, false>
+struct __parallel_or_tag : public __find_or_tag_base<false, false>
 {
     using _AtomicType = int32_t;
 
@@ -1098,7 +1098,6 @@ struct __early_exit_find_or
             std::size_t __hit_offset = 0;
             if constexpr (__backward_search)
                 __hit_offset = 31 - sycl::clz(__hits);
-            // The offset is ignored for __parallel_or, so skip its calculation
             else if constexpr (_BrickTag::__is_find_tag)
                 __hit_offset = sycl::ctz(__hits);
             _BrickTag::__save_state_to(__found_local, __base + __hit_offset);
@@ -1409,7 +1408,7 @@ __parallel_find_or(oneapi::dpl::__internal::__device_backend_tag, _ExecutionPoli
     using _AtomicType = typename _BrickTag::_AtomicType;
     const _AtomicType __init_value = _BrickTag::__init_value(__rng_n);
 
-    constexpr bool __or_tag_check = std::is_same_v<_BrickTag, __parallel_or_tag>;
+    constexpr bool __or_tag_check = !_BrickTag::__is_find_tag;
 
     constexpr std::size_t __vector_size = __find_or_vector_size<_Brick, _Ranges...>();
     constexpr bool __vectorized = __vector_size > 1;
