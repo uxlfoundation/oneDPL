@@ -119,6 +119,36 @@ using _SegReduceWgPhase = __seg_reduce_wg_kernel<_Name...>;
 template <typename... _Name>
 using _SegReducePrefixPhase = __seg_reduce_prefix_kernel<_Name...>;
 
+#if _ONEDPL_COMPILE_KERNEL
+// The kernels of the fallback, compiled into one bundle for the query of their work-group size limits and launched
+// from it. The template parameters name the kernels in the order of the fields.
+template <typename _CountKernelName, typename _OffsetKernelName, typename _WgKernelName, typename _PrefixKernelName>
+struct __seg_reduce_precompiled_kernels
+{
+    sycl::kernel __count;
+    sycl::kernel __offset;
+    sycl::kernel __wg;
+    sycl::kernel __prefix;
+
+    static __seg_reduce_precompiled_kernels
+    __compile(const sycl::queue& __q)
+    {
+        const auto [__count_kernel, __offset_kernel, __wg_kernel, __prefix_kernel] =
+            __par_backend_hetero::__internal::__kernel_compiler<_CountKernelName, _OffsetKernelName, _WgKernelName,
+                                                                _PrefixKernelName>::__compile(__q);
+        return {__count_kernel, __offset_kernel, __wg_kernel, __prefix_kernel};
+    }
+
+    // The work-group size within the limits that all the kernels support, e.g. by the registers they need
+    std::size_t
+    __select_work_group_size(const sycl::device& __device,
+                             const oneapi::dpl::__internal::__wg_size_limits& __limits) const
+    {
+        return oneapi::dpl::__internal::__select_work_group_size(__device, __limits, __count, __offset, __wg, __prefix);
+    }
+};
+#endif
+
 template <typename _CustomName, typename _Range1, typename _Range2, typename _Range3, typename _Range4,
           typename _BinaryPredicate, typename _BinaryOperator>
 oneapi::dpl::__internal::__difference_t<_Range3>
@@ -146,27 +176,22 @@ __parallel_reduce_by_segment_fallback_with_group_algorithms(sycl::queue& __q, _R
 
     // Limit the work-group size to prevent large sizes on CPUs. Empirically found value.
     // This value exceeds the current practical limit for GPUs, but may need to be re-evaluated in the future.
-    std::size_t __wgroup_size = oneapi::dpl::__internal::__max_work_group_size(__q, (std::size_t)2048);
-
-    // adjust __wgroup_size according to local memory limit. Double the requirement on __val_type due to sycl group algorithm's use
-    // of SLM.
-    __wgroup_size = oneapi::dpl::__internal::__slm_adjusted_work_group_size(
-        __q, sizeof(__key_type) + 2 * sizeof(__val_type), __wgroup_size);
+    constexpr std::size_t __wg_size_reduce_by_segment_cap = 2048;
+    // Adjust the work-group size to the local memory limit. Double the requirement on __val_type due to sycl group
+    // algorithm's use of SLM.
+    std::size_t __wgroup_size = oneapi::dpl::__internal::__select_work_group_size(
+        __q.get_device(),
+        oneapi::dpl::__internal::__wg_size_limits(std::min(
+            __wg_size_reduce_by_segment_cap, oneapi::dpl::__internal::__local_mem_work_group_size(
+                                                 __q.get_device(), sizeof(__key_type) + 2 * sizeof(__val_type)))));
 
 #if _ONEDPL_COMPILE_KERNEL
-    auto __seg_reduce_count_kernel =
-        __par_backend_hetero::__internal::__kernel_compiler<_SegReduceCountKernel>::__compile(__q);
-    auto __seg_reduce_offset_kernel =
-        __par_backend_hetero::__internal::__kernel_compiler<_SegReduceOffsetKernel>::__compile(__q);
-    auto __seg_reduce_wg_kernel =
-        __par_backend_hetero::__internal::__kernel_compiler<_SegReduceWgKernel>::__compile(__q);
-    auto __seg_reduce_prefix_kernel =
-        __par_backend_hetero::__internal::__kernel_compiler<_SegReducePrefixKernel>::__compile(__q);
-    __wgroup_size =
-        std::min({__wgroup_size, oneapi::dpl::__internal::__kernel_work_group_size(__q, __seg_reduce_count_kernel),
-                  oneapi::dpl::__internal::__kernel_work_group_size(__q, __seg_reduce_offset_kernel),
-                  oneapi::dpl::__internal::__kernel_work_group_size(__q, __seg_reduce_wg_kernel),
-                  oneapi::dpl::__internal::__kernel_work_group_size(__q, __seg_reduce_prefix_kernel)});
+    using _PrecompiledKernels = __seg_reduce_precompiled_kernels<_SegReduceCountKernel, _SegReduceOffsetKernel,
+                                                                 _SegReduceWgKernel, _SegReducePrefixKernel>;
+    const _PrecompiledKernels __precompiled_kernels = _PrecompiledKernels::__compile(__q);
+    // The kernels may support fewer work-items per work-group
+    __wgroup_size = __precompiled_kernels.__select_work_group_size(
+        __q.get_device(), oneapi::dpl::__internal::__wg_size_limits(__wgroup_size));
 #endif
 
     std::size_t __n_groups = oneapi::dpl::__internal::__dpl_ceiling_div(__n, __wgroup_size * __vals_per_item);
@@ -187,14 +212,13 @@ __parallel_reduce_by_segment_fallback_with_group_algorithms(sycl::queue& __q, _R
         oneapi::dpl::__ranges::__require_access(__cgh, __keys);
         auto __seg_ends_acc = __seg_ends.template get_access<sycl::access_mode::write>(__cgh);
 #if _ONEDPL_COMPILE_KERNEL && _ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT
-        __cgh.use_kernel_bundle(__seg_reduce_count_kernel.get_kernel_bundle());
+        __cgh.use_kernel_bundle(__precompiled_kernels.__count.get_kernel_bundle());
 #endif
         __cgh.parallel_for<_SegReduceCountKernel>(
-            sycl::nd_range<1>{__n_groups * __wgroup_size, __wgroup_size}, [=](
 #if _ONEDPL_COMPILE_KERNEL && !_ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT && _ONEDPL_LIBSYCL_PROGRAM_PRESENT
-                                                                              __seg_reduce_count_kernel,
+            __precompiled_kernels.__count,
 #endif
-                                                                              sycl::nd_item<1> __item) {
+            sycl::nd_range<1>{__n_groups * __wgroup_size, __wgroup_size}, [=](sycl::nd_item<1> __item) {
                 sycl::group __group = __item.get_group();
                 std::size_t __group_id = __item.get_group(0);
                 std::uint32_t __local_id = __item.get_local_id(0);
@@ -225,11 +249,11 @@ __parallel_reduce_by_segment_fallback_with_group_algorithms(sycl::queue& __q, _R
         auto __seg_ends_acc = __seg_ends.template get_access<sycl::access_mode::read>(__cgh);
         auto __seg_ends_scan_acc = __seg_ends_scanned.template get_access<sycl::access_mode::read_write>(__cgh);
 #if _ONEDPL_COMPILE_KERNEL && _ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT
-        __cgh.use_kernel_bundle(__seg_reduce_offset_kernel.get_kernel_bundle());
+        __cgh.use_kernel_bundle(__precompiled_kernels.__offset.get_kernel_bundle());
 #endif
         __cgh.parallel_for<_SegReduceOffsetKernel>(
 #if _ONEDPL_COMPILE_KERNEL && !_ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT && _ONEDPL_LIBSYCL_PROGRAM_PRESENT
-            __seg_reduce_offset_kernel,
+            __precompiled_kernels.__offset,
 #endif
             sycl::nd_range<1>{__wgroup_size, __wgroup_size}, [=](sycl::nd_item<1> __item) {
                 auto __beg = __dpl_sycl::__get_accessor_ptr(__seg_ends_acc);
@@ -248,11 +272,11 @@ __parallel_reduce_by_segment_fallback_with_group_algorithms(sycl::queue& __q, _R
         auto __seg_ends_scan_acc = __seg_ends_scanned.template get_access<sycl::access_mode::read>(__cgh);
         __dpl_sycl::__local_accessor<__val_type> __loc_acc(2 * __wgroup_size, __cgh);
 #if _ONEDPL_COMPILE_KERNEL && _ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT
-        __cgh.use_kernel_bundle(__seg_reduce_wg_kernel.get_kernel_bundle());
+        __cgh.use_kernel_bundle(__precompiled_kernels.__wg.get_kernel_bundle());
 #endif
         __cgh.parallel_for<_SegReduceWgKernel>(
 #if _ONEDPL_COMPILE_KERNEL && !_ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT && _ONEDPL_LIBSYCL_PROGRAM_PRESENT
-            __seg_reduce_wg_kernel,
+            __precompiled_kernels.__wg,
 #endif
             sycl::nd_range<1>{__n_groups * __wgroup_size, __wgroup_size}, [=](sycl::nd_item<1> __item) {
                 __val_type __loc_partials[__vals_per_item];
@@ -371,11 +395,11 @@ __parallel_reduce_by_segment_fallback_with_group_algorithms(sycl::queue& __q, _R
 
             __cgh.depends_on(__wg_reduce);
 #if _ONEDPL_COMPILE_KERNEL && _ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT
-            __cgh.use_kernel_bundle(__seg_reduce_prefix_kernel.get_kernel_bundle());
+            __cgh.use_kernel_bundle(__precompiled_kernels.__prefix.get_kernel_bundle());
 #endif
             __cgh.parallel_for<_SegReducePrefixKernel>(
 #if _ONEDPL_COMPILE_KERNEL && !_ONEDPL_SYCL2020_KERNEL_BUNDLE_PRESENT && _ONEDPL_LIBSYCL_PROGRAM_PRESENT
-                __seg_reduce_prefix_kernel,
+                __precompiled_kernels.__prefix,
 #endif
                 sycl::nd_range<1>{__n_groups * __wgroup_size, __wgroup_size}, [=](sycl::nd_item<1> __item) {
                     auto __group = __item.get_group();

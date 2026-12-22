@@ -117,6 +117,13 @@ main()
     test<float32_t>([](float32_t x) { return x >= 0; }, [](float32_t j) { return j * j; },
                     [](float32_t j) { return -1 - j * j; });
 
+#if TEST_DPCPP_BACKEND_PRESENT
+    // A predicate that needs many registers, which may not fit a work-group of the largest size of the device
+    auto is_even = [](std::int32_t x) { return x % 2 == 0; };
+    test<std::int32_t>(TestUtils::register_heavy<decltype(is_even)>{is_even}, [](std::int32_t j) { return 2 * j; },
+                       [](std::int32_t j) { return 2 * j + 1; });
+#endif
+
 #ifdef _PSTL_TEST_FIND_IF
     test_algo_basic_single<std::int32_t>(run_for_rnd_fw<test_non_const_find_if>());
 #endif
