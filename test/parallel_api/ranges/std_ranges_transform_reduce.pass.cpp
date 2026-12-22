@@ -35,6 +35,37 @@ struct P4 : test_std_ranges::P2
     int mul(const P4& other) const { return (x % 100) * (other.x % 100); }
 };
 
+// The sum and the number of the reduced elements
+struct Stats
+{
+    std::int64_t sum = 0;
+    std::int64_t count = 0;
+
+    friend bool operator==(const Stats&, const Stats&) = default;
+};
+
+// A reduction that accepts a partial result and a transformed element in either order, and two partial results, but
+// not two transformed elements; a transformed element is not convertible to the type of the result either.
+// With the identity of the operation (P3732R2, section 3.2) transform_reduce needs no more than that.
+struct AddToStats
+{
+    Stats operator()(Stats s, int v) const { return {s.sum + v, s.count + 1}; }
+    Stats operator()(int v, Stats s) const { return {v + s.sum, 1 + s.count}; }
+    Stats operator()(Stats a, Stats b) const { return {a.sum + b.sum, a.count + b.count}; }
+    Stats operator()(int, int) const = delete;
+};
+static_assert(!std::is_convertible_v<int, Stats>);
+
+// test_range_algo expects a result of a class type to consist of iterators, which dangle for an rvalue range; Stats
+// holds no iterators, so there is nothing to dangle
+namespace test_std_ranges
+{
+template <>
+struct all_dangling_in_result<Stats> : std::true_type
+{
+};
+} // namespace test_std_ranges
+
 void
 test_result_and_init_types()
 {
@@ -140,8 +171,9 @@ main()
     test_range_algo<6, int, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, 1.5f, plus_lambda, plus_mod10);
     test_range_algo<7, P4, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, std::int64_t(0), std::plus{}, &P4::mul);
 
-    // Reductions wrapped into oneapi::dpl::binary_operation together with their identity (P3732R2, section 3.2);
-    // transform_reduce does not use the identity yet, so the wrapper must work as the operation it wraps.
+    // Reductions wrapped into oneapi::dpl::binary_operation together with their identity (P3732R2, section 3.2):
+    // transform_reduce starts the partial results from the identity, so it calls the operation only with a partial
+    // result and a transformed element, and with two partial results (see AddToStats).
     // The call ids start from 50: test_range_algo also names the device kernels with call_id + 10 ... call_id + 40,
     // so the ids of one test must not differ by 10, 20, 30 or 40.
     oneapi::dpl::binary_operation plus_with_id{std::plus{}, std::int64_t(0)};
@@ -149,6 +181,10 @@ main()
     test_range_algo<50>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, std::int64_t(3), plus_with_id, proj);
     test_range_algo<51>{}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, 1.5f, plus_lambda_with_id, mod10);
     test_range_algo<52, int, data_in_in>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, std::int64_t(3), plus_with_id, mul_mod100);
+
+    oneapi::dpl::binary_operation add_to_stats{AddToStats{}, Stats{}};
+    test_range_algo<53>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, Stats{3, 1}, add_to_stats, mod10);
+    test_range_algo<54, int, data_in_in>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, Stats{}, add_to_stats, mul_mod100);
 
     test_result_and_init_types();
 #endif //_ENABLE_STD_RANGES_TESTING
