@@ -885,6 +885,9 @@ class transform_iterator;
 template <typename SourceIterator, typename _Permutation>
 class permutation_iterator;
 
+template <typename _BinaryOp, typename _Identity>
+struct binary_operation;
+
 } // namespace oneapi::dpl
 
 template <typename... _Types>
@@ -902,6 +905,12 @@ struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::transform_it
 template <typename SourceIterator, typename _Permutation>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::permutation_iterator, SourceIterator, _Permutation)>
     : oneapi::dpl::__internal::__are_all_device_copyable<SourceIterator, _Permutation>
+{
+};
+
+template <typename _BinaryOp, typename _Identity>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::binary_operation, _BinaryOp, _Identity)>
+    : oneapi::dpl::__internal::__are_all_device_copyable<_BinaryOp, _Identity>
 {
 };
 

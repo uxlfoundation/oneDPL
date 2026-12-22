@@ -19,6 +19,7 @@
 #include _PSTL_TEST_HEADER(algorithm)
 #include _PSTL_TEST_HEADER(numeric)
 #include _PSTL_TEST_HEADER(iterator)
+#include _PSTL_TEST_HEADER(functional)
 
 #include "support/utils.h"
 using namespace TestUtils;
@@ -351,6 +352,10 @@ test_device_copyable()
                   noop_device_copyable, noop_device_copyable>>,
                   "__binary_op is not device copyable with device copyable types");
 
+    //binary_operation
+    static_assert(sycl::is_device_copyable_v<oneapi::dpl::binary_operation<noop_device_copyable, int_device_copyable>>,
+                  "binary_operation is not device copyable with device copyable types");
+
     // ignore_copyable
     static_assert(sycl::is_device_copyable_v<oneapi::dpl::internal::ignore_copyable>,
                   "ignore_copyable is device copyable");
@@ -676,6 +681,12 @@ test_non_device_copyable()
     static_assert(!sycl::is_device_copyable_v<oneapi::dpl::__internal::__binary_op<noop_non_device_copyable,
                   noop_non_device_copyable, noop_non_device_copyable>>,
                   "__binary_op is device copyable with non device copyable types");
+
+    //binary_operation
+    static_assert(!sycl::is_device_copyable_v<oneapi::dpl::binary_operation<noop_non_device_copyable, int_device_copyable>>,
+                  "binary_operation is device copyable with a non device copyable operation");
+    static_assert(!sycl::is_device_copyable_v<oneapi::dpl::binary_operation<noop_device_copyable, int_non_device_copyable>>,
+                  "binary_operation is device copyable with a non device copyable identity");
 }
 
 #endif // TEST_DPCPP_BACKEND_PRESENT
