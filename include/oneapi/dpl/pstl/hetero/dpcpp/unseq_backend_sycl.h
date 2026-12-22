@@ -112,9 +112,25 @@ using __can_use_group_reduce_scan = std::false_type;
 
 #endif // _ONEDPL_USE_GROUP_ALGOS
 
-// The group algorithms accept only their own operations, so the code using them checks __can_use_group_reduce_scan, takes
-// the known identity and calls them with the native operation: for an operation wrapped into oneapi::dpl::binary_operation,
-// the operation it wraps (oneapi::dpl::__internal::__native_binary_op)
+// The group algorithms accept only their own operations, so the code using them checks __can_use_group_reduce_scan,
+// takes the identity from __known_or_given_identity and calls them with the native operation: for an operation wrapped
+// into oneapi::dpl::binary_operation, the operation it wraps (oneapi::dpl::__internal::__native_binary_op)
+
+// The identity the code using the group algorithms works with: the one given together with the operation in
+// oneapi::dpl::binary_operation (P3732R2, section 3.2), otherwise the known identity of the operation
+template <typename _Tp, typename _BinaryOp>
+constexpr _Tp
+__known_or_given_identity(const _BinaryOp&)
+{
+    return sycl::known_identity<_BinaryOp, _Tp>::value;
+}
+
+template <typename _Tp, typename _BinaryOp, typename _Identity>
+constexpr _Tp
+__known_or_given_identity(const oneapi::dpl::binary_operation<_BinaryOp, _Identity>& __op)
+{
+    return static_cast<_Tp>(__op.identity);
+}
 
 template <typename _F>
 struct walk_n
@@ -492,7 +508,7 @@ struct reduce_over_group
     {
         const _Size __global_idx = __item.get_global_id(0);
         return __dpl_sycl::__reduce_over_group(
-            __item.get_group(), __global_idx >= __n ? sycl::known_identity<_NativeOp, _Tp>::value : __val.__v,
+            __item.get_group(), __global_idx >= __n ? __known_or_given_identity<_Tp>(__bin_op1) : __val.__v,
             oneapi::dpl::__internal::__native_binary_op(__bin_op1));
     }
 
