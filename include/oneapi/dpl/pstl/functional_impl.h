@@ -19,7 +19,7 @@
 #include "onedpl_config.h"
 
 #include <utility>    // for std::forward
-#include <functional> // for std::greater, std::less
+#include <functional> // for std::greater, std::less, std::invoke
 
 namespace oneapi
 {
@@ -64,7 +64,9 @@ struct binary_operation
     decltype(auto)
     operator()(auto&& a, auto&& b) const
     {
-        return op(std::forward<decltype(a)>(a), std::forward<decltype(b)>(b));
+        // TODO why without std::invoke in P3732R2 ?
+        //return op(std::forward<decltype(a)>(a), std::forward<decltype(b)>(b));
+        return std::invoke(op, std::forward<decltype(a)>(a), std::forward<decltype(b)>(b));
     }
 
     [[no_unique_address]] BinaryOp op;
