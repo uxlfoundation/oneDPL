@@ -4,8 +4,8 @@
 // SPDX-License-Identifier: MIT
 // =============================================================
 
-#ifndef _GAMMA_UTILS_IMGPIXEL_HPP
-#define _GAMMA_UTILS_IMGPIXEL_HPP
+#ifndef _EXAMPLES_COMMON_IMGPIXEL_HPP
+#define _EXAMPLES_COMMON_IMGPIXEL_HPP
 
 #include <cstdint>
 #include <ostream>
@@ -33,9 +33,9 @@ struct ImgPixel {
   }
 };
 
-ostream& operator<<(ostream& output, ImgPixel const& pixel) {
+inline ostream& operator<<(ostream& output, ImgPixel const& pixel) {
   return output << "(" << unsigned(pixel.r) << ", " << unsigned(pixel.g) << ", "
                 << unsigned(pixel.b) << ", " << unsigned(pixel.a) << ")";
 }
 
-#endif  // _GAMMA_UTILS_IMGPIXEL_HPP
+#endif  // _EXAMPLES_COMMON_IMGPIXEL_HPP
