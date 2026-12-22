@@ -4,14 +4,15 @@
 // SPDX-License-Identifier: MIT
 // =============================================================
 
-#ifndef _GAMMA_UTILS_IMG_HPP
-#define _GAMMA_UTILS_IMG_HPP
+#ifndef _EXAMPLES_COMMON_IMG_HPP
+#define _EXAMPLES_COMMON_IMG_HPP
 
 #include "ImgPixel.hpp"
 
 #include <algorithm>
 #include <fstream>
 #include <iostream>
+#include <string>
 #include <vector>
 
 using namespace std;
@@ -63,6 +64,7 @@ class Img {
   ///////////////////
 
   void write(string const& filename) const;
+  bool read(string const& filename);
 
   template <typename Functor>
   void fill(Functor f);
@@ -167,6 +169,21 @@ void Img<Format>::write(string const& filename) const {
 }
 
 template <typename Format>
+bool Img<Format>::read(string const& filename) {
+  ifstream filestream(filename, ios::binary);
+  int32_t width, height;
+  if (!filestream || !Format::read(filestream, width, height, _pixels)) {
+    cerr << "Img::read: unable to read " << filename << "\n";
+    return false;
+  }
+
+  _width = width;
+  _height = height;
+  _format.reset(width, height);
+  return true;
+}
+
+template <typename Format>
 template <typename Functor>
 void Img<Format>::fill(Functor f) {
   if (_pixels.empty()) {
@@ -202,4 +219,4 @@ void Img<Format>::fill(ImgPixel pixel, int row, int col) {
   _pixels.at(row * _width + col) = pixel;
 }
 
-#endif  // _GAMMA_UTILS_IMG_HPP
+#endif  // _EXAMPLES_COMMON_IMG_HPP
