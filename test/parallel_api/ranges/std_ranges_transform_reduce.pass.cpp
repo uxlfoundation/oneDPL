@@ -15,6 +15,7 @@
 
 #include <oneapi/dpl/execution>
 #include <oneapi/dpl/numeric>
+#include <oneapi/dpl/functional>
 
 #include "std_ranges_test.h"
 
@@ -54,6 +55,13 @@ test_result_and_init_types()
     auto res3 = dpl_ranges::transform_reduce(oneapi::dpl::execution::seq, v, w, {}, std::plus{}, std::multiplies{});
     static_assert(std::is_same_v<decltype(res3), int>);
     EXPECT_EQ(1 * 5 + 2 * 6 + 3 * 7, res3, "wrong result of binary transform_reduce with a braced initial value");
+
+    // A reduction wrapped into oneapi::dpl::binary_operation together with its identity: the type of the result is
+    // still deduced from the result of the wrapped operation, not from the type of the identity
+    auto res4 = dpl_ranges::transform_reduce(oneapi::dpl::execution::seq, v, 0,
+                                             oneapi::dpl::binary_operation{std::plus{}, 0}, half);
+    static_assert(std::is_same_v<decltype(res4), double>);
+    EXPECT_EQ(5.0, res4, "wrong result of unary transform_reduce with a reduction wrapped into binary_operation");
 
     // The constraints
     using policy_t = decltype(oneapi::dpl::execution::seq);
@@ -125,6 +133,16 @@ main()
     test_range_algo<5, int, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, 0, std::bit_xor{}, std::plus{});
     test_range_algo<6, int, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, 1.5f, plus_lambda, plus_mod10);
     test_range_algo<7, P4, data_in_in>{}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, std::int64_t(0), std::plus{}, &P4::mul);
+
+    // Reductions wrapped into oneapi::dpl::binary_operation together with their identity (P3732R2, section 3.2);
+    // transform_reduce does not use the identity yet, so the wrapper must work as the operation it wraps.
+    // The call ids start from 50: test_range_algo also names the device kernels with call_id + 10 ... call_id + 40,
+    // so the ids of one test must not differ by 10, 20, 30 or 40.
+    oneapi::dpl::binary_operation plus_with_id{std::plus{}, std::int64_t(0)};
+    oneapi::dpl::binary_operation plus_lambda_with_id{plus_lambda, 0.0f};
+    test_range_algo<50>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, std::int64_t(3), plus_with_id, proj);
+    test_range_algo<51>{}(dpl_ranges::transform_reduce, transform_reduce_unary_checker, 1.5f, plus_lambda_with_id, mod10);
+    test_range_algo<52, int, data_in_in>{big_sz}(dpl_ranges::transform_reduce, transform_reduce_binary_checker, std::int64_t(3), plus_with_id, mul_mod100);
 
     test_result_and_init_types();
 #endif //_ENABLE_STD_RANGES_TESTING
