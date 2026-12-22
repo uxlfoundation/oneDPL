@@ -1209,16 +1209,40 @@ struct __min_nested_type_size
     constexpr static std::size_t value = sizeof(_T);
 };
 
-template <typename... _Ts>
-struct __min_nested_type_size<std::tuple<_Ts...>>
+// The specializations below only handle non-empty tuples, tuple<> handled above.
+template <typename _T, typename... _Ts>
+struct __min_nested_type_size<std::tuple<_T, _Ts...>>
 {
-    constexpr static std::size_t value = std::min({__min_nested_type_size<_Ts>::value...});
+    constexpr static std::size_t value =
+        std::min({__min_nested_type_size<_T>::value, __min_nested_type_size<_Ts>::value...});
 };
 
-template <typename... _Ts>
-struct __min_nested_type_size<oneapi::dpl::__internal::tuple<_Ts...>>
+template <typename _T, typename... _Ts>
+struct __min_nested_type_size<oneapi::dpl::__internal::tuple<_T, _Ts...>>
 {
-    constexpr static std::size_t value = std::min({__min_nested_type_size<_Ts>::value...});
+    constexpr static std::size_t value =
+        std::min({__min_nested_type_size<_T>::value, __min_nested_type_size<_Ts>::value...});
+};
+
+// The largest individual reference element loaded by of the subscript type of a range. prvalue tuples are recursed
+// into, other non-references type elements are listed as 0 size (counting_iterator, transform_iterator...)
+template <typename _Ref>
+struct __max_loaded_size
+{
+    constexpr static std::size_t value = std::is_reference_v<_Ref> ? sizeof(std::remove_reference_t<_Ref>) : 0;
+};
+
+// The specializations below only handle non-empty tuples, tuple<> handled above.
+template <typename _T, typename... _Ts>
+struct __max_loaded_size<std::tuple<_T, _Ts...>>
+{
+    constexpr static std::size_t value = std::max({__max_loaded_size<_T>::value, __max_loaded_size<_Ts>::value...});
+};
+
+template <typename _T, typename... _Ts>
+struct __max_loaded_size<oneapi::dpl::__internal::tuple<_T, _Ts...>>
+{
+    constexpr static std::size_t value = std::max({__max_loaded_size<_T>::value, __max_loaded_size<_Ts>::value...});
 };
 
 struct __swap_fn

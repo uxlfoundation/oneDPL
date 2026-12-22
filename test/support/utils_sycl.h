@@ -453,6 +453,37 @@ test2buffers()
     test2buffers<alloc_type, typename TestName::UsedValueType, TestName, TestSyclBuffer>(TestName::ScaleStep, TestName::ScaleMax);
 }
 
+// Run a test on USM data at a single size n, e.g. to reach a code path beyond the default size sweep
+template <sycl::usm::alloc alloc_type, typename TestName>
+std::enable_if_t<std::is_base_of_v<test_base<typename TestName::UsedValueType>, TestName>>
+test1buffer_at(std::size_t n)
+{
+#if _PSTL_SYCL_TEST_USM
+    using TestValueType = typename TestName::UsedValueType;
+    using TestBaseData = test_base_data_usm<alloc_type, TestValueType>;
+    sycl::queue queue = get_test_queue();
+    TestBaseData test_base_data(queue, {{n, inout1_offset}});
+    auto first1 = test_base_data.get_start_from(UDTKind::eKeys);
+    invoke_on_all_hetero_policies<2>()(create_test_obj<TestValueType, TestName>(test_base_data), first1, first1 + n, n);
+#endif
+}
+
+template <sycl::usm::alloc alloc_type, typename TestName>
+std::enable_if_t<std::is_base_of_v<test_base<typename TestName::UsedValueType>, TestName>>
+test2buffers_at(std::size_t n)
+{
+#if _PSTL_SYCL_TEST_USM
+    using TestValueType = typename TestName::UsedValueType;
+    using TestBaseData = test_base_data_usm<alloc_type, TestValueType>;
+    sycl::queue queue = get_test_queue();
+    TestBaseData test_base_data(queue, {{n, inout1_offset}, {n, inout2_offset}});
+    auto first1 = test_base_data.get_start_from(UDTKind::eKeys);
+    auto first2 = test_base_data.get_start_from(UDTKind::eVals);
+    invoke_on_all_hetero_policies<2>()(create_test_obj<TestValueType, TestName>(test_base_data), first1, first1 + n,
+                                       first2, first2 + n, n);
+#endif
+}
+
 template <sycl::usm::alloc alloc_type, typename TestName,
           bool TestSyclBuffer = required_test_sycl_buffer<alloc_type>()>
 ::std::enable_if_t<::std::is_base_of_v<test_base<typename TestName::UsedValueType>, TestName>>
