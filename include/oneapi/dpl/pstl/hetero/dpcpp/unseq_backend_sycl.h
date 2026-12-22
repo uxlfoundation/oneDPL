@@ -112,6 +112,10 @@ using __can_use_group_reduce_scan = std::false_type;
 
 #endif // _ONEDPL_USE_GROUP_ALGOS
 
+// The group algorithms accept only their own operations, so the code using them checks __can_use_group_reduce_scan, takes
+// the known identity and calls them with the native operation: for an operation wrapped into oneapi::dpl::binary_operation,
+// the operation it wraps (oneapi::dpl::__internal::__native_binary_op)
+
 template <typename _F>
 struct walk_n
 {
@@ -476,6 +480,8 @@ struct transform_reduce
 template <typename _BinaryOperation1, typename _Tp>
 struct reduce_over_group
 {
+    using _NativeOp = oneapi::dpl::__internal::__native_binary_op_t<_BinaryOperation1>;
+
     _BinaryOperation1 __bin_op1;
 
     // Reduce on local memory with subgroups
@@ -486,8 +492,8 @@ struct reduce_over_group
     {
         const _Size __global_idx = __item.get_global_id(0);
         return __dpl_sycl::__reduce_over_group(
-            __item.get_group(), __global_idx >= __n ? sycl::known_identity<_BinaryOperation1, _Tp>::value : __val.__v,
-            __bin_op1);
+            __item.get_group(), __global_idx >= __n ? sycl::known_identity<_NativeOp, _Tp>::value : __val.__v,
+            oneapi::dpl::__internal::__native_binary_op(__bin_op1));
     }
 
     template <typename _NDItemId, typename _Size, typename _AccLocal>
@@ -523,7 +529,7 @@ struct reduce_over_group
     operator()(const _NDItemId __item, const _Size __n, oneapi::dpl::__internal::__lazy_ctor_storage<_Tp>& __val,
                const _AccLocal& __local_mem) const
     {
-        return reduce_impl(__item, __n, __val, __local_mem, __can_use_group_reduce_scan<_BinaryOperation1, _Tp>{});
+        return reduce_impl(__item, __n, __val, __local_mem, __can_use_group_reduce_scan<_NativeOp, _Tp>{});
     }
 
     template <typename _InitType, typename _Result>
@@ -536,7 +542,7 @@ struct reduce_over_group
     inline std::size_t
     local_mem_req(const std::uint16_t& __work_group_size) const
     {
-        if constexpr (__can_use_group_reduce_scan<_BinaryOperation1, _Tp>{})
+        if constexpr (__can_use_group_reduce_scan<_NativeOp, _Tp>{})
             return 0;
 
         return __work_group_size;
