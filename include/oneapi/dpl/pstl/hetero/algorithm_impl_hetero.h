@@ -532,21 +532,18 @@ __pattern_adjacent_find(__hetero_tag<_BackendTag>, _ExecutionPolicy&& __exec, _I
         return __last;
 
     using _Predicate = oneapi::dpl::unseq_backend::adjacent_match_pred<_BinaryPredicate>;
+    using __size_calc = oneapi::dpl::unseq_backend::__adjacent_match_size_calc;
+    using _IndexType = std::make_unsigned_t<typename std::iterator_traits<_Iterator>::difference_type>;
+    using _TagType = oneapi::dpl::__par_backend_hetero::__parallel_adjacent_find_tag<_OrFirstTag, _IndexType>;
 
     auto __keep = oneapi::dpl::__ranges::__get_sycl_range<__par_backend_hetero::access_mode::read>();
     auto __buf = __keep(__first, __last); //a scope lifetime of this instance should be.
 
-    using __size_calc = oneapi::dpl::unseq_backend::__adjacent_match_size_calc;
-    using _IndexType = std::make_unsigned_t<typename std::iterator_traits<_Iterator>::difference_type>;
-    using _TagType = std::conditional_t<__is_or_semantic(), oneapi::dpl::__par_backend_hetero::__parallel_or_tag,
-                                        oneapi::dpl::__par_backend_hetero::__parallel_find_forward_tag<_IndexType>>;
+    auto result = __par_backend_hetero::__parallel_find_or(
+        _BackendTag{}, std::forward<_ExecutionPolicy>(__exec), _Predicate{__pred}, _TagType{}, __size_calc{},
+        __buf.all_view());
 
-    auto result =
-        __par_backend_hetero::__parallel_find_or(_BackendTag{}, std::forward<_ExecutionPolicy>(__exec),
-                                                 _Predicate{__pred}, _TagType{}, __size_calc{}, __buf.all_view());
-
-    // inverted conditional because of
-    // reorder_predicate in glue_algorithm_impl.h
+    // conditions are inverted because the predicate is reordered for is_sorted{_until}
     if constexpr (__is_or_semantic())
         return result ? __first : __last;
     else
