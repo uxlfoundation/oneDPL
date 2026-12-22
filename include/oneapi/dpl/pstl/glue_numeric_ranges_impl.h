@@ -48,19 +48,12 @@ namespace ranges
 {
 namespace __internal
 {
+// The concepts of the identity rules of P3732R2 (section 3.2); the backends use the traits they are defined with
 template <typename _BinaryOperation>
-concept __has_runtime_identity =
-    requires(const _BinaryOperation& __op)
-    {
-        __op.identity;
-    };
+concept __has_runtime_identity = oneapi::dpl::__internal::__has_runtime_identity<_BinaryOperation>::value;
 
 template <typename _BinaryOperation, typename _Tp>
-concept __has_compile_identity =
-    requires
-    {
-        _BinaryOperation::template operation_identity<_Tp>;
-    };
+concept __has_compile_identity = oneapi::dpl::__internal::__has_compile_identity<_BinaryOperation, _Tp>::value;
 
 // The exposition-only concepts indirectly-binary-foldable-impl and indirectly-binary-foldable of P3732R2, stated for
 // the type _Ref of the reduced elements instead of an iterator type, so that they also apply to the results of the
