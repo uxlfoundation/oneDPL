@@ -58,6 +58,16 @@ struct minimum
     }
 };
 
+// [[no_unique_address]] is ignored with the MSVC ABI, while the SYCL device compiler honors it, so the layouts of
+// the host and the device would differ; [[msvc::no_unique_address]] is honored by both there
+#if defined(_MSC_VER)
+#    define _ONEDPL_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+#elif __has_cpp_attribute(no_unique_address)
+#    define _ONEDPL_NO_UNIQUE_ADDRESS [[no_unique_address]]
+#else
+#    define _ONEDPL_NO_UNIQUE_ADDRESS
+#endif
+
 template <class BinaryOp, class Identity>
 struct binary_operation
 {
@@ -69,8 +79,8 @@ struct binary_operation
         return std::invoke(op, std::forward<decltype(a)>(a), std::forward<decltype(b)>(b));
     }
 
-    [[no_unique_address]] BinaryOp op;
-    [[no_unique_address]] Identity identity;
+    _ONEDPL_NO_UNIQUE_ADDRESS BinaryOp op;
+    _ONEDPL_NO_UNIQUE_ADDRESS Identity identity;
 };
 
 } // namespace dpl
