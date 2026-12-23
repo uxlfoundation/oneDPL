@@ -58,7 +58,7 @@ class scatter_and_accumulate_fun
 };
 
 // Used by: *_by_segment algorithms
-template <typename _ValueType, typename _FlagType, typename _BinaryOp>
+template <typename _BinaryOp>
 struct __segmented_scan_fun
 {
     template <typename _T1, typename _T2>

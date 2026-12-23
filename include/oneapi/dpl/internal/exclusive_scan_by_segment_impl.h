@@ -62,7 +62,6 @@ __pattern_exclusive_scan_by_segment(_Tag, Policy&& policy, InputIterator1 first1
     }
 
     using OutputType = typename std::iterator_traits<OutputIterator>::value_type;
-    using ValueType = typename std::iterator_traits<InputIterator2>::value_type;
     using FlagType = unsigned int;
 
     InputIterator2 last2 = first2 + n;
@@ -86,8 +85,9 @@ __pattern_exclusive_scan_by_segment(_Tag, Policy&& policy, InputIterator1 first1
 
     // scan key-flag tuples
     oneapi::dpl::inclusive_scan(std::forward<Policy>(policy), make_zip_iterator(_temp.get(), _flags.get()),
-        make_zip_iterator(_temp.get(), _flags.get()) + n, make_zip_iterator(result, _flags.get()),
-        oneapi::dpl::__internal::__segmented_scan_fun<ValueType, FlagType, Operator>{binary_op});
+                                make_zip_iterator(_temp.get(), _flags.get()) + n,
+                                make_zip_iterator(result, _flags.get()),
+                                oneapi::dpl::__internal::__segmented_scan_fun<Operator>{binary_op});
     return result + n;
 }
 
