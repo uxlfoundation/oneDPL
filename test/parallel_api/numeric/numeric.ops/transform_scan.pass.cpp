@@ -253,6 +253,43 @@ test_matrix(UnaryOp unary_op, Out init, BinaryOp binary_op, Out trash)
     }
 }
 
+struct InputItem
+{
+    std::int32_t price;
+    std::int32_t qty;
+};
+
+// The unary operation of transform_exclusive_scan takes the input elements as they are,
+// not converted to the type of init (https://github.com/uxlfoundation/oneDPL/issues/2961)
+template <std::size_t CallNumber, typename In, typename Generator, typename UnaryOp>
+void
+test_unary_op_input(Generator generator, UnaryOp unary_op)
+{
+    using Out = std::int32_t;
+
+    const Out init = 0;
+    const Out trash = -1;
+    for (size_t n = 1; n <= TestUtils::get_scan_test_max_n(); n = n <= 16 ? n + 1 : size_t(3.1415 * n))
+    {
+        Sequence<In> in(n, generator);
+
+        Out tmp = init;
+        Sequence<Out> expected(n, [&](size_t k) -> Out {
+            Out val = tmp;
+            tmp += unary_op(in[k]);
+            return val;
+        });
+
+        Sequence<Out> out(n, [&](size_t) { return trash; });
+
+        // test_transform_exclusive_scan compares with the seq policy, so check the seq policy against the expected result first
+        oneapi::dpl::transform_exclusive_scan(oneapi::dpl::execution::seq, in.begin(), in.end(), out.begin(), init, std::plus<Out>(), unary_op);
+        check_and_reset(expected.begin(), out.begin(), out.size(), trash);
+        invoke_on_all_policies<CallNumber>()(test_transform_exclusive_scan<In>(), in.begin(), in.end(), out.begin(), out.end(),
+                                             expected.begin(), expected.end(), in.size(), unary_op, init, std::plus<Out>(), trash);
+    }
+}
+
 int
 main()
 {
@@ -262,6 +299,13 @@ main()
                                                         Matrix2x2<std::int32_t>(-666, 666));
 #endif
     test<std::int32_t, std::uint32_t>([](std::int32_t x) { return x++; }, -123, [](std::int32_t x, std::int32_t y) { return x + y; }, 666);
+#ifdef _PSTL_TEST_TRANSFORM_EXCLUSIVE_SCAN
+    // The input values do not survive the conversion to the type of init
+    test_unary_op_input<14, float>([](size_t k) { return float(k % 4) * 0.25f + 0.125f; }, [](float x) { return x > 0.5f ? 1 : 0; });
+    // The input type does not convert to the type of init
+    test_unary_op_input<15, InputItem>([](size_t k) { return InputItem{std::int32_t(k % 5), std::int32_t(k % 3 + 1)}; },
+                                       [](const InputItem& i) { return i.price * i.qty; });
+#endif
 
     return done();
 }
