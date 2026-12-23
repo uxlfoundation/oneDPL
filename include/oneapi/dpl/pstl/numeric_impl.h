@@ -179,7 +179,7 @@ __brick_transform_scan(_ForwardIterator __first, _ForwardIterator __last, _Outpu
         // and consume the input before writing the output to support in-place scans.
         _Tp __v = __init;
         _ONEDPL_PRAGMA_FORCEINLINE
-        __init = __binary_op(__init, __unary_op(*__first));
+        __init = __binary_op(std::move(__init), __unary_op(*__first));
         *__result = std::move(__v);
     }
     return ::std::make_pair(__result, __init);
