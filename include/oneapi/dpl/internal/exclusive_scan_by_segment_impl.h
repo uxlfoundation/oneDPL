@@ -19,6 +19,8 @@
 #ifndef _ONEDPL_EXCLUSIVE_SCAN_BY_SEGMENT_IMPL_H
 #define _ONEDPL_EXCLUSIVE_SCAN_BY_SEGMENT_IMPL_H
 
+#include <cstdint>
+
 #include "by_segment_extension_defs.h"
 
 #include "../pstl/glue_numeric_impl.h"
@@ -62,7 +64,7 @@ __pattern_exclusive_scan_by_segment(_Tag, Policy&& policy, InputIterator1 first1
     }
 
     using OutputType = typename std::iterator_traits<OutputIterator>::value_type;
-    using FlagType = unsigned int;
+    using FlagType = std::uint8_t;
 
     InputIterator2 last2 = first2 + n;
 

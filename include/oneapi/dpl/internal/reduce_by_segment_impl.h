@@ -102,7 +102,7 @@ reduce_by_segment_impl(_Tag, Policy&& policy, InputIterator1 first1, InputIterat
         return std::make_pair(result1 + 1, result2 + 1);
     }
 
-    using FlagType = std::uint64_t;
+    using FlagType = std::uint8_t;
     using ValueType = typename std::iterator_traits<InputIterator2>::value_type;
     using CountType = std::uint64_t;
 
@@ -128,7 +128,7 @@ reduce_by_segment_impl(_Tag, Policy&& policy, InputIterator1 first1, InputIterat
 
     // Buffer is used to store results of the scan of the mask. Values indicate which position
     // in result2 needs to be written with the scanned_values element.
-    oneapi::dpl::__par_backend::__buffer<FlagType> _scanned_tail_flags(n);
+    oneapi::dpl::__par_backend::__buffer<CountType> _scanned_tail_flags(n);
 
     // Compute the sum of the segments. scanned_tail_flags values are not used.
     oneapi::dpl::inclusive_scan(policy, make_zip_iterator(first2, _mask.get()),

@@ -19,6 +19,8 @@
 #ifndef _ONEDPL_INCLUSIVE_SCAN_BY_SEGMENT_IMPL_H
 #define _ONEDPL_INCLUSIVE_SCAN_BY_SEGMENT_IMPL_H
 
+#include <cstdint>
+
 #include "by_segment_extension_defs.h"
 
 #include "../pstl/glue_numeric_impl.h"
@@ -59,7 +61,7 @@ __pattern_inclusive_scan_by_segment(_Tag, Policy&& policy, InputIterator1 first1
         return result + 1;
     }
 
-    using FlagType = unsigned int;
+    using FlagType = std::uint8_t;
 
     oneapi::dpl::__par_backend::__buffer<FlagType> _mask(n);
     auto mask = _mask.get();
