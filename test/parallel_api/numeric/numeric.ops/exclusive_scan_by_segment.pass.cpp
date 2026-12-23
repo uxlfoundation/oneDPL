@@ -225,6 +225,57 @@ DEFINE_TEST_2(test_exclusive_scan_by_segment, BinaryPredicate, BinaryOperation)
     }
 };
 
+#if TEST_DPCPP_BACKEND_PRESENT
+class ExclusiveScanBySegmentDoubleResults;
+#endif // TEST_DPCPP_BACKEND_PRESENT
+
+// Values of int and results of double with an init of double: the partial sums keep the fraction of init
+template <typename Policy>
+void
+run_int_values_double_results(Policy&& exec, int* keys, int* vals, double* res, int n)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        keys[i] = i / 7;
+        vals[i] = i % 5;
+    }
+    auto res_last = oneapi::dpl::exclusive_scan_by_segment(std::forward<Policy>(exec), keys, keys + n, vals, res,
+                                                           0.5, std::equal_to<>(), std::plus<>());
+
+    std::vector<double> expected(n);
+    exclusive_scan_by_segment_serial(keys, vals, expected.begin(), n, 0.5, std::equal_to<>(), std::plus<>());
+    EXPECT_EQ(n, std::distance(res, res_last), "wrong return value from exclusive_scan_by_segment with double results");
+    EXPECT_EQ_N(expected.begin(), res, n, "wrong effect from exclusive_scan_by_segment with double results");
+}
+
+void
+test_int_values_double_results()
+{
+    constexpr int n = 1000;
+    std::vector<int> keys(n), vals(n);
+    std::vector<double> res(n);
+    run_int_values_double_results(oneapi::dpl::execution::seq, keys.data(), vals.data(), res.data(), n);
+    run_int_values_double_results(oneapi::dpl::execution::unseq, keys.data(), vals.data(), res.data(), n);
+    run_int_values_double_results(oneapi::dpl::execution::par, keys.data(), vals.data(), res.data(), n);
+    run_int_values_double_results(oneapi::dpl::execution::par_unseq, keys.data(), vals.data(), res.data(), n);
+
+#if TEST_DPCPP_BACKEND_PRESENT
+    auto policy = TestUtils::get_dpcpp_test_policy();
+    sycl::queue q = policy.queue();
+    if (TestUtils::has_type_support<double>(q.get_device()))
+    {
+        int* d_keys = sycl::malloc_shared<int>(n, q);
+        int* d_vals = sycl::malloc_shared<int>(n, q);
+        double* d_res = sycl::malloc_shared<double>(n, q);
+        run_int_values_double_results(CLONE_TEST_POLICY_NAME(policy, ExclusiveScanBySegmentDoubleResults), d_keys,
+                                      d_vals, d_res, n);
+        sycl::free(d_res, q);
+        sycl::free(d_vals, q);
+        sycl::free(d_keys, q);
+    }
+#endif // TEST_DPCPP_BACKEND_PRESENT
+}
+
 int
 main()
 {
@@ -269,6 +320,8 @@ main()
         test_algo_three_sequences<ValueType, test_exclusive_scan_by_segment<BinaryPredicate, BinaryOperation>>();
 #endif // TEST_DPCPP_BACKEND_PRESENT
     }
+
+    test_int_values_double_results();
 
     return TestUtils::done();
 }
