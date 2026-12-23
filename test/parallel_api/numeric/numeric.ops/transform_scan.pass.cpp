@@ -37,7 +37,7 @@ void
 check_and_reset(Iterator expected_first, Iterator out_first, Size n, T trash)
 {
     EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_..._scan");
-    ::std::fill_n(out_first, n, trash);
+    std::fill_n(out_first, n, trash);
 }
 
 template <typename Type>
@@ -134,7 +134,7 @@ const std::uint32_t encryption_mask = 0x314;
 
 template <typename InputIterator, typename OutputIterator, typename UnaryOperation, typename T,
           typename BinaryOperation>
-::std::pair<OutputIterator, T>
+std::pair<OutputIterator, T>
 transform_inclusive_scan_serial(InputIterator first, InputIterator last, OutputIterator result, UnaryOperation unary_op,
                                 T init, BinaryOperation binary_op) noexcept
 {
@@ -143,12 +143,12 @@ transform_inclusive_scan_serial(InputIterator first, InputIterator last, OutputI
         init = binary_op(init, unary_op(*first));
         *result = init;
     }
-    return ::std::make_pair(result, init);
+    return std::make_pair(result, init);
 }
 
 template <typename InputIterator, typename OutputIterator, typename UnaryOperation, typename T,
           typename BinaryOperation>
-::std::pair<OutputIterator, T>
+std::pair<OutputIterator, T>
 transform_exclusive_scan_serial(InputIterator first, InputIterator last, OutputIterator result, UnaryOperation unary_op,
                                 T init, BinaryOperation binary_op) noexcept
 {
@@ -157,7 +157,7 @@ transform_exclusive_scan_serial(InputIterator first, InputIterator last, OutputI
         *result = init;
         init = binary_op(init, unary_op(*first));
     }
-    return ::std::make_pair(result, init);
+    return std::make_pair(result, init);
 }
 
 template <typename In, typename Out, typename UnaryOp, typename BinaryOp>
