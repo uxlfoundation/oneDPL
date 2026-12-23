@@ -27,6 +27,57 @@
 #include <iostream>
 #include <tuple>
 #include <iterator>
+#include <vector>
+
+// Zipped values with a host policy: a parallel scan may combine two input elements, which are tuples of references
+template <typename Policy, typename BinaryOp>
+void
+test_host_policy(Policy&& exec, BinaryOp binary_op)
+{
+    constexpr int n = 1000;
+    constexpr int segment_size = 7;
+    constexpr int m = (n + segment_size - 1) / segment_size;
+
+    std::vector<int> keys(n), values1(n), values2(n), output_keys(n), output_values1(n), output_values2(n);
+    for (int i = 0; i < n; ++i)
+    {
+        keys[i] = i / segment_size;
+        values1[i] = i % 5;
+        values2[i] = i % 3;
+    }
+
+    auto begin_vals_in = oneapi::dpl::make_zip_iterator(values1.begin(), values2.begin());
+    auto begin_vals_out = oneapi::dpl::make_zip_iterator(output_values1.begin(), output_values2.begin());
+    auto new_last = oneapi::dpl::reduce_by_segment(std::forward<Policy>(exec), keys.begin(), keys.end(), begin_vals_in,
+                                                   output_keys.begin(), begin_vals_out, std::equal_to<>(), binary_op);
+
+    std::vector<int> exp_keys(m), exp_values1(m), exp_values2(m);
+    for (int i = 0; i < n; ++i)
+    {
+        exp_keys[i / segment_size] = keys[i];
+        exp_values1[i / segment_size] += values1[i];
+        exp_values2[i / segment_size] += values2[i];
+    }
+    EXPECT_EQ(m, std::distance(output_keys.begin(), new_last.first),
+              "wrong number of keys from reduce_by_segment with a host policy");
+    EXPECT_EQ(m, std::distance(begin_vals_out, new_last.second),
+              "wrong number of values from reduce_by_segment with a host policy");
+    EXPECT_EQ_N(exp_keys.begin(), output_keys.begin(), m, "wrong keys from reduce_by_segment with a host policy");
+    EXPECT_EQ_N(exp_values1.begin(), output_values1.begin(), m,
+                "wrong values1 from reduce_by_segment with a host policy");
+    EXPECT_EQ_N(exp_values2.begin(), output_values2.begin(), m,
+                "wrong values2 from reduce_by_segment with a host policy");
+}
+
+template <typename BinaryOp>
+void
+test_host_policies(BinaryOp binary_op)
+{
+    test_host_policy(oneapi::dpl::execution::seq, binary_op);
+    test_host_policy(oneapi::dpl::execution::unseq, binary_op);
+    test_host_policy(oneapi::dpl::execution::par, binary_op);
+    test_host_policy(oneapi::dpl::execution::par_unseq, binary_op);
+}
 
 #if TEST_DPCPP_BACKEND_PRESENT
 #include "support/sycl_alloc_utils.h"
@@ -192,6 +243,9 @@ void test_impl(Policy&& exec)
 //The code below for test a call of reduce_by_segment with zip iterators was kept "as is", as an example reported by a user; just "memory deallocation" added.
 int main()
 {
+    test_host_policies(TestUtils::TupleAddFunctor1{});
+    test_host_policies(TestUtils::TupleAddFunctor2{});
+
 #if TEST_DPCPP_BACKEND_PRESENT
 
     auto policy = TestUtils::get_dpcpp_test_policy();
@@ -202,5 +256,5 @@ int main()
 #endif
 #endif // TEST_DPCPP_BACKEND_PRESENT
 
-    return TestUtils::done(TEST_DPCPP_BACKEND_PRESENT);
+    return TestUtils::done();
 }

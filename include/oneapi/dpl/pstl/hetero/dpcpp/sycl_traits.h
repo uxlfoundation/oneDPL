@@ -155,7 +155,7 @@ struct __parallel_reduce_by_segment_fallback_fn1;
 template <typename _BinaryPredicate>
 struct __parallel_reduce_by_segment_fallback_fn2;
 
-template <typename _BinaryOp>
+template <typename _ValueType, typename _FlagType, typename _BinaryOp>
 struct __segmented_scan_fun;
 
 template <typename _T, typename _Predicate>
@@ -374,8 +374,9 @@ struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
 {
 };
 
-template <typename _BinaryOp>
-struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__internal::__segmented_scan_fun, _BinaryOp)>
+template <typename _ValueType, typename _FlagType, typename _BinaryOp>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__internal::__segmented_scan_fun, _ValueType,
+                                                       _FlagType, _BinaryOp)>
     : oneapi::dpl::__internal::__are_all_device_copyable<_BinaryOp>
 {
 };

@@ -55,7 +55,8 @@ test_device_copyable()
         sycl::is_device_copyable_v<oneapi::dpl::__internal::__replace_if_fun<int_device_copyable, noop_device_copyable>>,
         "__replace_if_fun is not device copyable with device copyable types");
     //__segmented_scan_fun
-    static_assert(sycl::is_device_copyable_v<oneapi::dpl::__internal::__segmented_scan_fun<noop_device_copyable>>,
+    static_assert(sycl::is_device_copyable_v<oneapi::dpl::__internal::__segmented_scan_fun<
+                      int_non_device_copyable, int_device_copyable, noop_device_copyable>>,
                   "__segmented_scan_fun is not device copyable with device copyable types");
     //scatter_and_accumulate_fun
     static_assert(sycl::is_device_copyable_v<
@@ -386,8 +387,10 @@ test_non_device_copyable()
                       oneapi::dpl::__internal::__replace_if_fun<int_device_copyable, noop_non_device_copyable>>,
                   "__replace_if_fun is device copyable with non device copyable types");
     //__segmented_scan_fun
-    static_assert(!sycl::is_device_copyable_v<oneapi::dpl::__internal::__segmented_scan_fun<noop_non_device_copyable>>,
-                  "__segmented_scan_fun is device copyable with non device copyable types");
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__internal::__segmented_scan_fun<int_device_copyable, int_device_copyable,
+                                                                                  noop_non_device_copyable>>,
+        "__segmented_scan_fun is device copyable with non device copyable types");
     //scatter_and_accumulate_fun
     static_assert(!sycl::is_device_copyable_v<
                       oneapi::dpl::__internal::scatter_and_accumulate_fun<int_non_device_copyable, int_device_copyable>>,

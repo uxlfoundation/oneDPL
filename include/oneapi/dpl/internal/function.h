@@ -58,23 +58,21 @@ class scatter_and_accumulate_fun
 };
 
 // Used by: *_by_segment algorithms
-template <typename _BinaryOp>
+template <typename _ValueType, typename _FlagType, typename _BinaryOp>
 struct __segmented_scan_fun
 {
-    template <typename _T>
-    using __result_t = oneapi::dpl::__internal::tuple<std::decay_t<std::tuple_element_t<0, _T>>,
-                                                      std::decay_t<std::tuple_element_t<1, _T>>>;
-
     // __x is a partial result or, when a scan starts a partial result from two elements, an element as __y is:
     // the result is a tuple of values in both cases
     template <typename _T1, typename _T2>
-    __result_t<_T1>
+    oneapi::dpl::__internal::tuple<_ValueType, _FlagType>
     operator()(const _T1& __x, const _T2& __y) const
     {
         using std::get;
         if (get<1>(__y))
             return {get<0>(__y), get<1>(__y)};
-        return {__binary_op(get<0>(__x), get<0>(__y)), get<1>(__x)};
+        // the operation gets a value first in both cases: it binds without a copy to a partial result
+        const _ValueType& __x_value = get<0>(__x);
+        return {__binary_op(__x_value, get<0>(__y)), get<1>(__x)};
     }
 
     _BinaryOp __binary_op;

@@ -62,6 +62,7 @@ __pattern_inclusive_scan_by_segment(_Tag, Policy&& policy, InputIterator1 first1
     }
 
     using FlagType = std::uint8_t;
+    using ValueType = typename std::iterator_traits<InputIterator2>::value_type;
 
     oneapi::dpl::__par_backend::__buffer<FlagType> _mask(n);
     auto mask = _mask.get();
@@ -71,9 +72,10 @@ __pattern_inclusive_scan_by_segment(_Tag, Policy&& policy, InputIterator1 first1
     oneapi::dpl::transform(policy, first1, last1 - 1, first1 + 1, _mask.get() + 1,
                            oneapi::dpl::__internal::__not_pred<BinaryPredicate>(binary_pred));
 
-    oneapi::dpl::inclusive_scan(std::forward<Policy>(policy), make_zip_iterator(first2, _mask.get()),
-                                make_zip_iterator(first2, _mask.get()) + n, make_zip_iterator(result, _mask.get()),
-                                oneapi::dpl::__internal::__segmented_scan_fun<BinaryOperator>{binary_op});
+    oneapi::dpl::inclusive_scan(
+        std::forward<Policy>(policy), make_zip_iterator(first2, _mask.get()),
+        make_zip_iterator(first2, _mask.get()) + n, make_zip_iterator(result, _mask.get()),
+        oneapi::dpl::__internal::__segmented_scan_fun<ValueType, FlagType, BinaryOperator>{binary_op});
 
     return result + n;
 }
