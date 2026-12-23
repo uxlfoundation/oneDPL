@@ -247,6 +247,21 @@ test_with_complex(std::size_t n)
 #endif // TEST_DPCPP_BACKEND_PRESENT && defined(SYCL_EXT_ONEAPI_COMPLEX_ALGORITHMS)
 }
 
+// exclusive_scan without an operation uses std::plus<> ([exclusive.scan]): an element is added to the partial sum as
+// it is, not converted to the type of init first; with std::plus<std::int32_t>, -0.5 would become 0 before the addition
+// and the third result would be 1 instead of 0
+void
+test_default_operation()
+{
+    const std::vector<double> in{1.0, -0.5, 2.25, -1.75};
+    const std::vector<std::int32_t> expected{0, 1, 0, 2};
+    std::vector<std::int32_t> out(in.size(), -666);
+
+    auto res = oneapi::dpl::exclusive_scan(oneapi::dpl::execution::seq, in.begin(), in.end(), out.begin(), std::int32_t{0});
+    EXPECT_TRUE(res == out.end(), "exclusive_scan without an operation returned wrong iterator");
+    EXPECT_EQ_N(expected.begin(), out.begin(), in.size(), "wrong result from exclusive_scan without an operation");
+}
+
 int
 main()
 {
@@ -260,6 +275,8 @@ main()
     // When testing from bool to uint32_t, we must give a uint32_t init type to scan over integers
     test_with_plus<bool, std::uint32_t, std::uint32_t>(0, 123456,
                                                        [](std::uint32_t k) { return std::uint32_t{k % 2 == 0}; });
+
+    test_default_operation();
 
     test_with_complex(1000);
     test_with_complex(35000);

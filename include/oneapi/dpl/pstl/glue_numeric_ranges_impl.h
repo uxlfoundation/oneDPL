@@ -106,7 +106,7 @@ oneapi::dpl::__internal::__enable_if_execution_policy<_ExecutionPolicy,
 exclusive_scan(_ExecutionPolicy&& __exec, _Range1&& __rng1, _Range2&& __rng2, _Tp __init)
 {
     return transform_exclusive_scan(std::forward<_ExecutionPolicy>(__exec), std::forward<_Range1>(__rng1),
-                                    std::forward<_Range2>(__rng2), __init, std::plus<_Tp>(), oneapi::dpl::identity{});
+                                    std::forward<_Range2>(__rng2), __init, std::plus<>(), oneapi::dpl::identity{});
 }
 
 template <typename _ExecutionPolicy, typename _Range1, typename _Range2, typename _Tp, typename _BinaryOperation>
