@@ -70,8 +70,8 @@ struct __segmented_scan_fun
         using std::get;
         using __x_t = std::decay_t<std::tuple_element_t<0, _T1>>;
         using __flag_t = std::decay_t<std::tuple_element_t<1, _T1>>;
-        auto __new_x = get<1>(__y) ? __x_t(get<0>(__y)) : __x_t(__binary_op(get<0>(__x), get<0>(__y)));
-        auto __new_y = get<1>(__x) | get<1>(__y);
+        __x_t __new_x = get<1>(__y) ? __x_t(get<0>(__y)) : __x_t(__binary_op(get<0>(__x), get<0>(__y)));
+        __flag_t __new_y = get<1>(__x) | get<1>(__y);
         return oneapi::dpl::__internal::tuple<__x_t, __flag_t>(__new_x, __new_y);
     }
 
