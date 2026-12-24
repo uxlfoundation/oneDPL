@@ -16,6 +16,7 @@
 #include <oneapi/dpl/execution>
 #include <oneapi/dpl/numeric>
 #include <oneapi/dpl/functional>
+#include <oneapi/dpl/ranges>
 
 #include "std_ranges_test.h"
 
@@ -28,6 +29,7 @@
 #include <list>
 #include <numeric>
 #include <ranges>
+#include <span>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -87,7 +89,7 @@ struct all_dangling_in_result<Stats> : std::true_type
 void
 test_result_and_init_types()
 {
-    namespace dpl_ranges = oneapi::dpl::ranges;
+    namespace dpl_ranges = oneapi::dpl::experimental::ranges;
 
     std::vector<int> v = {1, 2, 3, 4};
     std::vector<int> w = {5, 6, 7};
@@ -118,10 +120,12 @@ test_result_and_init_types()
     using policy_t = decltype(oneapi::dpl::execution::seq);
     static_assert(std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::vector<int>&, int,
                                       std::plus<>, std::identity>);
-    static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::list<int>&, int,
-                                       std::plus<>, std::identity>, "a random access range is required");
     static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), std::vector<int>&, std::vector<int>&, int,
                                        std::plus<>, std::identity>, "an execution policy is required");
+#if !TEST_DPCPP_BACKEND_PRESENT
+    // With the SYCL backend the original unconstrained overloads accept what the constrained ones reject
+    static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::list<int>&, int,
+                                       std::plus<>, std::identity>, "a random access range is required");
     static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::vector<int>&, int,
                                        std::plus<>, decltype([](int) { return test_std_ranges::P2{}; })>,
                   "the reduction must accept the results of the transformation");
@@ -132,6 +136,7 @@ test_result_and_init_types()
     static_assert(!std::is_invocable_v<decltype(dpl_ranges::transform_reduce), policy_t, std::vector<int>&, int,
                                        oneapi::dpl::binary_operation<string_op_t, std::string>, std::identity>,
                   "binary_operation keeps the constraints seeing whether the wrapped operation is invocable");
+#endif // !TEST_DPCPP_BACKEND_PRESENT
 }
 
 // A pointer to a member function as the reduction, wrapped into binary_operation together with its identity; the host
@@ -139,7 +144,7 @@ test_result_and_init_types()
 void
 test_member_function_reduction()
 {
-    namespace dpl_ranges = oneapi::dpl::ranges;
+    namespace dpl_ranges = oneapi::dpl::experimental::ranges;
 
     std::vector<P5> v;
     for (int i = 0; i < 1000; ++i)
@@ -165,7 +170,7 @@ struct NegativeZeroTest;
 void
 test_negative_zero_identity()
 {
-    namespace dpl_ranges = oneapi::dpl::ranges;
+    namespace dpl_ranges = oneapi::dpl::experimental::ranges;
 
     std::vector<float> v(1000, -0.0f);
     oneapi::dpl::binary_operation plus_negative_zero{std::plus{}, -0.0f};
@@ -199,6 +204,83 @@ test_negative_zero_identity()
     sycl::free(usm, q);
 #endif // TEST_DPCPP_BACKEND_PRESENT
 }
+
+struct TransformViewTest;
+
+// The function of std::ranges::transform_view; it has a state, which has to get to the device together with the view
+struct MultiplyBy
+{
+    int factor;
+    int operator()(int x) const { return x * factor; }
+};
+
+// The iterators of std::ranges::transform_view point to the view object, so the binary transform_reduce has to pass the
+// views themselves to a device, also when it reduces only a part of the longer one
+void
+test_binary_with_transform_views()
+{
+    namespace dpl_ranges = oneapi::dpl::experimental::ranges;
+
+    constexpr int n = 1000;
+    auto check = [](auto&& policy, int* data, const char* name) {
+        auto whole = std::views::transform(std::span(data, n), MultiplyBy{2});
+        auto half = std::views::transform(std::span(data, n / 2), MultiplyBy{3});
+        // The sum of (2 * i) * (3 * i) for i in [0, n / 2)
+        constexpr std::int64_t m = n / 2;
+        constexpr std::int64_t expected = 6 * ((m - 1) * m * (2 * m - 1) / 6);
+
+        const std::string msg = std::string("wrong result of binary transform_reduce with transform_view, ") + name;
+        EXPECT_EQ(expected, dpl_ranges::transform_reduce(CLONE_TEST_POLICY_IDX(policy, 0), whole, half, std::int64_t(0),
+                                                         std::plus{}, std::multiplies{}), msg.c_str());
+        EXPECT_EQ(expected, dpl_ranges::transform_reduce(CLONE_TEST_POLICY_IDX(policy, 1), half, whole, std::int64_t(0),
+                                                         std::plus{}, std::multiplies{}), msg.c_str());
+    };
+
+    std::vector<int> v(n);
+    std::iota(v.begin(), v.end(), 0);
+    check(oneapi::dpl::execution::seq, v.data(), "seq");
+    check(oneapi::dpl::execution::unseq, v.data(), "unseq");
+    check(oneapi::dpl::execution::par, v.data(), "par");
+    check(oneapi::dpl::execution::par_unseq, v.data(), "par_unseq");
+
+#if TEST_DPCPP_BACKEND_PRESENT
+    auto policy = TestUtils::get_dpcpp_test_policy<0, TransformViewTest>();
+    sycl::queue q = policy.queue();
+    int* usm = sycl::malloc_shared<int>(n, q);
+    std::iota(usm, usm + n, 0);
+    check(policy, usm, "device policy");
+    sycl::free(usm, q);
+#endif // TEST_DPCPP_BACKEND_PRESENT
+}
+
+struct OneDPLViewsTest;
+
+// The oneDPL adaptors and factories are C++20 ranges, but not C++20 views
+void
+test_binary_with_onedpl_views()
+{
+    namespace dpl_ranges = oneapi::dpl::experimental::ranges;
+
+    constexpr int n = 1000;
+    auto whole = dpl_ranges::views::iota(0, n) | dpl_ranges::views::transform(MultiplyBy{2});
+    auto half = dpl_ranges::views::iota(0, n / 2) | dpl_ranges::views::transform(MultiplyBy{3});
+
+    // The sum of (2 * i) * (3 * i) for i in [0, n / 2)
+    constexpr std::int64_t m = n / 2;
+    constexpr std::int64_t expected = 6 * ((m - 1) * m * (2 * m - 1) / 6);
+    auto check = [&](auto&& policy, const char* name) {
+        const std::string msg = std::string("wrong result of binary transform_reduce with oneDPL views, ") + name;
+        EXPECT_EQ(expected, dpl_ranges::transform_reduce(CLONE_TEST_POLICY_IDX(policy, 0), whole, half, std::int64_t(0),
+                                                         std::plus{}, std::multiplies{}), msg.c_str());
+    };
+    check(oneapi::dpl::execution::seq, "seq");
+    check(oneapi::dpl::execution::unseq, "unseq");
+    check(oneapi::dpl::execution::par, "par");
+    check(oneapi::dpl::execution::par_unseq, "par_unseq");
+#if TEST_DPCPP_BACKEND_PRESENT
+    check(TestUtils::get_dpcpp_test_policy<0, OneDPLViewsTest>(), "device policy");
+#endif // TEST_DPCPP_BACKEND_PRESENT
+}
 #endif //_ENABLE_STD_RANGES_TESTING
 
 std::int32_t
@@ -206,7 +288,7 @@ main()
 {
 #if _ENABLE_STD_RANGES_TESTING
     using namespace test_std_ranges;
-    namespace dpl_ranges = oneapi::dpl::ranges;
+    namespace dpl_ranges = oneapi::dpl::experimental::ranges;
 
     // Serial references: there is no std::ranges::transform_reduce, so std::accumulate and std::inner_product, which
     // reduce in order as std::ranges::fold_left does; the initial value is converted to the type of the result, which
@@ -287,6 +369,8 @@ main()
     test_result_and_init_types();
     test_negative_zero_identity();
     test_member_function_reduction();
+    test_binary_with_transform_views();
+    test_binary_with_onedpl_views();
 #endif //_ENABLE_STD_RANGES_TESTING
 
     return TestUtils::done(_ENABLE_STD_RANGES_TESTING);

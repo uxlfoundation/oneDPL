@@ -101,8 +101,12 @@ _Tp
 __pattern_transform_reduce_ranges(__hetero_tag<_BackendTag> __tag, _ExecutionPolicy&& __exec, _R1&& __r1, _R2&& __r2,
                                   _Tp __init, _BinaryOperation1 __binary_op1, _BinaryOperation2 __binary_op2)
 {
+    // The device pattern reduces as many pairs as there are elements in the first range
+    const auto __n = oneapi::dpl::__ranges::__min_size_calc{}(__r1, __r2);
+
     return oneapi::dpl::__internal::__ranges::__pattern_transform_reduce(
-        __tag, std::forward<_ExecutionPolicy>(__exec), oneapi::dpl::__ranges::views::all_read(std::forward<_R1>(__r1)),
+        __tag, std::forward<_ExecutionPolicy>(__exec),
+        oneapi::dpl::__ranges::take_view_simple(oneapi::dpl::__ranges::views::all_read(std::forward<_R1>(__r1)), __n),
         oneapi::dpl::__ranges::views::all_read(std::forward<_R2>(__r2)), std::move(__init), __binary_op1, __binary_op2);
 }
 #endif //_ONEDPL_CPP20_RANGES_PRESENT

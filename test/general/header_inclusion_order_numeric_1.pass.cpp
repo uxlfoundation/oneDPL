@@ -31,7 +31,7 @@ main()
 {
 #if _ONEDPL_CPP20_RANGES_PRESENT
     std::vector<int> v = {1, 2, 3, 4};
-    const int res = oneapi::dpl::ranges::transform_reduce(oneapi::dpl::execution::seq, v, 0, std::plus{}, std::identity{});
+    const int res = oneapi::dpl::experimental::ranges::transform_reduce(oneapi::dpl::execution::seq, v, 0, std::plus{}, std::identity{});
     EXPECT_TRUE(res == 10, "wrong result in transform_reduce");
 #endif
     return TestUtils::done();

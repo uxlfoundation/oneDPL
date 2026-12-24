@@ -23,18 +23,16 @@ namespace oneapi
 {
 namespace dpl
 {
-#if _ONEDPL_CPP20_RANGES_PRESENT
-// forward declarations of function objects allow to simplify implementation code
-namespace ranges::__internal
-{
-struct __transform_reduce_fn;
-} // namespace ranges::__internal
-#endif
-
 namespace experimental
 {
 namespace ranges
 {
+
+// forward declarations of function objects allow to simplify implementation code
+namespace __internal
+{
+struct __transform_reduce_fn;
+} // namespace __internal
 
 // [reduce]
 
@@ -49,21 +47,6 @@ reduce(_ExecutionPolicy&& __exec, _Range&& __rng, _Tp __init);
 template <typename _ExecutionPolicy, typename _Range>
 oneapi::dpl::__internal::__enable_if_execution_policy<_ExecutionPolicy, oneapi::dpl::__internal::__value_t<_Range>>
 reduce(_ExecutionPolicy&& __exec, _Range&& __rng);
-
-template <typename _ExecutionPolicy, typename _Range1, typename _Range2, typename _Tp>
-oneapi::dpl::__internal::__enable_if_execution_policy<_ExecutionPolicy, _Tp>
-transform_reduce(_ExecutionPolicy&& __exec, _Range1&& __rng1, _Range2&& __rng2, _Tp __init);
-
-template <typename _ExecutionPolicy, typename _Range1, typename _Range2, typename _Tp, typename _BinaryOperation1,
-          typename _BinaryOperation2>
-oneapi::dpl::__internal::__enable_if_execution_policy<_ExecutionPolicy, _Tp>
-transform_reduce(_ExecutionPolicy&& __exec, _Range1&& __rng1, _Range2&& __rng2, _Tp __init,
-                 _BinaryOperation1 __binary_op1, _BinaryOperation2 __binary_op2);
-
-template <typename _ExecutionPolicy, typename _Range, typename _Tp, typename _BinaryOperation, typename _UnaryOperation>
-oneapi::dpl::__internal::__enable_if_execution_policy<_ExecutionPolicy, _Tp>
-transform_reduce(_ExecutionPolicy&& __exec, _Range&& __rng, _Tp __init, _BinaryOperation __binary_op,
-                 _UnaryOperation __unary_op);
 
 // [exclusive.scan]
 

@@ -23,6 +23,7 @@
 
 #    include "execution_impl.h"
 #    include "numeric_fwd.h"
+#    include "utils_ranges.h" // for __min_size_calc
 
 namespace oneapi
 {
@@ -62,10 +63,11 @@ __pattern_transform_reduce_ranges(_Tag __tag, _ExecutionPolicy&& __exec, _R1&& _
 {
     static_assert(oneapi::dpl::__internal::__is_host_dispatch_tag_v<_Tag>);
 
+    const auto __n = oneapi::dpl::__ranges::__min_size_calc{}(__r1, __r2);
+
     return oneapi::dpl::__internal::__pattern_transform_reduce(
-        __tag, std::forward<_ExecutionPolicy>(__exec), std::ranges::begin(__r1),
-        std::ranges::begin(__r1) + std::ranges::size(__r1), std::ranges::begin(__r2), std::move(__init), __binary_op1,
-        __binary_op2);
+        __tag, std::forward<_ExecutionPolicy>(__exec), std::ranges::begin(__r1), std::ranges::begin(__r1) + __n,
+        std::ranges::begin(__r2), std::move(__init), __binary_op1, __binary_op2);
 }
 
 } // namespace __ranges
