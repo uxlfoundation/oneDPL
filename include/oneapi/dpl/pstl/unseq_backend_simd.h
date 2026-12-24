@@ -446,69 +446,70 @@ using is_arithmetic_plus = ::std::integral_constant<bool, ::std::is_arithmetic_v
 template <typename _Tp, typename _BinaryOperation>
 inline constexpr bool is_arithmetic_plus_v = is_arithmetic_plus<_Tp, _BinaryOperation>::value;
 
-template <typename _DifferenceType, typename _Tp, typename _BinaryOperation, typename _UnaryOperation>
-::std::enable_if_t<is_arithmetic_plus_v<_Tp, _BinaryOperation> && std::is_copy_constructible_v<_Tp>, _Tp>
-__simd_transform_reduce(_DifferenceType __n, _Tp __init, _BinaryOperation, _UnaryOperation __f) noexcept
-{
-    _ONEDPL_PRAGMA_SIMD_REDUCTION(+ : __init)
-    for (_DifferenceType __i = 0; __i < __n; ++__i)
-        __init += __f(__i);
-    return __init;
-}
-
+// "+" on an arithmetic _Tp reduces with "+=", the other operations with the operation
 template <typename _Size, typename _Tp, typename _BinaryOperation, typename _UnaryOperation>
-::std::enable_if_t<!is_arithmetic_plus_v<_Tp, _BinaryOperation>, _Tp>
+_Tp
 __simd_transform_reduce(_Size __n, _Tp __init, _BinaryOperation __binary_op, _UnaryOperation __f) noexcept
 {
-    const _Size __block_size = __lane_size / sizeof(_Tp);
-    if (__n > 2 * __block_size && __block_size > 1)
+    if constexpr (is_arithmetic_plus_v<_Tp, _BinaryOperation>)
     {
-        alignas(__lane_size) char __lane_[__lane_size];
-        _Tp* __lane = reinterpret_cast<_Tp*>(__lane_);
-
-        // initializer
-        _ONEDPL_PRAGMA_SIMD
-        for (_Size __i = 0; __i < __block_size; ++__i)
-        {
-            ::new (__lane + __i) _Tp(__binary_op(__f(__i), __f(__block_size + __i)));
-        }
-        // main loop
-        _Size __i = 2 * __block_size;
-        const _Size last_iteration = __block_size * (__n / __block_size);
-        for (; __i < last_iteration; __i += __block_size)
-        {
-            _ONEDPL_PRAGMA_SIMD
-            for (_Size __j = 0; __j < __block_size; ++__j)
-            {
-                __lane[__j] = __binary_op(__lane[__j], __f(__i + __j));
-            }
-        }
-        // remainder
-        _ONEDPL_PRAGMA_SIMD
-        for (_Size __j = 0; __j < __n - last_iteration; ++__j)
-        {
-            __lane[__j] = __binary_op(__lane[__j], __f(last_iteration + __j));
-        }
-        // combiner
-        for (_Size __i = 0; __i < __block_size; ++__i)
-        {
-            __init = __binary_op(std::move(__init), __lane[__i]);
-        }
-        // destroyer
-        _ONEDPL_PRAGMA_SIMD
-        for (_Size __i = 0; __i < __block_size; ++__i)
-        {
-            __lane[__i].~_Tp();
-        }
+        _ONEDPL_PRAGMA_SIMD_REDUCTION(+ : __init)
+        for (_Size __i = 0; __i < __n; ++__i)
+            __init += __f(__i);
+        return __init;
     }
     else
     {
-        for (_Size __i = 0; __i < __n; ++__i)
+        const _Size __block_size = __lane_size / sizeof(_Tp);
+        if (__n > 2 * __block_size && __block_size > 1)
         {
-            __init = __binary_op(std::move(__init), __f(__i));
+            alignas(__lane_size) char __lane_[__lane_size];
+            _Tp* __lane = reinterpret_cast<_Tp*>(__lane_);
+
+            // initializer
+            _ONEDPL_PRAGMA_SIMD
+            for (_Size __i = 0; __i < __block_size; ++__i)
+            {
+                ::new (__lane + __i) _Tp(__binary_op(__f(__i), __f(__block_size + __i)));
+            }
+            // main loop
+            _Size __i = 2 * __block_size;
+            const _Size last_iteration = __block_size * (__n / __block_size);
+            for (; __i < last_iteration; __i += __block_size)
+            {
+                _ONEDPL_PRAGMA_SIMD
+                for (_Size __j = 0; __j < __block_size; ++__j)
+                {
+                    __lane[__j] = __binary_op(__lane[__j], __f(__i + __j));
+                }
+            }
+            // remainder
+            _ONEDPL_PRAGMA_SIMD
+            for (_Size __j = 0; __j < __n - last_iteration; ++__j)
+            {
+                __lane[__j] = __binary_op(__lane[__j], __f(last_iteration + __j));
+            }
+            // combiner
+            for (_Size __i = 0; __i < __block_size; ++__i)
+            {
+                __init = __binary_op(std::move(__init), __lane[__i]);
+            }
+            // destroyer
+            _ONEDPL_PRAGMA_SIMD
+            for (_Size __i = 0; __i < __block_size; ++__i)
+            {
+                __lane[__i].~_Tp();
+            }
         }
+        else
+        {
+            for (_Size __i = 0; __i < __n; ++__i)
+            {
+                __init = __binary_op(std::move(__init), __f(__i));
+            }
+        }
+        return std::move(__init);
     }
-    return std::move(__init);
 }
 
 // The scan of "+" adds an element to an arithmetic _Tp with "+=". It is the operation only if the element is a _Tp
