@@ -45,27 +45,41 @@ struct test_transform_exclusive_scan
 {
     template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
               typename T, typename BinaryOp>
-    ::std::enable_if_t<!TestUtils::is_reverse_v<InputIterator>>
+    void
     operator()(Policy&& exec, InputIterator first, InputIterator last, OutputIterator out_first,
                OutputIterator out_last, OutputIterator expected_first, OutputIterator /* expected_last */, Size n,
                UnaryOp unary_op, T init, BinaryOp binary_op, T trash)
     {
         using namespace std;
 
-        transform_exclusive_scan(oneapi::dpl::execution::seq, first, last, expected_first, init, binary_op, unary_op);
-        auto orr2 = transform_exclusive_scan(std::forward<Policy>(exec), first, last, out_first, init, binary_op, unary_op);
-        EXPECT_TRUE(out_last == orr2, "transform_exclusive_scan returned wrong iterator");
-        EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_exclusive_scan");
-        ::std::fill_n(out_first, n, trash);
+        if constexpr (!TestUtils::is_reverse_v<InputIterator>)
+        {
+            auto orr2 = transform_exclusive_scan(std::forward<Policy>(exec), first, last, out_first, init, binary_op, unary_op);
+            EXPECT_TRUE(out_last == orr2, "transform_exclusive_scan returned wrong iterator");
+            EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_exclusive_scan");
+            std::fill_n(out_first, n, trash);
+        }
     }
+};
 
-    template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
-              typename T, typename BinaryOp>
-    ::std::enable_if_t<TestUtils::is_reverse_v<InputIterator>>
-    operator()(Policy&& /* exec */, InputIterator /* first */, InputIterator /* last */, OutputIterator /* out_first */,
-               OutputIterator /* out_last */, OutputIterator /* expected_first */, OutputIterator /* expected_last */, Size /* n */,
-               UnaryOp /* unary_op */, T /* init */, BinaryOp /* binary_op */, T /* trash */)
+// The scan overwrites its input, so the input is restored from in_first before every policy
+template <typename Type>
+struct test_transform_exclusive_scan_in_place
+{
+    template <typename Policy, typename InputIterator, typename Iterator, typename Size, typename UnaryOp, typename T,
+              typename BinaryOp>
+    void
+    operator()(Policy&& exec, InputIterator in_first, InputIterator in_last, Iterator first, Iterator last,
+               Iterator expected_first, Iterator /* expected_last */, Size n, UnaryOp unary_op, T init, BinaryOp binary_op,
+               T /* trash */)
     {
+        if constexpr (!TestUtils::is_reverse_v<Iterator>)
+        {
+            std::copy(in_first, in_last, first);
+            auto orr = oneapi::dpl::transform_exclusive_scan(std::forward<Policy>(exec), first, last, first, init, binary_op, unary_op);
+            EXPECT_TRUE(last == orr, "in-place transform_exclusive_scan returned wrong iterator");
+            EXPECT_EQ_N(expected_first, first, n, "wrong result from in-place transform_exclusive_scan");
+        }
     }
 };
 
@@ -74,27 +88,20 @@ struct test_transform_inclusive_scan_init
 {
     template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
               typename T, typename BinaryOp>
-    ::std::enable_if_t<!TestUtils::is_reverse_v<InputIterator>>
+    void
     operator()(Policy&& exec, InputIterator first, InputIterator last, OutputIterator out_first,
                OutputIterator out_last, OutputIterator expected_first, OutputIterator /* expected_last */, Size n,
                UnaryOp unary_op, T init, BinaryOp binary_op, T trash)
     {
         using namespace std;
 
-        transform_inclusive_scan(oneapi::dpl::execution::seq, first, last, expected_first, binary_op, unary_op, init);
-        auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op, init);
-        EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
-        EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
-        ::std::fill_n(out_first, n, trash);
-    }
-
-    template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
-              typename T, typename BinaryOp>
-    ::std::enable_if_t<TestUtils::is_reverse_v<InputIterator>>
-    operator()(Policy&& /* exec */, InputIterator /* first */, InputIterator /* last */, OutputIterator /* out_first */,
-               OutputIterator /* out_last */, OutputIterator /* expected_first */, OutputIterator /* expected_last */, Size /* n */,
-               UnaryOp /* unary_op */, T /* init */, BinaryOp /* binary_op */, T /* trash */)
-    {
+        if constexpr (!TestUtils::is_reverse_v<InputIterator>)
+        {
+            auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op, init);
+            EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
+            EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
+            std::fill_n(out_first, n, trash);
+        }
     }
 };
 
@@ -103,30 +110,23 @@ struct test_transform_inclusive_scan
 {
     template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
               typename T, typename BinaryOp>
-    ::std::enable_if_t<!TestUtils::is_reverse_v<InputIterator>>
+    void
     operator()(Policy&& exec, InputIterator first, InputIterator last, OutputIterator out_first,
                OutputIterator out_last, OutputIterator expected_first, OutputIterator /* expected_last */, Size n,
                UnaryOp unary_op, T /* init */, BinaryOp binary_op, T trash)
     {
         using namespace std;
 
-        if (n > 0)
+        if constexpr (!TestUtils::is_reverse_v<InputIterator>)
         {
-            transform_inclusive_scan(oneapi::dpl::execution::seq, first, last, expected_first, binary_op, unary_op);
-            auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op);
-            EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
-            EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
-            ::std::fill_n(out_first, n, trash);
+            if (n > 0)
+            {
+                auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op);
+                EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
+                EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
+                std::fill_n(out_first, n, trash);
+            }
         }
-    }
-
-    template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
-              typename T, typename BinaryOp>
-    ::std::enable_if_t<TestUtils::is_reverse_v<InputIterator>>
-    operator()(Policy&& /* exec */, InputIterator /* first */, InputIterator /* last */, OutputIterator /* out_first */,
-               OutputIterator /* out_last */, OutputIterator /* expected_first */, OutputIterator /* expected_last */, Size /* n */,
-               UnaryOp /* unary_op */, T /* init */, BinaryOp /* binary_op */, T /* trash */)
-    {
     }
 };
 
@@ -181,6 +181,12 @@ test(UnaryOp unary_op, Out init, BinaryOp binary_op, Out trash)
             return tmp;
         });
 
+        // Inclusive scan without init
+        Sequence<Out> expected3(n, [&](size_t k) -> Out {
+            tmp = k == 0 ? unary_op(in[k]) : binary_op(tmp, unary_op(in[k]));
+            return tmp;
+        });
+
         Sequence<Out> out(n, [&](size_t) { return trash; });
 
 #ifdef _PSTL_TEST_TRANSFORM_INCLUSIVE_SCAN
@@ -190,13 +196,13 @@ test(UnaryOp unary_op, Out init, BinaryOp binary_op, Out trash)
                                     out.end(), expected2.begin(), expected2.end(), in.size(), unary_op, init,
                                     binary_op, trash);
         invoke_on_all_policies<2>()(test_transform_inclusive_scan<In>(), in.begin(), in.end(), out.begin(), out.end(),
-                                    expected2.begin(), expected2.end(), in.size(), unary_op, init, binary_op, trash);
+                                    expected3.begin(), expected3.end(), in.size(), unary_op, init, binary_op, trash);
 #if !ONEDPL_FPGA_DEVICE
         invoke_on_all_policies<3>()(test_transform_inclusive_scan_init<In>(), in.cbegin(), in.cend(), out.begin(),
                                     out.end(), expected2.begin(), expected2.end(), in.size(), unary_op, init,
                                     binary_op, trash);
         invoke_on_all_policies<4>()(test_transform_inclusive_scan<In>(), in.cbegin(), in.cend(), out.begin(),
-                                    out.end(), expected2.begin(), expected2.end(), in.size(), unary_op, init,
+                                    out.end(), expected3.begin(), expected3.end(), in.size(), unary_op, init,
                                     binary_op, trash);
 #endif
 #endif // _PSTL_TEST_TRANSFORM_INCLUSIVE_SCAN
@@ -210,9 +216,8 @@ test(UnaryOp unary_op, Out init, BinaryOp binary_op, Out trash)
                                     out.end(), expected1.begin(), expected1.end(), in.size(), unary_op, init,
                                     binary_op, trash);
 #endif
-        ::std::copy(in.begin(), in.end(), out.begin());
-        invoke_on_all_policies<13>()(test_transform_exclusive_scan<In>(), out.begin(), out.end(), out.begin(), out.end(),
-                                    expected1.begin(), expected1.end(), in.size(), unary_op, init, binary_op, trash);
+        invoke_on_all_policies<13>()(test_transform_exclusive_scan_in_place<In>(), in.begin(), in.end(), out.begin(), out.end(),
+                                     expected1.begin(), expected1.end(), in.size(), unary_op, init, binary_op, trash);
 #endif // _PSTL_TEST_TRANSFORM_EXCLUSIVE_SCAN
     }
 }
@@ -225,31 +230,83 @@ test_matrix(UnaryOp unary_op, Out init, BinaryOp binary_op, Out trash)
     {
         Sequence<In> in(n, [](size_t k) { return In(k, k + 1); });
 
+        Out tmp = init;
+        Sequence<Out> expected1(n, [&](size_t k) -> Out {
+            Out val = tmp;
+            tmp = binary_op(tmp, unary_op(in[k]));
+            return val;
+        });
+
+        tmp = init;
+        Sequence<Out> expected2(n, [&](size_t k) -> Out {
+            tmp = binary_op(tmp, unary_op(in[k]));
+            return tmp;
+        });
+
+        // Inclusive scan without init
+        Sequence<Out> expected3(n, [&](size_t k) -> Out {
+            tmp = k == 0 ? unary_op(in[k]) : binary_op(tmp, unary_op(in[k]));
+            return tmp;
+        });
+
         Sequence<Out> out(n, [&](size_t) { return trash; });
-        Sequence<Out> expected(n, [&](size_t) { return trash; });
 
 #ifdef _PSTL_TEST_TRANSFORM_INCLUSIVE_SCAN
         invoke_on_all_policies<7>()(test_transform_inclusive_scan_init<In>(), in.begin(), in.end(), out.begin(),
-                                    out.end(), expected.begin(), expected.end(), in.size(), unary_op, init, binary_op,
+                                    out.end(), expected2.begin(), expected2.end(), in.size(), unary_op, init, binary_op,
                                     trash);
         invoke_on_all_policies<8>()(test_transform_inclusive_scan_init<In>(), in.cbegin(), in.cend(), out.begin(),
-                                    out.end(), expected.begin(), expected.end(), in.size(), unary_op, init, binary_op,
+                                    out.end(), expected2.begin(), expected2.end(), in.size(), unary_op, init, binary_op,
                                     trash);
         invoke_on_all_policies<9>()(test_transform_inclusive_scan<In>(), in.begin(), in.end(), out.begin(), out.end(),
-                                     expected.begin(), expected.end(), in.size(), unary_op, init, binary_op, trash);
+                                     expected3.begin(), expected3.end(), in.size(), unary_op, init, binary_op, trash);
         invoke_on_all_policies<10>()(test_transform_inclusive_scan<In>(), in.cbegin(), in.cend(), out.begin(),
-                                     out.end(), expected.begin(), expected.end(), in.size(), unary_op, init, binary_op,
+                                     out.end(), expected3.begin(), expected3.end(), in.size(), unary_op, init, binary_op,
                                      trash);
 #endif
 #ifdef _PSTL_TEST_TRANSFORM_EXCLUSIVE_SCAN
 #if !TEST_GCC10_EXCLUSIVE_SCAN_BROKEN
         invoke_on_all_policies<11>()(test_transform_exclusive_scan<In>(), in.begin(), in.end(), out.begin(), out.end(),
-                                    expected.begin(), expected.end(), in.size(), unary_op, init, binary_op, trash);
+                                    expected1.begin(), expected1.end(), in.size(), unary_op, init, binary_op, trash);
         invoke_on_all_policies<12>()(test_transform_exclusive_scan<In>(), in.cbegin(), in.cend(), out.begin(),
-                                    out.end(), expected.begin(), expected.end(), in.size(), unary_op, init, binary_op,
+                                    out.end(), expected1.begin(), expected1.end(), in.size(), unary_op, init, binary_op,
                                     trash);
 #endif
 #endif
+    }
+}
+
+struct InputItem
+{
+    std::int32_t price;
+    std::int32_t qty;
+};
+
+// The unary operation of transform_exclusive_scan takes the input elements as they are,
+// not converted to the type of init (https://github.com/uxlfoundation/oneDPL/issues/2961)
+template <std::size_t CallNumber, typename In, typename Generator, typename UnaryOp>
+void
+test_unary_op_input(Generator generator, UnaryOp unary_op)
+{
+    using Out = std::int32_t;
+
+    const Out init = 0;
+    const Out trash = -1;
+    for (size_t n = 1; n <= TestUtils::get_scan_test_max_n(); n = n <= 16 ? n + 1 : size_t(3.1415 * n))
+    {
+        Sequence<In> in(n, generator);
+
+        Out tmp = init;
+        Sequence<Out> expected(n, [&](size_t k) -> Out {
+            Out val = tmp;
+            tmp += unary_op(in[k]);
+            return val;
+        });
+
+        Sequence<Out> out(n, [&](size_t) { return trash; });
+
+        invoke_on_all_policies<CallNumber>()(test_transform_exclusive_scan<In>(), in.begin(), in.end(), out.begin(), out.end(),
+                                             expected.begin(), expected.end(), in.size(), unary_op, init, std::plus<Out>(), trash);
     }
 }
 
@@ -262,6 +319,13 @@ main()
                                                         Matrix2x2<std::int32_t>(-666, 666));
 #endif
     test<std::int32_t, std::uint32_t>([](std::int32_t x) { return x++; }, -123, [](std::int32_t x, std::int32_t y) { return x + y; }, 666);
+#ifdef _PSTL_TEST_TRANSFORM_EXCLUSIVE_SCAN
+    // The input values do not survive the conversion to the type of init
+    test_unary_op_input<14, float>([](size_t k) { return float(k % 4) * 0.25f + 0.125f; }, [](float x) { return x > 0.5f ? 1 : 0; });
+    // The input type does not convert to the type of init
+    test_unary_op_input<15, InputItem>([](size_t k) { return InputItem{std::int32_t(k % 5), std::int32_t(k % 3 + 1)}; },
+                                       [](const InputItem& i) { return i.price * i.qty; });
+#endif
 
     return done();
 }
