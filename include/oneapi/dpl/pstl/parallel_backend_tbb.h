@@ -241,9 +241,12 @@ class __trans_scan_body
         _Index __j = __range.end();
         if (!_M_has_sum)
         {
-            new (&_M_sum_storage) _Tp(_M_u(__i));
+            // Start from the first two elements rather than from the first one converted to _Tp, which may lose
+            // what the operation would take from the element; the range has at least two elements, see the grain
+            // size in __parallel_transform_scan
+            new (&_M_sum_storage) _Tp(_M_combine(_M_u(__i), _M_u(__i + 1)));
             _M_has_sum = true;
-            ++__i;
+            __i += 2;
             if (__i == __j)
                 return;
         }
@@ -404,7 +407,8 @@ __parallel_transform_scan(oneapi::dpl::__internal::__tbb_backend_tag, _Execution
                           _Tp __init, _Cp __combine, _Rp __brick_reduce, _Sp __scan)
 {
     __trans_scan_body<_Index, _Up, _Tp, _Cp, _Rp, _Sp> __body(__u, __init, __combine, __brick_reduce, __scan);
-    auto __range = tbb::blocked_range<_Index>(0, __n);
+    // Only ranges of more than 3 elements are split, so every part has at least two
+    auto __range = tbb::blocked_range<_Index>(0, __n, /*grainsize=*/3);
     tbb::this_task_arena::isolate([__range, &__body]() { tbb::parallel_scan(__range, __body); });
     return __body.sum();
 }
