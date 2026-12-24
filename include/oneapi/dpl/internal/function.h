@@ -61,15 +61,18 @@ class scatter_and_accumulate_fun
 template <typename _ValueType, typename _FlagType, typename _BinaryOp>
 struct __segmented_scan_fun
 {
+    // __x is a partial result or, when a scan starts a partial result from two elements, an element as __y is:
+    // the result is a tuple of values in both cases
     template <typename _T1, typename _T2>
-    _T1
+    oneapi::dpl::__internal::tuple<_ValueType, _FlagType>
     operator()(const _T1& __x, const _T2& __y) const
     {
         using std::get;
-        using __x_t = std::tuple_element_t<0, _T1>;
-        auto __new_x = get<1>(__y) ? __x_t(get<0>(__y)) : __x_t(__binary_op(get<0>(__x), get<0>(__y)));
-        auto __new_y = get<1>(__x) | get<1>(__y);
-        return _T1(__new_x, __new_y);
+        if (get<1>(__y))
+            return {get<0>(__y), get<1>(__y)};
+        // the operation gets a value first in both cases: it binds without a copy to a partial result
+        const _ValueType& __x_value = get<0>(__x);
+        return {__binary_op(__x_value, get<0>(__y)), get<1>(__x)};
     }
 
     _BinaryOp __binary_op;
