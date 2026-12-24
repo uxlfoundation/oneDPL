@@ -45,26 +45,20 @@ struct test_transform_exclusive_scan
 {
     template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
               typename T, typename BinaryOp>
-    ::std::enable_if_t<!TestUtils::is_reverse_v<InputIterator>>
+    void
     operator()(Policy&& exec, InputIterator first, InputIterator last, OutputIterator out_first,
                OutputIterator out_last, OutputIterator expected_first, OutputIterator /* expected_last */, Size n,
                UnaryOp unary_op, T init, BinaryOp binary_op, T trash)
     {
         using namespace std;
 
-        auto orr2 = transform_exclusive_scan(std::forward<Policy>(exec), first, last, out_first, init, binary_op, unary_op);
-        EXPECT_TRUE(out_last == orr2, "transform_exclusive_scan returned wrong iterator");
-        EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_exclusive_scan");
-        ::std::fill_n(out_first, n, trash);
-    }
-
-    template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
-              typename T, typename BinaryOp>
-    ::std::enable_if_t<TestUtils::is_reverse_v<InputIterator>>
-    operator()(Policy&& /* exec */, InputIterator /* first */, InputIterator /* last */, OutputIterator /* out_first */,
-               OutputIterator /* out_last */, OutputIterator /* expected_first */, OutputIterator /* expected_last */, Size /* n */,
-               UnaryOp /* unary_op */, T /* init */, BinaryOp /* binary_op */, T /* trash */)
-    {
+        if constexpr (!TestUtils::is_reverse_v<InputIterator>)
+        {
+            auto orr2 = transform_exclusive_scan(std::forward<Policy>(exec), first, last, out_first, init, binary_op, unary_op);
+            EXPECT_TRUE(out_last == orr2, "transform_exclusive_scan returned wrong iterator");
+            EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_exclusive_scan");
+            std::fill_n(out_first, n, trash);
+        }
     }
 };
 
@@ -94,26 +88,20 @@ struct test_transform_inclusive_scan_init
 {
     template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
               typename T, typename BinaryOp>
-    ::std::enable_if_t<!TestUtils::is_reverse_v<InputIterator>>
+    void
     operator()(Policy&& exec, InputIterator first, InputIterator last, OutputIterator out_first,
                OutputIterator out_last, OutputIterator expected_first, OutputIterator /* expected_last */, Size n,
                UnaryOp unary_op, T init, BinaryOp binary_op, T trash)
     {
         using namespace std;
 
-        auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op, init);
-        EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
-        EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
-        ::std::fill_n(out_first, n, trash);
-    }
-
-    template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
-              typename T, typename BinaryOp>
-    ::std::enable_if_t<TestUtils::is_reverse_v<InputIterator>>
-    operator()(Policy&& /* exec */, InputIterator /* first */, InputIterator /* last */, OutputIterator /* out_first */,
-               OutputIterator /* out_last */, OutputIterator /* expected_first */, OutputIterator /* expected_last */, Size /* n */,
-               UnaryOp /* unary_op */, T /* init */, BinaryOp /* binary_op */, T /* trash */)
-    {
+        if constexpr (!TestUtils::is_reverse_v<InputIterator>)
+        {
+            auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op, init);
+            EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
+            EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
+            std::fill_n(out_first, n, trash);
+        }
     }
 };
 
@@ -122,29 +110,23 @@ struct test_transform_inclusive_scan
 {
     template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
               typename T, typename BinaryOp>
-    ::std::enable_if_t<!TestUtils::is_reverse_v<InputIterator>>
+    void
     operator()(Policy&& exec, InputIterator first, InputIterator last, OutputIterator out_first,
                OutputIterator out_last, OutputIterator expected_first, OutputIterator /* expected_last */, Size n,
                UnaryOp unary_op, T /* init */, BinaryOp binary_op, T trash)
     {
         using namespace std;
 
-        if (n > 0)
+        if constexpr (!TestUtils::is_reverse_v<InputIterator>)
         {
-            auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op);
-            EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
-            EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
-            ::std::fill_n(out_first, n, trash);
+            if (n > 0)
+            {
+                auto orr2 = transform_inclusive_scan(std::forward<Policy>(exec), first, last, out_first, binary_op, unary_op);
+                EXPECT_TRUE(out_last == orr2, "transform_inclusive_scan returned wrong iterator");
+                EXPECT_EQ_N(expected_first, out_first, n, "wrong result from transform_inclusive_scan");
+                std::fill_n(out_first, n, trash);
+            }
         }
-    }
-
-    template <typename Policy, typename InputIterator, typename OutputIterator, typename Size, typename UnaryOp,
-              typename T, typename BinaryOp>
-    ::std::enable_if_t<TestUtils::is_reverse_v<InputIterator>>
-    operator()(Policy&& /* exec */, InputIterator /* first */, InputIterator /* last */, OutputIterator /* out_first */,
-               OutputIterator /* out_last */, OutputIterator /* expected_first */, OutputIterator /* expected_last */, Size /* n */,
-               UnaryOp /* unary_op */, T /* init */, BinaryOp /* binary_op */, T /* trash */)
-    {
     }
 };
 
