@@ -78,6 +78,48 @@ struct __segmented_scan_fun
     _BinaryOp __binary_op;
 };
 
+// Used by: exclusive_scan_by_segment with the host policies. The scan runs over tuples of an input value of _ValueType
+// and its flag, 1 at the head of a segment, starting from a partial result of init. A partial result is a tuple of a
+// value of _Tp, the type of init, and a flag set if it covers a head. At the head of a segment the operation applies to
+// init and the value, so every partial result comes from the operation and the values reach it as they are, as for
+// exclusive_scan.
+template <typename _ValueType, typename _Tp, typename _FlagType, typename _BinaryOp>
+struct __segmented_exclusive_scan_fun
+{
+    using __partial_result_t = oneapi::dpl::__internal::tuple<_Tp, _FlagType>;
+
+    // __x and __y are partial results or input elements: a scan may start a partial result from two elements
+    template <typename _T1, typename _T2>
+    __partial_result_t
+    operator()(const _T1& __x, const _T2& __y) const
+    {
+        using std::get;
+        if (get<1>(__y))
+        {
+            if constexpr (std::is_same_v<_T2, __partial_result_t>)
+                return __y;
+            else
+                return __partial_result_t(__binary_op(__init, get<0>(__y)), _FlagType{1});
+        }
+        if constexpr (std::is_same_v<_T1, __partial_result_t>)
+        {
+            return __partial_result_t(__binary_op(get<0>(__x), get<0>(__y)), get<1>(__x));
+        }
+        else
+        {
+            if (get<1>(__x))
+                return __partial_result_t(__binary_op(__binary_op(__init, get<0>(__x)), get<0>(__y)), _FlagType{1});
+            // the operation gets a value first, as with a partial result: an element of zipped values is a tuple of
+            // references
+            const _ValueType& __x_value = get<0>(__x);
+            return __partial_result_t(__binary_op(__x_value, get<0>(__y)), _FlagType{0});
+        }
+    }
+
+    _BinaryOp __binary_op;
+    _Tp __init;
+};
+
 } // namespace __internal
 } // namespace dpl
 } // namespace oneapi
