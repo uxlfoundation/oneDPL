@@ -110,19 +110,19 @@ std::pair<_OutputIterator, _Tp> __brick_transform_scan(_RandomAccessIterator, _R
 
 // type is arithmetic and binary operation is a user defined operation.
 template <typename _Tp, typename _BinaryOperation>
-using is_arithmetic_udop =
+using __is_arithmetic_udop =
     std::integral_constant<bool, std::is_arithmetic_v<_Tp> && !std::is_same_v<_BinaryOperation, std::plus<_Tp>> &&
                                      !std::is_same_v<_BinaryOperation, std::plus<void>>>;
 
 template <class _RandomAccessIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation,
           class _Inclusive>
-std::enable_if_t<!is_arithmetic_udop<_Tp, _BinaryOperation>::value, std::pair<_OutputIterator, _Tp>>
+std::enable_if_t<!__is_arithmetic_udop<_Tp, _BinaryOperation>::value, std::pair<_OutputIterator, _Tp>>
     __brick_transform_scan(_RandomAccessIterator, _RandomAccessIterator, _OutputIterator, _UnaryOperation, _Tp,
                            _BinaryOperation, _Inclusive, /*is_vector=*/std::true_type) noexcept;
 
 template <class _RandomAccessIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation,
           class _Inclusive>
-std::enable_if_t<is_arithmetic_udop<_Tp, _BinaryOperation>::value, std::pair<_OutputIterator, _Tp>>
+std::enable_if_t<__is_arithmetic_udop<_Tp, _BinaryOperation>::value, std::pair<_OutputIterator, _Tp>>
     __brick_transform_scan(_RandomAccessIterator, _RandomAccessIterator, _OutputIterator, _UnaryOperation, _Tp,
                            _BinaryOperation, _Inclusive, /*is_vector=*/std::true_type) noexcept;
 
