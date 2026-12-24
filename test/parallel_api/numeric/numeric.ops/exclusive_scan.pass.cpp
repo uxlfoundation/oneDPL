@@ -33,26 +33,22 @@ template <typename In, typename Init, typename Out>
 struct test_exclusive_scan_with_plus
 {
     template <typename Policy, typename Iterator1, typename Iterator2, typename Iterator3, typename Size, typename T>
-    std::enable_if_t<!TestUtils::is_reverse_v<Iterator1> || std::is_same_v<Iterator1, Iterator2>>
+    void
     operator()(Policy&& exec, Iterator1 in_first, Iterator1 in_last, Iterator2 out_first, Iterator2 out_last,
                Iterator3 expected_first, Iterator3 /* expected_last */, Size n, T init, T trash)
     {
         using namespace std;
 
-        exclusive_scan_serial(in_first, in_last, expected_first, init);
-        auto orr = exclusive_scan(std::forward<Policy>(exec), in_first, in_last, out_first, init);
-        EXPECT_TRUE(out_last == orr, "exclusive_scan returned wrong iterator");
-        EXPECT_EQ_N(expected_first, out_first, n, "wrong result from exclusive_scan");
-        std::fill_n(out_first, n, trash);
-    }
-    // exclusive_scan with reverse_iterator between different iterator types results in a compilation error even if
-    // the call should be valid. Please see: https://github.com/uxlfoundation/oneDPL/issues/2296
-    template <typename Policy, typename Iterator1, typename Iterator2, typename Iterator3, typename Size, typename T>
-    std::enable_if_t<TestUtils::is_reverse_v<Iterator1> && !std::is_same_v<Iterator1, Iterator2>>
-    operator()(Policy&& /*exec*/, Iterator1 /*in_first*/, Iterator1 /*in_last*/, Iterator2 /*out_first*/,
-               Iterator2 /*out_last*/, Iterator3 /*expected_first*/, Iterator3 /*expected_last*/, Size /*n*/,
-               T /*init*/, T /*trash*/)
-    {
+        // exclusive_scan with reverse_iterator between different iterator types results in a compilation error even if
+        // the call should be valid. Please see: https://github.com/uxlfoundation/oneDPL/issues/2296
+        if constexpr (!TestUtils::is_reverse_v<Iterator1> || std::is_same_v<Iterator1, Iterator2>)
+        {
+            exclusive_scan_serial(in_first, in_last, expected_first, init);
+            auto orr = exclusive_scan(std::forward<Policy>(exec), in_first, in_last, out_first, init);
+            EXPECT_TRUE(out_last == orr, "exclusive_scan returned wrong iterator");
+            EXPECT_EQ_N(expected_first, out_first, n, "wrong result from exclusive_scan");
+            std::fill_n(out_first, n, trash);
+        }
     }
 };
 
@@ -247,6 +243,21 @@ test_with_complex(std::size_t n)
 #endif // TEST_DPCPP_BACKEND_PRESENT && defined(SYCL_EXT_ONEAPI_COMPLEX_ALGORITHMS)
 }
 
+// exclusive_scan without an operation uses std::plus<> ([exclusive.scan]): an element is added to the partial sum as
+// it is, not converted to the type of init first; with std::plus<std::int32_t>, -0.5 would become 0 before the addition
+// and the third result would be 1 instead of 0
+void
+test_default_operation()
+{
+    const std::vector<double> in{1.0, -0.5, 2.25, -1.75};
+    const std::vector<std::int32_t> expected{0, 1, 0, 2};
+    std::vector<std::int32_t> out(in.size(), -666);
+
+    auto res = oneapi::dpl::exclusive_scan(oneapi::dpl::execution::seq, in.begin(), in.end(), out.begin(), std::int32_t{0});
+    EXPECT_TRUE(res == out.end(), "exclusive_scan without an operation returned wrong iterator");
+    EXPECT_EQ_N(expected.begin(), out.begin(), in.size(), "wrong result from exclusive_scan without an operation");
+}
+
 int
 main()
 {
@@ -260,6 +271,8 @@ main()
     // When testing from bool to uint32_t, we must give a uint32_t init type to scan over integers
     test_with_plus<bool, std::uint32_t, std::uint32_t>(0, 123456,
                                                        [](std::uint32_t k) { return std::uint32_t{k % 2 == 0}; });
+
+    test_default_operation();
 
     test_with_complex(1000);
     test_with_complex(35000);
