@@ -168,10 +168,10 @@ __pattern_transform_reduce(__parallel_tag<_IsVector>, _ExecutionPolicy&& __exec,
 
 // Exclusive form
 template <class _ForwardIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation>
-::std::pair<_OutputIterator, _Tp>
+std::pair<_OutputIterator, _Tp>
 __brick_transform_scan(_ForwardIterator __first, _ForwardIterator __last, _OutputIterator __result,
                        _UnaryOperation __unary_op, _Tp __init, _BinaryOperation __binary_op,
-                       /*Inclusive*/ ::std::false_type, /*is_vector=*/::std::false_type) noexcept
+                       /*Inclusive*/ std::false_type, /*is_vector=*/std::false_type) noexcept
 {
     for (; __first != __last; ++__first, (void)++__result)
     {
@@ -182,7 +182,7 @@ __brick_transform_scan(_ForwardIterator __first, _ForwardIterator __last, _Outpu
         __init = __binary_op(std::move(__init), __unary_op(*__first));
         *__result = std::move(__v);
     }
-    return ::std::make_pair(__result, __init);
+    return std::make_pair(__result, __init);
 }
 
 // Inclusive form
