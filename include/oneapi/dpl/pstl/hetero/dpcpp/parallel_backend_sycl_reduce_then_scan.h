@@ -406,6 +406,105 @@ struct __gen_transform_input
     _UnaryOp __unary_op;
 };
 
+// *** Generators and write operation of __parallel_transform_scan with the elements scanned in pairs ***
+// Used when converting an element, the result of the unary operation, to the type of the initial value would change
+// the result (see __scan_by_pairs_required): the elements are combined in pairs, only the results of the binary
+// operation are values of the type of the initial value, and the elements are passed to the binary operation as is.
+// The pair number __id covers the elements 2 * __id and 2 * __id + 1 of the input of __n elements. For an odd __n, the
+// last pair has no second element; its value is never used, it is the last one to be scanned and the scan of pairs
+// is exclusive, so __tail_value (the initial value) is returned for it.
+
+// A generator of the reduce step: returns the result of the binary operation on the two elements of the pair.
+template <typename _UnaryOp, typename _BinaryOp, typename _Tp>
+struct __gen_transform_pair_reduce_input
+{
+    template <typename _InRng>
+    using __result_t = _Tp;
+
+    template <typename _InRng>
+    __result_t<_InRng>
+    operator()(const _InRng& __in_rng, std::size_t __id) const
+    {
+        using _ValueType = oneapi::dpl::__internal::__value_t<_InRng>;
+        const std::size_t __first = 2 * __id;
+        if (__first + 1 >= __n)
+            return __tail_value;
+        // Both elements are explicitly copied, see __gen_transform_input
+        auto __a = __unary_op(_ValueType{__in_rng[__first]});
+        return static_cast<_Tp>(__binary_op(std::move(__a), __unary_op(_ValueType{__in_rng[__first + 1]})));
+    }
+    _UnaryOp __unary_op;
+    _BinaryOp __binary_op;
+    _Tp __tail_value;
+    std::size_t __n = 0;
+};
+
+// A generator of the scan step: returns a tuple of the value of the pair, the result of the binary operation on its
+// elements, which is scanned, and both elements, which are kept for __write_scan_pair. It reads both elements before
+// anything is written, so the scan may be in place.
+template <typename _UnaryOp, typename _BinaryOp, typename _Tp>
+struct __gen_transform_pair_scan_input
+{
+    template <typename _InRng>
+    using __element_t = std::decay_t<std::invoke_result_t<const _UnaryOp&, oneapi::dpl::__internal::__value_t<_InRng>>>;
+
+    template <typename _InRng>
+    using __result_t = std::tuple<_Tp, __element_t<_InRng>, __element_t<_InRng>>;
+
+    template <typename _InRng>
+    __result_t<_InRng>
+    operator()(const _InRng& __in_rng, std::size_t __id) const
+    {
+        using _ValueType = oneapi::dpl::__internal::__value_t<_InRng>;
+        const std::size_t __first = 2 * __id;
+        __element_t<_InRng> __a = __unary_op(_ValueType{__in_rng[__first]});
+        if (__first + 1 >= __n)
+            return __result_t<_InRng>(__tail_value, __a, __a);
+        __element_t<_InRng> __b = __unary_op(_ValueType{__in_rng[__first + 1]});
+        return __result_t<_InRng>(static_cast<_Tp>(__binary_op(__a, __b)), __a, __b);
+    }
+    _UnaryOp __unary_op;
+    _BinaryOp __binary_op;
+    _Tp __tail_value;
+    std::size_t __n = 0;
+};
+
+// Writes the results for the two elements of a pair from the tuple of the scan generator, where the value of the
+// pair has been replaced by the result of the exclusive scan of the pairs from the initial value, i.e. the result
+// for all the elements before the pair, initial value included.
+// Exclusive: the results are that result and its combination with the first element.
+// Inclusive: the results are the combination of that result with the first element and its combination with the
+// second one.
+template <typename _BinaryOp, typename _Tp, bool __is_inclusive>
+struct __write_scan_pair
+{
+    template <typename _OutRng, typename _Tuple>
+    void
+    operator()(_OutRng& __out_rng, std::size_t __id, const _Tuple& __v) const
+    {
+        using std::get;
+        // See __simple_write_to_id
+        using _RepackedTp = oneapi::dpl::__internal::__repacked_tuple_t<decltype(__out_rng[0])>;
+        const std::size_t __first = 2 * __id;
+        const _Tp& __prefix = get<0>(__v);
+        if constexpr (__is_inclusive)
+        {
+            const _Tp __first_result = static_cast<_Tp>(__binary_op(__prefix, get<1>(__v)));
+            _RepackedTp{__out_rng[__first]} = __first_result;
+            if (__first + 1 < __n)
+                _RepackedTp{__out_rng[__first + 1]} = static_cast<_Tp>(__binary_op(__first_result, get<2>(__v)));
+        }
+        else
+        {
+            _RepackedTp{__out_rng[__first]} = __prefix;
+            if (__first + 1 < __n)
+                _RepackedTp{__out_rng[__first + 1]} = static_cast<_Tp>(__binary_op(__prefix, get<1>(__v)));
+        }
+    }
+    _BinaryOp __binary_op;
+    std::size_t __n = 0;
+};
+
 // Scan copy algorithms (partition_copy, copy_if, unique_copy)
 
 // A mask generator to filter the input range based on a predicate, returning true if satisfied at an index.

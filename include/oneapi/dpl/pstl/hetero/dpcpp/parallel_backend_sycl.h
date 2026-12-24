@@ -295,6 +295,65 @@ __group_scan_fits_in_slm(const sycl::queue& __q, std::size_t __n, std::size_t __
     return (__n <= __single_group_upper_limit && __max_slm_size >= __req_slm_size);
 }
 
+// Whether every value of _From is exactly a value of _To:
+// both arithmetic types or sycl::half, or bfloat16 to float or double
+template <typename _From, typename _To>
+constexpr bool
+__is_exact_arithmetic_conversion()
+{
+#if defined(SYCL_EXT_ONEAPI_BFLOAT16)
+    // The limits of bfloat16 give a narrower exponent range than the one of float, which has the same exponent bits
+    if constexpr (std::is_same_v<_From, sycl::ext::oneapi::bfloat16>)
+        return std::is_same_v<_To, float> || std::is_same_v<_To, double>;
+#endif // defined(SYCL_EXT_ONEAPI_BFLOAT16)
+    using _FromLimits = std::numeric_limits<_From>;
+    using _ToLimits = std::numeric_limits<_To>;
+    if constexpr (!(std::is_arithmetic_v<_From> || std::is_same_v<_From, sycl::half>) ||
+                  !(std::is_arithmetic_v<_To> || std::is_same_v<_To, sycl::half>) || !_FromLimits::is_specialized ||
+                  !_ToLimits::is_specialized)
+        return false;
+    else if constexpr (_ToLimits::is_integer)
+        return _FromLimits::is_integer && (_ToLimits::is_signed || !_FromLimits::is_signed) &&
+               _FromLimits::digits <= _ToLimits::digits;
+    else if constexpr (_FromLimits::is_integer)
+        return _FromLimits::digits <= _ToLimits::digits;
+    else
+        return _FromLimits::digits <= _ToLimits::digits && _FromLimits::max_exponent <= _ToLimits::max_exponent &&
+               _FromLimits::min_exponent >= _ToLimits::min_exponent;
+}
+
+// Whether _BinaryOperation is an arithmetic operation of the standard or the SYCL library for _Tp or its transparent
+// form, the only one for _Tp = void: its result depends on the values of the arguments only
+template <typename _BinaryOperation, typename _Tp>
+using __is_known_arithmetic_operation =
+    unseq_backend::__is_one_of_ops<_BinaryOperation, _Tp, std::plus, std::multiplies, std::bit_and, std::bit_or,
+                                   std::bit_xor, std::logical_and, std::logical_or, sycl::plus, sycl::multiplies,
+                                   sycl::bit_and, sycl::bit_or, sycl::bit_xor, sycl::logical_and, sycl::logical_or,
+                                   sycl::minimum, sycl::maximum>;
+
+// The kernels of a scan with an initial value keep every element of the input, the result of the unary operation, as
+// a value of the type of the initial value. It gives the results of the algorithm only if converting the element
+// before the binary operation changes nothing: for the same type, for a known operation on that type, which converts
+// its arguments anyway, and for the transparent form of a known operation with an exact conversion.
+template <typename _InputType, typename _Tp, typename _BinaryOperation>
+constexpr bool
+__scan_input_conversion_is_exact()
+{
+    return std::is_same_v<_InputType, _Tp> || (__is_known_arithmetic_operation<_BinaryOperation, _Tp>::value &&
+                                               (!__is_known_arithmetic_operation<_BinaryOperation, void>::value ||
+                                                __is_exact_arithmetic_conversion<_InputType, _Tp>()));
+}
+
+template <typename _Range, typename _UnaryOperation, typename _InitType, typename _BinaryOperation>
+inline constexpr bool __scan_by_pairs_required = false;
+
+template <typename _Range, typename _UnaryOperation, typename _Tp, typename _BinaryOperation>
+inline constexpr bool
+    __scan_by_pairs_required<_Range, _UnaryOperation, unseq_backend::__init_value<_Tp>, _BinaryOperation> =
+        !__scan_input_conversion_is_exact<
+            std::decay_t<std::invoke_result_t<const _UnaryOperation&, oneapi::dpl::__internal::__value_t<_Range>>>, _Tp,
+            _BinaryOperation>();
+
 template <typename _ExecutionPolicy, typename _Range1, typename _Range2, typename _UnaryOperation, typename _InitType,
           typename _BinaryOperation, typename _Inclusive>
 auto /*__future<sycl::event, ...>*/
@@ -308,45 +367,79 @@ __parallel_transform_scan(oneapi::dpl::__internal::__device_backend_tag, _Execut
     sycl::queue __q_local = __exec.queue();
     __transform_scan_storage_holder_simple<_Type> __holder(__q_local);
 
-    // The single work-group implementation requires a fundamental type which must be trivially copyable.
-    if constexpr (std::is_trivially_copyable_v<_Type>)
+    if constexpr (__scan_by_pairs_required<_Range1, _UnaryOperation, _InitType, _BinaryOperation>)
     {
-        // TODO: Consider re-implementing single group scan to support types without known identities. This could also
-        // allow us to use single wg scan for the last block of reduce-then-scan if it is sufficiently small.
-        if constexpr (unseq_backend::__can_use_group_reduce_scan<_BinaryOperation, _Type>::value)
+        // Converting an element to the type of the initial value would change the result, see
+        // __scan_by_pairs_required. The pairs of elements are scanned instead, with the reduce-then-scan only: the
+        // single work-group implementation keeps every element as a value of the type of the initial value.
+        using _GenReduceInput =
+            oneapi::dpl::__par_backend_hetero::__gen_transform_pair_reduce_input<_UnaryOperation, _BinaryOperation,
+                                                                                 _Type>;
+        using _GenScanInput =
+            oneapi::dpl::__par_backend_hetero::__gen_transform_pair_scan_input<_UnaryOperation, _BinaryOperation,
+                                                                               _Type>;
+        using _ScanInputTransform = oneapi::dpl::__par_backend_hetero::__get_zeroth_element;
+        using _WriteOp =
+            oneapi::dpl::__par_backend_hetero::__write_scan_pair<_BinaryOperation, _Type, _Inclusive::value>;
+
+        // The last pair of an odd number of elements has no value, the initial value stands for it
+        _GenReduceInput __gen_reduce{__unary_op, __binary_op, __init.__value, __n};
+        _GenScanInput __gen_scan{__unary_op, __binary_op, __init.__value, __n};
+
+        // Each work-item iteration reads two input elements
+        constexpr std::uint32_t __bytes_per_work_item_iter = 2 * sizeof(oneapi::dpl::__internal::__value_t<_Range1>);
+
+        // The scan of the pairs is always exclusive: the result for the elements before a pair is what is written
+        sycl::event __event = __parallel_transform_reduce_then_scan<
+            /*_Bounded*/ false, __bytes_per_work_item_iter, _CustomName>(
+            __q_local, oneapi::dpl::__internal::__dpl_ceiling_div(__n, std::size_t{2}), std::forward<_Range1>(__in_rng),
+            std::forward<_Range2>(__out_rng), __gen_reduce, __binary_op, __gen_scan, _ScanInputTransform{},
+            _WriteOp{__binary_op, __n}, __init, __holder, /*_Inclusive=*/std::false_type{},
+            /*_IsUniquePattern=*/std::false_type{});
+        return __future(std::move(__event), std::move(__holder).__extract());
+    }
+    else
+    {
+        // The single work-group implementation requires a fundamental type which must be trivially copyable.
+        if constexpr (std::is_trivially_copyable_v<_Type>)
         {
-            // Next power of 2 greater than or equal to __n
-            std::size_t __n_uniform = oneapi::dpl::__internal::__dpl_bit_ceil(__n);
-
-            // GPU: reduce-then-scan is efficient for moderate-sized inputs, so the single-group cutoff is low.
-            // CPU: kernel launch overhead dominates, so prefer the single-group path for larger inputs.
-            const std::size_t __single_group_upper_limit = __q_local.get_device().is_gpu() ? 2048 : 16384;
-            if (__group_scan_fits_in_slm<_Type>(__q_local, __n, __n_uniform, __single_group_upper_limit))
+            // TODO: Consider re-implementing single group scan to support types without known identities. This could
+            // also allow us to use single wg scan for the last block of reduce-then-scan if it is sufficiently small.
+            if constexpr (unseq_backend::__can_use_group_reduce_scan<_BinaryOperation, _Type>::value)
             {
-                sycl::event __event = __parallel_transform_scan_single_group<_CustomName>(
-                    __q_local, std::forward<_Range1>(__in_rng), std::forward<_Range2>(__out_rng), __n, __unary_op,
-                    __init, __binary_op, _Inclusive{});
+                // Next power of 2 greater than or equal to __n
+                std::size_t __n_uniform = oneapi::dpl::__internal::__dpl_bit_ceil(__n);
 
-                return __future{std::move(__event), std::move(__holder).__extract()};
+                // GPU: reduce-then-scan is efficient for moderate-sized inputs, so the single-group cutoff is low.
+                // CPU: kernel launch overhead dominates, so prefer the single-group path for larger inputs.
+                const std::size_t __single_group_upper_limit = __q_local.get_device().is_gpu() ? 2048 : 16384;
+                if (__group_scan_fits_in_slm<_Type>(__q_local, __n, __n_uniform, __single_group_upper_limit))
+                {
+                    sycl::event __event = __parallel_transform_scan_single_group<_CustomName>(
+                        __q_local, std::forward<_Range1>(__in_rng), std::forward<_Range2>(__out_rng), __n, __unary_op,
+                        __init, __binary_op, _Inclusive{});
+
+                    return __future{std::move(__event), std::move(__holder).__extract()};
+                }
             }
         }
+        using _GenInput = oneapi::dpl::__par_backend_hetero::__gen_transform_input<_UnaryOperation, _Type>;
+        using _ScanInputTransform = oneapi::dpl::identity;
+        using _WriteOp = oneapi::dpl::__par_backend_hetero::__simple_write_to_id;
+
+        _GenInput __gen_transform{__unary_op};
+
+        // Each work-item iteration reads a single input element and applies __unary_op to it. The input element size,
+        // not the size of the scanned type produced by __unary_op, is what determines the input footprint of a block.
+        constexpr std::uint32_t __bytes_per_work_item_iter = sizeof(oneapi::dpl::__internal::__value_t<_Range1>);
+
+        sycl::event __event = __parallel_transform_reduce_then_scan<
+            /*_Bounded*/ false, __bytes_per_work_item_iter, _CustomName>(
+            __q_local, __n, std::forward<_Range1>(__in_rng), std::forward<_Range2>(__out_rng), __gen_transform,
+            __binary_op, __gen_transform, _ScanInputTransform{}, _WriteOp{}, __init, __holder, _Inclusive{},
+            /*_IsUniquePattern=*/std::false_type{});
+        return __future(std::move(__event), std::move(__holder).__extract());
     }
-    using _GenInput = oneapi::dpl::__par_backend_hetero::__gen_transform_input<_UnaryOperation, _Type>;
-    using _ScanInputTransform = oneapi::dpl::identity;
-    using _WriteOp = oneapi::dpl::__par_backend_hetero::__simple_write_to_id;
-
-    _GenInput __gen_transform{__unary_op};
-
-    // Each work-item iteration reads a single input element and applies __unary_op to it. The input element size, not
-    // the size of the scanned type produced by __unary_op, is what determines the input footprint of a block.
-    constexpr std::uint32_t __bytes_per_work_item_iter = sizeof(oneapi::dpl::__internal::__value_t<_Range1>);
-
-    sycl::event __event = __parallel_transform_reduce_then_scan<
-        /*_Bounded*/ false, __bytes_per_work_item_iter, _CustomName>(
-        __q_local, __n, std::forward<_Range1>(__in_rng), std::forward<_Range2>(__out_rng), __gen_transform, __binary_op,
-        __gen_transform, _ScanInputTransform{}, _WriteOp{}, __init, __holder, _Inclusive{},
-        /*_IsUniquePattern=*/std::false_type{});
-    return __future(std::move(__event), std::move(__holder).__extract());
 }
 
 //-------------------------------------------------------------------------------

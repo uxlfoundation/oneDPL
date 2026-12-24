@@ -439,6 +439,15 @@ namespace oneapi::dpl::__par_backend_hetero
 template <typename _UnaryOp, typename _InitType>
 struct __gen_transform_input;
 
+template <typename _UnaryOp, typename _BinaryOp, typename _Tp>
+struct __gen_transform_pair_reduce_input;
+
+template <typename _UnaryOp, typename _BinaryOp, typename _Tp>
+struct __gen_transform_pair_scan_input;
+
+template <typename _BinaryOp, typename _Tp, bool __is_inclusive>
+struct __write_scan_pair;
+
 template <typename _BinaryPred>
 struct __gen_red_by_seg_reduce_input;
 
@@ -525,6 +534,27 @@ template <typename _UnaryOp, typename _InitType>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__par_backend_hetero::__gen_transform_input,
                                                        _UnaryOp, _InitType)>
     : oneapi::dpl::__internal::__are_all_device_copyable<_UnaryOp>
+{
+};
+
+template <typename _UnaryOp, typename _BinaryOp, typename _Tp>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
+    oneapi::dpl::__par_backend_hetero::__gen_transform_pair_reduce_input, _UnaryOp, _BinaryOp, _Tp)>
+    : oneapi::dpl::__internal::__are_all_device_copyable<_UnaryOp, _BinaryOp, _Tp>
+{
+};
+
+template <typename _UnaryOp, typename _BinaryOp, typename _Tp>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
+    oneapi::dpl::__par_backend_hetero::__gen_transform_pair_scan_input, _UnaryOp, _BinaryOp, _Tp)>
+    : oneapi::dpl::__internal::__are_all_device_copyable<_UnaryOp, _BinaryOp, _Tp>
+{
+};
+
+template <typename _BinaryOp, typename _Tp, bool __is_inclusive>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__par_backend_hetero::__write_scan_pair, _BinaryOp,
+                                                       _Tp, __is_inclusive)>
+    : oneapi::dpl::__internal::__are_all_device_copyable<_BinaryOp>
 {
 };
 
