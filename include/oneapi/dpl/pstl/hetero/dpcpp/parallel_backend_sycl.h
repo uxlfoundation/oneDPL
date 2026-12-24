@@ -295,8 +295,68 @@ __group_scan_fits_in_slm(const sycl::queue& __q, std::size_t __n, std::size_t __
     return (__n <= __single_group_upper_limit && __max_slm_size >= __req_slm_size);
 }
 
+// Whether every value of _From is exactly a value of _To:
+// both arithmetic types or sycl::half, or bfloat16 to float or double
+template <typename _From, typename _To>
+constexpr bool
+__is_exact_arithmetic_conversion()
+{
+#if defined(SYCL_EXT_ONEAPI_BFLOAT16)
+    // The limits of bfloat16 give a narrower exponent range than the one of float, which has the same exponent bits
+    if constexpr (std::is_same_v<_From, sycl::ext::oneapi::bfloat16>)
+        return std::is_same_v<_To, float> || std::is_same_v<_To, double>;
+#endif // defined(SYCL_EXT_ONEAPI_BFLOAT16)
+    using _FromLimits = std::numeric_limits<_From>;
+    using _ToLimits = std::numeric_limits<_To>;
+    if constexpr (!(std::is_arithmetic_v<_From> || std::is_same_v<_From, sycl::half>) ||
+                  !(std::is_arithmetic_v<_To> || std::is_same_v<_To, sycl::half>) || !_FromLimits::is_specialized ||
+                  !_ToLimits::is_specialized)
+        return false;
+    else if constexpr (_ToLimits::is_integer)
+        return _FromLimits::is_integer && (_ToLimits::is_signed || !_FromLimits::is_signed) &&
+               _FromLimits::digits <= _ToLimits::digits;
+    else if constexpr (_FromLimits::is_integer)
+        return _FromLimits::digits <= _ToLimits::digits;
+    else
+        return _FromLimits::digits <= _ToLimits::digits && _FromLimits::max_exponent <= _ToLimits::max_exponent &&
+               _FromLimits::min_exponent >= _ToLimits::min_exponent;
+}
+
+// Whether _BinaryOperation is an arithmetic operation of the standard or the SYCL library for _Tp or its transparent
+// form, the only one for _Tp = void: its result depends on the values of the arguments only
+template <typename _BinaryOperation, typename _Tp>
+using __is_known_arithmetic_operation =
+    unseq_backend::__is_one_of_ops<_BinaryOperation, _Tp, std::plus, std::multiplies, std::bit_and, std::bit_or,
+                                   std::bit_xor, std::logical_and, std::logical_or, sycl::plus, sycl::multiplies,
+                                   sycl::bit_and, sycl::bit_or, sycl::bit_xor, sycl::logical_and, sycl::logical_or,
+                                   sycl::minimum, sycl::maximum>;
+
+// The kernels of a scan with an initial value keep every element of the input, the result of the unary operation, as
+// a value of the type of the initial value. It gives the results of the algorithm only if converting the element
+// before the binary operation changes nothing: for the same type, for a known operation on that type, which converts
+// its arguments anyway, and for the transparent form of a known operation with an exact conversion.
+template <typename _InputType, typename _Tp, typename _BinaryOperation>
+constexpr bool
+__scan_input_conversion_is_exact()
+{
+    return std::is_same_v<_InputType, _Tp> || (__is_known_arithmetic_operation<_BinaryOperation, _Tp>::value &&
+                                               (!__is_known_arithmetic_operation<_BinaryOperation, void>::value ||
+                                                __is_exact_arithmetic_conversion<_InputType, _Tp>()));
+}
+
+template <typename _Range, typename _UnaryOperation, typename _InitType, typename _BinaryOperation>
+inline constexpr bool __scan_by_pairs_required = false;
+
+template <typename _Range, typename _UnaryOperation, typename _Tp, typename _BinaryOperation>
+inline constexpr bool
+    __scan_by_pairs_required<_Range, _UnaryOperation, unseq_backend::__init_value<_Tp>, _BinaryOperation> =
+        !__scan_input_conversion_is_exact<
+            std::decay_t<std::invoke_result_t<const _UnaryOperation&, oneapi::dpl::__internal::__value_t<_Range>>>, _Tp,
+            _BinaryOperation>();
+
 template <typename _ExecutionPolicy, typename _Range1, typename _Range2, typename _UnaryOperation, typename _InitType,
-          typename _BinaryOperation, typename _Inclusive>
+          typename _BinaryOperation, typename _Inclusive,
+          std::enable_if_t<!__scan_by_pairs_required<_Range1, _UnaryOperation, _InitType, _BinaryOperation>, int> = 0>
 auto /*__future<sycl::event, ...>*/
 __parallel_transform_scan(oneapi::dpl::__internal::__device_backend_tag, _ExecutionPolicy&& __exec, _Range1&& __in_rng,
                           _Range2&& __out_rng, std::size_t __n, _UnaryOperation __unary_op, _InitType __init,
@@ -347,6 +407,140 @@ __parallel_transform_scan(oneapi::dpl::__internal::__device_backend_tag, _Execut
         __gen_transform, _ScanInputTransform{}, _WriteOp{}, __init, __holder, _Inclusive{},
         /*_IsUniquePattern=*/std::false_type{});
     return __future(std::move(__event), std::move(__holder).__extract());
+}
+
+template <typename _Name>
+class __scan_by_pairs_scan_wrapper;
+template <typename _Name>
+class __scan_by_pairs_write_wrapper;
+
+// The index of the first (__second = 0) or the second (__second = 1) element of a pair
+template <std::size_t __second>
+struct __scan_pair_index
+{
+    template <typename _Index>
+    _Index
+    operator()(_Index __i) const
+    {
+        return 2 * __i + __second;
+    }
+};
+
+// The operation on the two elements of a pair, converted to the type of the initial value
+template <typename _Tp, typename _ValueType, typename _UnaryOperation, typename _BinaryOperation>
+struct __scan_pair_combine
+{
+    mutable _UnaryOperation __unary_op;
+    mutable _BinaryOperation __binary_op;
+
+    template <typename _Pair>
+    _Tp
+    operator()(const _Pair& __pair) const
+    {
+        return __binary_op(__unary_op(_ValueType{std::get<0>(__pair)}), __unary_op(_ValueType{std::get<1>(__pair)}));
+    }
+};
+
+// Writes the results of a scan of the pairs of elements: an element is combined with the result for the pairs before
+// it, or for them and the first element of its pair. Both elements of a pair are read before any of them is written,
+// so the scan may be in place.
+template <typename _Tp, typename _UnaryOperation, typename _BinaryOperation, bool __is_inclusive>
+struct __scan_by_pairs_write_brick
+{
+    static constexpr std::uint8_t __iters_per_item = 1;
+    static constexpr std::uint8_t __vector_size = 1;
+
+    std::size_t __n = 0;
+    _Tp __init;
+    mutable _UnaryOperation __unary_op;
+    mutable _BinaryOperation __binary_op;
+
+    template <typename _IsFull, typename _Params, typename _InRng, typename _Prefixes, typename _OutRng>
+    void
+    operator()(_IsFull, const std::size_t __idx, _Params, _InRng __in_rng, _Prefixes __prefixes,
+               _OutRng __out_rng) const
+    {
+        using _ValueType = oneapi::dpl::__internal::__value_t<_InRng>;
+        using _RepackedTp = oneapi::dpl::__internal::__repacked_tuple_t<decltype(__out_rng[0])>;
+
+        const _Tp __prefix = __idx == 0 ? __init : __prefixes[__idx - 1];
+        const std::size_t __first = 2 * __idx;
+        auto __a = __unary_op(_ValueType{__in_rng[__first]});
+        if constexpr (__is_inclusive)
+        {
+            const _Tp __res = __binary_op(__prefix, std::move(__a));
+            if (__first + 1 < __n)
+            {
+                auto __b = __unary_op(_ValueType{__in_rng[__first + 1]});
+                _RepackedTp{__out_rng[__first]} = __res;
+                _RepackedTp{__out_rng[__first + 1]} = static_cast<_Tp>(__binary_op(__res, std::move(__b)));
+            }
+            else
+            {
+                _RepackedTp{__out_rng[__first]} = __res;
+            }
+        }
+        else
+        {
+            if (__first + 1 < __n)
+                _RepackedTp{__out_rng[__first + 1]} = static_cast<_Tp>(__binary_op(__prefix, std::move(__a)));
+            _RepackedTp{__out_rng[__first]} = __prefix;
+        }
+    }
+};
+
+// A scan with an initial value whose input does not convert exactly to its type, see __scan_by_pairs_required. The
+// elements are combined in pairs and the pairs are scanned from the initial value: no element is ever converted to
+// the type of the initial value, every partial result comes from the operation.
+template <typename _ExecutionPolicy, typename _Range1, typename _Range2, typename _UnaryOperation, typename _InitType,
+          typename _BinaryOperation, typename _Inclusive,
+          std::enable_if_t<__scan_by_pairs_required<_Range1, _UnaryOperation, _InitType, _BinaryOperation>, int> = 0>
+auto /*__future<sycl::event, ...>*/
+__parallel_transform_scan(oneapi::dpl::__internal::__device_backend_tag, _ExecutionPolicy&& __exec, _Range1&& __in_rng,
+                          _Range2&& __out_rng, std::size_t __n, _UnaryOperation __unary_op, _InitType __init,
+                          _BinaryOperation __binary_op, _Inclusive)
+{
+    using _Type = typename _InitType::__value_type;
+    using _ValueType = oneapi::dpl::__internal::__value_t<_Range1>;
+
+    sycl::queue __q_local = __exec.queue();
+    __transform_scan_storage_holder_simple<_Type> __holder(__q_local);
+
+    const std::size_t __num_pairs = __n / 2;
+
+    // The results for the pairs up to each one: the inclusive scan of the pairs from the initial value. Its future
+    // keeps the temporary data of the scan until the returned future is done; without pairs it is an empty one.
+    __block_storage<_Type, 0> __prefixes(__q_local, std::max<std::size_t>(__num_pairs, 1));
+    __transform_scan_storage_holder_simple<_Type> __no_pairs_holder(__q_local);
+    auto __pairs_scan = __future(sycl::event{}, std::move(__no_pairs_holder).__extract());
+    if (__num_pairs > 0)
+    {
+        auto __pairs = oneapi::dpl::__ranges::make_zip_view(
+            oneapi::dpl::__ranges::permutation_view_simple<std::decay_t<_Range1>, __scan_pair_index<0>>(
+                __in_rng, __scan_pair_index<0>{}, __num_pairs),
+            oneapi::dpl::__ranges::permutation_view_simple<std::decay_t<_Range1>, __scan_pair_index<1>>(
+                __in_rng, __scan_pair_index<1>{}, __num_pairs));
+
+        __pairs_scan = __parallel_transform_scan(
+            oneapi::dpl::__internal::__device_backend_tag{}, make_wrapped_policy<__scan_by_pairs_scan_wrapper>(__exec),
+            std::move(__pairs), __prefixes.__all_view(), __num_pairs,
+            __scan_pair_combine<_Type, _ValueType, _UnaryOperation, _BinaryOperation>{__unary_op, __binary_op}, __init,
+            __binary_op, /*_Inclusive=*/std::true_type{});
+    }
+
+    sycl::event __event =
+        __parallel_for(oneapi::dpl::__internal::__device_backend_tag{},
+                       make_wrapped_policy<__scan_by_pairs_write_wrapper>(__exec), __pairs_scan.event(),
+                       __scan_by_pairs_write_brick<_Type, _UnaryOperation, _BinaryOperation, _Inclusive::value>{
+                           __n, __init.__value, __unary_op, __binary_op},
+                       __num_pairs + __n % 2, std::forward<_Range1>(__in_rng), __prefixes.__all_view(),
+                       std::forward<_Range2>(__out_rng))
+            .event();
+
+    // The returned future keeps the prefixes and the temporary data of the scan of the pairs until the kernels finish
+    __holder.__store_scratch(std::move(__prefixes));
+    return __future(std::move(__event),
+                    std::tuple_cat(std::move(__holder).__extract(), std::make_tuple(std::move(__pairs_scan))));
 }
 
 //-------------------------------------------------------------------------------

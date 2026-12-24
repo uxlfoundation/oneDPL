@@ -519,6 +519,12 @@ struct __segmented_reduce_chunk_brick;
 template <typename _Acc, typename _Size, typename _BinaryOperation>
 struct __segmented_reduce_combine_brick;
 
+template <typename _Tp, typename _ValueType, typename _UnaryOperation, typename _BinaryOperation>
+struct __scan_pair_combine;
+
+template <typename _Tp, typename _UnaryOperation, typename _BinaryOperation, bool __is_inclusive>
+struct __scan_by_pairs_write_brick;
+
 } // namespace oneapi::dpl::__par_backend_hetero
 
 template <typename _UnaryOp, typename _InitType>
@@ -709,6 +715,20 @@ template <typename _Acc, typename _Size, typename _BinaryOperation>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
     oneapi::dpl::__par_backend_hetero::__segmented_reduce_combine_brick, _Acc, _Size, _BinaryOperation)>
     : oneapi::dpl::__internal::__are_all_device_copyable<_Size, _Acc, _BinaryOperation>
+{
+};
+
+template <typename _Tp, typename _ValueType, typename _UnaryOperation, typename _BinaryOperation>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__par_backend_hetero::__scan_pair_combine, _Tp,
+                                                       _ValueType, _UnaryOperation, _BinaryOperation)>
+    : oneapi::dpl::__internal::__are_all_device_copyable<_UnaryOperation, _BinaryOperation>
+{
+};
+
+template <typename _Tp, typename _UnaryOperation, typename _BinaryOperation, bool __is_inclusive>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__par_backend_hetero::__scan_by_pairs_write_brick,
+                                                       _Tp, _UnaryOperation, _BinaryOperation, __is_inclusive)>
+    : oneapi::dpl::__internal::__are_all_device_copyable<_Tp, _UnaryOperation, _BinaryOperation>
 {
 };
 

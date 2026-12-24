@@ -168,10 +168,10 @@ __pattern_transform_reduce(__parallel_tag<_IsVector>, _ExecutionPolicy&& __exec,
 
 // Exclusive form
 template <class _ForwardIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation>
-::std::pair<_OutputIterator, _Tp>
+std::pair<_OutputIterator, _Tp>
 __brick_transform_scan(_ForwardIterator __first, _ForwardIterator __last, _OutputIterator __result,
                        _UnaryOperation __unary_op, _Tp __init, _BinaryOperation __binary_op,
-                       /*Inclusive*/ ::std::false_type, /*is_vector=*/::std::false_type) noexcept
+                       /*Inclusive*/ std::false_type, /*is_vector=*/std::false_type) noexcept
 {
     for (; __first != __last; ++__first, (void)++__result)
     {
@@ -182,7 +182,7 @@ __brick_transform_scan(_ForwardIterator __first, _ForwardIterator __last, _Outpu
         __init = __binary_op(std::move(__init), __unary_op(*__first));
         *__result = std::move(__v);
     }
-    return ::std::make_pair(__result, __init);
+    return std::make_pair(__result, __init);
 }
 
 // Inclusive form
@@ -201,17 +201,26 @@ __brick_transform_scan(_RandomAccessIterator __first, _RandomAccessIterator __la
     return ::std::make_pair(__result, __init);
 }
 
-// type is arithmetic and binary operation is a user defined operation.
-template <typename _Tp, typename _BinaryOperation>
-using is_arithmetic_udop = ::std::integral_constant<bool, ::std::is_arithmetic_v<_Tp> &&
-                                                              !::std::is_same_v<_BinaryOperation, ::std::plus<_Tp>> &&
-                                                              !::std::is_same_v<_BinaryOperation, ::std::plus<void>>>;
+// The type of an element of a transform scan: the result of the unary operation
+template <typename _UnaryOperation, typename _Iterator>
+using __transform_scan_input_t =
+    std::decay_t<std::invoke_result_t<_UnaryOperation&, typename std::iterator_traits<_Iterator>::reference>>;
+
+// type is arithmetic and binary operation is a user defined operation, or std::plus<> with an element of another
+// kind: the SIMD scan of "+" adds an element with "+=", which converts such an element to the type first
+template <typename _Tp, typename _BinaryOperation, typename _InputType>
+using is_arithmetic_udop =
+    std::integral_constant<bool, std::is_arithmetic_v<_Tp> && !std::is_same_v<_BinaryOperation, std::plus<_Tp>> &&
+                                     !(std::is_same_v<_BinaryOperation, std::plus<void>> &&
+                                       std::is_arithmetic_v<_InputType>)>;
 
 // [restriction] - T shall be DefaultConstructible.
 // [violation] - default ctor of T shall set the identity value for binary_op.
 template <class _RandomAccessIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation,
           class _Inclusive>
-::std::enable_if_t<!is_arithmetic_udop<_Tp, _BinaryOperation>::value, ::std::pair<_OutputIterator, _Tp>>
+std::enable_if_t<
+    !is_arithmetic_udop<_Tp, _BinaryOperation, __transform_scan_input_t<_UnaryOperation, _RandomAccessIterator>>::value,
+    std::pair<_OutputIterator, _Tp>>
 __brick_transform_scan(_RandomAccessIterator __first, _RandomAccessIterator __last, _OutputIterator __result,
                        _UnaryOperation __unary_op, _Tp __init, _BinaryOperation __binary_op, _Inclusive,
                        /*is_vector=*/::std::true_type) noexcept
@@ -230,7 +239,9 @@ __brick_transform_scan(_RandomAccessIterator __first, _RandomAccessIterator __la
 
 template <class _RandomAccessIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation,
           class _Inclusive>
-::std::enable_if_t<is_arithmetic_udop<_Tp, _BinaryOperation>::value, ::std::pair<_OutputIterator, _Tp>>
+std::enable_if_t<
+    is_arithmetic_udop<_Tp, _BinaryOperation, __transform_scan_input_t<_UnaryOperation, _RandomAccessIterator>>::value,
+    std::pair<_OutputIterator, _Tp>>
 __brick_transform_scan(_RandomAccessIterator __first, _RandomAccessIterator __last, _OutputIterator __result,
                        _UnaryOperation __unary_op, _Tp __init, _BinaryOperation __binary_op, _Inclusive,
                        /*is_vector=*/::std::true_type) noexcept
