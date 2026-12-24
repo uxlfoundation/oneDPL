@@ -114,9 +114,11 @@ __scan_work_group(const _Group& __group, _InPtr __begin, _InPtr __end, _OutPtr _
                   unseq_backend::__no_init_value<_ValueType> = {})
 {
     if constexpr (_Inclusive)
-        __dpl_sycl::__joint_inclusive_scan(__group, __begin, __end, __out_it, __bin_op);
+        __dpl_sycl::__joint_inclusive_scan(__group, __begin, __end, __out_it,
+                                           oneapi::dpl::__internal::__native_binary_op(__bin_op));
     else
-        __dpl_sycl::__joint_exclusive_scan(__group, __begin, __end, __out_it, __bin_op);
+        __dpl_sycl::__joint_exclusive_scan(__group, __begin, __end, __out_it,
+                                           oneapi::dpl::__internal::__native_binary_op(__bin_op));
 }
 
 template <typename _ValueType, bool _Inclusive, typename _Group, typename _InPtr, typename _OutPtr,
@@ -126,9 +128,11 @@ __scan_work_group(const _Group& __group, _InPtr __begin, _InPtr __end, _OutPtr _
                   unseq_backend::__init_value<_ValueType> __init)
 {
     if constexpr (_Inclusive)
-        __dpl_sycl::__joint_inclusive_scan(__group, __begin, __end, __out_it, __bin_op, __init.__value);
+        __dpl_sycl::__joint_inclusive_scan(__group, __begin, __end, __out_it,
+                                           oneapi::dpl::__internal::__native_binary_op(__bin_op), __init.__value);
     else
-        __dpl_sycl::__joint_exclusive_scan(__group, __begin, __end, __out_it, __init.__value, __bin_op);
+        __dpl_sycl::__joint_exclusive_scan(__group, __begin, __end, __out_it, __init.__value,
+                                           oneapi::dpl::__internal::__native_binary_op(__bin_op));
 }
 
 template <bool _Inclusive, typename _KernelName>
@@ -305,6 +309,8 @@ __parallel_transform_scan(oneapi::dpl::__internal::__device_backend_tag, _Execut
     using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
     using _Type = typename _InitType::__value_type;
 
+    using _NativeOp = oneapi::dpl::__internal::__native_binary_op_t<_BinaryOperation>;
+
     sycl::queue __q_local = __exec.queue();
     __transform_scan_storage_holder_simple<_Type> __holder(__q_local);
 
@@ -313,7 +319,7 @@ __parallel_transform_scan(oneapi::dpl::__internal::__device_backend_tag, _Execut
     {
         // TODO: Consider re-implementing single group scan to support types without known identities. This could also
         // allow us to use single wg scan for the last block of reduce-then-scan if it is sufficiently small.
-        if constexpr (unseq_backend::__can_use_group_reduce_scan<_BinaryOperation, _Type>::value)
+        if constexpr (unseq_backend::__can_use_group_reduce_scan<_NativeOp, _Type>::value)
         {
             // Next power of 2 greater than or equal to __n
             std::size_t __n_uniform = oneapi::dpl::__internal::__dpl_bit_ceil(__n);
@@ -1906,7 +1912,8 @@ __parallel_reduce_by_segment(oneapi::dpl::__internal::__device_backend_tag, _Exe
         oneapi::dpl::__internal::__device_backend_tag{}, std::forward<_ExecutionPolicy>(__exec),
         std::forward<_Range1>(__keys), std::forward<_Range2>(__values), std::forward<_Range3>(__out_keys),
         std::forward<_Range4>(__out_values), __binary_pred, __binary_op,
-        oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<_BinaryOperator, __val_type>{});
+        oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<
+            oneapi::dpl::__internal::__native_binary_op_t<_BinaryOperator>, __val_type>{});
 #endif
 }
 

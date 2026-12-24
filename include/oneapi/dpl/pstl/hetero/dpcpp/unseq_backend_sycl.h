@@ -112,6 +112,32 @@ using __can_use_group_reduce_scan = std::false_type;
 
 #endif // _ONEDPL_USE_GROUP_ALGOS
 
+// The group algorithms accept only their own operations, so the code using them checks __can_use_group_reduce_scan,
+// takes the identity from __known_or_given_identity and calls them with the native operation: for an operation wrapped
+// into oneapi::dpl::binary_operation or into the reduction of a range algorithm, the operation it wraps
+// (oneapi::dpl::__internal::__native_binary_op)
+
+// Whether __known_or_given_identity has an identity to return for the operation
+template <typename _BinaryOp, typename _Tp>
+inline constexpr bool __has_known_or_given_identity_v =
+    oneapi::dpl::__internal::__has_identity_v<_BinaryOp, _Tp> ||
+    sycl::has_known_identity<oneapi::dpl::__internal::__native_binary_op_t<_BinaryOp>, _Tp>::value;
+
+// The identity the code using the group algorithms works with: the identity of the reduction of a range algorithm by
+// the rules of P3732R2 (section 3.2), e.g. the one given with it in oneapi::dpl::binary_operation, otherwise the known
+// identity of the native operation
+template <typename _Tp, typename _BinaryOp>
+constexpr _Tp
+__known_or_given_identity(const _BinaryOp& __op)
+{
+    static_assert(__has_known_or_given_identity_v<_BinaryOp, _Tp>,
+                  "the operation has neither an identity by the rules of P3732R2 nor a known identity");
+    if constexpr (oneapi::dpl::__internal::__has_identity_v<_BinaryOp, _Tp>)
+        return oneapi::dpl::__internal::__identity_value<_Tp>(__op);
+    else
+        return sycl::known_identity<oneapi::dpl::__internal::__native_binary_op_t<_BinaryOp>, _Tp>::value;
+}
+
 template <typename _F>
 struct walk_n
 {
@@ -333,11 +359,27 @@ struct transform_reduce
     _Operation1 __binary_op;
     _Operation2 __unary_op;
 
+    // Starts the result of a work item with its first transformed element. With the identity of the operation
+    // (P3732R2, sections 3.2 and 5.6) the result starts from the identity, so the type of the result need not be
+    // constructible from a transformed element
+    template <typename _Size, typename _Res, typename... _Acc>
+    void
+    setup_first(const _Size __idx, _Res& __res, const _Acc&... __acc) const
+    {
+        if constexpr (oneapi::dpl::__internal::__has_identity_v<_Operation1, _Tp>)
+        {
+            __res.__setup(oneapi::dpl::__internal::__identity_value<_Tp>(__binary_op));
+            __res.__v = __binary_op(__res.__v, __unary_op(__idx, __acc...));
+        }
+        else
+            __res.__setup(__unary_op(__idx, __acc...));
+    }
+
     template <typename _Size, typename _Res, typename... _Acc>
     void
     vectorized_reduction_first(const _Size __start_idx, _Res& __res, const _Acc&... __acc) const
     {
-        __res.__setup(__unary_op(__start_idx, __acc...));
+        setup_first(__start_idx, __res, __acc...);
         _ONEDPL_PRAGMA_UNROLL
         for (_Size __i = 1; __i < _VecSize; ++__i)
             __res.__v = __binary_op(__res.__v, __unary_op(__start_idx + __i, __acc...));
@@ -375,7 +417,7 @@ struct transform_reduce
             return;
         if (__iters_per_work_item == 1)
         {
-            __res.__setup(__unary_op(__global_idx, __acc...));
+            setup_first(__global_idx, __res, __acc...);
             return;
         }
         const _Size __local_range = __item.get_local_range(0);
@@ -442,7 +484,7 @@ struct transform_reduce
         // Scalar remainder
         else if (__adjusted_global_id < __adjusted_n)
         {
-            __res.__setup(__unary_op(__adjusted_global_id, __acc...));
+            setup_first(__adjusted_global_id, __res, __acc...);
             const _Size __adjusted_global_id_plus_one = __adjusted_global_id + 1;
             scalar_reduction_remainder(__adjusted_global_id_plus_one, __adjusted_n, __res, __acc...);
         }
@@ -476,6 +518,8 @@ struct transform_reduce
 template <typename _BinaryOperation1, typename _Tp>
 struct reduce_over_group
 {
+    using _NativeOp = oneapi::dpl::__internal::__native_binary_op_t<_BinaryOperation1>;
+
     _BinaryOperation1 __bin_op1;
 
     // Reduce on local memory with subgroups
@@ -486,8 +530,8 @@ struct reduce_over_group
     {
         const _Size __global_idx = __item.get_global_id(0);
         return __dpl_sycl::__reduce_over_group(
-            __item.get_group(), __global_idx >= __n ? sycl::known_identity<_BinaryOperation1, _Tp>::value : __val.__v,
-            __bin_op1);
+            __item.get_group(), __global_idx >= __n ? __known_or_given_identity<_Tp>(__bin_op1) : __val.__v,
+            oneapi::dpl::__internal::__native_binary_op(__bin_op1));
     }
 
     template <typename _NDItemId, typename _Size, typename _AccLocal>
@@ -523,7 +567,7 @@ struct reduce_over_group
     operator()(const _NDItemId __item, const _Size __n, oneapi::dpl::__internal::__lazy_ctor_storage<_Tp>& __val,
                const _AccLocal& __local_mem) const
     {
-        return reduce_impl(__item, __n, __val, __local_mem, __can_use_group_reduce_scan<_BinaryOperation1, _Tp>{});
+        return reduce_impl(__item, __n, __val, __local_mem, __can_use_group_reduce_scan<_NativeOp, _Tp>{});
     }
 
     template <typename _InitType, typename _Result>
@@ -536,7 +580,7 @@ struct reduce_over_group
     inline std::size_t
     local_mem_req(const std::uint16_t& __work_group_size) const
     {
-        if constexpr (__can_use_group_reduce_scan<_BinaryOperation1, _Tp>{})
+        if constexpr (__can_use_group_reduce_scan<_NativeOp, _Tp>{})
             return 0;
 
         return __work_group_size;

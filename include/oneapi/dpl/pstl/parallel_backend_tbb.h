@@ -153,6 +153,13 @@ struct __par_trans_red_body
     __par_trans_red_body(__par_trans_red_body& __left, tbb::split)
         : _M_brick_reduce(__left._M_brick_reduce), _M_u(__left._M_u), _M_combine(__left._M_combine), _M_has_sum(false)
     {
+        // With the identity of the operation (P3732R2, sections 3.2 and 5.6) the sum starts from it, so the operation
+        // is not applied to two transformed elements
+        if constexpr (oneapi::dpl::__internal::__has_identity_v<_Cp, _Tp>)
+        {
+            __lazy_sum.emplace(oneapi::dpl::__internal::__identity_value<_Tp>(_M_combine));
+            _M_has_sum = true;
+        }
     }
 
     void
@@ -167,14 +174,17 @@ struct __par_trans_red_body
     {
         _Index __i = __range.begin();
         _Index __j = __range.end();
-        if (!_M_has_sum)
+        if constexpr (!oneapi::dpl::__internal::__has_identity_v<_Cp, _Tp>)
         {
-            __TBB_ASSERT(__range.size() > 1, "there should be at least 2 elements");
-            __lazy_sum.emplace(_M_combine(_M_u(__i), _M_u(__i + 1)));
-            _M_has_sum = true;
-            ::std::advance(__i, 2);
-            if (__i == __j)
-                return;
+            if (!_M_has_sum)
+            {
+                __TBB_ASSERT(__range.size() > 1, "there should be at least 2 elements");
+                __lazy_sum.emplace(_M_combine(_M_u(__i), _M_u(__i + 1)));
+                _M_has_sum = true;
+                std::advance(__i, 2);
+                if (__i == __j)
+                    return;
+            }
         }
         _Tp& __sum = __lazy_sum.value();
         __sum = _M_brick_reduce(__i, __j, std::move(__sum));
