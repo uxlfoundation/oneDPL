@@ -16,6 +16,7 @@
 #ifndef _ONEDPL_NUMERIC_FWD_H
 #define _ONEDPL_NUMERIC_FWD_H
 
+#include <functional>
 #include <type_traits>
 #include <utility>
 
@@ -96,14 +97,34 @@ __pattern_transform_reduce(__parallel_tag<_IsVector>, _ExecutionPolicy&&, _Rando
 //------------------------------------------------------------------------
 
 template <class _ForwardIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation>
-::std::pair<_OutputIterator, _Tp> __brick_transform_scan(_ForwardIterator, _ForwardIterator, _OutputIterator,
-                                                         _UnaryOperation, _Tp, _BinaryOperation,
-                                                         /*Inclusive*/ ::std::false_type) noexcept;
+std::pair<_OutputIterator, _Tp> __brick_transform_scan(_ForwardIterator, _ForwardIterator, _OutputIterator,
+                                                       _UnaryOperation, _Tp, _BinaryOperation,
+                                                       /*Inclusive*/ std::false_type,
+                                                       /*is_vector=*/std::false_type) noexcept;
 
 template <class _RandomAccessIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation>
-::std::pair<_OutputIterator, _Tp> __brick_transform_scan(_RandomAccessIterator, _RandomAccessIterator, _OutputIterator,
-                                                         _UnaryOperation, _Tp, _BinaryOperation,
-                                                         /*Inclusive*/ ::std::true_type) noexcept;
+std::pair<_OutputIterator, _Tp> __brick_transform_scan(_RandomAccessIterator, _RandomAccessIterator, _OutputIterator,
+                                                       _UnaryOperation, _Tp, _BinaryOperation,
+                                                       /*Inclusive*/ std::true_type,
+                                                       /*is_vector=*/std::false_type) noexcept;
+
+// type is arithmetic and binary operation is a user defined operation.
+template <typename _Tp, typename _BinaryOperation>
+using __is_arithmetic_udop =
+    std::integral_constant<bool, std::is_arithmetic_v<_Tp> && !std::is_same_v<_BinaryOperation, std::plus<_Tp>> &&
+                                     !std::is_same_v<_BinaryOperation, std::plus<void>>>;
+
+template <class _RandomAccessIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation,
+          class _Inclusive>
+std::enable_if_t<!__is_arithmetic_udop<_Tp, _BinaryOperation>::value, std::pair<_OutputIterator, _Tp>>
+    __brick_transform_scan(_RandomAccessIterator, _RandomAccessIterator, _OutputIterator, _UnaryOperation, _Tp,
+                           _BinaryOperation, _Inclusive, /*is_vector=*/std::true_type) noexcept;
+
+template <class _RandomAccessIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation,
+          class _Inclusive>
+std::enable_if_t<__is_arithmetic_udop<_Tp, _BinaryOperation>::value, std::pair<_OutputIterator, _Tp>>
+    __brick_transform_scan(_RandomAccessIterator, _RandomAccessIterator, _OutputIterator, _UnaryOperation, _Tp,
+                           _BinaryOperation, _Inclusive, /*is_vector=*/std::true_type) noexcept;
 
 template <class _Tag, class _ExecutionPolicy, class _ForwardIterator, class _OutputIterator, class _UnaryOperation,
           class _Tp, class _BinaryOperation, class _Inclusive>
