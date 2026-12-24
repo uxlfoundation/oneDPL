@@ -316,7 +316,7 @@ int
 main()
 {
     {
-        using ValueType = ::std::uint64_t;
+        using ValueType = std::uint64_t;
         using BinaryPredicate = UserBinaryPredicate<ValueType>;
         using BinaryOperation = MaxFunctor<ValueType>;
 
