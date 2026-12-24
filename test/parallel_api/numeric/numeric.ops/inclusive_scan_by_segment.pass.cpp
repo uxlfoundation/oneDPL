@@ -25,6 +25,7 @@
 
 #if TEST_DPCPP_BACKEND_PRESENT
 #include "support/utils_sycl_defs.h"
+#include "support/sycl_alloc_utils.h"
 
 using namespace oneapi::dpl::execution;
 #endif // TEST_DPCPP_BACKEND_PRESENT
@@ -251,11 +252,71 @@ void test_with_bfloat16(std::size_t n)
 }
 #endif // TEST_DPCPP_BACKEND_PRESENT && defined(SYCL_IMPLEMENTATION_INTEL)
 
+#if TEST_DPCPP_BACKEND_PRESENT
+class InclusiveScanBySegmentDoubleResults;
+#endif // TEST_DPCPP_BACKEND_PRESENT
+
+// Values of int and results of double
+template <typename Policy>
+void
+check_int_values_double_results(Policy&& exec, const std::vector<int>& keys, const std::vector<int>& vals,
+                                const std::vector<double>& expected)
+{
+    std::vector<double> res(keys.size());
+    auto res_last = oneapi::dpl::inclusive_scan_by_segment(std::forward<Policy>(exec), keys.begin(), keys.end(),
+                                                           vals.begin(), res.begin(), std::equal_to<>(), std::plus<>());
+    EXPECT_EQ(std::distance(keys.begin(), keys.end()), std::distance(res.begin(), res_last),
+              "wrong return value from inclusive_scan_by_segment with double results, host policy");
+    EXPECT_EQ_N(expected.begin(), res.begin(), res.size(),
+                "wrong effect from inclusive_scan_by_segment with double results, host policy");
+}
+
+void
+test_int_values_double_results()
+{
+    constexpr int n = 1000;
+    std::vector<int> keys(n), vals(n);
+    for (int i = 0; i < n; ++i)
+    {
+        keys[i] = i / 7;
+        vals[i] = i % 5;
+    }
+    std::vector<double> expected(n);
+    inclusive_scan_by_segment_serial(keys.begin(), vals.begin(), expected.begin(), n, std::equal_to<>(),
+                                     std::plus<>());
+
+    check_int_values_double_results(oneapi::dpl::execution::seq, keys, vals, expected);
+    check_int_values_double_results(oneapi::dpl::execution::unseq, keys, vals, expected);
+    check_int_values_double_results(oneapi::dpl::execution::par, keys, vals, expected);
+    check_int_values_double_results(oneapi::dpl::execution::par_unseq, keys, vals, expected);
+
+#if TEST_DPCPP_BACKEND_PRESENT
+    auto policy = TestUtils::get_dpcpp_test_policy();
+    if (TestUtils::has_type_support<double>(policy.queue().get_device()))
+    {
+        TestUtils::usm_data_transfer<sycl::usm::alloc::device, int> dt_helper_keys(policy, keys.begin(), n);
+        TestUtils::usm_data_transfer<sycl::usm::alloc::device, int> dt_helper_vals(policy, vals.begin(), n);
+        TestUtils::usm_data_transfer<sycl::usm::alloc::device, double> dt_helper_res(policy, n);
+        auto res_last = oneapi::dpl::inclusive_scan_by_segment(
+            CLONE_TEST_POLICY_NAME(policy, InclusiveScanBySegmentDoubleResults), dt_helper_keys.get_data(),
+            dt_helper_keys.get_data() + n, dt_helper_vals.get_data(), dt_helper_res.get_data(),
+            std::equal_to<>(), std::plus<>());
+
+        std::vector<double> res(n);
+        dt_helper_res.retrieve_data(res.begin());
+        EXPECT_EQ(n, std::distance(dt_helper_res.get_data(), res_last),
+                  "wrong return value from inclusive_scan_by_segment with double results, device policy");
+        EXPECT_EQ_N(expected.begin(), res.begin(), n,
+                    "wrong effect from inclusive_scan_by_segment with double results, device policy");
+    }
+#endif // TEST_DPCPP_BACKEND_PRESENT
+}
+
 int
 main()
 {
     {
-        using ValueType = ::std::uint64_t;
+        using ValueType = std::uint64_t;
         using BinaryPredicate = UserBinaryPredicate<ValueType>;
         using BinaryOperation = MaxFunctor<ValueType>;
 
@@ -300,6 +361,8 @@ main()
     test_with_bfloat16(1000);
     test_with_bfloat16(35000);
 #endif
+
+    test_int_values_double_results();
 
     return TestUtils::done();
 }
