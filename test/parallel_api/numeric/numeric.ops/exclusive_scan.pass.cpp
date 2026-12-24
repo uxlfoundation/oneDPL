@@ -258,6 +258,50 @@ test_default_operation()
     EXPECT_EQ_N(expected.begin(), out.begin(), in.size(), "wrong result from exclusive_scan without an operation");
 }
 
+// An input element whose conversion to the type of init loses the quantity, which the sum of the elements takes into
+// account: a scan that converts the elements before the operation gives wrong results
+struct LossyItem
+{
+    std::int32_t price;
+    std::int32_t qty;
+    operator std::int64_t() const { return price; }
+};
+
+std::int64_t
+operator+(std::int64_t a, const LossyItem& b)
+{
+    return a + std::int64_t(b.price) * b.qty;
+}
+
+std::int64_t
+operator+(const LossyItem& a, std::int64_t b)
+{
+    return std::int64_t(a.price) * a.qty + b;
+}
+
+std::int64_t
+operator+(const LossyItem& a, const LossyItem& b)
+{
+    return std::int64_t(a.price) * a.qty + std::int64_t(b.price) * b.qty;
+}
+
+template <typename In, typename Init, typename Out, typename Convert>
+void
+test_with_plus_on_host_policies(Init init, Out trash, Convert convert)
+{
+    for (size_t n = 0; n <= TestUtils::get_scan_test_max_n(); n = n <= 16 ? n + 1 : size_t(3.1415 * n))
+    {
+        Sequence<In> in(n, convert);
+        Sequence<Out> expected(n);
+        Sequence<Out> out(n, [&](std::int32_t) { return trash; });
+
+        invoke_on_all_host_policies()(test_exclusive_scan_with_plus<In, Init, Out>(), in.begin(), in.end(), out.begin(), out.end(),
+                                      expected.begin(), expected.end(), in.size(), init, trash);
+        invoke_on_all_host_policies()(test_exclusive_scan_with_plus<In, Init, Out>(), in.cbegin(), in.cend(), out.begin(), out.end(),
+                                      expected.begin(), expected.end(), in.size(), init, trash);
+    }
+}
+
 int
 main()
 {
@@ -273,6 +317,10 @@ main()
                                                        [](std::uint32_t k) { return std::uint32_t{k % 2 == 0}; });
 
     test_default_operation();
+
+    // The elements are added to init as they are, not converted to its type
+    test_with_plus_on_host_policies<LossyItem, std::int64_t, std::int64_t>(
+        5, -666, [](std::uint32_t k) { return LossyItem{std::int32_t(k % 7 + 1), std::int32_t(k % 3 + 2)}; });
 
     test_with_complex(1000);
     test_with_complex(35000);
