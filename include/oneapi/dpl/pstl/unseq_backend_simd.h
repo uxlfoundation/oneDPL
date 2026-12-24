@@ -527,7 +527,7 @@ template <class _InputIterator, class _Size, class _OutputIterator, class _Unary
 std::enable_if_t<__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>,
                  std::pair<_OutputIterator, _Tp>>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
-            _BinaryOperation, /*Inclusive*/ ::std::false_type)
+            _BinaryOperation, /*Inclusive*/ std::false_type)
 {
     _ONEDPL_PRAGMA_SIMD_SCAN(+ : __init)
     for (_Size __i = 0; __i < __n; ++__i)
@@ -536,7 +536,7 @@ __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryO
         _ONEDPL_PRAGMA_SIMD_EXCLUSIVE_SCAN(__init)
         __init += __unary_op(__first[__i]);
     }
-    return ::std::make_pair(__result + __n, __init);
+    return std::make_pair(__result + __n, __init);
 }
 
 // As soon as we cannot call __binary_op in "combiner" we create a wrapper over _Tp to encapsulate __binary_op
@@ -572,7 +572,7 @@ template <class _InputIterator, class _Size, class _OutputIterator, class _Unary
 std::enable_if_t<!__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>,
                  std::pair<_OutputIterator, _Tp>>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
-            _BinaryOperation __binary_op, /*Inclusive*/ ::std::false_type)
+            _BinaryOperation __binary_op, /*Inclusive*/ std::false_type)
 {
     using _CombinerType = _Combiner<_Tp, _BinaryOperation>;
     _CombinerType __init_{__init, &__binary_op};
@@ -587,7 +587,7 @@ __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryO
         _ONEDPL_PRAGMA_FORCEINLINE
         __init_.__value = __binary_op(__init_.__value, __unary_op(__first[__i]));
     }
-    return ::std::make_pair(__result + __n, __init_.__value);
+    return std::make_pair(__result + __n, __init_.__value);
 }
 
 // Inclusive scan for "+" and arithmetic types
@@ -596,7 +596,7 @@ template <class _InputIterator, class _Size, class _OutputIterator, class _Unary
 std::enable_if_t<__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>,
                  std::pair<_OutputIterator, _Tp>>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
-            _BinaryOperation, /*Inclusive*/ ::std::true_type)
+            _BinaryOperation, /*Inclusive*/ std::true_type)
 {
     _ONEDPL_PRAGMA_SIMD_SCAN(+ : __init)
     for (_Size __i = 0; __i < __n; ++__i)
@@ -605,7 +605,7 @@ __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryO
         _ONEDPL_PRAGMA_SIMD_INCLUSIVE_SCAN(__init)
         __result[__i] = __init;
     }
-    return ::std::make_pair(__result + __n, __init);
+    return std::make_pair(__result + __n, __init);
 }
 
 // Inclusive scan for other binary operations and types
@@ -614,7 +614,7 @@ template <class _InputIterator, class _Size, class _OutputIterator, class _Unary
 std::enable_if_t<!__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>,
                  std::pair<_OutputIterator, _Tp>>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
-            _BinaryOperation __binary_op, ::std::true_type)
+            _BinaryOperation __binary_op, std::true_type)
 {
     using _CombinerType = _Combiner<_Tp, _BinaryOperation>;
     _CombinerType __init_{__init, &__binary_op};
@@ -629,7 +629,7 @@ __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryO
         _ONEDPL_PRAGMA_SIMD_INCLUSIVE_SCAN(__init_)
         __result[__i] = __init_.__value;
     }
-    return ::std::make_pair(__result + __n, __init_.__value);
+    return std::make_pair(__result + __n, __init_.__value);
 }
 
 template <typename _Iterator, typename _ValueType = typename std::iterator_traits<_Iterator>::value_type,
