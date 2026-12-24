@@ -211,32 +211,26 @@ using is_arithmetic_udop = ::std::integral_constant<bool, ::std::is_arithmetic_v
 // [violation] - default ctor of T shall set the identity value for binary_op.
 template <class _RandomAccessIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation,
           class _Inclusive>
-::std::enable_if_t<!is_arithmetic_udop<_Tp, _BinaryOperation>::value, ::std::pair<_OutputIterator, _Tp>>
+std::pair<_OutputIterator, _Tp>
 __brick_transform_scan(_RandomAccessIterator __first, _RandomAccessIterator __last, _OutputIterator __result,
                        _UnaryOperation __unary_op, _Tp __init, _BinaryOperation __binary_op, _Inclusive,
-                       /*is_vector=*/::std::true_type) noexcept
+                       /*is_vector=*/std::true_type) noexcept
 {
 #if _ONEDPL_UDS_PRESENT // PSTL_UDS_PRESENT
-    if (_Inclusive() || !oneapi::dpl::__internal::__iterators_possibly_equal(__first, __result))
+    // The SIMD scan takes a value-initialized _Tp for the identity of the operation, which is not known for a user
+    // defined operation on an arithmetic _Tp
+    if constexpr (!is_arithmetic_udop<_Tp, _BinaryOperation>::value)
     {
-        return __unseq_backend::__simd_scan(__first, __last - __first, __result, __unary_op, __init, __binary_op,
-                                            _Inclusive());
+        if (_Inclusive() || !oneapi::dpl::__internal::__iterators_possibly_equal(__first, __result))
+        {
+            return __unseq_backend::__simd_scan(__first, __last - __first, __result, __unary_op, __init, __binary_op,
+                                                _Inclusive());
+        }
     }
 #endif
     // We need to call serial brick here to call function for inclusive and exclusive scan that depends on _Inclusive() value
     return __internal::__brick_transform_scan(__first, __last, __result, __unary_op, __init, __binary_op, _Inclusive(),
-                                              /*is_vector=*/::std::false_type());
-}
-
-template <class _RandomAccessIterator, class _OutputIterator, class _UnaryOperation, class _Tp, class _BinaryOperation,
-          class _Inclusive>
-::std::enable_if_t<is_arithmetic_udop<_Tp, _BinaryOperation>::value, ::std::pair<_OutputIterator, _Tp>>
-__brick_transform_scan(_RandomAccessIterator __first, _RandomAccessIterator __last, _OutputIterator __result,
-                       _UnaryOperation __unary_op, _Tp __init, _BinaryOperation __binary_op, _Inclusive,
-                       /*is_vector=*/::std::true_type) noexcept
-{
-    return __internal::__brick_transform_scan(__first, __last, __result, __unary_op, __init, __binary_op, _Inclusive(),
-                                              /*is_vector=*/::std::false_type());
+                                              /*is_vector=*/std::false_type());
 }
 
 template <class _Tag, class _ExecutionPolicy, class _ForwardIterator, class _OutputIterator, class _UnaryOperation,
