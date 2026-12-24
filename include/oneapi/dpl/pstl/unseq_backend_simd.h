@@ -511,10 +511,21 @@ __simd_transform_reduce(_Size __n, _Tp __init, _BinaryOperation __binary_op, _Un
     return std::move(__init);
 }
 
+// The scan of "+" adds an element to an arithmetic _Tp with "+=". It is the operation only if the element is a _Tp
+// for std::plus<_Tp>, which would convert an element of another type to _Tp first, or arithmetic for std::plus<>, for
+// which "+=" would convert an element of a class type; otherwise the scan calls the operation
+template <typename _Tp, typename _BinaryOperation, typename _UnaryOperation, typename _InputIterator,
+          typename _Element = std::decay_t<
+              std::invoke_result_t<_UnaryOperation&, typename std::iterator_traits<_InputIterator>::reference>>>
+inline constexpr bool __is_simd_scan_plus_v =
+    std::is_arithmetic_v<_Tp> && ((std::is_same_v<_BinaryOperation, std::plus<_Tp>> && std::is_same_v<_Element, _Tp>) ||
+                                  (std::is_same_v<_BinaryOperation, std::plus<>> && std::is_arithmetic_v<_Element>));
+
 // Exclusive scan for "+" and arithmetic types
 template <class _InputIterator, class _Size, class _OutputIterator, class _UnaryOperation, class _Tp,
           class _BinaryOperation>
-::std::enable_if_t<is_arithmetic_plus_v<_Tp, _BinaryOperation>, ::std::pair<_OutputIterator, _Tp>>
+std::enable_if_t<__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>,
+                 std::pair<_OutputIterator, _Tp>>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
             _BinaryOperation, /*Inclusive*/ ::std::false_type)
 {
@@ -558,7 +569,8 @@ struct _Combiner
 // Exclusive scan for other binary operations and types
 template <class _InputIterator, class _Size, class _OutputIterator, class _UnaryOperation, class _Tp,
           class _BinaryOperation>
-::std::enable_if_t<!is_arithmetic_plus_v<_Tp, _BinaryOperation>, ::std::pair<_OutputIterator, _Tp>>
+std::enable_if_t<!__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>,
+                 std::pair<_OutputIterator, _Tp>>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
             _BinaryOperation __binary_op, /*Inclusive*/ ::std::false_type)
 {
@@ -581,7 +593,8 @@ __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryO
 // Inclusive scan for "+" and arithmetic types
 template <class _InputIterator, class _Size, class _OutputIterator, class _UnaryOperation, class _Tp,
           class _BinaryOperation>
-::std::enable_if_t<is_arithmetic_plus_v<_Tp, _BinaryOperation>, ::std::pair<_OutputIterator, _Tp>>
+std::enable_if_t<__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>,
+                 std::pair<_OutputIterator, _Tp>>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
             _BinaryOperation, /*Inclusive*/ ::std::true_type)
 {
@@ -598,7 +611,8 @@ __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryO
 // Inclusive scan for other binary operations and types
 template <class _InputIterator, class _Size, class _OutputIterator, class _UnaryOperation, class _Tp,
           class _BinaryOperation>
-::std::enable_if_t<!is_arithmetic_plus_v<_Tp, _BinaryOperation>, ::std::pair<_OutputIterator, _Tp>>
+std::enable_if_t<!__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>,
+                 std::pair<_OutputIterator, _Tp>>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
             _BinaryOperation __binary_op, ::std::true_type)
 {
