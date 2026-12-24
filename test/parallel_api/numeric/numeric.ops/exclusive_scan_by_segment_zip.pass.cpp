@@ -25,6 +25,42 @@
 
 #include <functional>
 #include <iostream>
+#include <vector>
+
+// Zipped values with a host policy: a parallel scan may combine two input elements, which are tuples of references
+template <typename Policy>
+void
+test_host_policy(Policy&& exec)
+{
+    constexpr int n = 1000;
+    constexpr int segment_size = 7;
+
+    std::vector<int> keys(n), values1(n), values2(n), output_values1(n), output_values2(n);
+    for (int i = 0; i < n; ++i)
+    {
+        keys[i] = i / segment_size;
+        values1[i] = i % 5;
+        values2[i] = i % 3;
+    }
+
+    auto begin_vals_in = oneapi::dpl::make_zip_iterator(values1.begin(), values2.begin());
+    auto begin_vals_out = oneapi::dpl::make_zip_iterator(output_values1.begin(), output_values2.begin());
+    oneapi::dpl::exclusive_scan_by_segment(std::forward<Policy>(exec), keys.begin(), keys.end(), begin_vals_in,
+                                           begin_vals_out, std::make_tuple(int(1), int(1)), std::equal_to<>(),
+                                           TestUtils::TupleAddFunctor1());
+
+    std::vector<int> exp_values1(n), exp_values2(n);
+    for (int i = 0; i < n; ++i)
+    {
+        const bool segment_head = i % segment_size == 0;
+        exp_values1[i] = segment_head ? 1 : exp_values1[i - 1] + values1[i - 1];
+        exp_values2[i] = segment_head ? 1 : exp_values2[i - 1] + values2[i - 1];
+    }
+    EXPECT_EQ_N(exp_values1.begin(), output_values1.begin(), n,
+                "wrong values1 from exclusive_scan_by_segment with a host policy");
+    EXPECT_EQ_N(exp_values2.begin(), output_values2.begin(), n,
+                "wrong values2 from exclusive_scan_by_segment with a host policy");
+}
 
 #if TEST_DPCPP_BACKEND_PRESENT
 #include "support/sycl_alloc_utils.h"
@@ -102,6 +138,11 @@ void test_impl(Policy&& exec)
 
 int main()
 {
+    test_host_policy(oneapi::dpl::execution::seq);
+    test_host_policy(oneapi::dpl::execution::unseq);
+    test_host_policy(oneapi::dpl::execution::par);
+    test_host_policy(oneapi::dpl::execution::par_unseq);
+
 #if TEST_DPCPP_BACKEND_PRESENT
 
     auto policy = TestUtils::get_dpcpp_test_policy();
@@ -112,5 +153,5 @@ int main()
 #endif
 #endif // TEST_DPCPP_BACKEND_PRESENT
 
-    return TestUtils::done(TEST_DPCPP_BACKEND_PRESENT);
+    return TestUtils::done();
 }
