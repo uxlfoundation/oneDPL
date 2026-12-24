@@ -33,26 +33,22 @@ template <typename In, typename Init, typename Out>
 struct test_exclusive_scan_with_plus
 {
     template <typename Policy, typename Iterator1, typename Iterator2, typename Iterator3, typename Size, typename T>
-    std::enable_if_t<!TestUtils::is_reverse_v<Iterator1> || std::is_same_v<Iterator1, Iterator2>>
+    void
     operator()(Policy&& exec, Iterator1 in_first, Iterator1 in_last, Iterator2 out_first, Iterator2 out_last,
                Iterator3 expected_first, Iterator3 /* expected_last */, Size n, T init, T trash)
     {
         using namespace std;
 
-        exclusive_scan_serial(in_first, in_last, expected_first, init);
-        auto orr = exclusive_scan(std::forward<Policy>(exec), in_first, in_last, out_first, init);
-        EXPECT_TRUE(out_last == orr, "exclusive_scan returned wrong iterator");
-        EXPECT_EQ_N(expected_first, out_first, n, "wrong result from exclusive_scan");
-        std::fill_n(out_first, n, trash);
-    }
-    // exclusive_scan with reverse_iterator between different iterator types results in a compilation error even if
-    // the call should be valid. Please see: https://github.com/uxlfoundation/oneDPL/issues/2296
-    template <typename Policy, typename Iterator1, typename Iterator2, typename Iterator3, typename Size, typename T>
-    std::enable_if_t<TestUtils::is_reverse_v<Iterator1> && !std::is_same_v<Iterator1, Iterator2>>
-    operator()(Policy&& /*exec*/, Iterator1 /*in_first*/, Iterator1 /*in_last*/, Iterator2 /*out_first*/,
-               Iterator2 /*out_last*/, Iterator3 /*expected_first*/, Iterator3 /*expected_last*/, Size /*n*/,
-               T /*init*/, T /*trash*/)
-    {
+        // exclusive_scan with reverse_iterator between different iterator types results in a compilation error even if
+        // the call should be valid. Please see: https://github.com/uxlfoundation/oneDPL/issues/2296
+        if constexpr (!TestUtils::is_reverse_v<Iterator1> || std::is_same_v<Iterator1, Iterator2>)
+        {
+            exclusive_scan_serial(in_first, in_last, expected_first, init);
+            auto orr = exclusive_scan(std::forward<Policy>(exec), in_first, in_last, out_first, init);
+            EXPECT_TRUE(out_last == orr, "exclusive_scan returned wrong iterator");
+            EXPECT_EQ_N(expected_first, out_first, n, "wrong result from exclusive_scan");
+            std::fill_n(out_first, n, trash);
+        }
     }
 };
 
