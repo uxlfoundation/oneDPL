@@ -620,6 +620,8 @@ __dpl_mul_hi_u64(std::uint64_t __a, std::uint64_t __b) noexcept
 {
 #if _ONEDPL_BACKEND_SYCL && !_ONEDPL_SYCL2020_MUL_HI_BROKEN
     return sycl::mul_hi(__a, __b);
+#elif defined(__SIZEOF_INT128__) && !_ONEDPL_BACKEND_SYCL
+    return static_cast<std::uint64_t>((__uint128_t(__a) * __b) >> 64);
 #else
     const std::uint64_t __a_lo = __a & 0xffffffffu, __a_hi = __a >> 32;
     const std::uint64_t __b_lo = __b & 0xffffffffu, __b_hi = __b >> 32;

@@ -208,6 +208,10 @@ test_bin_arithmetic()
     test_even_bin_arithmetic<13, U>({0, width - 1, width, 2 * width - 1, 2 * width, 2 * width + 1, 3 * width - 1,
                                      3 * width, 4 * width - 1, 4 * width},
                                     U{0}, 4 * width, {2, 2, 3, 2});
+    // Each edge is exact, but the reciprocal of the odd width needs rounding.
+    const U odd_width = width + 1;
+    test_even_bin_arithmetic<42, U>({odd_width - 1, odd_width, 2 * odd_width - 1, 2 * odd_width}, U{0}, 3 * odd_width,
+                                    {1, 2, 1});
     // A non-divisible range, with bin edges at minimum + k * width + 1
     test_even_bin_arithmetic<14, U>(
         {17 + width, 18 + width, 17 + 2 * width, 18 + 2 * width, 17 + 3 * width, 18 + 3 * width, 17 + 4 * width}, U{17},
