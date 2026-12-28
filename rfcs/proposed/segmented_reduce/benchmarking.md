@@ -58,7 +58,7 @@ Table of contents:
   - [B.1 File format of the segments](#b1-file-format-of-the-segments)
   - [B.2 Preparation of the data, step by step](#b2-preparation-of-the-data-step-by-step)
   - [B.3 Delivery of the data](#b3-delivery-of-the-data)
-  - [B.4 Reference inputs by cell](#b4-reference-inputs-by-cell)
+  - [B.4 Reference inputs by layout kind](#b4-reference-inputs-by-layout-kind)
 - [Appendix C. Proposed configuration files](#appendix-c-proposed-configuration-files)
 - [Appendix D. Review of existing benchmarks of segmented
   reduction](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)
@@ -723,8 +723,9 @@ Based on these findings, this RFC makes the following recommendations for the be
 - select the fixed-length workloads from documented applications, complemented by systematic parameter sweeps;
 - consider the data types and the reduction operations independently of the segment layouts;
 - ensure the reproducibility and the comparability of the benchmark inputs across implementations;
-- use the original reference layouts and the reference inputs by cell ([Appendix B.4](#b4-reference-inputs-by-cell)),
-  where practical, to investigate the limits of the coverage by synthetic workloads;
+- use the original reference layouts and the reference inputs by layout kind ([Appendix
+  B.4](#b4-reference-inputs-by-layout-kind)), where practical, to investigate the limits of the coverage by synthetic
+  workloads;
 - keep the workload selection independent of the current algorithm implementation and its dispatch thresholds;
 - do not use the frequencies of the workload classes among the reference inputs or the matrices of a collection as
   weights of production workloads.
@@ -1362,8 +1363,9 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
 - **Layout kinds without a preset.** The kinds 6 (segments and elements in S and W), 9 (T and S with a tail into W) and
   12 (a tail through W up to D) have no core preset, although the matrices of kind 12 hold 32.6 % of all elements of the
   collection. In tier I the kinds 3 and 5 (249 and 106 matrices) have none either. The extended preset multi_scale does
-  not close the gap: W and D hold 8.79 % and 9.18 % of its elements, just below the 10 % of the rule. Presets of these
-  kinds are candidates of the extended set.
+  not close the gap: W and D hold 8.79 % and 9.18 % of its elements, just below the 10 % of the rule. The reference
+  inputs by layout kind ([Appendix B.4](#b4-reference-inputs-by-layout-kind)) contain all of these kinds and tiers;
+  presets of these kinds are candidates of the extended set.
 - **The edges of two classes.** The presets mostly_empty (81.25 % empty) and giant (90 % in one segment) lie at the
   lower edge of their classes, whose members reach 96.7 % and 97.7 %. The extended values, a dominant share of 99 %
   ([Section 5.2](#52-offsets-generator)) and other empty shares ([Section 5.3.8](#538-extended-and-real-data-coverage)),
@@ -1405,7 +1407,7 @@ and [Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-sel
 | Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500, which four real distributions exceed considerably ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) |
 | Element shares at a fixed mean | The extended presets shifted and multi_scale complement broad_8: all three have the mean length 8 and differ in how their elements are spread over the length classes; the comparison is described below the table, the configurations are in [Appendix C](#appendix-c-proposed-configuration-files) |
 | Empty fraction and order | Empty shares of about 12 %, 18 % and 83 %; runs of empty segments of a limited length, long segments placed together, correlated neighboring lengths |
-| Real layouts | Run the original reference layouts and the reference inputs by cell ([Table B1](#table-b1)), which add the tiers I and II; both are loaded from files ([Appendix B.1](#b1-file-format-of-the-segments)); keep the checksums of the data and the records of their license and origin |
+| Real layouts | Run the original reference layouts and the reference inputs by layout kind ([Table B1](#table-b1)), which add the tiers I and II and the kinds without a core preset; both are loaded from files ([Appendix B.1](#b1-file-format-of-the-segments)); keep the checksums of the data and the records of their license and origin |
 | Type / operation | Selected mixed precision, wider types and nontrivial operations motivated by #2902. ([S1][s1]) |
 
 **Element shares at a fixed mean.** broad_8, shifted and multi_scale are compared at the same N and M (8,192 segments at
@@ -1693,7 +1695,7 @@ needed. The text after the table says what counts as validated coverage.
 |---|---|
 | 1. Setup checks | Offsets generator: exact N and M, valid offsets, reproducibility, and the same multiset of lengths in the two layouts of the ordering pair (empty_pair). Fixed-length benchmark: validated L and M, N=L*M checked for overflow, no allocation of offsets. Both: the same values and the same segment boundaries in the comparisons of the two overloads. |
 | 2. Baseline runs | Stable timings and the measured elapsed time of the benchmark suite on the supported devices |
-| 3. Real-data validation (optional) | Where the real files are available, compare the ratios of the old time to the new time on the original reference layouts, on the reference inputs by cell ([Table B1](#table-b1)) and on the synthetic families; investigate regressions or performance regimes not reproduced by the core benchmark |
+| 3. Real-data validation (optional) | Where the real files are available, compare the ratios of the old time to the new time on the original reference layouts, on the reference inputs by layout kind ([Table B1](#table-b1)) and on the synthetic families; investigate regressions or performance regimes not reproduced by the core benchmark |
 | 4. Optimization experiments | Evaluate implementation alternatives or disable optional optimizations; record which workloads distinguish them |
 | 5. Review the benchmark suite | Add or replace points for the coverage gaps and the missed regimes of practical relevance; remove redundant points only with evidence |
 
@@ -1716,8 +1718,8 @@ coverage.
 The terms and the scope of this requirement are the following:
 
 - **Reference workload.** A reference workload is one of the original reference layouts or of the reference inputs by
-  cell of step 3 ([Appendix B](#appendix-b-real-data-files)); its size tier and length class give its cell ([Table
-  5](#table-5)).
+  layout kind of step 3 ([Appendix B](#appendix-b-real-data-files)); its size tier and length class give its cell
+  ([Table 5](#table-5)).
 - **Relevant core benchmark point.** Before the measurement, identify for each reference workload and change under test
   its relevant core benchmark points: points of the same overload that vary or hold the workload property under
   investigation. The size tier, the length class and the layout kind of the workload ([Table 17](#table-17), [Table
@@ -1823,7 +1825,7 @@ the purpose of each mode. A layout count is not an execution cost; the list belo
 |---|---|---|
 | Core benchmark | 41 offsets + 27 fixed-length = 68 (in which runs it is included is not decided, [Section 5.5.2](#552-implementation-status)) | Routine regression checks once the execution cost is validated |
 | Extended | Not finalized | On-demand sweeps and type/operation coverage; selected warm-cache and boundary cases |
-| Real data | The real files of [Appendix B](#appendix-b-real-data-files): the 15 real reference inputs and the 16 reference inputs by cell ([Table B1](#table-b1)) | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
+| Real data | The real files of [Appendix B](#appendix-b-real-data-files): the 15 real reference inputs and the 43 reference inputs by layout kind ([Table B1](#table-b1)), 57 in all, as `rail4284` is in both | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
 
 About the execution cost of these modes:
 
@@ -1880,8 +1882,8 @@ Data and inputs:
   Garland do ([S56][s56]). For the description of the workloads, [Appendix
   H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) already covers the whole collection;
   the question concerns only the real files that the benchmark measures ([Appendix B](#appendix-b-real-data-files)).
-  [Appendix B.4](#b4-reference-inputs-by-cell) proposes 16 more matrices, one or two per cell of the map, for the
-  real-data validation.
+  [Appendix B.4](#b4-reference-inputs-by-layout-kind) proposes 43 matrices, one or more for every layout kind in every
+  size tier in which it occurs, for the real-data validation.
 - **Values of the real inputs.** Whether to take the values of the real inputs from the matrices instead of generating
   them: for a sum of floating-point values this is not expected to change the performance, but for operations whose work
   depends on the values (e.g. the minimum with its position) it may.
@@ -2181,50 +2183,79 @@ What this means for the oneDPL benchmarks:
 - Since the routine benchmark suite runs only generated layouts, the files are needed only for the coverage validation
   and for runs on demand. So the second option suffices and no data repository is needed.
 
-### B.4 Reference inputs by cell
+### B.4 Reference inputs by layout kind
 
-The 15 real reference inputs are all in tier III ([Section 4.1](#41-reference-layouts)). For the optional real-data
-validation (step 3 of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)), [Table B1](#table-b1) adds 16
-matrices of the SuiteSparse Matrix Collection, so that every populated cell of the map of [Table 6](#table-6) has real
-inputs:
+The 15 real reference inputs are all in tier III ([Section 4.1](#41-reference-layouts)) and in six of the 12 layout
+kinds ([Table 7](#table-7)), seven of them in kind 5. For the optional real-data validation (step 3 of [Section
+6.3.1](#631-validation-of-the-core-benchmark-coverage)), [Table B1](#table-b1) gives 43 matrices of the SuiteSparse
+Matrix Collection. One rule, without manual choices, selects them so that every layout kind has real inputs in every
+size tier in which it occurs:
 
-- **Candidates.** The matrices of the cell that are distinct problems (a flag of the index) and are not among the 15
-  real reference inputs, ranked by the Euclidean distance from the center of the cell in the plane of the logarithms of
-  N and of the element-weighted median row length (a length below 1 counts as 1). The center is the median N and the
-  median length of the cell ([Appendix H.1](#h1-method)); ties are broken by the order of the index. The three nearest
-  candidates are considered.
-- **Cells without a real reference input.** The nearest candidate, and the nearer of the two others whose layout
-  (homogeneous or mixed) differs from that of the nearest one, or the second nearest if both have its layout. The cell
-  II-D has only these two matrices.
-- **Cells with real reference inputs.** III-W, whose reference input `dense2` is generated, gets two matrices by the
-  same rule. III-T and III-D get one matrix each, chosen by judgment among the three nearest candidates: `roadNet-CA` in
-  III-T, and `bibd_19_9` in III-D, where the nearest candidate, `rail2586`, is of the same family as the reference input
-  `rail4284`. These two are the only manual choices. III-S has 12 reference inputs and needs none.
-- **Preparation.** The archives take about 54 MB; they are prepared as in
-  [B.2](#b2-preparation-of-the-data-step-by-step), from the same source.
+- **Population.** The 2,467 distinct problems with at least 256 elements. The inputs have at most 2<sup>27</sup>
+  elements.
+- **Represented matrices.** An input represents the matrices of its size tier at a distance d of at most 1, i.e. those
+  whose segment lengths differ from its own on average by no more than a factor of two ([Appendix H.1](#h1-method)).
+- **First input.** The 12 kinds occur in 31 combinations of a kind and a size tier. Every combination gets its typical
+  matrix, the one with the smallest mean of `d + |log2(N1 / N2)| / 2` over the matrices of the combination.
+- **Further inputs.** While the inputs of a combination represent less than half of its matrices, the matrix that
+  represents the most of the others is added. The order of the index breaks ties.
+- **Result.** The 43 inputs represent 86.7 % of the population and at least 60.7 % of every kind; the 15 real reference
+  inputs alone represent 30.0 % of the population. Random sets of 43 matrices represent almost as much of the population
+  (85.5 % on average over 40 draws), because the kinds 3 and 5 are so frequent, but they miss the rare kinds: they
+  represent 1.5 % of their worst kind on average, and 17.9 % in the best draw.
+- **Preparation.** The archives take about 342 MB; they are prepared as in
+  [B.2](#b2-preparation-of-the-data-step-by-step), from the same source. `rail4284` is also one of the 15 real reference
+  inputs.
 
-<a id="table-b1"></a>**Table B1. Reference inputs by cell.** One row per matrix: its cell, its name in the collection,
-the kind of its problem, its number of elements N, its element-weighted median row length, its layout (homogeneous or
-mixed, and the class of the distribution of [Table 3](#table-3)), and the size of its archive. ([S4][s4])
+<a id="table-b1"></a>**Table B1. Reference inputs by layout kind.** One row per matrix: its layout kind ([Table
+7](#table-7)) and size tier, its name in the collection, the kind of its problem, its numbers of elements N and of
+segments M, its mean and its longest segment, and the size of its archive. ([S4][s4])
 
-| Cell | Matrix | Kind | N | Median length | Layout | Archive |
-|---|---|---|---:|---:|---|---:|
-| I-T | `LPnetlib/lpi_mondou2` | linear programming | 1,208 | 4 | mixed, moderate spread | 6 KB |
-| I-T | `JGD_Relat/relat5` | combinatorial | 1,058 | 4 | homogeneous, moderate spread | 3 KB |
-| I-S | `HB/dwt_221` | structural | 1,629 | 8 | homogeneous, narrow | 2 KB |
-| I-S | `HB/bcspwr04` | power network | 1,612 | 8 | mixed, moderate spread | 3 KB |
-| II-T | `JGD_Homology/cis-n4c6-b3` | combinatorial | 23,880 | 4 | homogeneous, fixed | 72 KB |
-| II-T | `Hamm/add32` | circuit simulation | 23,884 | 4 | mixed, moderate spread | 245 KB |
-| II-S | `Meszaros/fxm2-16` | linear programming | 32,972 | 13 | mixed, moderate spread | 140 KB |
-| II-S | `DIMACS10/data` | undirected graph | 30,186 | 13 | homogeneous, narrow | 35 KB |
-| II-W | `JGD_BIBD/bibd_14_7` | combinatorial | 72,072 | 792 | homogeneous, fixed | 154 KB |
-| II-W | `LPnetlib/lpi_bgindy` | linear programming | 66,266 | 756 | mixed, heavy tail | 258 KB |
-| II-D | `LPnetlib/lp_fit2d` | linear programming | 129,042 | 6,423 | mixed, moderate spread | 336 KB |
-| II-D | `Meszaros/p6000` | linear programming | 19,826 | 5,849 | mixed, heavy tail | 95 KB |
-| III-T | `SNAP/roadNet-CA` | undirected graph | 5,533,214 | 3 | homogeneous, moderate spread | 10.4 MB |
-| III-W | `DIMACS10/kron_g500-logn16` | undirected multigraph | 4,912,469 | 646 | mixed, heavy tail | 8.2 MB |
-| III-W | `TSOPF/TSOPF_RS_b678_c1` | power network | 4,396,289 | 512 | homogeneous, moderate spread | 26.8 MB |
-| III-D | `JGD_BIBD/bibd_19_9` | combinatorial | 3,325,608 | 19,448 | homogeneous, fixed | 7.7 MB |
+| Kind | Tier | Matrix | Problem | N | M | Mean length | Longest | Archive |
+|---:|---|---|---|---:|---:|---:|---:|---:|
+| 1 | I | `Rommes/M10PI_n1` | eigenvalue / model reduction | 1,317 | 528 | 2.5 | 8 | 11 KB |
+| 1 | II | `JGD_Homology/cis-n4c6-b3` | combinatorial | 23,880 | 5,970 | 4.0 | 4 | 72 KB |
+| 1 | III | `DIMACS10/hugetrace-00000` | undirected graph | 13,758,266 | 4,588,484 | 3.0 | 3 | 43.4 MB |
+| 2 | I | `LPnetlib/lpi_box1` | linear programming | 651 | 231 | 2.8 | 34 | 4 KB |
+| 2 | II | `Pajek/Erdos982` | undirected graph | 14,750 | 5,822 | 2.5 | 61 | 68 KB |
+| 2 | III | `Mittelmann/sgpf5y6` | linear programming | 831,976 | 246,077 | 3.4 | 61 | 3.1 MB |
+| 3 | I | `LPnetlib/lpi_bgdbg1` | linear programming | 1,662 | 348 | 4.8 | 29 | 7 KB |
+| 3 | II | `Hollinger/jan99jac020` | economic | 38,692 | 6,774 | 5.7 | 68 | 292 KB |
+| 3 | III | `DIMACS10/nm2010` | undirected weighted graph | 830,970 | 168,609 | 4.9 | 206 | 5.0 MB |
+| 4 | I | `JGD_Forest/TF11` | combinatorial | 1,607 | 216 | 7.4 | 20 | 5 KB |
+| 4 | II | `LPnetlib/lp_80bau3b` | linear programming | 23,264 | 2,262 | 10.3 | 113 | 120 KB |
+| 4 | III | `Hollinger/g7jac180` | economic | 747,276 | 53,370 | 14.0 | 153 | 7.5 MB |
+| 4 | III | `Mulvey/finan512` | economic | 596,992 | 74,752 | 8.0 | 55 | 3.6 MB |
+| 5 | I | `HB/dwt_209` | structural | 1,743 | 209 | 8.3 | 17 | 3 KB |
+| 5 | II | `ML_Graph/YaleB_10NN` | undirected weighted graph | 34,808 | 2,414 | 14.4 | 53 | 208 KB |
+| 5 | III | `VLSI/nv1` | semiconductor device | 2,449,194 | 75,468 | 32.5 | 122 | 15.5 MB |
+| 6 | II | `HB/mbeacxc` | economic | 49,920 | 496 | 100.6 | 484 | 269 KB |
+| 6 | III | `Mycielski/mycielskian13` | undirected graph | 1,227,742 | 6,143 | 199.9 | 3,071 | 1.5 MB |
+| 7 | II | `JGD_BIBD/bibd_14_7` | combinatorial | 72,072 | 91 | 792.0 | 792 | 154 KB |
+| 7 | II | `Meszaros/air02` | linear programming | 61,555 | 50 | 1,231.1 | 3,729 | 154 KB |
+| 7 | III | `JGD_Groebner/c8_mat11` | combinatorial | 2,462,970 | 4,562 | 539.9 | 1,255 | 13.2 MB |
+| 7 | III | `Meszaros/t0331-4l` | linear programming | 430,982 | 664 | 649.1 | 1,936 | 1.1 MB |
+| 8 | II | `LPnetlib/lp_fit2d` | linear programming | 129,042 | 25 | 5,161.7 | 10,500 | 336 KB |
+| 8 | III | `Mittelmann/rail4284` | linear programming | 11,284,032 | 4,284 | 2,634.0 | 56,182 | 28.8 MB |
+| 8 | III | `Mittelmann/rail582` | linear programming | 402,290 | 582 | 691.2 | 8,920 | 1.0 MB |
+| 9 | I | `LPnetlib/lp_standata` | linear programming | 3,230 | 359 | 9.0 | 745 | 13 KB |
+| 9 | II | `Schenk_IBMNA/c-33` | optimization | 56,123 | 6,317 | 8.9 | 986 | 231 KB |
+| 9 | III | `Schenk_IBMNA/c-67` | optimization | 531,935 | 57,975 | 9.2 | 2,346 | 2.4 MB |
+| 10 | I | `VDOL/tumorAntiAngiogenesis_2` | optimal control | 2,699 | 305 | 8.8 | 301 | 20 KB |
+| 10 | II | `Bates/Chem97Zt` | statistical / mathematical | 62,044 | 2,541 | 24.4 | 969 | 130 KB |
+| 10 | II | `DIMACS10/vsp_c-30_data_data` | random unweighted graph | 124,368 | 11,023 | 11.3 | 2,109 | 147 KB |
+| 10 | III | `PARSEC/Ga10As10H30` | quantum chemistry | 6,115,633 | 113,081 | 54.1 | 698 | 24.7 MB |
+| 10 | III | `PowerSystem/power197k` | power network | 3,698,357 | 197,156 | 18.8 | 1,000 | 13.4 MB |
+| 11 | II | `Shen/shermanACb` | 2D/3D | 145,149 | 18,510 | 7.8 | 10,405 | 774 KB |
+| 11 | III | `Sandia/ASIC_320k` | circuit simulation | 2,635,364 | 321,821 | 8.2 | 203,800 | 11.3 MB |
+| 11 | III | `QY/case39` | power network | 1,042,160 | 40,216 | 25.9 | 20,024 | 70.8 MB |
+| 11 | III | `MAWI/mawi_201512012345` | undirected weighted graph | 38,040,320 | 18,571,154 | 2.0 | 16,399,896 | 54.1 MB |
+| 12 | II | `LPnetlib/lp_d6cube` | linear programming | 37,704 | 415 | 90.9 | 6,184 | 113 KB |
+| 12 | III | `DIMACS10/kron_g500-logn16` | undirected multigraph | 4,912,469 | 65,536 | 75.0 | 17,998 | 8.2 MB |
+| 12 | III | `TSOPF/TSOPF_FS_b300` | power network | 4,400,122 | 29,214 | 150.6 | 13,942 | 16.4 MB |
+| 12 | III | `Gupta/gupta1` | optimization | 2,164,210 | 31,802 | 68.1 | 8,413 | 2.9 MB |
+| 12 | III | `Kamvar/Stanford` | directed graph | 2,312,497 | 281,903 | 8.2 | 38,606 | 9.7 MB |
+| 12 | III | `LPnetlib/lp_osa_14` | linear programming | 317,097 | 2,337 | 135.7 | 38,336 | 1.2 MB |
 
 ## Appendix C. Proposed configuration files
 
@@ -2393,9 +2424,9 @@ this appendix applies them to all 2,904 matrices of the SuiteSparse Matrix Colle
 - **Weights.** A count of matrices counts every matrix once. The shares of all segments and of all elements are taken
   over the segments and the elements of all matrices together, so the largest matrices dominate them.
 - **Medians of a cell.** The median N and the median length of a cell ([Table 17](#table-17), [Section
-  5.3.3](#533-numerical-calibration), [Appendix B.4](#b4-reference-inputs-by-cell)) are medians over the matrices of the
-  cell: of their numbers of elements N and of their element-weighted median row lengths. Every matrix gives one
-  observation to each median; for an even number of observations the two middle values are averaged.
+  5.3.3](#533-numerical-calibration)) are medians over the matrices of the cell: of their numbers of elements N and of
+  their element-weighted median row lengths. Every matrix gives one observation to each median; for an even number of
+  observations the two middle values are averaged.
 - **Distinct problems.** The index marks 330 matrices as subsequent problems of a sequence or as duplicates; the counts
   of distinct problems leave them out.
 - **Layout kinds.** Every matrix has one of the 12 layout kinds, by the rule of [Table 7](#table-7).
