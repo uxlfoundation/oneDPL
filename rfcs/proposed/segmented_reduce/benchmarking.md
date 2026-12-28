@@ -2269,6 +2269,10 @@ this appendix applies them to all 2,904 matrices of the SuiteSparse Matrix Colle
   each.
 - **Weights.** A count of matrices counts every matrix once. The shares of all segments and of all elements are taken
   over the segments and the elements of all matrices together, so the largest matrices dominate them.
+- **Medians of a cell.** The median N and the median length of a cell ([Table 16](#table-16), [Section
+  5.3.3](#533-numerical-calibration), [Appendix B.4](#b4-reference-inputs-by-cell)) are medians over the matrices of the
+  cell: of their numbers of elements N and of their element-weighted median row lengths. Every matrix gives one
+  observation to each median; for an even number of observations the two middle values are averaged.
 - **Distinct problems.** The index marks 330 matrices as subsequent problems of a sequence or as duplicates; the counts
   of distinct problems leave them out.
 - **Kinds of problems.** The kinds of the index are grouped into families: every kind of graph is one family, and the
