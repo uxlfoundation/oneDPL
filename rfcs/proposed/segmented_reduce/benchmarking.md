@@ -1126,7 +1126,7 @@ explain the choice of N.
 
 <a id="table-17"></a>**Table 17. Core benchmark points of the offsets overload.** One row per layout kind ([Table
 7](#table-7)): its presets ([Table 16](#table-16)) with their N in every size tier. "none" means that the collection has
-matrices of the kind in this tier, but that the core benchmark has no point of the kind there; [Table 21](#table-21)
+matrices of the kind in this tier, but that the core benchmark has no point of the kind there; [Table 22](#table-22)
 shows how many of them the points of the other kinds represent. An empty cell means that the collection has no such
 matrices.
 
@@ -1342,20 +1342,36 @@ measurement, and names the known gaps.
   has points of the offsets benchmark ([Table 17](#table-17)). Every populated cell of the map of [Table 6](#table-6)
   has points: the offsets benchmark covers all of them except II-D, which holds two matrices, and the fixed-length
   benchmark covers every cell that a fixed length can reach, among them II-D ([Table 20](#table-20)). [Table
-  22](#table-22) compares the ranges of the statistics.
+  23](#table-23) compares the ranges of the statistics.
 - **Coverage of the collection.** A benchmark point represents a matrix if both belong to the same size tier and the
   distance d between their layouts is at most 1 ([Appendix H.1](#h1-method)). The points of the offsets benchmark
   represent 2,231 of the 2,467 distinct problems of the collection with at least 256 elements (90.4 %, [Table
-  21](#table-21)). If the numbers of elements N must also be within a factor of four, they represent 2,093 (84.8 %). The
-  shares depend on the limit of d: 79.4 % of the problems are represented at 0.75 and 94.5 % at 1.25 ([Table
-  H9](#table-h9)). [Appendix H.7](#h7-selection-of-the-core-benchmark-points) gives the numbers for every preset and
-  compares them with the best selection of 41 points.
+  21](#table-21) and, by layout kind, [Table 22](#table-22)). If the numbers of elements N must also be within a factor
+  of four, they represent 2,093 (84.8 %). The shares depend on the limit of d: 79.4 % of the problems are represented at
+  0.75 and 94.5 % at 1.25 ([Table H9](#table-h9)). [Appendix H.7](#h7-selection-of-the-core-benchmark-points) gives the
+  numbers for every preset and compares them with the best selection of 41 points.
 - **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
   is run, tests the claim on the reference inputs; the sensitivity study of [Section
   6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
   part of the core benchmark on its documented anchors and sweeps.
 
-<a id="table-21"></a>**Table 21. Matrices represented by the core benchmark points of the offsets overload.** One row
+<a id="table-21"></a>**Table 21. Coverage of the collection by the points of the offsets benchmark.** One row per
+measure: the part that the points represent, the total, and their ratio. The problems are the distinct problems of the
+collection with at least 256 elements; the elements are those of these problems.
+
+| Measure | Represented | Total | Share |
+|---|---:|---:|---:|
+| Problems | 2,231 | 2,467 | 90.4 % |
+| Problems, with N within a factor of four | 2,093 | 2,467 | 84.8 % |
+| Elements, in billions | 17.93 | 58.89 | 30.5 % |
+| Elements, with N within a factor of four, in billions | 4.11 | 58.89 | 7.0 % |
+| Elements of the 2,406 problems with N up to 2<sup>26</sup>, in billions | 4.67 | 5.45 | 85.8 % |
+
+In the rows of the problems every problem counts once. In the rows of the elements it counts with its elements, so a few
+large graphs dominate: the 61 problems with more than 2<sup>26</sup> elements hold 91 % of all elements. No row tells
+how often an application calls oneDPL or which share of the performance regressions the benchmark detects.
+
+<a id="table-22"></a>**Table 22. Matrices represented by the core benchmark points of the offsets overload.** One row
 per layout kind: for every size tier and in all, the number of matrices that at least one point of their tier
 represents, the number of matrices, and the ratio of the two in percent. Counted are the distinct problems of the
 collection with at least 256 elements ([Appendix H.7](#h7-selection-of-the-core-benchmark-points)). An empty cell means
@@ -1380,7 +1396,7 @@ that there are no such matrices.
 The kinds 1, 3 and 5, which hold 73 % of these matrices, are represented almost completely (91 % to 99 %), the kinds 8,
 12 and 11 least (13 %, 21 % and 43 %).
 
-<a id="table-22"></a>**Table 22. Ranges of the statistics: the collection and the core benchmark presets.** One row per
+<a id="table-23"></a>**Table 23. Ranges of the statistics: the collection and the core benchmark presets.** One row per
 statistic: its range over the 2,904 matrices of the SuiteSparse Matrix Collection, with the range over the middle 80 %
 of them in parentheses ([Table 2](#table-2)), its range over the presets of the offsets part of the core benchmark, and
 what lies outside the presets, in the collection and in the data from other sources ([Table
@@ -1403,9 +1419,10 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
   single matrix of kind 12 represents only 6 of its 31 problems. The three kinds have 111 of the 2,904 matrices, but
   hold 41.9 % of all elements. The reference inputs by layout kind ([Appendix B.4](#b4-reference-inputs-by-layout-kind))
   include 13 matrices of these kinds and represent 68 of the 104 problems.
-- **The largest graphs.** Counted by elements, the represented matrices hold 30.5 %: the largest graphs of the
-  collection are mostly among the others, and three of them hold 38 % of all elements. Of the elements of the problems
-  with at most 2<sup>26</sup> elements the represented ones hold 85.8 %.
+- **The largest graphs.** The represented matrices hold only 30.5 % of the elements ([Table 21](#table-21)): the largest
+  graphs of the collection are mostly among the others, and three of them hold 38 % of all elements. An optional
+  experiment can cover large graphs where the device memory permits it ([Section
+  5.3.8](#538-extended-and-real-data-coverage)).
 - **Empty segments.** mostly_empty follows the collision events of [Section 4.6](#46-empty-segments-and-ordering): its
   non-empty segments have one or two elements. The 28 mostly empty matrices of the collection, 24 of them directed
   graphs, have longer non-empty rows; of the 25 distinct problems among them the points represent one. Of the 92
@@ -1440,13 +1457,14 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
 
 This subsection lists the axes that go beyond the core benchmark points of [Section 5.3.5](#535-offset-based-segments)
 and [Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection). Each row of [Table
-23](#table-23) names an additional axis and gives the reason for it or what it covers. These axes are optional.
+24](#table-24) names an additional axis and gives the reason for it or what it covers. These axes are optional.
 
-<a id="table-23"></a>**Table 23. Extended coverage.** One row per additional axis: what it covers and the reason for it.
+<a id="table-24"></a>**Table 24. Extended coverage.** One row per additional axis: what it covers and the reason for it.
 
 | Additional axis | Content and reason |
 |---|---|
 | Mean / N sweeps | Cover transition regions and larger inputs: 171 matrices of the collection (5.9 %) have more than 2<sup>24</sup> elements; add GraphBLAST-scale points if memory permits. ([S4][s4], [S1][s1], [S38][s38]) |
+| Large graphs | Optional, where the device memory permits it: real graphs of the collection, or presets of the kinds 6, 10 and 12, with 2<sup>28</sup> elements or more. Report them separately from the routine suite, and state the device memory budget: with 64-bit offsets an input of `float` values takes 4N + 8(M + 1) bytes and its output 4M bytes, e.g. 18.5 GB for a graph with 4.2 billion elements in 134 million segments. ([S4][s4]) |
 | Fixed-length sweeps and application anchors | L=2<sup>0</sup>..2<sup>22</sup> at fixed N; fixed-L M sweeps; boundary triplets; E3SM (L=72, M=21,600), JIDT (L=500/1000/2000/4000, M=151), L=137, 768, 1536, 8192, dynamic embeddings (L=13,108, M=10), and larger QCD/trace layouts, subject to budget. ([S14][s14], [S15][s15], [S24][s24], [S54][s54], [S1][s1], [S21][s21], [S32][s32]) |
 | Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1536, which 71 matrices of the collection exceed without a dominant segment ([Section 5.3.7](#537-core-benchmark-coverage-and-limitations)) |
 | Element shares at a fixed mean | The extended presets shifted and multi_scale complement broad_8: all three have the mean length 8 and differ in how their elements are spread over the length classes; the comparison is described below the table, the configurations are in [Appendix C](#appendix-c-proposed-configuration-files) |
@@ -1483,11 +1501,11 @@ The core benchmark of [Section 5.3.1](#531-proposed-core-benchmark-inputs) varie
 [#2902 survey][usage] shows that real uses also differ in the types of the input values, of the accumulator and of the
 result (e.g. `int32` values summed into `int64`) and in the operation. These form a separate axis of the benchmark. Keep
 the type and the operation in the settings of the benchmark, not in the offsets generator or in the configuration of the
-fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 24](#table-24) proposes extended
+fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 25](#table-25) proposes extended
 cases; they depend on the support of the API and of the backend and are not combined with every one of the 68 core
 benchmark layouts.
 
-<a id="table-24"></a>**Table 24. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
+<a id="table-25"></a>**Table 25. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
 proposed coverage of types and operations.
 
 | Evidence from #2902 | Proposed type / operation coverage |
@@ -1518,10 +1536,10 @@ Measure **one completed algorithm call** on data that are already on the device.
 caller, rather than only the throughput of the main kernel (the function that runs on the device). [Appendix
 F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail) details the methodology; where this section
 and [Appendix F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail) differ, this section applies.
-[Table 25](#table-25) lists the decisions of the protocol with their reasons; the rules after it say how the existing
+[Table 26](#table-26) lists the decisions of the protocol with their reasons; the rules after it say how the existing
 harness is used and what is compared with what.
 
-<a id="table-25"></a>**Table 25. Decisions of the measurement protocol.** One row per decision: its rationale.
+<a id="table-26"></a>**Table 26. Decisions of the measurement protocol.** One row per decision: its rationale.
 
 | Decision | Rationale |
 |---|---|
@@ -1615,12 +1633,12 @@ Integration into the existing benchmark suite:
 
 #### 5.5.2 Implementation status
 
-[Table 26](#table-26) gives the state of every part that the two benchmarks need. A part is in one of three states: it
+[Table 27](#table-27) gives the state of every part that the two benchmarks need. A part is in one of three states: it
 exists in the oneDPL benchmark suite, it exists in a prototype that is not merged, or it is new, i.e. still to be
 written. The benchmark suite has the runner, the measurement harness and a benchmark of the key-based
 `reduce_by_segment`; everything else is in the prototype or is new.
 
-<a id="table-26"></a>**Table 26. Implementation status.** One row per area: its status.
+<a id="table-27"></a>**Table 27. Implementation status.** One row per area: its status.
 
 | Area | Status |
 |---|---|
@@ -1731,13 +1749,13 @@ family. The results per family and the worst regression show such a case.
 #### 6.3.1 Validation of the core benchmark coverage
 
 This section describes how to check that the core benchmark covers the performance behavior of real data. [Table
-27](#table-27) lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the timings.
+28](#table-28) lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the timings.
 Steps 3 and 4 compare the core benchmark with real reference inputs and with implementation variants. Step 3 is
 optional: it needs the real files, which are not part of the routine benchmark suite ([Appendix
 B](#appendix-b-real-data-files)), and it does not hold up the core benchmark. Step 5 changes the benchmark suite if
 needed. The text after the table says what counts as validated coverage.
 
-<a id="table-27"></a>**Table 27. Steps of the validation of the coverage.** One row per step: the evidence it requires.
+<a id="table-28"></a>**Table 28. Steps of the validation of the coverage.** One row per step: the evidence it requires.
 
 | Step | Evidence required |
 |---|---|
@@ -1814,11 +1832,11 @@ sub-groups and work-groups.
 
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
-- **Fill the table.** The rows of [Table 28](#table-28) group the presets of [Section 5.3.5](#535-offset-based-segments)
+- **Fill the table.** The rows of [Table 29](#table-29) group the presets of [Section 5.3.5](#535-offset-based-segments)
   as [Table 18](#table-18) shows. The table is a template, not measured results; populate it with the percentage change
   in latency and uncertainty, or N/A if the variant is not applicable.
 
-<a id="table-28"></a>**Table 28. Template of the sensitivity study of the offsets overload.** One row per workload
+<a id="table-29"></a>**Table 29. Template of the sensitivity study of the offsets overload.** One row per workload
 family, one column per implementation variant; the cells (TBD, to be determined) are to be filled with measurements.
 
 | Workload family | Scalar loads | Alternate input split | Alternate sub-group | Alternate work-group |
@@ -1831,9 +1849,9 @@ family, one column per implementation variant; the cells (TBD, to be determined)
 | Dominant segment | TBD | TBD | TBD | TBD |
 
 For the fixed-length overloads the variants and the regimes in which they are expected to respond are in [Table
-29](#table-29), which is a template too. These are experimental regimes, not prescribed dispatch thresholds.
+30](#table-30), which is a template too. These are experimental regimes, not prescribed dispatch thresholds.
 
-<a id="table-29"></a>**Table 29. Variants and regimes of the fixed-length overloads.** One row per implementation
+<a id="table-30"></a>**Table 30. Variants and regimes of the fixed-length overloads.** One row per implementation
 variant: the parameters and regimes in which it is expected to respond.
 
 | Implementation variant | Relevant parameters and regimes |
@@ -1864,10 +1882,10 @@ Rules of the study:
 
 ### 6.4 Execution strategy and cost
 
-The benchmark suite runs in three execution modes. [Table 30](#table-30) shows the number of layout configurations and
+The benchmark suite runs in three execution modes. [Table 31](#table-31) shows the number of layout configurations and
 the purpose of each mode. A layout count is not an execution cost; the list below says what multiplies it.
 
-<a id="table-30"></a>**Table 30. Execution modes of the benchmark suite.**
+<a id="table-31"></a>**Table 31. Execution modes of the benchmark suite.**
 
 | Execution mode | Layout configurations | Purpose |
 |---|---|---|
@@ -2940,7 +2958,7 @@ What this means for the oneDPL benchmarks:
   of a cell vary the shape and the mixture of classes.
 - **Layout kinds.** One cell holds up to nine layout kinds, and the 400 matrices of the kinds 6 to 12 hold 64.9 % of all
   elements, so the core points of the offsets benchmark are selected by kind and size tier ([Table 17](#table-17)), and
-  the coverage is read by kind ([Table 21](#table-21)).
+  the coverage is read by kind ([Table 22](#table-22)).
 - **Counts are not frequencies of use.** The collection gathers matrices from many fields; it is not a sample of the
   calls of a library ([Section 4.2](#42-classes-of-the-distributions-and-layout-kinds)).
 
