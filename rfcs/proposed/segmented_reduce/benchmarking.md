@@ -58,6 +58,7 @@ Table of contents:
   - [B.1 File format of the segments](#b1-file-format-of-the-segments)
   - [B.2 Preparation of the data, step by step](#b2-preparation-of-the-data-step-by-step)
   - [B.3 Delivery of the data](#b3-delivery-of-the-data)
+  - [B.4 Reference inputs by cell](#b4-reference-inputs-by-cell)
 - [Appendix C. Proposed configuration files](#appendix-c-proposed-configuration-files)
 - [Appendix D. Review of existing benchmarks of segmented
   reduction](benchmarking_existing_benchmarks.md#appendix-d-review-of-existing-benchmarks-of-segmented-reduction)
@@ -126,11 +127,12 @@ properties while holding others constant where feasible. The selection is indepe
 current implementation.
 
 The [initial core benchmark](#531-proposed-core-benchmark-inputs) is the small set of configurations for routine
-regression checks: 54 layout configurations, 30 for the offset-based overload and 24 for the fixed-length overload.
-Extended workloads probe additional regimes ([Section 5.3.8](#538-extended-and-real-data-coverage)). The [validation
-study](#63-benchmark-validation) assesses how the selected workloads respond to implementation changes. An optional
-comparison with the original reference layouts checks whether the core benchmark detects regressions observed on those
-layouts.
+regression checks: 68 benchmark points ([Section 5.1](#51-benchmark-architecture)), 41 for the offset-based overload and
+27 for the fixed-length overload, selected on the map of the length classes and size tiers ([Section
+4.4](#44-length-classes-and-size-tiers)). Extended workloads probe additional regimes ([Section
+5.3.8](#538-extended-and-real-data-coverage)). The [validation study](#63-benchmark-validation) assesses how the
+selected workloads respond to implementation changes. An optional comparison with the original reference layouts checks
+whether the core benchmark detects regressions observed on those layouts.
 
 The primary metric is the completed-call latency: the elapsed time measured on the host from the start of an algorithm
 call until its completion. Results are reported for individual workloads and for workload families (groups of similar
@@ -271,8 +273,8 @@ Remarks on [Table 3](#table-3):
   typical members of the seven classes.
 - **Classes and presets match in both directions.** Every class has a preset of the core benchmark that represents it by
   the statistic that defines the class. Every shape among the presets of the core benchmark has real distributions
-  behind it; the small-call points (two presets at N = 1024, [Section 5.3.5](#535-offset-based-segments)) repeat two of
-  the shapes at a small N.
+  behind it; the points of tier I ([Section 5.3.5](#535-offset-based-segments)) repeat shapes of the other tiers at a
+  small N.
 - **A preset matches its class in one statistic only.** It does not reproduce the other statistics of the typical
   member: `broad` has max/mean 1.98, while the typical distribution of moderate spread has 8.7. Whether the presets
   reproduce the performance behavior of the classes is the subject of the validation of [Section
@@ -625,8 +627,8 @@ What this means for the oneDPL benchmarks:
 - **Popularity is not a weight.** Do not assign production weights using repository stars or estimated launch counts;
   exclude test-only/dead paths as evidence of production demand.
 - **Details.** See the #2902 survey for individual call-site details and limitations.
-- **Not in the core benchmark.** The core benchmark stays at 54 layouts; these additional anchors are extended
-  candidates until measured.
+- **Not in the core benchmark.** The core benchmark stays at 68 points; these additional anchors are extended candidates
+  until measured.
 
 ### 4.9 Key findings and recommendations for benchmark design
 
@@ -659,7 +661,8 @@ Based on these findings, this RFC makes the following recommendations for the be
 - select the fixed-length workloads from documented applications, complemented by systematic parameter sweeps;
 - consider the data types and the reduction operations independently of the segment layouts;
 - ensure the reproducibility and the comparability of the benchmark inputs across implementations;
-- use the original reference layouts, where practical, to investigate the limits of the coverage by synthetic workloads;
+- use the original reference layouts and the reference inputs by cell ([Appendix B.4](#b4-reference-inputs-by-cell)),
+  where practical, to investigate the limits of the coverage by synthetic workloads;
 - keep the workload selection independent of the current algorithm implementation and its dispatch thresholds;
 - do not use the frequencies of the workload classes among the reference inputs or the matrices of a collection as
   weights of production workloads.
@@ -1116,8 +1119,8 @@ E2](benchmarking_real_uses.md#table-e2), and the row of the template of [Section
 
 | Presets | Length classes | Class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) | Family ([Table E2](benchmarking_real_uses.md#table-e2)) | Row of [Section 6.3.2](#632-sensitivity-and-redundancy-study) |
 |---|---|---|---|---|
-| fixed_2, fixed_4, fixed_64, fixed_4096 | T: fixed_2, fixed_4; S: fixed_64; W: fixed_4096 | Fixed or nearly fixed length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
-| narrow, broad, broad_8, short_mix, narrow_1024, narrow_8192, broad_8192 | T: short_mix; S: narrow, broad, broad_8; W: narrow_1024; D: narrow_8192, broad_8192 | Narrow (narrow, narrow_1024, narrow_8192); Moderate spread (broad, broad_8, short_mix, broad_8192) | Narrow; Moderate spread | Narrow / broad (narrow, broad, broad_8, short_mix); Intermediate / long length (narrow_1024, narrow_8192, broad_8192) |
+| fixed_2, fixed_4, fixed_64, fixed_4096 | T: fixed_2, fixed_4; S: fixed_64; W: fixed_4096 | Fixed or nearly fixed length | Fixed length; A few long or giant segments (fixed_4096) | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
+| narrow, broad, broad_8, short_mix, narrow_1024, narrow_8192, broad_8192 | T: short_mix; S: narrow, broad, broad_8; W: narrow_1024; D: narrow_8192, broad_8192 | Narrow (narrow, narrow_1024, narrow_8192); Moderate spread (broad, broad_8, short_mix, broad_8192) | Narrow; Moderate spread; A few long or giant segments (narrow_8192, broad_8192) | Narrow / broad (narrow, broad, broad_8, short_mix); Intermediate / long length (narrow_1024, narrow_8192, broad_8192) |
 | heavy_tail, short_tail | W: heavy_tail; S: short_tail | Heavy tail | Heavy tail with hubs | Heavy / extreme tail |
 | extreme_tail | S | Extreme tail | Heavy tail with hubs | Heavy / extreme tail |
 | empty_pair | S | none: an empty share of 11 % to 37 % occurs across the classes | Many empty segments | Empty / clustered |
@@ -1316,7 +1319,7 @@ and [Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-sel
 | Fixed-length sweeps and application anchors | L=2<sup>0</sup>..2<sup>22</sup> at fixed N; fixed-L M sweeps; boundary triplets; E3SM (L=72, M=21,600), JIDT (L=500/1000/2000/4000, M=151), L=137, 768, 1536, 8192, dynamic embeddings (L=13,108, M=10), and larger QCD/trace layouts, subject to budget. ([S14][s14], [S15][s15], [S24][s24], [S54][s54], [S1][s1], [S21][s21], [S32][s32]) |
 | Tail weights and lengths | Separate extreme maximum from element concentration; extend to max/mean >1500, which four real distributions exceed considerably ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) |
 | Empty fraction and order | Empty shares of about 12 %, 18 % and 83 %; runs of empty segments of a limited length, long segments placed together, correlated neighboring lengths |
-| Real layouts | Run the original reference layouts, loaded from files ([Appendix B.1](#b1-file-format-of-the-segments)); keep the checksums of the data and the records of their license and origin |
+| Real layouts | Run the original reference layouts and the reference inputs by cell ([Table B1](#table-b1)), which add the tiers I and II; both are loaded from files ([Appendix B.1](#b1-file-format-of-the-segments)); keep the checksums of the data and the records of their license and origin |
 | Type / operation | Selected mixed precision, wider types and nontrivial operations motivated by #2902. ([S1][s1]) |
 
 How to proceed with the extended set:
@@ -1511,8 +1514,9 @@ For a family of k points, report the geometric mean `G_S = exp(sum(log(S_i)) / k
 ratios is `G_R = exp(sum(log(R_i)) / k)`. The families are:
 
 - **Offsets overload.** The rows of [Table 16](#table-16) ([Section 5.3.5](#535-offset-based-segments)).
-- **Fixed-length overloads.** The short, medium and long reporting families of [Section
-  5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection).
+- **Fixed-length overloads.** The length classes T, S, W and D of the fixed-length points, one family each; the size
+  tier is reported with every point ([Table 19](#table-19), [Section
+  5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)).
 
 The report of a change contains:
 
@@ -1592,7 +1596,7 @@ needed. The text after the table says what counts as validated coverage.
 |---|---|
 | 1. Setup checks | Offsets generator: exact N and M, valid offsets, reproducibility, and the same multiset of lengths in the two layouts of the ordering pair (empty_pair). Fixed-length benchmark: validated L and M, N=L*M checked for overflow, no allocation of offsets. Both: the same values and the same segment boundaries in the comparisons of the two overloads. |
 | 2. Baseline runs | Stable timings and the measured elapsed time of the benchmark suite on the supported devices |
-| 3. Real-data validation (optional) | Where the real files are available, compare the ratios of the old time to the new time on the original reference layouts and on the synthetic families; investigate regressions or performance regimes not reproduced by the core benchmark |
+| 3. Real-data validation (optional) | Where the real files are available, compare the ratios of the old time to the new time on the original reference layouts, on the reference inputs by cell ([Table B1](#table-b1)) and on the synthetic families; investigate regressions or performance regimes not reproduced by the core benchmark |
 | 4. Optimization experiments | Evaluate implementation alternatives or disable optional optimizations; record which workloads distinguish them |
 | 5. Review the benchmark suite | Add or replace points if they expose a practically relevant missed behavior; remove redundant points only with evidence |
 
@@ -1614,10 +1618,12 @@ coverage.
 
 The terms and the scope of this requirement are the following:
 
-- **Reference workload.** A reference workload is one of the original reference layouts of step 3.
-- **Relevant core benchmark point.** A core benchmark point is relevant when its preset covers one of the families to
-  which the reference workload belongs ([Table E2](benchmarking_real_uses.md#table-e2) lists the reference inputs and
-  the presets of every family).
+- **Reference workload.** A reference workload is one of the original reference layouts or of the reference inputs by
+  cell of step 3 ([Appendix B](#appendix-b-real-data-files)); its size tier and length class give its cell ([Table
+  5](#table-5)).
+- **Relevant core benchmark point.** A core benchmark point is relevant when it is in the cell of the reference workload
+  ([Table 16](#table-16), [Table 19](#table-19)) or when its preset covers one of the families to which the workload
+  belongs ([Table E2](benchmarking_real_uses.md#table-e2) lists the reference inputs and the presets of every family).
 - **Missed regime.** A reference workload without such a point shows a regime that the core benchmark misses and leads
   to step 5.
 - **Scope.** This is a requirement on the validation of the coverage, not an automated acceptance gate; the regression
@@ -1708,19 +1714,19 @@ the purpose of each mode. A layout count is not an execution cost; the list belo
 
 | Execution mode | Layout configurations | Purpose |
 |---|---|---|
-| Core benchmark | 30 offsets + 24 fixed-length = 54 (in which runs it is included is not decided, [Section 5.5.2](#552-implementation-status)) | Routine regression checks once the execution cost is validated |
+| Core benchmark | 41 offsets + 27 fixed-length = 68 (in which runs it is included is not decided, [Section 5.5.2](#552-implementation-status)) | Routine regression checks once the execution cost is validated |
 | Extended | Not finalized | On-demand sweeps and type/operation coverage; selected warm-cache and boundary cases |
-| Real data | The real files of [Appendix B](#appendix-b-real-data-files) | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
+| Real data | The real files of [Appendix B](#appendix-b-real-data-files): the 15 real reference inputs and the 16 reference inputs by cell ([Table B1](#table-b1)) | Optional, on demand: validation of major implementation changes and investigation of missing regimes |
 
 About the execution cost of these modes:
 
 - **Measure the execution cost.** Measure the actual elapsed time of the benchmark suite, including the preparation, the
   cache eviction and the repetitions.
 - **If the budget is exceeded.** If the regular budget is exceeded, reduce the secondary points or run them in turn (a
-  secondary point is a second size of a preset, or one of several presets of a family) while preserving every family and
-  the matched ordering pair. Such a run is a scheduled subset and is reported as described in [Section
+  secondary point is a second size of a preset, or one of several presets of a cell) while preserving every cell of the
+  map and the matched ordering pair. Such a run is a scheduled subset and is reported as described in [Section
   6.1](#61-reporting-and-performance-metrics).
-- **Status of the 54 points.** The 54 points are proposed, not a validated CI budget or a claim of optimal coverage.
+- **Status of the 68 points.** The 68 points are proposed, not a validated CI budget or a claim of optimal coverage.
 - **More executions.** Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number
   of executions. For example, the candidate procedure of [Appendix
   F.5](benchmarking_methodology.md#f5-how-results-are-judged) needs at least 32 runs of every core benchmark point per
@@ -1767,6 +1773,8 @@ Data and inputs:
   Garland do ([S56][s56]). For the description of the workloads, [Appendix
   H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) already covers the whole collection;
   the question concerns only the real files that the benchmark measures ([Appendix B](#appendix-b-real-data-files)).
+  [Appendix B.4](#b4-reference-inputs-by-cell) proposes 16 more matrices, one or two per cell of the map, for the
+  real-data validation.
 - **Values of the real inputs.** Whether to take the values of the real inputs from the matrices instead of generating
   them: for a sum of floating-point values this is not expected to change the performance, but for operations whose work
   depends on the values (e.g. the minimum with its position) it may.
@@ -2065,6 +2073,44 @@ What this means for the oneDPL benchmarks:
 
 - Since the routine benchmark suite runs only generated layouts, the files are needed only for the coverage validation
   and for runs on demand. So the second option suffices and no data repository is needed.
+
+### B.4 Reference inputs by cell
+
+The 15 real reference inputs are all in tier III ([Section 4.1](#41-reference-layouts)). For the optional real-data
+validation (step 3 of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)), [Table B1](#table-b1) adds 16
+matrices of the SuiteSparse Matrix Collection, so that every populated cell of the map of [Table 6](#table-6) has real
+inputs:
+
+- **Cells without a real reference input.** Two matrices of different problems, taken from the three distinct problems
+  closest to the median N and to the median length of all matrices of the cell (distances in logarithms): one with a
+  homogeneous and one with a mixed layout where the cell has both. The cell II-D has only these two matrices.
+- **Cells with real reference inputs.** III-T and III-D get one more matrix each, and III-W two, because its reference
+  input `dense2` is generated. III-S has 12 reference inputs and needs none.
+- **Preparation.** The archives take about 54 MB; they are prepared as in
+  [B.2](#b2-preparation-of-the-data-step-by-step), from the same source.
+
+<a id="table-b1"></a>**Table B1. Reference inputs by cell.** One row per matrix: its cell, its name in the collection,
+the kind of its problem, its number of elements N, its element-weighted median row length, its layout (homogeneous or
+mixed, and the class of the distribution of [Table 3](#table-3)), and the size of its archive. ([S4][s4])
+
+| Cell | Matrix | Kind | N | Median length | Layout | Archive |
+|---|---|---|---:|---:|---|---:|
+| I-T | `LPnetlib/lpi_mondou2` | linear programming | 1,208 | 4 | mixed, moderate spread | 6 KB |
+| I-T | `JGD_Relat/relat5` | combinatorial | 1,058 | 4 | homogeneous, moderate spread | 3 KB |
+| I-S | `HB/dwt_221` | structural | 1,629 | 8 | homogeneous, narrow | 2 KB |
+| I-S | `HB/bcspwr04` | power network | 1,612 | 8 | mixed, moderate spread | 3 KB |
+| II-T | `JGD_Homology/cis-n4c6-b3` | combinatorial | 23,880 | 4 | homogeneous, fixed | 72 KB |
+| II-T | `Hamm/add32` | circuit simulation | 23,884 | 4 | mixed, moderate spread | 245 KB |
+| II-S | `Meszaros/fxm2-16` | linear programming | 32,972 | 13 | mixed, moderate spread | 140 KB |
+| II-S | `DIMACS10/data` | undirected graph | 30,186 | 13 | homogeneous, narrow | 35 KB |
+| II-W | `JGD_BIBD/bibd_14_7` | combinatorial | 72,072 | 792 | homogeneous, fixed | 154 KB |
+| II-W | `LPnetlib/lpi_bgindy` | linear programming | 66,266 | 756 | mixed, heavy tail | 258 KB |
+| II-D | `LPnetlib/lp_fit2d` | linear programming | 129,042 | 6,423 | mixed, moderate spread | 336 KB |
+| II-D | `Meszaros/p6000` | linear programming | 19,826 | 5,849 | mixed, heavy tail | 95 KB |
+| III-T | `SNAP/roadNet-CA` | undirected graph | 5,533,214 | 3 | homogeneous, moderate spread | 10.4 MB |
+| III-W | `DIMACS10/kron_g500-logn16` | undirected multigraph | 4,912,469 | 646 | mixed, heavy tail | 8.2 MB |
+| III-W | `TSOPF/TSOPF_RS_b678_c1` | power network | 4,396,289 | 512 | homogeneous, moderate spread | 26.8 MB |
+| III-D | `JGD_BIBD/bibd_19_9` | combinatorial | 3,325,608 | 19,448 | homogeneous, fixed | 7.7 MB |
 
 ## Appendix C. Proposed configuration files
 

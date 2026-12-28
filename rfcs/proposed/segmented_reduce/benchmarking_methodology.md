@@ -286,8 +286,8 @@ the same points is `1 / G_R`. Cache modes, devices and overloads are not combine
   `sigma` and does not replace the A/B run.
 - **Execution cost.** For every core benchmark point an A/B run takes at least 6 rounds of two runs and an A/A run of at
   least 10 rounds of two runs, i.e. at least 32 runs, each a process with up to about 3 s of timed calls
-  ([F.1](#f1-measurement-protocol)). For the 54 core benchmark points this is at least 1,728 runs per device and cache
-  state, up to about 1.4 hours of timed calls alone, before the warm-up calls, the preparation of the inputs, the cache
+  ([F.1](#f1-measurement-protocol)). For the 68 core benchmark points this is at least 2,176 runs per device and cache
+  state, up to about 1.8 hours of timed calls alone, before the warm-up calls, the preparation of the inputs, the cache
   flushes and the re-measurements. This execution cost is one reason why the procedure is a candidate and not a part of
   the initial protocol ([Section 6.4](benchmarking.md#64-execution-strategy-and-cost)).
 - **Why these bounds.** 3 % is the floor of `delta_i`: it equals `3 * sigma_i` for `sigma_i = 1 %`, a quiet point; `3 *
@@ -339,10 +339,10 @@ the same points is `1 / G_R`. Cache modes, devices and overloads are not combine
   benchmark points. The other points take `delta_i = 3 %`. All core benchmark points of the fixed-length overload are
   judged as one set, so the bound on the set (1.00, stricter than the 1.02 of a family) is the mean bound that decides
   for the later versions; the CUB rule and the 2x mark apply to the core benchmark points that have a CUB time; the
-  other points are reported only. The reporting families of [Section
-  5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection) (short, medium, long) are
-  reported separately but not bounded separately: the bound on the set decides; a loss in one family shows in the mean
-  of the set, and a loss of one point beyond 10 % is caught by the 10 % rule.
+  other points are reported only. The length classes of [Section
+  5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection) (T, S, W, D) are reported
+  separately but not bounded separately: the bound on the set decides; a loss in one class shows in the mean of the set,
+  and a loss of one point beyond 10 % is caught by the 10 % rule.
 - **The first version.** The first implementation of these overloads for device policies ([S1][s1]) has no old version:
   the offsets overload takes the place of the old version in every rule that needs one, namely the rounds, the number of
   timed calls (Too few samples), the failures, the re-measurement, the 10 % rule and the CUB rule (`t_old` is the median

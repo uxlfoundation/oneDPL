@@ -116,9 +116,9 @@ This section describes the shapes of the segment lengths over all the uses.
 - **Statistics.** The statistics of the 16 reference inputs, which set the ranges of the generated layouts, are in
   [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs).
 - **Relation to the other classifications.** These families describe the data. [Table 17](benchmarking.md#table-17)
-  relates them to the reporting families of Sections [5.3.5](benchmarking.md#535-offset-based-segments) and
-  [5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection) and to the classes of
-  [Section 4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members).
+  relates them to the groups of presets of [Section 5.3.5](benchmarking.md#535-offset-based-segments), to the length
+  classes of their cells and to the classes of [Section
+  4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members).
 - **Heavy tail.** In the classes of [Section
   4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members), e.g. `rail4284` and the
   degrees of the PPI graph are in the heavy-tail class, and the heavy-tail and extreme-tail classes together correspond
@@ -136,12 +136,12 @@ C](benchmarking.md#appendix-c-proposed-configuration-files).
 | Family | Domains and examples | Reference inputs | Covered by |
 |---|---|---|---|
 | Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow linear programs), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model, normalization layers of language models, vertical columns of climate models, sequencing reads and quadrature points of finite elements | `dense2`, `conf5_4-8x8-05`, `mc2depi` (practically one length) | `fixed(L)`; in the fixed-length benchmark, `len` and `m`; mixed embedding bags: a histogram of lengths 1 to 100 (offsets benchmark) |
-| Narrow | neighbor lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (CV 0.09 to 0.27) | `uniform(a,b)` in narrow bounds (`narrow`, `narrow_1024`) |
-| Moderate spread | atoms per molecule in ogbg-molhiv (mean 25.5, CV 0.47, max/mean 8.70) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (CV 0.55 to 0.72) | `uniform(a,b)` with a moderate spread (`broad`) |
+| Narrow | neighbor lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (CV 0.09 to 0.27) | `uniform(a,b)` in narrow bounds (`narrow`, `narrow_1024`, `narrow_8192`) |
+| Moderate spread | atoms per molecule in ogbg-molhiv (mean 25.5, CV 0.47, max/mean 8.70) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (CV 0.55 to 0.72) | `uniform(a,b)` with a moderate spread (`broad`, `broad_8`, `broad_8192`); a mix of the classes T and S (`short_mix`) |
 | Heavy tail with hubs | vertex degrees in the protein interaction (PPI) graph of graph learning (mean 28.3, maximum 721), web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | exact-weight histograms (`heavy_tail`, `short_tail`, `extreme_tail`) |
 | Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) | a histogram with a weight of length 0 and an ordering (`empty_pair`, `mostly_empty`) |
-| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | `dominant_share` (`giant`) for one dominant segment such as the giant component; `fixed_4096` and the extended long layouts for inputs of long segments such as `rail4284`; the moderate imbalance of a mixture of experts (about 17 % of the elements in the top segments) is not in the core benchmark: an extended `dominant_share` value can approximate a single overloaded expert, while several overloaded experts need an explicit histogram or an extension of the generator |
-| Small inputs, one call of up to a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none | the presets at a small N (`small_fixed_2`, `small_broad`) |
+| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | `dominant_share` (`giant`) for one dominant segment such as the giant component; `fixed_4096`, `narrow_8192`, `broad_8192` and the extended long layouts for inputs of long segments such as `rail4284`; the moderate imbalance of a mixture of experts (about 17 % of the elements in the top segments) is not in the core benchmark: an extended `dominant_share` value can approximate a single overloaded expert, while several overloaded experts need an explicit histogram or an extension of the generator |
+| Small inputs, one call of up to a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none; the reference inputs by cell of tier I ([Table B1](benchmarking.md#table-b1)) | the points of tier I (`fixed_4`, `short_mix` and `broad_8` at N = 2<sup>10</sup>, `short_tail` at 2<sup>12</sup>) |
 
 [Table E1](#table-e1) uses the short names fixed length, narrow, moderate spread, heavy tail, many empty, few giant and
 small inputs for these families.
@@ -169,8 +169,10 @@ suggests a mapping of the segments to work-items, sub-groups or work-groups. Abo
 - **Purpose.** The classes only make sure that every mapping has documented uses.
 - **Not rules.** The classes and the suggested mappings explain possible algorithmic approaches; they do not restrict
   the choice of workloads and are not dispatch thresholds.
-- **Reporting families.** They also differ from the reporting families of [Section
-  5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection).
+- **Not the length classes of the map.** Their bounds differ from those of the length classes T, S, W and D ([Section
+  4.4](benchmarking.md#44-length-classes-and-size-tiers)), which with the size tiers give the cells of the map of
+  Sections [5.3.5](benchmarking.md#535-offset-based-segments) and
+  [5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection).
 
 <a id="table-e3"></a>**Table E3. Documented uses of fixed-length segments by length range.** Where sources omit segment
 counts, the proposed counts reflect the scale of the application.
