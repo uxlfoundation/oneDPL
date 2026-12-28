@@ -183,9 +183,9 @@ H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) 
 SuiteSparse Matrix Collection by length class and size tier.
 
 By the size tiers of [Section 4.4](#44-length-classes-and-size-tiers), all 16 reference inputs are in tier III, where
-the input fills the device: one in the range 256K-1M (`scircuit`), eight in 1M-4M, six in 4M-16M and one in 64M-256M
-(`soc-LiveJournal1`). By the length classes, `mc2depi` and `webbase-1M` are in class T, `dense2` in W, `rail4284` in D
-and the other twelve inputs in S.
+the input may saturate the device: one in the range 256K-1M (`scircuit`), eight in 1M-4M, six in 4M-16M and one in
+64M-256M (`soc-LiveJournal1`). By the length classes, `mc2depi` and `webbase-1M` are in class T, `dense2` in W,
+`rail4284` in D and the other twelve inputs in S.
 
 <a id="table-2"></a>**Table 2. Summary statistics of the reference inputs.** One row per input: the input size N in
 millions of elements, the number of segments M, and the mean, the median, the 99th percentile, the maximum and the CV of
@@ -362,9 +362,9 @@ range includes its upper edge, and K is 1,024.
 | Segment length | S | 128, 256 | 5-128, 129-256 | one sub-group of 32 work-items, with up to 4 elements per work-item for lengths up to 128 and up to 8 for lengths up to 256 |
 | Segment length | W | 1K, 4K | 257-1K, 1K-4K | one work-group of up to 1,024 work-items, with up to 1 element per work-item for lengths up to 1K and up to 4 for lengths up to 4K |
 | Segment length | D | 64K, ... | 4K-64K, >64K | several work-groups, or many elements per work-item |
-| Input size | I | 256, 1K, 4K | <= 256, 257-1K, 1K-4K | the whole input fits one work-group; the launch and the latencies set the time |
-| Input size | II | 16K, 64K, 256K | 4K-16K, 16K-64K, 64K-256K | the input occupies only a part of the device |
-| Input size | III | 1M, 4M, 16M, ... | 256K-1M, 1M-4M, 4M-16M, ... | the input fills the device; the bandwidth sets the time, first that of the cache, then that of the memory |
+| Input size | I | 256, 1K, 4K | <= 256, 257-1K, 1K-4K | the whole input fits one work-group; the launch and the latencies can dominate the time |
+| Input size | II | 16K, 64K, 256K | 4K-16K, 16K-64K, 64K-256K | the input may occupy only a part of the device |
+| Input size | III | 1M, 4M, 16M, ... | 256K-1M, 1M-4M, 4M-16M, ... | the input may expose enough parallelism to saturate the device; the bandwidth of the cache or of the memory may then become the main limit |
 
 Notes on [Table 5](#table-5):
 
@@ -423,11 +423,12 @@ cell is zero; no matrix of tier I can be in class D.
 each with a different level of execution in the foreground ([Figure 5](#figure-5)):
 
 1. **Small inputs** (tier I; 544 matrices, 18.7 %): the whole input fits one work-group, so the launch and the latencies
-   set the time.
+   can dominate the time.
 2. **Medium inputs with short segments** (tier II, classes T and S; 1,344 matrices, 46.3 %): the segments are short, and
-   the input occupies only a part of the device.
-3. **Large inputs with short segments** (tier III, classes T and S; 903 matrices, 31.1 %): the segments are short, and
-   the input fills the device, so the bandwidth sets the time.
+   the input may occupy only a part of the device.
+3. **Large inputs with short segments** (tier III, classes T and S; 903 matrices, 31.1 %): the segments are short; the
+   input may expose enough parallelism to saturate the device, and the bandwidth of the cache or of the memory may then
+   become the main limit.
 4. **Long segments** (classes W and D, in tiers II and III; 113 matrices, 3.9 %): a segment needs a work-group or more.
 
 Mixed layouts and empty segments occur in every group ([Appendix
