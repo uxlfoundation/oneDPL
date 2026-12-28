@@ -2172,7 +2172,9 @@ mixed, and the class of the distribution of [Table 3](#table-3)), and the size o
 Proposed configuration files for the two benchmarks, in the syntax of the examples of [Section
 5.1](#51-benchmark-architecture): the offsets part of the core benchmark from [Section
 5.3.5](#535-offset-based-segments), its fixed-length part from [Section
-5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection) and three extended application anchors.
+5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection), two extended presets of the offsets
+benchmark ([Section 5.3.8](#538-extended-and-real-data-coverage)) and three extended application anchors of the
+fixed-length benchmark.
 
 `segment_regions_core.txt` (offsets benchmark, 41 points):
 
@@ -2202,6 +2204,28 @@ narrow_8192: n=2^17,2^24 uniform=6144:10240
 broad_8192: n=2^24 uniform=1:16383
 giant: n=2^16,2^24 avg=64 dominant_share=0.9
 ```
+
+`segment_regions_extended.txt` (offsets benchmark, extended presets, 4 points):
+
+```text
+# Proposed extended presets of mean 8; not in the core benchmark; illustrative syntax, not parser-tested.
+# Compare each with broad_8 at the same n and M (Section 5.3.8).
+shifted: n=2^16,2^24 hist=2:9,15:2,16:5
+multi_scale: n=2^16,2^24 hist=2:6656,16:1408,160:112,384:15,6016:1
+```
+
+[Table C1](#table-c1) checks them against broad_8: one block of shifted has 16 segments and 128 elements, one block of
+multi_scale 8,192 segments and 65,536 elements, and both repeat exactly at both sizes. The row of broad_8 is the exact
+uniform distribution on [1,15]; a report gives the realized shares of every measured layout.
+
+<a id="table-c1"></a>**Table C1. Presets of mean 8.** One row per preset: its number of segments M at N = 2<sup>16</sup>
+and at N = 2<sup>24</sup>, and the shares of its elements in the length classes, in percent.
+
+| Preset | M at N = 2<sup>16</sup> | M at N = 2<sup>24</sup> | T | S | W | D |
+|---|---:|---:|---:|---:|---:|---:|
+| broad_8 | 8,192 | 2,097,152 | 8.33 | 91.67 | 0.00 | 0.00 |
+| shifted | 8,192 | 2,097,152 | 14.06 | 85.94 | 0.00 | 0.00 |
+| multi_scale | 8,192 | 2,097,152 | 20.31 | 61.72 | 8.79 | 9.18 |
 
 `segment_regions_fixed_core.txt` (fixed-length benchmark, 27 points):
 
