@@ -415,6 +415,31 @@ cell is zero; no matrix of tier I can be in class D.
 | III (N > 256K) | 75 | 828 | 76 | 15 | 994 (34.2 %) |
 | All | 488 (16.8 %) | 2,303 (79.3 %) | 96 (3.3 %) | 17 (0.6 %) | 2,904 |
 
+**A general classification.** By the division of [Table 5](#table-5), the cells of the map combine into four groups,
+each with a different level of execution in the foreground ([Figure 5](#figure-5)):
+
+1. **Small inputs** (tier I; 544 matrices, 18.7 %): the whole input fits one work-group, so the launch and the latencies
+   set the time.
+2. **Medium inputs with short segments** (tier II, classes T and S; 1,344 matrices, 46.3 %): the segments are short, and
+   the input occupies only a part of the device.
+3. **Large inputs with short segments** (tier III, classes T and S; 903 matrices, 31.1 %): the segments are short, and
+   the input fills the device, so the bandwidth sets the time.
+4. **Long segments** (classes W and D, in tiers II and III; 113 matrices, 3.9 %): a segment needs a work-group or more.
+
+Mixed layouts and empty segments occur in every group ([Appendix
+H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier)). The core benchmark has points in all
+four groups ([Section 5.3.5](#535-offset-based-segments), [Section
+5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)).
+
+<a id="figure-5"></a>![The collection on the plane of the data and segment lengths](figures/data_and_segment_lengths.svg)
+
+*Figure 5. The SuiteSparse Matrix Collection on the plane of the data length N (horizontal) and the segment length, the
+element-weighted median row length (vertical), with the edges of the size ranges and of the length ranges of [Table
+5](#table-5): one point per matrix, the 16 reference inputs, the core benchmark points of the offsets and of the
+fixed-length benchmarks, and the four groups. No layout lies above the diagonal, where a segment would be longer than
+the input. Both axes are log10. ([S4][s4]) [Open the figure](figures/data_and_segment_lengths.svg?raw=true) to see the
+value under the mouse pointer for the reference inputs, the benchmark points and the groups.*
+
 What this means for the oneDPL benchmarks:
 
 - **Control the tail.** The offsets generator needs to control both the number of tail segments and their lengths. Mean
@@ -485,12 +510,12 @@ empty segments (jets, mean 3.8) and 0.7 % (muons, mean 1.27) to 92.2 % (fat jets
 and 36.6 % of the vertices of the citation graph ogbn-arxiv have no incoming edge ([Table
 E4](benchmarking_real_uses.md#table-e4)). ([S8][s8], [S62][s62])
 
-[Figure 5](#figure-5) shows, for the three reference inputs that have empty segments, their share and the longest run of
+[Figure 6](#figure-6) shows, for the three reference inputs that have empty segments, their share and the longest run of
 consecutive empty segments.
 
-<a id="figure-5"></a>![Reference empty segment placement](figures/reference_empty_order.svg)
+<a id="figure-6"></a>![Reference empty segment placement](figures/reference_empty_order.svg)
 
-*Figure 5. Empty share and longest zero run of the reference inputs. The axis of the longest run is log10, the axis of
+*Figure 6. Empty share and longest zero run of the reference inputs. The axis of the longest run is log10, the axis of
 the empty share linear. ([S4][s4], [S5][s5]) [Open the figure](figures/reference_empty_order.svg?raw=true) to see the
 value under the mouse pointer.*
 
@@ -1005,12 +1030,12 @@ The two orderings of `empty_pair` (shuffle, a random order, and cluster_zero, th
 moved into one contiguous run) are two layouts of one histogram. The points of tier I run the same presets at a small N
 ([Section 5.3.5](#535-offset-based-segments)).
 
-[Figure 6](#figure-6) shows the tails of selected presets: for every length, the share of the segments that are at least
+[Figure 7](#figure-7) shows the tails of selected presets: for every length, the share of the segments that are at least
 that long.
 
-<a id="figure-6"></a>![Synthetic length CCDF](figures/synthetic_ccdf.svg)
+<a id="figure-7"></a>![Synthetic length CCDF](figures/synthetic_ccdf.svg)
 
-*Figure 6. Exact theoretical CCDFs for selected positive-length synthetic presets. These are stress models, not fitted
+*Figure 7. Exact theoretical CCDFs for selected positive-length synthetic presets. These are stress models, not fitted
 real-data curves. Both axes are log10. [Open the figure](figures/synthetic_ccdf.svg?raw=true) to see the value under the
 mouse pointer.*
 
@@ -1019,13 +1044,13 @@ and heavy_tail all have a mean length of 64, while their theoretical maximum len
 the realized extrema of a generated layout are reported. Such differences may lead to different load balancing and
 parallelization requirements ([Table 1](#table-1)), even with the same N and M.
 
-The share of long segments alone does not determine the share of the elements that they hold: [Figure 7](#figure-7)
+The share of long segments alone does not determine the share of the elements that they hold: [Figure 8](#figure-8)
 shows how the segments and the elements of the preset heavy_tail are spread over its lengths. The horizontal axis is not
 a numeric scale: it has one position for each of the four lengths of the preset (4, 32, 128 and 2752).
 
-<a id="figure-7"></a>![Synthetic heavy tail shares](figures/synthetic_heavy_tail.svg)
+<a id="figure-8"></a>![Synthetic heavy tail shares](figures/synthetic_heavy_tail.svg)
 
-*Figure 7. In heavy_tail, 1.5625 % of segments hold 67.1875 % of elements. Max/mean and concentration are distinct
+*Figure 8. In heavy_tail, 1.5625 % of segments hold 67.1875 % of elements. Max/mean and concentration are distinct
 characteristics. [Open the figure](figures/synthetic_heavy_tail.svg?raw=true) to see the value under the mouse pointer.*
 
 #### 5.3.5 Offset-based segments
@@ -1185,12 +1210,12 @@ class, the numbers of segments M with the size tier of N = L * M ([Table 5](#tab
   II-T and I-W.
 - **Longer lengths.** The longer lengths take M = 1 as their small point.
 
-[Figure 8](#figure-8) shows the proposed core benchmark configurations as points (L, M), together with the length
+[Figure 9](#figure-9) shows the proposed core benchmark configurations as points (L, M), together with the length
 classes of L, the size tiers of N = L * M and the lines of the fixed-N sweeps.
 
-<a id="figure-8"></a>![Fixed-length workload parameter space](figures/fixed_parameter_space.svg)
+<a id="figure-9"></a>![Fixed-length workload parameter space](figures/fixed_parameter_space.svg)
 
-*Figure 8. Proposed core benchmark configurations (L,M), colored by the size tier of N = L * M, with the length classes
+*Figure 9. Proposed core benchmark configurations (L,M), colored by the size tier of N = L * M, with the length classes
 T, S, W and D of L (dashed vertical lines), the edges of the tiers N = 4K and N = 256K (dashed diagonals) and the
 fixed-N sweep lines. The points are planned benchmark configurations, not observed production frequencies. Both axes are
 log10. [Open the figure](figures/fixed_parameter_space.svg?raw=true) to see the value under the mouse pointer.*
@@ -2213,6 +2238,8 @@ distinct problems. An empty cell is zero.
 
 Observations:
 
+- **Four groups.** The groups of [Section 4.4](#44-length-classes-and-size-tiers) hold 544, 1,344, 903 and 113 matrices
+  ([Figure 5](#figure-5)).
 - **Small inputs are many.** 544 matrices (18.7 %) have at most 4K elements, all in the classes T and S, and 1,366
   (47.0 %) have 4K to 256K.
 - **Long classes need large inputs.** The classes W and D occur from about 4K elements on and are most frequent in tier
