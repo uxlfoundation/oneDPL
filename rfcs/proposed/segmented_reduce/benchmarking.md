@@ -298,9 +298,10 @@ length.
 *Figure 2. Shares of the segments (bars) and of the elements (line) by length range ([Section
 4.4](#44-length-classes-and-size-tiers); dashed lines separate the length classes T, S, W and D) for the typical member
 of every class of [Table 3](#table-3), and for `web-Google` as an input with some empty segments, at 0.1
-percentage-point precision. Bars and lines may not sum to exactly 100 % due to rounding. The ranges do not resolve
-variation within a range. [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the
-mouse pointer.*
+percentage-point precision. Bars and lines may not sum to exactly 100 % due to rounding; shares of several ranges
+together, as quoted in the text, are computed from the counts before rounding. The ranges do not resolve variation
+within a range. [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the mouse
+pointer.*
 
 The bars count the segments of every length range, and the line the elements in them: every segment costs its boundary
 and its output, every element a read. The examples show five patterns, which can overlap:
