@@ -4098,15 +4098,15 @@ z
    </g>
    <g id="legend_1">
     <g id="patch_5">
-     <path d="M 55.842109 104.861023 
-L 246.390859 104.861023 
-Q 247.990859 104.861023 247.990859 103.261023 
+     <path d="M 55.842109 92.860398 
+L 246.390859 92.860398 
+Q 247.990859 92.860398 247.990859 91.260398 
 L 247.990859 44.057898 
 Q 247.990859 42.457898 246.390859 42.457898 
 L 55.842109 42.457898 
 Q 54.242109 42.457898 54.242109 44.057898 
-L 54.242109 103.261023 
-Q 54.242109 104.861023 55.842109 104.861023 
+L 54.242109 91.260398 
+Q 54.242109 92.860398 55.842109 92.860398 
 z
 " style="fill: #ffffff; opacity: 0.95; stroke: #cccccc; stroke-linejoin: miter"/>
     </g>
@@ -4120,556 +4120,298 @@ z
     </g>
     <g id="PathCollection_4">
      <defs>
-      <path id="md1f32415c8" d="M 0 5.656854 
-L 5.656854 0 
-L 0 -5.656854 
-L -5.656854 0 
+      <path id="m4acf3e7283" d="M 0 4.898979 
+L 4.898979 0 
+L 0 -4.898979 
+L -4.898979 0 
 z
 " style="stroke: #ffffff"/>
      </defs>
      <g>
-      <use xlink:href="#md1f32415c8" x="65.442109" y="61.637273" style="fill: #f47230; stroke: #ffffff"/>
+      <use xlink:href="#m4acf3e7283" x="65.442109" y="61.637273" style="fill: #f47230; stroke: #ffffff"/>
      </g>
     </g>
     <g id="text_27">
-     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="79.842109" y="63.737273" transform="rotate(-0 79.842109 63.737273)">16 reference inputs</text>
+     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="79.842109" y="63.737273" transform="rotate(-0 79.842109 63.737273)">43 reference inputs by layout kind</text>
     </g>
     <g id="PathCollection_5">
-     <defs>
-      <path id="mbc07d85eca" d="M 0 4.123106 
-L 4.123106 0 
-L 0 -4.123106 
-L -4.123106 0 
-z
-" style="stroke: #f47230; stroke-width: 1.4"/>
-     </defs>
      <g>
-      <use xlink:href="#mbc07d85eca" x="65.442109" y="73.637898" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
+      <use xlink:href="#md00a3559d2" x="65.442109" y="73.637898" style="fill: #00b894; stroke: #00b894; stroke-width: 1.8"/>
      </g>
     </g>
     <g id="text_28">
-     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="79.842109" y="75.737898" transform="rotate(-0 79.842109 75.737898)">43 reference inputs by layout kind</text>
+     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="79.842109" y="75.737898" transform="rotate(-0 79.842109 75.737898)">Core benchmark, offsets (41 points)</text>
     </g>
     <g id="PathCollection_6">
      <g>
-      <use xlink:href="#md00a3559d2" x="65.442109" y="85.638523" style="fill: #00b894; stroke: #00b894; stroke-width: 1.8"/>
+      <use xlink:href="#mc0c259c411" x="65.442109" y="85.638523" style="fill: #00b894; stroke: #00b894; stroke-width: 1.8"/>
      </g>
     </g>
     <g id="text_29">
-     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="79.842109" y="87.738523" transform="rotate(-0 79.842109 87.738523)">Core benchmark, offsets (41 points)</text>
-    </g>
-    <g id="PathCollection_7">
-     <g>
-      <use xlink:href="#mc0c259c411" x="65.442109" y="97.639148" style="fill: #00b894; stroke: #00b894; stroke-width: 1.8"/>
-     </g>
-    </g>
-    <g id="text_30">
-     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="79.842109" y="99.739148" transform="rotate(-0 79.842109 99.739148)">Core benchmark, fixed length (27 points)</text>
+     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="79.842109" y="87.738523" transform="rotate(-0 79.842109 87.738523)">Core benchmark, fixed length (27 points)</text>
     </g>
    </g>
-   <g id="PathCollection_8">
+   <g id="PathCollection_7">
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mbc07d85eca" x="207.580577" y="377.02799" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="296.911839" y="371.182593" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="492.868658" y="377.02799" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="185.858756" y="385.266613" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="282.058726" y="350.62793" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="406.376496" y="377.02799" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="214.753297" y="362.94397" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="311.789411" y="357.098574" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="406.339196" y="366.648552" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="213.715838" y="357.098574" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="296.106162" y="347.233567" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="403.066471" y="325.438719" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="396.144522" y="357.098574" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="216.220304" y="354.705347" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="308.5282" y="345.727772" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="439.66235" y="327.109711" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="319.644168" y="287.488104" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="418.372738" y="281.892023" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="330.965744" y="263.730587" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="326.103026" y="248.270377" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="439.835266" y="260.598408" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="386.099446" y="261.291802" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="348.922489" y="221.201426" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="486.756872" y="220.924931" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="383.975575" y="246.426618" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="235.237612" y="345.727772" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="323.254924" y="344.325909" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="392.587456" y="336.543911" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="229.70079" y="357.098574" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="326.346964" y="311.623829" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="347.785133" y="347.233567" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="467.873175" y="325.98059" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="452.367688" y="310.568062" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="352.548625" y="354.705347" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="441.920917" y="350.62793" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="413.320527" y="323.405129" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="524.221448" y="371.182593" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="310.99198" y="248.915864" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="461.119527" y="267.870814" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="457.723941" y="285.07653" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="435.848755" y="315.491616" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="437.891836" y="314.846516" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-     <use xlink:href="#mbc07d85eca" x="376.639457" y="242.460975" style="fill: #ffffff; stroke: #f47230; stroke-width: 1.4"/>
-    </g>
-   </g>
-   <g id="PathCollection_9">
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#md1f32415c8" x="454.784817" y="244.908314" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="432.108287" y="324.910925" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="434.923563" y="371.182593" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="487.699597" y="318.298685" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="475.425924" y="318.298685" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="454.841667" y="311.896571" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="467.338496" y="310.060062" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="457.333634" y="300.137249" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="438.701048" y="316.499374" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="441.791582" y="335.640698" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="419.498137" y="357.098574" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="410.754781" y="362.94397" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="462.304927" y="350.62793" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="486.756872" y="220.924931" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="542.575796" y="322.459891" style="fill: #f47230; stroke: #ffffff"/>
-     <use xlink:href="#md1f32415c8" x="446.981878" y="385.266613" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="207.580577" y="377.02799" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="296.911839" y="371.182593" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="492.868658" y="377.02799" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="185.858756" y="385.266613" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="282.058726" y="350.62793" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="406.376496" y="377.02799" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="214.753297" y="362.94397" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="311.789411" y="357.098574" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="406.339196" y="366.648552" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="213.715838" y="357.098574" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="296.106162" y="347.233567" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="403.066471" y="325.438719" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="396.144522" y="357.098574" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="216.220304" y="354.705347" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="308.5282" y="345.727772" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="439.66235" y="327.109711" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="319.644168" y="287.488104" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="418.372738" y="281.892023" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="330.965744" y="263.730587" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="326.103026" y="248.270377" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="439.835266" y="260.598408" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="386.099446" y="261.291802" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="348.922489" y="221.201426" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="486.756872" y="220.924931" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="383.975575" y="246.426618" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="235.237612" y="345.727772" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="323.254924" y="344.325909" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="392.587456" y="336.543911" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="229.70079" y="357.098574" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="326.346964" y="311.623829" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="347.785133" y="347.233567" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="467.873175" y="325.98059" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="452.367688" y="310.568062" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="352.548625" y="354.705347" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="441.920917" y="350.62793" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="413.320527" y="323.405129" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="524.221448" y="371.182593" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="310.99198" y="248.915864" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="461.119527" y="267.870814" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="457.723941" y="285.07653" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="435.848755" y="315.491616" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="437.891836" y="314.846516" style="fill: #f47230; stroke: #ffffff"/>
+     <use xlink:href="#m4acf3e7283" x="376.639457" y="242.460975" style="fill: #f47230; stroke: #ffffff"/>
     </g>
    </g>
    <g id="b0"><title>reference input Rommes/M10PI_n1: layout kind 1, N = 1,317, median length 3, cell I-T</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc23fa4cad1" x="207.580577" y="377.02799" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
+     <use xlink:href="#m858bf3f5da" x="207.580577" y="377.02799" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b1"><title>reference input JGD_Homology/cis-n4c6-b3: layout kind 1, N = 23,880, median length 4, cell II-T</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mbda72625ca" x="296.911839" y="371.182593" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
+     <use xlink:href="#ma804aa90b8" x="296.911839" y="371.182593" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b2"><title>reference input DIMACS10/hugetrace-00000: layout kind 1, N = 13,758,266, median length 3, cell III-T</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc136d225c6" x="492.868658" y="377.02799" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
+     <use xlink:href="#mb1be7ecf12" x="492.868658" y="377.02799" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b3"><title>reference input LPnetlib/lpi_box1: layout kind 2, N = 651, median length 2, cell I-T</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mb47f620d05" x="185.858756" y="385.266613" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
+     <use xlink:href="#m26536d50f8" x="185.858756" y="385.266613" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b4"><title>reference input Pajek/Erdos982: layout kind 2, N = 14,750, median length 11, cell II-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m858bf3f5da" x="282.058726" y="350.62793" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
+     <use xlink:href="#mab9872eeca" x="282.058726" y="350.62793" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b5"><title>reference input Mittelmann/sgpf5y6: layout kind 2, N = 831,976, median length 3, cell III-T</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#ma804aa90b8" x="406.376496" y="377.02799" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
+     <use xlink:href="#m85d5fb1d4a" x="406.376496" y="377.02799" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b6"><title>reference input LPnetlib/lpi_bgdbg1: layout kind 3, N = 1,662, median length 6, cell I-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mb1be7ecf12" x="214.753297" y="362.94397" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
+     <use xlink:href="#mc23fa4cad1" x="214.753297" y="362.94397" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b7"><title>reference input Hollinger/jan99jac020: layout kind 3, N = 38,692, median length 8, cell II-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m26536d50f8" x="311.789411" y="357.098574" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
+     <use xlink:href="#mbda72625ca" x="311.789411" y="357.098574" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b8"><title>reference input DIMACS10/nm2010: layout kind 3, N = 830,970, median length 5, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mab9872eeca" x="406.339196" y="366.648552" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
+     <use xlink:href="#mc136d225c6" x="406.339196" y="366.648552" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b9"><title>reference input JGD_Forest/TF11: layout kind 4, N = 1,607, median length 8, cell I-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m85d5fb1d4a" x="213.715838" y="357.098574" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
+     <use xlink:href="#mb47f620d05" x="213.715838" y="357.098574" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b10"><title>reference input LPnetlib/lp_80bau3b: layout kind 4, N = 23,264, median length 13, cell II-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc23fa4cad1" x="296.106162" y="347.233567" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
+     <use xlink:href="#m858bf3f5da" x="296.106162" y="347.233567" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b11"><title>reference input Hollinger/g7jac180: layout kind 4, N = 747,276, median length 38, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mbda72625ca" x="403.066471" y="325.438719" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
+     <use xlink:href="#ma804aa90b8" x="403.066471" y="325.438719" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b12"><title>reference input Mulvey/finan512: layout kind 4, N = 596,992, median length 8, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc136d225c6" x="396.144522" y="357.098574" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
+     <use xlink:href="#mb1be7ecf12" x="396.144522" y="357.098574" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b13"><title>reference input HB/dwt_209: layout kind 5, N = 1,743, median length 9, cell I-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mb47f620d05" x="216.220304" y="354.705347" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
+     <use xlink:href="#m26536d50f8" x="216.220304" y="354.705347" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b14"><title>reference input ML_Graph/YaleB_10NN: layout kind 5, N = 34,808, median length 14, cell II-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m858bf3f5da" x="308.5282" y="345.727772" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
+     <use xlink:href="#mab9872eeca" x="308.5282" y="345.727772" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b15"><title>reference input VLSI/nv1: layout kind 5, N = 2,449,194, median length 35, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#ma804aa90b8" x="439.66235" y="327.109711" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
+     <use xlink:href="#m85d5fb1d4a" x="439.66235" y="327.109711" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b16"><title>reference input HB/mbeacxc: layout kind 6, N = 49,920, median length 246, cell II-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mb1be7ecf12" x="319.644168" y="287.488104" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
+     <use xlink:href="#mc23fa4cad1" x="319.644168" y="287.488104" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b17"><title>reference input Mycielski/mycielskian13: layout kind 6, N = 1,227,742, median length 324, cell III-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m26536d50f8" x="418.372738" y="281.892023" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
+     <use xlink:href="#mbda72625ca" x="418.372738" y="281.892023" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b18"><title>reference input JGD_BIBD/bibd_14_7: layout kind 7, N = 72,072, median length 792, cell II-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mab9872eeca" x="330.965744" y="263.730587" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
+     <use xlink:href="#mc136d225c6" x="330.965744" y="263.730587" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b19"><title>reference input Meszaros/air02: layout kind 7, N = 61,555, median length 1,695, cell II-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m85d5fb1d4a" x="326.103026" y="248.270377" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
+     <use xlink:href="#mb47f620d05" x="326.103026" y="248.270377" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b20"><title>reference input JGD_Groebner/c8_mat11: layout kind 7, N = 2,462,970, median length 924, cell III-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc23fa4cad1" x="439.835266" y="260.598408" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
+     <use xlink:href="#m858bf3f5da" x="439.835266" y="260.598408" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b21"><title>reference input Meszaros/t0331-4l: layout kind 7, N = 430,982, median length 893, cell III-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mbda72625ca" x="386.099446" y="261.291802" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
+     <use xlink:href="#ma804aa90b8" x="386.099446" y="261.291802" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b22"><title>reference input LPnetlib/lp_fit2d: layout kind 8, N = 129,042, median length 6,423, cell II-D</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc136d225c6" x="348.922489" y="221.201426" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
+     <use xlink:href="#mb1be7ecf12" x="348.922489" y="221.201426" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b23"><title>reference input Mittelmann/rail4284: layout kind 8, N = 11,284,032, median length 6,511, cell III-D</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mb47f620d05" x="486.756872" y="220.924931" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
+     <use xlink:href="#m26536d50f8" x="486.756872" y="220.924931" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b24"><title>reference input Mittelmann/rail582: layout kind 8, N = 402,290, median length 1,856, cell III-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m858bf3f5da" x="383.975575" y="246.426618" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
+     <use xlink:href="#mab9872eeca" x="383.975575" y="246.426618" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b25"><title>reference input LPnetlib/lp_standata: layout kind 9, N = 3,230, median length 14, cell I-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#ma804aa90b8" x="235.237612" y="345.727772" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
+     <use xlink:href="#m85d5fb1d4a" x="235.237612" y="345.727772" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b26"><title>reference input Schenk_IBMNA/c-33: layout kind 9, N = 56,123, median length 15, cell II-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mb1be7ecf12" x="323.254924" y="344.325909" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
+     <use xlink:href="#mc23fa4cad1" x="323.254924" y="344.325909" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b27"><title>reference input Schenk_IBMNA/c-67: layout kind 9, N = 531,935, median length 22, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m26536d50f8" x="392.587456" y="336.543911" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
+     <use xlink:href="#mbda72625ca" x="392.587456" y="336.543911" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b28"><title>reference input VDOL/tumorAntiAngiogenesis_2: layout kind 10, N = 2,699, median length 8, cell I-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mab9872eeca" x="229.70079" y="357.098574" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
+     <use xlink:href="#mc136d225c6" x="229.70079" y="357.098574" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b29"><title>reference input Bates/Chem97Zt: layout kind 10, N = 62,044, median length 75, cell II-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m85d5fb1d4a" x="326.346964" y="311.623829" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
+     <use xlink:href="#mb47f620d05" x="326.346964" y="311.623829" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b30"><title>reference input DIMACS10/vsp_c-30_data_data: layout kind 10, N = 124,368, median length 13, cell II-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc23fa4cad1" x="347.785133" y="347.233567" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
+     <use xlink:href="#m858bf3f5da" x="347.785133" y="347.233567" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b31"><title>reference input PARSEC/Ga10As10H30: layout kind 10, N = 6,115,633, median length 37, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mbda72625ca" x="467.873175" y="325.98059" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
+     <use xlink:href="#ma804aa90b8" x="467.873175" y="325.98059" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b32"><title>reference input PowerSystem/power197k: layout kind 10, N = 3,698,357, median length 79, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc136d225c6" x="452.367688" y="310.568062" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
+     <use xlink:href="#mb1be7ecf12" x="452.367688" y="310.568062" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b33"><title>reference input Shen/shermanACb: layout kind 11, N = 145,149, median length 9, cell II-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mb47f620d05" x="352.548625" y="354.705347" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
+     <use xlink:href="#m26536d50f8" x="352.548625" y="354.705347" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b34"><title>reference input Sandia/ASIC_320k: layout kind 11, N = 2,635,364, median length 11, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m858bf3f5da" x="441.920917" y="350.62793" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
+     <use xlink:href="#mab9872eeca" x="441.920917" y="350.62793" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b35"><title>reference input QY/case39: layout kind 11, N = 1,042,160, median length 42, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#ma804aa90b8" x="413.320527" y="323.405129" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
+     <use xlink:href="#m85d5fb1d4a" x="413.320527" y="323.405129" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b36"><title>reference input MAWI/mawi_201512012345: layout kind 11, N = 38,040,320, median length 4, cell III-T</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mb1be7ecf12" x="524.221448" y="371.182593" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
+     <use xlink:href="#mc23fa4cad1" x="524.221448" y="371.182593" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b37"><title>reference input LPnetlib/lp_d6cube: layout kind 12, N = 37,704, median length 1,642, cell II-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m26536d50f8" x="310.99198" y="248.915864" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
+     <use xlink:href="#mbda72625ca" x="310.99198" y="248.915864" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b38"><title>reference input DIMACS10/kron_g500-logn16: layout kind 12, N = 4,912,469, median length 646, cell III-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mab9872eeca" x="461.119527" y="267.870814" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
+     <use xlink:href="#mc136d225c6" x="461.119527" y="267.870814" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b39"><title>reference input TSOPF/TSOPF_FS_b300: layout kind 12, N = 4,400,122, median length 277, cell III-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m85d5fb1d4a" x="457.723941" y="285.07653" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
+     <use xlink:href="#mb47f620d05" x="457.723941" y="285.07653" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b40"><title>reference input Gupta/gupta1: layout kind 12, N = 2,164,210, median length 62, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc23fa4cad1" x="435.848755" y="315.491616" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
+     <use xlink:href="#m858bf3f5da" x="435.848755" y="315.491616" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b41"><title>reference input Kamvar/Stanford: layout kind 12, N = 2,312,497, median length 64, cell III-S</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mbda72625ca" x="437.891836" y="314.846516" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
+     <use xlink:href="#ma804aa90b8" x="437.891836" y="314.846516" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
    <g id="b42"><title>reference input LPnetlib/lp_osa_14: layout kind 12, N = 317,097, median length 2,256, cell III-W</title>
     <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc136d225c6" x="376.639457" y="242.460975" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
+     <use xlink:href="#mb1be7ecf12" x="376.639457" y="242.460975" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
-   </g>
-   <g id="r0"><title>reference input dense2: N = 4,000,000, median length 2,000, cell III-W</title>
-    <defs>
-     <path id="mbb33126d0d" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #e377c2; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mbb33126d0d" x="454.784817" y="244.908314" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r1"><title>reference input conf5_4-8x8-05: N = 1,916,928, median length 39, cell III-S</title>
-    <defs>
-     <path id="m891fc5fe5e" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #7f7f7f; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m891fc5fe5e" x="432.108287" y="324.910925" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r2"><title>reference input mc2depi: N = 2,100,225, median length 4, cell III-T</title>
-    <defs>
-     <path id="m12e56996c0" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #bcbd22; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m12e56996c0" x="434.923563" y="371.182593" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r3"><title>reference input pwtk: N = 11,634,424, median length 54, cell III-S</title>
-    <defs>
-     <path id="m43e57a7db3" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #17becf; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m43e57a7db3" x="487.699597" y="318.298685" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r4"><title>reference input shipsec1: N = 7,813,404, median length 54, cell III-S</title>
-    <defs>
-     <path id="mfcadd5ab20" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #1f77b4; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mfcadd5ab20" x="475.425924" y="318.298685" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r5"><title>reference input cant: N = 4,007,383, median length 74, cell III-S</title>
-    <defs>
-     <path id="m38e7ed4e4d" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #ff7f0e; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m38e7ed4e4d" x="454.841667" y="311.896571" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r6"><title>reference input consph: N = 6,010,480, median length 81, cell III-S</title>
-    <defs>
-     <path id="mc7d18242de" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #2ca02c; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mc7d18242de" x="467.338496" y="310.060062" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r7"><title>reference input pdb1HYS: N = 4,344,765, median length 132, cell III-S</title>
-    <defs>
-     <path id="ma14bd7ad7a" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #d62728; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#ma14bd7ad7a" x="457.333634" y="300.137249" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r8"><title>reference input rma10: N = 2,374,001, median length 59, cell III-S</title>
-    <defs>
-     <path id="m15b40af654" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #9467bd; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m15b40af654" x="438.701048" y="316.499374" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r9"><title>reference input cop20k_A: N = 2,624,331, median length 23, cell III-S</title>
-    <defs>
-     <path id="m2b371284db" d="M 0 5 
-C 1.326016 5 2.597899 4.473168 3.535534 3.535534 
-C 4.473168 2.597899 5 1.326016 5 0 
-C 5 -1.326016 4.473168 -2.597899 3.535534 -3.535534 
-C 2.597899 -4.473168 1.326016 -5 0 -5 
-C -1.326016 -5 -2.597899 -4.473168 -3.535534 -3.535534 
-C -4.473168 -2.597899 -5 -1.326016 -5 0 
-C -5 1.326016 -4.473168 2.597899 -3.535534 3.535534 
-C -2.597899 4.473168 -1.326016 5 0 5 
-z
-" style="stroke: #8c564b; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m2b371284db" x="441.791582" y="335.640698" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r10"><title>reference input mac_econ_fwd500: N = 1,273,389, median length 8, cell III-S</title>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mbb33126d0d" x="419.498137" y="357.098574" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r11"><title>reference input scircuit: N = 958,936, median length 6, cell III-S</title>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m891fc5fe5e" x="410.754781" y="362.94397" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r12"><title>reference input web-Google: N = 5,105,039, median length 11, cell III-S</title>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m12e56996c0" x="462.304927" y="350.62793" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r13"><title>reference input rail4284: N = 11,284,032, median length 6,511, cell III-D</title>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m43e57a7db3" x="486.756872" y="220.924931" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r14"><title>reference input soc-LiveJournal1: N = 68,993,773, median length 44, cell III-S</title>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#mfcadd5ab20" x="542.575796" y="322.459891" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="r15"><title>reference input webbase-1M: N = 3,105,536, median length 2, cell III-T</title>
-    <g clip-path="url(#p361e520143)">
-     <use xlink:href="#m38e7ed4e4d" x="446.981878" y="385.266613" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
-    </g>
-   </g>
-   <g id="text_31">
-    <text style="font-size: 7.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="452.981878" y="380.266613" transform="rotate(-0 452.981878 380.266613)">webbase-1M</text>
-   </g>
-   <g id="text_32">
-    <text style="font-size: 7.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="492.756872" y="215.924931" transform="rotate(-0 492.756872 215.924931)">rail4284</text>
-   </g>
-   <g id="text_33">
-    <text style="font-size: 7.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="548.575796" y="317.459891" transform="rotate(-0 548.575796 317.459891)">soc-LiveJournal1</text>
-   </g>
-   <g id="text_34">
-    <text style="font-size: 7.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #191919" x="460.784817" y="239.908314" transform="rotate(-0 460.784817 239.908314)">dense2</text>
    </g>
    <g id="g1"><title>group 1: 544 matrices</title>
     <g id="patch_6">
@@ -4735,7 +4477,7 @@ z
     </g>
     <text style="font-weight: 700; font-size: 10px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle; fill: #191919" x="584.459211" y="204.772017" transform="rotate(-0 584.459211 204.772017)">4</text>
    </g>
-   <g id="text_35">
+   <g id="text_30">
     <g id="patch_10">
      <path d="M 58.447684 212.037475 
 L 289.175184 212.037475 
@@ -4755,7 +4497,7 @@ z
     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; fill: #191919" transform="translate(58.447684 193.644975)">3  large inputs, short segments (tier III, T and S): 903</text>
     <text style="font-size: 8px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; fill: #191919" transform="translate(58.447684 205.244975)">4  long segments (W and D): 113</text>
    </g>
-   <g id="text_36">
+   <g id="text_31">
     <text style="font-size: 7.5px; font-family: 'DejaVu Sans', 'Arial', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #5f5f5f" x="113.33267" y="300.316398" transform="rotate(-34.305917 113.33267 300.316398)">segment length = data length (one segment)</text>
    </g>
   </g>

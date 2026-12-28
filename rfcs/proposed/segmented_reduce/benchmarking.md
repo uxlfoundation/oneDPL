@@ -212,16 +212,20 @@ the segment lengths.
 | soc-LiveJournal1 | 68.99 | 4,847,571 | 14.2 | 4 | 142 | 20,293 | 2.54 |
 | webbase-1M | 3.11 | 1,000,005 | 3.1 | 2 | 17 | 4,700 | 8.16 |
 
-[Figure 1](#figure-1) shows the median, the 99th percentile and the maximum of the segment lengths of each reference
-input on one log10 axis.
+[Figure 1](#figure-1) shows the same three statistics for all 2,904 matrices of the SuiteSparse Matrix Collection
+([Appendix H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier)): in half of the matrices the
+median length is at most 6, P99 at most 22 and the maximum at most 44 elements, while in one matrix of ten the maximum
+is 2,272 elements or more. The full distributions of the reference inputs are in [Appendix
+A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs), as histograms ([Figure A1](#figure-a1)) and
+as CCDFs, complementary cumulative distribution functions ([Figure A2](#figure-a2)).
 
-<a id="figure-1"></a>![Reference length ranges](figures/reference_length_ranges.svg)
+<a id="figure-1"></a>![Segment lengths of the collection](figures/collection_length_ranges.svg)
 
-*Figure 1. Median, P99 and maximum from [Table 2](#table-2), on a log10 length axis. ([S4][s4], [S5][s5]) These are
-summary statistics, not reconstructed distributions. See the histograms ([Figure A1](#figure-a1)) and the CCDFs, the
-complementary cumulative distribution functions ([Figure A2](#figure-a2)), of [Appendix
-A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) for the full distributions. [Open the
-figure](figures/reference_length_ranges.svg?raw=true) to see the value under the mouse pointer.*
+*Figure 1. Median, P99 and maximum segment length of the 2,904 matrices of the SuiteSparse Matrix Collection. For a
+share of the matrices on the horizontal axis, a curve gives the length that this share does not exceed. Every curve is
+sorted on its own, so a position on the axis is not one matrix. The lengths are on a log10 axis, and the dashed lines
+separate the length classes T, S, W and D ([Section 4.4](#44-length-classes-and-size-tiers)). ([S4][s4]) [Open the
+figure](figures/collection_length_ranges.svg?raw=true) to see the value under the mouse pointer.*
 
 ### 4.2 Classes of the reference distributions and their typical members
 
@@ -344,33 +348,38 @@ What this means for the oneDPL benchmarks:
 
 ### 4.3 Spread and concentration
 
-This section looks at how much the segment lengths of one input differ among themselves. [Figure 3](#figure-3) shows the
-CV of the lengths for each of the 16 reference inputs of [Table 2](#table-2): 0 means that all segments have the same
-length, and the larger the CV, the wider the spread. The dashed line is the CV of a broad uniform distribution, about
-0.58: the inputs far below it are close to one length, and the inputs well above it have a tail of segments much longer
-than the mean. [Table 4](#table-4), after the figure, turns these observations, and those on the mean and on max/mean
-from [Table 2](#table-2), into requirements on the benchmark.
+This section looks at how much the segment lengths of one input differ among themselves. [Figure 3](#figure-3) shows two
+measures of it for the matrices of every layout kind ([Table 7](#table-7)): the CV of the lengths, and max/mean, the
+longest segment divided by the mean length. A CV of 0 and a max/mean of 1 mean that all segments have the same length;
+the larger they are, the wider the spread and the longer the tail. The dashed lines are the values of a broad uniform
+distribution, about 0.58 and 2. In the kinds 9 to 12 at least nine of ten matrices lie above both lines: some of their
+segments are much longer than the mean. In the kinds 1 and 5, which lie in one length class, at least half of the
+matrices lie below both. [Table 4](#table-4), after the figure, turns these observations, and those on the mean, the
+size and the empty segments, into requirements on the benchmark.
 
-<a id="figure-3"></a>![Reference length variability](figures/reference_cv.svg)
+<a id="figure-3"></a>![Spread of the segment lengths by layout kind](figures/collection_spread.svg)
 
-*Figure 3. Observed CV. The dashed line marks the approximate CV of a broad uniform distribution. ([S4][s4], [S5][s5])
-[Open the figure](figures/reference_cv.svg?raw=true) to see the value under the mouse pointer.*
+*Figure 3. Spread of the segment lengths by layout kind: the CV (left) and max/mean (right) of the matrices of the
+SuiteSparse Matrix Collection. The dot is the median over the matrices of the kind, and the bar covers 10 % to 90 % of
+them; a CV below 0.01 is drawn at 0.01. The dashed lines mark a broad uniform distribution. The axes are log10.
+([S4][s4]) [Open the figure](figures/collection_spread.svg?raw=true) to see the values under the mouse pointer.*
 
-<a id="table-4"></a>**Table 4. Observations on the reference inputs and their consequences.** One row per observation:
-what it means for the benchmark.
+<a id="table-4"></a>**Table 4. Observations on the collection and their consequences.** One row per observation on the
+2,904 matrices: what it means for the benchmark.
 
 | Observation | Consequence for the benchmark |
 |---|---|
-| Means range from about 3 to 2634; N from about 1M to 69M | Vary size and mean separately, subject to integer and memory constraints. |
-| Eight inputs have CV <= 0.27; three are nearly fixed | Include regular and narrow distributions; broad uniform alone is insufficient. |
-| rma10, cop20k_A and mac_econ_fwd500 have CV 0.55-0.72 | Include moderate spread at a matched mean and count. |
-| Four inputs have max/mean about 60-1500 | Include short, skewed layouts and an extreme but sparse tail. |
-| rail4284 has mean 2634 and median 1159 | Include long segments and low segment counts. |
+| The middle 80 % of the mean lengths go from 3.4 to 53, and of the sizes N from about 1,500 to 5.2 million | Vary size and mean separately, subject to integer and memory constraints, with most points at short means. |
+| CV <= 0.03 in 9.1 % of the matrices, and from 0.03 to 0.3 in 26.1 % | Include fixed and narrow distributions; broad uniform alone is insufficient. |
+| CV from 0.3 to 1 in 34.5 % | Include moderate spread at a matched mean and count. |
+| CV above 1 in 30.3 %; max/mean at least 20 in 22.9 %, and at least 1,000 in 3.0 % | Include short, skewed layouts and an extreme but sparse tail. |
+| Half of the elements or more in segments longer than 256 in 3.9 % | Include long segments and low segment counts. |
+| Empty rows in 10.1 %, and at least 10 % of empty rows in 4.4 % | Include empty segments and vary their placement ([Section 4.6](#46-empty-segments-and-ordering)). |
 
-All numerical observations in [Table 4](#table-4) are calculated from the reference inputs of [Table 2](#table-2).
-([S4][s4], [S5][s5]) The reference sample is not a frequency-weighted survey. In particular, eight inputs with CV <=
-0.27 do not imply that half of all calls use narrow distributions. A fitted distribution is also not a performance
-model.
+All numerical observations in [Table 4](#table-4) are calculated from the matrices of the collection ([Appendix
+H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier)). ([S4][s4]) The collection is not a
+frequency-weighted survey of library calls: that 35 % of its matrices have a CV of at most 0.3 does not imply that 35 %
+of all calls do. A fitted distribution is also not a performance model.
 
 ### 4.4 Length classes and size tiers
 
@@ -421,28 +430,26 @@ Notes on [Table 5](#table-5):
 For a length range B, the segment share is `count(L[i] in B) / M`; the element share is `sum(L[i] for L[i] in B) / N`.
 The two describe different costs. Empty segments contribute to the first, but not to the second.
 
-[Figure 4](#figure-4) shows the element shares by length range for four of the reference inputs.
+[Figure 4](#figure-4) shows the two shares for the whole collection.
 
-<a id="figure-4"></a>![Reference element shares](figures/reference_element_shares.svg)
+<a id="figure-4"></a>![Shares of the segments and of the elements of the collection](figures/collection_shares.svg)
 
-*Figure 4. Selected element shares of the reference inputs ([Figure A1](#figure-a1)). ([S4][s4], [S5][s5]) Rounded
-values below 1 % are omitted. [Open the figure](figures/reference_element_shares.svg?raw=true) to see the value under
-the mouse pointer.*
+*Figure 4. Shares of the segments and of the elements of the SuiteSparse Matrix Collection by length range ([Table
+H2](#table-h2)): the mean over the matrices, where every matrix counts once (left), and all matrices together (right).
+Dashed lines separate the length classes T, S, W and D. ([S4][s4]) [Open the
+figure](figures/collection_shares.svg?raw=true) to see the value under the mouse pointer.*
 
-[Figure 4](#figure-4) shows three of the four reference inputs whose element shares differ most from their segment
-shares (`soc-LiveJournal1`, `rail4284` and `webbase-1M`; the fourth, `web-Google`, is in [Figure
-E1](benchmarking_real_uses.md#figure-e1)), and `cant`, where the two differ little. In `webbase-1M` (class T), 94.9 % of
-the segments have at most 4 elements, yet they hold only 65.8 % of the elements; lengths 1K-4K hold 5.2 %. In
-`soc-LiveJournal1` (class S), 52.1 % of the segments have at most 4 elements but hold 5.6 % of the elements, while
-74.9 % of the elements belong to lengths 5-128. In `rail4284` (class D), about 65 % of the elements belong to lengths
-4K-64K. ([S4][s4], [S5][s5])
+The two shares differ most over all matrices together: 65.9 % of all segments have at most 4 elements but hold only
+6.2 % of all elements, while the segments longer than 256 are 0.8 % of all segments and hold 36.4 % of all elements. On
+average over the matrices the difference is smaller: 34.2 % of the segments of a matrix and 21.6 % of its elements are
+in the range 0-4. Single inputs can differ much more, as the kinds 9 to 12 of [Figure 2](#figure-2) show. ([S4][s4])
 
 [Table 6](#table-6) places all 2,904 matrices of the SuiteSparse Matrix Collection ([S4][s4]) on the map of the length
 classes and size tiers; [Appendix H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) gives
-the details. 65.8 % of the matrices are in tiers I and II, which none of the 16 reference inputs reach, and 79.3 % are
-in class S. Only 96 matrices are in class W and 17 in class D, but in the collection as a whole the segments longer than
-256 hold 36.4 % of all elements, more than half of them in three very large graphs (`AGATHA_2015` 25.4 %, `GAP-kron`
-14.8 %, `MOLIERE_2016` 13.9 % of the elements in these segments).
+the details. 65.8 % of the matrices are in tiers I and II, and 79.3 % are in class S. Only 96 matrices are in class W
+and 17 in class D, but in the collection as a whole the segments longer than 256 hold 36.4 % of all elements, more than
+half of them in three very large graphs (`AGATHA_2015` 25.4 %, `GAP-kron` 14.8 %, `MOLIERE_2016` 13.9 % of the elements
+in these segments).
 
 <a id="table-6"></a>**Table 6. The SuiteSparse Matrix Collection on the map of the length classes and size tiers.** One
 row per size tier: the number of its matrices in each length class and in total (with the share of the tier). An empty
@@ -476,7 +483,7 @@ four groups ([Section 5.3.5](#535-offset-based-segments), [Section
 
 *Figure 5. The SuiteSparse Matrix Collection on the plane of the data length N (horizontal) and the segment length, the
 element-weighted median row length (vertical), with the edges of the size ranges and of the length ranges of [Table
-5](#table-5): one point per matrix, the 16 reference inputs, the 43 reference inputs by layout kind ([Appendix
+5](#table-5): one point per matrix, the 43 reference inputs by layout kind ([Appendix
 B.4](#b4-reference-inputs-by-layout-kind)), the core benchmark points of the offsets and of the fixed-length benchmarks,
 and the four groups. No layout lies above the diagonal, where a segment would be longer than the input. Both axes are
 log10. ([S4][s4]) [Open the figure](figures/data_and_segment_lengths.svg?raw=true) to see the value under the mouse
@@ -563,33 +570,40 @@ What this means for the oneDPL benchmarks:
 This section looks at empty segments and at the order in which the segments follow each other. Empty segments cost work
 per segment without any input elements. The order matters because the same lengths in another order can take a very
 different time: in the experiment described below, one input was about ten times slower than others of its size until
-its lengths were shuffled. [Table 8](#table-8) gives the share of empty segments and the longest run of consecutive
-empty segments for the three reference inputs that have empty segments.
+its lengths were shuffled. [Table 8](#table-8) gives the longest run of consecutive empty rows in the 294 matrices of
+the collection that have empty rows.
 
-<a id="table-8"></a>**Table 8. Empty segments of the reference inputs.** One row per reference input that has empty
-segments: their share and the longest run of consecutive empty segments.
+<a id="table-8"></a>**Table 8. Empty rows in the collection.** One row per range of the share of empty rows: the number
+of matrices, the longest run of consecutive empty rows (its median over the matrices, the value that 90 % of them do not
+exceed, and the maximum), and the number of matrices whose longest run is at least ten times as long as in a random
+order.
 
-| Reference input | Empty share | Longest consecutive empty run |
-|---|---:|---:|
-| cop20k_A | 17.6 % | 21,349 |
-| web-Google | 19.3 % | 9 |
-| soc-LiveJournal1 | 11.1 % | 84 |
+| Empty rows | Matrices | Longest run, median | Longest run, 90 % | Longest run, maximum | Ten times a random order |
+|---|---:|---:|---:|---:|---:|
+| below 1 % | 91 | 1 | 3 | 1,666 | 4 |
+| 1 % to 10 % | 74 | 8 | 62 | 11,326 | 17 |
+| 10 % to 30 % | 69 | 23 | 6,177 | 2,613,828 | 29 |
+| 30 % to 50 % | 32 | 35 | 139,648 | 3,966,262 | 11 |
+| 50 % and more | 28 | 40 | 2,313 | 5,308 | 5 |
 
-The other 13 reference inputs have no empty segments. ([S4][s4], [S5][s5]) In one CMS NanoAOD file a segment is a
+The other 2,610 matrices have no empty rows. In 66 of the 294 matrices (22 %) the longest run is at least ten times as
+long as in a random order, where M rows with a share e of empty ones have an expected longest run of about `ln(M * (1 -
+e)) / ln(1 / e)`: the order of real inputs is often not random. ([S4][s4]) In one CMS NanoAOD file a segment is a
 collision event, and its length is the number of objects of one kind in it. For electrons about 83 % of the segments are
 empty and the mean length is 0.21, so M may substantially exceed N. The other collections of that file range from 0.2 %
 empty segments (jets, mean 3.8) and 0.7 % (muons, mean 1.27) to 92.2 % (fat jets) and 96.7 % (FSR photons, mean 0.033),
 and 36.6 % of the vertices of the citation graph ogbn-arxiv have no incoming edge ([Table
 E4](benchmarking_real_uses.md#table-e4)). ([S8][s8], [S62][s62])
 
-[Figure 6](#figure-6) shows, for the three reference inputs that have empty segments, their share and the longest run of
-consecutive empty segments.
+[Figure 6](#figure-6) shows the share of empty rows and the longest run for each of the 294 matrices. The share does not
+determine the placement: at shares near 21 % the longest run goes from a single row to more than two million rows.
 
-<a id="figure-6"></a>![Reference empty segment placement](figures/reference_empty_order.svg)
+<a id="figure-6"></a>![Empty rows of the collection](figures/collection_empty_runs.svg)
 
-*Figure 6. Empty share and longest zero run of the reference inputs. The axis of the longest run is log10, the axis of
-the empty share linear. ([S4][s4], [S5][s5]) [Open the figure](figures/reference_empty_order.svg?raw=true) to see the
-value under the mouse pointer.*
+*Figure 6. Share of empty rows and longest run of consecutive empty rows of the 294 matrices with empty rows. The axis
+of the longest run is log10, the axis of the share linear. The marked matrix is `cop20k_A`, the input of [Appendix
+G](#appendix-g-the-cop20k_a-ordering-experiment). ([S4][s4]) [Open the
+figure](figures/collection_empty_runs.svg?raw=true) to see the values under the mouse pointer.*
 
 In a prototype experiment the offsets implementation was about ten times slower on `cop20k_A` than on other inputs of
 the same size ([Appendix G](#appendix-g-the-cop20k_a-ordering-experiment) describes the experiment):
