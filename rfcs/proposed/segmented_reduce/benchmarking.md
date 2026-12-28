@@ -1928,10 +1928,10 @@ Data and inputs:
   Network Analysis Project) data, because the files would be downloaded to the benchmark machines.
 - **More reference inputs.** Whether the optional validation on real data should use more inputs than the 43 matrices of
   [Appendix B.4](#b4-reference-inputs-by-layout-kind), one or more for every layout kind in every size tier in which it
-  occurs, e.g. the whole SuiteSparse collection, as Merrill and Garland do ([S56][s56]). For the description of the
-  workloads, [Appendix H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) already covers
-  the whole collection; the question concerns only the real files that the benchmark measures ([Appendix
-  B](#appendix-b-real-data-files)).
+  occurs, e.g. the whole SuiteSparse collection, as Merrill and Garland do ([S56][s56]). [Table B2](#table-b2) gives the
+  number of inputs for higher minima. For the description of the workloads, [Appendix
+  H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) already covers the whole collection;
+  the question concerns only the real files that the benchmark measures ([Appendix B](#appendix-b-real-data-files)).
 - **Values of the real inputs.** Whether to take the values of the real inputs from the matrices instead of generating
   them: for a sum of floating-point values this is not expected to change the performance, but for operations whose work
   depends on the values (e.g. the minimum with its position) it may.
@@ -2297,11 +2297,9 @@ has real inputs in every size tier in which it occurs:
 - **Further inputs.** While the inputs of a combination represent less than half of its matrices, the matrix of the
   combination that represents the most of its matrices not yet represented is added. A tie goes to the matrix that comes
   first in the index of the collection ([S4][s4]).
-- **Result.** The 43 inputs represent 86.7 % of the population and at least 60.7 % of every kind; the 15 real inputs of
-  [Appendix A](#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs) represent 30.0 % of the
-  population. Random sets of 43 matrices represent almost as much of the population (85.5 % on average over 40 draws),
-  because the kinds 3 and 5 are so frequent, but they miss the rare kinds: of the kind that they represent worst they
-  represent 1.5 % of the matrices on average, and 17.9 % in the best draw.
+- **Result.** The 43 inputs represent 86.7 % of the population. In every combination they represent at least 52.9 % of
+  the problems, and of every kind over its tiers at least 60.7 %. The 15 real inputs of [Appendix
+  A](#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs) represent 30.0 % of the population.
 - **Preparation.** The archives take about 342 MB; they are prepared as in
   [B.2](#b2-preparation-of-the-data-step-by-step), from the same source. `rail4284` is also one of the inputs of
   [Appendix A](#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs).
@@ -2355,6 +2353,49 @@ segments M, its mean and its longest segment, and the size of its archive. ([S4]
 | 12 | III | `Gupta/gupta1` | optimization | 2,164,210 | 31,802 | 68.1 | 8,413 | 2.9 MB |
 | 12 | III | `Kamvar/Stanford` | directed graph | 2,312,497 | 281,903 | 8.2 | 38,606 | 9.7 MB |
 | 12 | III | `LPnetlib/lp_osa_14` | linear programming | 317,097 | 2,337 | 135.7 | 38,336 | 1.2 MB |
+
+**Why 43 matrices.** The number follows from the rule: one matrix for each of the 31 combinations, and 12 more in the
+eight combinations in which one matrix represents less than half of the problems. [Table B2](#table-b2) gives the result
+for other limits; the list below it gives the reasons for the limits and their effect.
+
+<a id="table-b2"></a>**Table B2. The selection with other limits.** One row per setting, for which the whole rule was
+run again; the first row is the proposed setting. The columns give the limit of the distance d, the minimum share of the
+problems of every combination that the inputs must represent, the number of selected matrices, the share of the 2,467
+problems that they represent at this limit of d, and the share of the layout kind that they represent least, with the
+kind in parentheses. Every minimum in the table can be met with inputs of at most 2<sup>27</sup> elements.
+
+| d at most | Minimum per combination | Matrices | Represented problems | Least represented kind |
+|---:|---:|---:|---:|---:|
+| 1 | 50 % | 43 | 86.7 % | 60.7 % (7) |
+| 1 | 30 % | 36 | 83.6 % | 32.1 % (7) |
+| 1 | 40 % | 40 | 84.2 % | 57.4 % (11) |
+| 1 | 60 % | 50 | 88.6 % | 60.7 % (7) |
+| 1 | 70 % | 64 | 90.8 % | 73.9 % (8) |
+| 1 | 80 % | 80 | 96.6 % | 82.4 % (12) |
+| 0.5 | 50 % | 84 | 70.8 % | 52.2 % (8) |
+| 0.75 | 50 % | 55 | 80.2 % | 55.9 % (12) |
+| 1.25 | 50 % | 38 | 93.0 % | 65.2 % (8) |
+| 1.5 | 50 % | 35 | 96.0 % | 64.7 % (12) |
+
+- **At least 256 elements in the population.** Smaller matrices are more than a factor of four below the smallest
+  benchmark point (2<sup>10</sup> elements), and the time of a call for them is mostly its fixed cost. With the 107
+  smaller distinct problems included the 43 inputs represent 87.1 % of 2,574 problems.
+- **At most 2<sup>27</sup> elements in an input.** This limits the archives and the device memory (512 MiB of `float`
+  values). It does not change the result: without the limit the rule selects the same 43 matrices. 35 problems of the
+  population are larger.
+- **The factor 1/2 of the size ratio.** With it a factor of four in N counts as much as d = 1; the same factor of four
+  is the condition on N in [Appendix H.7](#h7-selection-of-the-core-benchmark-points). With the factors 0, 1/4, 1 and 2
+  the rule selects 42 to 44 matrices, 23 to 38 of them the same, which represent 86.2 % to 87.4 % of the problems.
+- **At least half of every combination.** The inputs then represent the majority of every combination. Higher minima
+  need many more inputs: 64 for 70 % and 80 for 80 %. A minimum of 90 % cannot be met: in tier III the matrices with at
+  most 2<sup>27</sup> elements represent only 87.1 % of the problems of kind 12.
+- **Random sets as a baseline.** 1,000 sets of 43 matrices were drawn uniformly, without replacement within a set, from
+  the 2,432 problems of the population with at most 2<sup>27</sup> elements (NumPy `default_rng`, seed 0). For the
+  population as a whole they are as good as the selected set: they represent 86.3 % on average (standard deviation 2.2
+  percentage points, range 74.3 % to 90.8 %), and 496 of them represent at least as many problems, because the frequent
+  kinds 3 and 5 decide this number. The rule pays off in the rare kinds. Of the 319 problems of the kinds 6 to 12 the 43
+  inputs represent 72.4 %, the random sets 35.8 % on average and 50.8 % at most. Of the kind that they represent least,
+  the random sets represent 1.9 % on average and 23.5 % at most, the 43 inputs 60.7 %.
 
 ## Appendix C. Proposed configuration files
 
