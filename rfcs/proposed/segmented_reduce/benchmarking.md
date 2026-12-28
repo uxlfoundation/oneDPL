@@ -1346,8 +1346,8 @@ measurement, and names the known gaps.
 - **Coverage of the collection.** The points of the offsets benchmark represent 2,231 of the 2,467 distinct problems of
   the collection with at least 256 elements (90.4 %): the segment lengths of a point of the same size tier differ from
   those of the matrix on average by at most a factor of two ([Table 21](#table-21)). With the further condition that the
-  numbers of elements N differ by at most a factor of four they represent 2,098 (85.0 %). [Appendix
-  H.7](#h7-selection-of-the-core-benchmark-points) gives the numbers for every preset and an upper bound for any
+  numbers of elements N differ by at most a factor of four they represent 2,093 (84.8 %). [Appendix
+  H.7](#h7-selection-of-the-core-benchmark-points) gives the numbers for every preset and compares them with the best
   selection of 41 points.
 - **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
   is run, tests the claim on the reference inputs; the sensitivity study of [Section
@@ -2757,19 +2757,21 @@ This section describes how the points of the offsets benchmark ([Table 17](#tabl
   distributions, layouts with a dominant segment and histograms of a few lengths. Two properties decided between them:
   how many matrices a preset represents that the other presets leave out, and whether it takes part in a matched
   comparison of [Table 15](#table-15).
-- **Histograms by kind.** The histograms mix_128, tail_8, tail_16, giants_8 and tail_64 come from an integer program.
-  For a given mean and number of segments it chooses at most seven lengths, from the powers of two and 1.5 times the
-  powers of two, and their integer weights, so that the histogram belongs to its layout kind ([Table 7](#table-7)) and
-  its distance to the median profile of the kind is small. The median profile consists of the medians of the shares S(x)
-  and E(x) of [Appendix H.1](#h1-method) over the distinct problems of the kind in the tiers II and III. The weights of
-  tail_8 were rounded afterwards.
-- **Result.** The 41 points represent 2,231 of the 2,467 problems (90.4 %), 2,098 of them (85.0 % of all) with a number
-  of elements within a factor of four of that of the matrix. The 31 points with N up to 2<sup>20</sup> alone represent
-  2,196 problems (89.0 %); the ten points at N = 2<sup>24</sup> serve the comparisons.
-- **Upper bound.** A second integer program selected 41 points from 86 candidate presets at eight sizes from
-  2<sup>10</sup> to 2<sup>24</sup>, with the comparison points of the means 4 and 64 at N = 2<sup>24</sup> fixed. No
-  such selection represents more than 2,218 problems (89.9 %) with N within a factor of four. The proposed points
-  represent 120 problems fewer; in return every kind has a preset, and few presets run at the same few sizes.
+- **Histograms by kind.** The histograms mix_128, tail_8, tail_16, giants_8 and tail_64 come from an integer program
+  that fits a few lengths with integer weights to the median profile of a layout kind ([Table H8](#table-h8)). The
+  median profile consists of the medians of the shares S(x) and E(x) of [Appendix H.1](#h1-method), taken separately for
+  every x over the distinct problems of the kind in the tiers II and III: 29, 52, 99, 47 and 34 problems for the kinds
+  6, 9, 10, 11 and 12.
+- **Result.** The 41 points represent 2,231 of the 2,467 problems (90.4 %). If N must also be within a factor of four,
+  they represent 2,093 (84.8 %). The 31 points with N up to 2<sup>20</sup> alone represent 2,196 problems (89.0 %); the
+  ten points at N = 2<sup>24</sup> serve the comparisons.
+- **Comparison with the best selection.** A second integer program ([Table H8](#table-h8)) gives the largest number of
+  problems that any 41 points from 86 candidate presets at eight sizes can represent with N within a factor of four:
+  2,207 of the 2,467 (89.5 %), proved optimal by the solver. The proposed points represent 114 fewer. They were not
+  chosen by this count alone: every layout kind has a preset, most presets of a tier run at one size, where they can be
+  compared at the same N, and the ordering pair runs at two sizes. A preset for every kind costs one problem (the
+  maximum is then 2,206). With the 20 presets and the six sizes of the core benchmark the best assignment represents
+  2,191 problems, so 98 of the 114 depend on which preset runs at which size.
 
 <a id="table-h7"></a>**Table H7. Matrices represented by every preset.** One row per preset, by layout kind: the number
 of distinct problems with at least 256 elements that its points represent in every size tier and in all. An empty cell
@@ -2799,6 +2801,57 @@ because one matrix can be close to several presets. giant is a stress point and 
 | giant | 11 |  |  | 0 | 0 |
 | tail_64 | 12 |  |  | 7 | 7 |
 | All presets |  | 338 | 1,100 | 793 | 2,231 |
+
+**The two integer programs.** [Table H8](#table-h8) describes both programs, and the listing below it their inputs. The
+data are the row lengths of the matrices ([Appendix H.1](#h1-method)).
+
+<a id="table-h8"></a>**Table H8. The two integer programs.** One row per property. The histogram program ran five times;
+its values are in the order mix_128, tail_8, tail_16, giants_8, tail_64. "The proposal" is the preset of [Table
+16](#table-16), or the 41 points of [Table 17](#table-17).
+
+| Property | Histogram of a layout kind | Selection of the points |
+|---|---|---|
+| Decisions | The integer weight of every allowed length | Which presets run at which sizes |
+| Allowed values | The lengths 1, 2, 3, 4, 6, 8, 12, ..., 32,768 (2<sup>k</sup> and 1.5 * 2<sup>k</sup>), up to a quarter of the elements of one block | 86 candidate presets at N = 2<sup>10</sup>, 2<sup>12</sup>, ..., 2<sup>24</sup> |
+| Objective | The least sum over x = 0, 1/8, ..., 17 of the absolute differences of S(x) and of E(x) between the histogram and the median profile, plus 0.001 for every length used | The most problems represented by at least one chosen point, with N within a factor of four |
+| Totals | Exactly 16, 512, 512, 8,192 and 1,024 segments with 2,048, 4,096, 8,192, 65,536 and 65,536 elements in one block, so the mean is exact | At most 41 points; empty_pair counts as two |
+| Further constraints | At most 5, 6, 6, 6 and 7 lengths; the shares that define the layout kind, with a margin (listing below) | fixed_4, extreme_tail, fixed_64, narrow, broad, empty_pair and giant are fixed at N = 2<sup>24</sup> for the comparisons of [Table 15](#table-15); a preset runs only at the sizes at which it can be built (listing below); 528 combinations remain: the seven fixed ones and every other one that represents at least one problem |
+| Solver | `scipy.optimize.milp` of SciPy 1.18.1 with HiGHS 1.12.0 | the same |
+| Termination | The presets: at a relative gap of 1 % or after 22 seconds. Repeated for this table: at a relative gap of 0.01 % | At a relative gap of 0 |
+| Status | Optimal in all five repeated runs | Optimal |
+| Objective value and best bound | 6.736, 4.433, 10.197, 6.413 and 7.383; the bounds are equal within 0.01 % | 2,207; the bound is 2,207 |
+| Value of the proposal | 6.736, 4.452, 10.224, 6.436 and 7.688 | 2,093 |
+
+```text
+# Candidate presets (86) in the syntax of Appendix C; m is the mean length.
+fixed_L (23):    len=L, L = 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256,
+                 512, 1024, 2048, 4096, 8192, 16384, 32768
+narrow_m (17):   uniform=0.75m:1.25m, m = 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 512,
+                 1024, 2048, 4096, 8192, 16384
+broad_m (19):    uniform=1:2m-1, m = 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192,
+                 256, 512, 1024, 2048, 4096, 8192
+dominant (16):   avg=m dominant_share=s, m = 4, 8, 16, 32, 64 with s = 0.1, 0.2, 0.5; m = 64 with s = 0.9 (giant)
+histograms (11): mostly_empty, short_mix, short_tail, extreme_tail, empty_pair, mix_128, tail_8, tail_16, giants_8,
+                 tail_64, heavy_tail
+# Sizes at which a candidate runs.
+fixed_L, narrow_m, broad_m: N is at least 4 times the longest segment
+histograms:                 N is a multiple of the elements of one block, so the weights are exact
+dominant:                   every N
+# Shares that a fitted histogram must have, in percent; T, S, W, D are the length classes.
+mix_128  (kind 6):  segments in W >= 12; elements in S >= 12, W >= 12, T <= 8, D <= 5
+tail_8   (kind 9):  elements in T >= 12, W >= 15, D <= 5
+tail_16  (kind 10): segments in W <= 8; elements in S >= 12, W >= 15, T <= 8, D <= 5
+giants_8 (kind 11): elements in S >= 12, D >= 15, W <= 8
+tail_64  (kind 12): elements in S >= 12, W >= 15, D >= 15
+```
+
+- **Rounding of tail_8.** The program returned `2:214,4:175,8:77,24:42,192:3,768:1`. The weights of the four shortest
+  lengths were rounded to multiples of four, and the longest segment was set to 752, which keeps the 512 segments and
+  the 4,096 elements. The other four histograms are used as returned.
+- **Check of the histograms.** The mean and the layout kind in [Table 16](#table-16) are computed again from the weights
+  of every preset. The presets are within 0.4 % of the proved least values of [Table H8](#table-h8), except tail_64 with
+  4.1 %, whose first run was stopped by the time limit. Their distances d to the median profile of their kind are 0.42,
+  0.28, 0.64, 0.40 and 0.48 octaves.
 
 What this means for the oneDPL benchmarks:
 
