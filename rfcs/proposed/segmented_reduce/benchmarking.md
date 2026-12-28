@@ -256,8 +256,8 @@ the class.
 | Class | Criterion | Known distributions | Typical member | Range over the class | Core benchmark presets |
 |---|---|---:|---|---|---|
 | Fixed or nearly fixed length | max/mean <= 1.1 and CV <= 0.03 | 4 | `conf5_4-8x8-05` (mean 39) | mean 4 (`mc2depi`) to 2000 (`dense2`) | fixed_2, fixed_4, fixed_64, fixed_4096 |
-| Narrow | max/mean < 4 and CV <= 0.3 | 7 | `shipsec1` (CV 0.20) | CV 0.09 (`pwtk`) to 0.27 (`pdb1HYS`) | narrow, narrow_1024 |
-| Moderate spread | max/mean < 20 | 9 | atoms per molecule of ogbg-molhiv (CV 0.47, max/mean 8.7) | max/mean 2.1 (half neighbor lists of molecular dynamics) to 12.1 (embedding bags of DLRM-DCNv2, a deep learning recommendation model) | broad (1.98) |
+| Narrow | max/mean < 4 and CV <= 0.3 | 7 | `shipsec1` (CV 0.20) | CV 0.09 (`pwtk`) to 0.27 (`pdb1HYS`) | narrow, narrow_1024, narrow_8192 |
+| Moderate spread | max/mean < 20 | 9 | atoms per molecule of ogbg-molhiv (CV 0.47, max/mean 8.7) | max/mean 2.1 (half neighbor lists of molecular dynamics) to 12.1 (embedding bags of DLRM-DCNv2, a deep learning recommendation model) | broad (1.98), broad_8 (1.88), broad_8192 (2.00), short_mix (4) |
 | Heavy tail | 20 <= max/mean < 1000 | 5 | degrees of the PPI graph (CV 1.39, max/mean 25.5) | max/mean 21 (`rail4284`) to about 390 (soc-orkut) | heavy_tail (43), short_tail (96) |
 | Extreme tail | max/mean >= 1000 | 8 | degrees of com-Youtube (max/mean 5461) | max/mean 1085 (in-degrees of web-Google) to about 120,000 (Circuit5M) | extreme_tail (1500) |
 | Mostly empty | at least 50 % of the segments are empty | 4 | CMS (the Compact Muon Solenoid experiment) fat jets per event (92.2 % empty) | 81.2 % (photons) to 96.7 % (FSR, final-state radiation, photons) | mostly_empty (81.25 %) |
@@ -703,8 +703,8 @@ Examples of configurations of the offsets benchmark:
 
 ```text
 # segment_regions.txt (offsets benchmark)
-narrow: n=2^16,2^24 uniform=48:80
-fixed_4: n=2^17,2^24 len=4
+narrow: n=2^16,2^20,2^24 uniform=48:80
+fixed_4: n=2^10,2^17,2^24 len=4
 empty_pair: n=2^16,2^24 hist=0:3,64:10,128:3 order=shuffle,cluster_zero
 ```
 
@@ -806,10 +806,10 @@ motivates it and the initial choice.
 
 | Control | Empirical motivation | Initial choice |
 |---|---|---|
-| `N` | Reference input sizes span about 1M-69M ([S4][s4], [S5][s5]) | 2<sup>16</sup> and 2<sup>24</sup>, plus small and memory-limited cases; larger extended points |
-| `M` or target mean | Means span 3-2634, and below 1 in event data ([S4][s4], [S5][s5], [S8][s8]) | Means 0.25, 2, 4, 64, 1024, 4096 in the core benchmark; extended logarithmic sweep |
+| `N` | Reference input sizes span about 1M-69M, the matrices of the collection all three size tiers ([S4][s4], [S5][s5], [Table 6](#table-6)) | By size tier ([Section 5.3.5](#535-offset-based-segments)): 2<sup>10</sup> or 2<sup>12</sup> (I), 2<sup>16</sup> or 2<sup>17</sup> (II), 2<sup>20</sup> and 2<sup>24</sup> (III); larger extended points |
+| `M` or target mean | Means span 3-2634, and below 1 in event data ([S4][s4], [S5][s5], [S8][s8]) | Means 0.25, 2, 4, 8, 64, 1024, 4096, 8192 in the core benchmark; extended logarithmic sweep |
 | `fixed(L)` | Regular and nearly regular layouts ([S4][s4]) | Exact length |
-| `uniform(a,b)` | Narrow and moderate spread ([S4][s4]) | At mean 64, [48,80] and [1,127]; at 1024, [768,1280] |
+| `uniform(a,b)` | Narrow and moderate spread ([S4][s4]) | At mean 8, [1,15]; at 64, [48,80] and [1,127]; at 1024, [768,1280]; at 8192, [6144,10240] and [1,16383] |
 | `histogram(length:weight)` | Zeros, multiple length scales, and long tails ([S4][s4], [S5][s5]) | Named exact-weight presets; vary weights and lengths in extended tests |
 | `dominant_share` | A few segments may contain most elements ([S5][s5], [S1][s1], [S37][s37]) | 90 % in one segment; extended 50 %, 99 % |
 | `order` | Equal histograms can have different runtimes ([Section 4.6](#46-empty-segments-and-ordering)) | Shuffle, cluster zeros; other orderings only if justified |
@@ -902,7 +902,10 @@ This section proposes the inputs of the core benchmark: the comparisons that the
 5.3.2](#532-controlled-comparisons)), the points of the offsets benchmark ([Section 5.3.5](#535-offset-based-segments))
 and of the fixed-length benchmark ([Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)),
 and the optional coverage beyond the core benchmark ([Section 5.3.8](#538-extended-and-real-data-coverage)). The core
-benchmark has 54 points: 30 of the offsets benchmark and 24 of the fixed-length benchmark.
+benchmark has 68 points: 41 of the offsets benchmark and 27 of the fixed-length benchmark. They are selected on the map
+of the length classes and size tiers ([Table 6](#table-6)): every populated cell has points, and the classes of the
+distributions of [Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members) give the variants
+within a cell.
 
 #### 5.3.2 Controlled comparisons
 
@@ -920,13 +923,15 @@ constant.
 | Scale | N and M proportionally | Target mean and shape; exact multiset proportions for histograms |
 | Mean length | Mean and hence M | N and comparable shape, where feasible |
 | Spread | fixed_64, narrow, broad (mean 64) | N, M, type, operation; CV and max/mean change together |
-| Tail | fixed_4, short_tail, extreme_tail | N, M, mean 4; CV and max/mean change together |
+| Tail | fixed_4, short_mix, short_tail, extreme_tail | N, M, mean 4; CV and max/mean change together |
 | Empty fraction | fixed_64 versus empty_pair | N, M; the non-empty segments are longer to make up for the empty ones |
 | Ordering | shuffle versus cluster_zero | Exact multiset of the lengths, N, M; the relative order of the non-empty segments |
 | Concentration | giant versus fixed_64 | N, M; tail and spread also change |
+| Length class | narrow (S), narrow_1024 (W), narrow_8192 (D) | N, the shape (uniform, CV about 0.15), type, operation; the mean and M change together |
+| Size tier | broad_8 at N = 2<sup>10</sup>, 2<sup>16</sup>, 2<sup>20</sup> and 2<sup>24</sup> (tiers I to III) | The layout; M grows with N |
 
-The last comparison, of the concentration, changes several correlated statistics at once, so it does not isolate the
-effect of CV or of max/mean. Use further matched histograms in extended experiments if separation is necessary.
+The comparison of the concentration changes several correlated statistics at once, so it does not isolate the effect of
+CV or of max/mean. Use further matched histograms in extended experiments if separation is necessary.
 
 #### 5.3.3 Numerical calibration
 
@@ -939,6 +944,13 @@ For a discrete uniform distribution on [a,b], the mean is `(a+b)/2` and the vari
   and 4096. It is motivated by the molecular-dynamics neighbor lists of the LAMMPS rhodopsin benchmark and the
   particle-flow candidates per CMS collision event (means 752 and 1606, CV 0.03 and 0.18 respectively). It is a
   representative intermediate scale, not a fit to either example. ([S9][s9], [S10][s10])
+- **Presets from the collection.** Four presets follow the cells of the SuiteSparse Matrix Collection ([Table
+  6](#table-6), [Appendix H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier)). broad_8
+  ([1,15], mean 8, CV 0.540) has the typical length of class S in the tiers I and II: the element-weighted median
+  lengths of the cells I-S and II-S are 8 and 12. short_mix (2:12, 4:18, 16:2; mean 4, CV 0.810) is a mixed layout of
+  class T with 25 % of its elements in class S, like most mixed matrices of class T (219 of 230 combine only T and S).
+  narrow_8192 ([6144,10240], mean 8192, CV 0.144) and broad_8192 ([1,16383], mean 8192, CV 0.577) are layouts of class D
+  without a dominant segment, near the median lengths of the cells II-D and III-D (about 6,100 and 10,000).
 
 An empty share of 3/16 = 18.75 % lies within the observed 11.1-19.3 % range and allows exact counts. The high-empty
 model uses 13/16 = 81.25 % and mean 0.25, close to the observed CMS example, not an exact fit. ([S4][s4], [S5][s5],
@@ -966,28 +978,32 @@ targets before measurement; uniform CV is a population target. The realized inte
 which every point records ([Section 5.5.1](#551-reproducibility-and-integration)), can differ from them. Exact histogram
 counts require M to be a multiple of the sum of weights.
 
-<a id="table-15"></a>**Table 15. Presets of the offsets benchmark.** One row per preset: its definition and its
-analytical mean, CV and max/mean.
+<a id="table-15"></a>**Table 15. Presets of the offsets benchmark.** One row per preset: its definition, its analytical
+mean, CV and max/mean, and its length class, the class of its element-weighted median length ([Table 5](#table-5)).
 
-| Preset | Definition | Mean | CV | Max / mean |
-|---|---|---:|---:|---:|
-| fixed_64 | 64 | 64 | 0 | 1 |
-| narrow | uniform 48-80 | 64 | 0.149 | 1.25 |
-| broad | uniform 1-127 | 64 | 0.573 | 1.98 |
-| fixed_4 | 4 | 4 | 0 | 1 |
-| narrow_1024 | uniform 768-1280 | 1024 | 0.145 | 1.25 |
-| heavy_tail | 4:48, 32:8, 128:7, 2752:1 | 64 | 5.326 | 43 |
-| short_tail | 2:960, 16:48, 64:14, 128:1, 384:1 | 4 | 3.672 | 96 |
-| extreme_tail | 2:22844, 8:9923, 6000:1 | 4 | 8.310 | 1500 |
-| empty_pair | 0:3, 64:10, 128:3 | 64 | 0.612 | 2 |
-| mostly_empty | 0:13, 1:2, 2:1 | 0.25 | 2.236 | 8 |
-| fixed_2 | 2 | 2 | 0 | 1 |
-| fixed_4096 | 4096 | 4096 | 0 | 1 |
-| giant | one segment of 0.9 N, rounded; the remaining elements distributed as evenly as possible over the other segments | 64 | about 28.8 at N = 2<sup>16</sup>, 460.8 at N = 2<sup>24</sup> | about 0.9 M (0.9 times the number of segments) |
+| Preset | Definition | Mean | CV | Max / mean | Class |
+|---|---|---:|---:|---:|---|
+| fixed_64 | 64 | 64 | 0 | 1 | S |
+| narrow | uniform 48-80 | 64 | 0.149 | 1.25 | S |
+| broad | uniform 1-127 | 64 | 0.573 | 1.98 | S |
+| fixed_4 | 4 | 4 | 0 | 1 | T |
+| narrow_1024 | uniform 768-1280 | 1024 | 0.145 | 1.25 | W |
+| heavy_tail | 4:48, 32:8, 128:7, 2752:1 | 64 | 5.326 | 43 | W |
+| short_tail | 2:960, 16:48, 64:14, 128:1, 384:1 | 4 | 3.672 | 96 | S |
+| extreme_tail | 2:22844, 8:9923, 6000:1 | 4 | 8.310 | 1500 | S |
+| empty_pair | 0:3, 64:10, 128:3 | 64 | 0.612 | 2 | S |
+| mostly_empty | 0:13, 1:2, 2:1 | 0.25 | 2.236 | 8 | T |
+| fixed_2 | 2 | 2 | 0 | 1 | T |
+| fixed_4096 | 4096 | 4096 | 0 | 1 | W |
+| giant | one segment of 0.9 N, rounded; the remaining elements distributed as evenly as possible over the other segments | 64 | about 28.8 at N = 2<sup>16</sup>, 460.8 at N = 2<sup>24</sup> | about 0.9 M (0.9 times the number of segments) | D |
+| broad_8 | uniform 1-15 | 8 | 0.540 | 1.88 | S |
+| short_mix | 2:12, 4:18, 16:2 | 4 | 0.810 | 4 | T |
+| narrow_8192 | uniform 6144-10240 | 8192 | 0.144 | 1.25 | D |
+| broad_8192 | uniform 1-16383 | 8192 | 0.577 | 2.00 | D |
 
 The two orderings of `empty_pair` (shuffle, a random order, and cluster_zero, the same order with all empty segments
-moved into one contiguous run) are two layouts of one histogram. `small_fixed_2` and `small_broad` are `fixed_2` and
-`broad` at N = 1024 ([Section 5.3.5](#535-offset-based-segments)).
+moved into one contiguous run) are two layouts of one histogram. The points of tier I run the same presets at a small N
+([Section 5.3.5](#535-offset-based-segments)).
 
 [Figure 6](#figure-6) shows the tails of selected presets: for every length, the share of the segments that are at least
 that long.
@@ -1014,40 +1030,47 @@ characteristics. [Open the figure](figures/synthetic_heavy_tail.svg?raw=true) to
 
 #### 5.3.5 Offset-based segments
 
-This subsection lists the benchmark points of the offsets overload. Each row of [Table 16](#table-16) gives one
-reporting family, the presets in it, and the number of elements N at which they are run. Where a row says "each", every
-preset of the row is run at each listed N. The notes below the table explain the choice of N.
+This subsection lists the benchmark points of the offsets overload by cell of the map of [Table 6](#table-6). Each row
+of [Table 16](#table-16) gives one cell, a size tier and a length class: its presets with the numbers of elements N at
+which they run, the variants of the shape that they represent, and the reason in the data. The notes below the table
+explain the choice of N.
 
-<a id="table-16"></a>**Table 16. Core benchmark points of the offsets overload.** One row per reporting family: its
-presets and the input sizes N at which they run.
+<a id="table-16"></a>**Table 16. Core benchmark points of the offsets overload.** One row per cell of the map: its
+presets with their N, the variants of the shape, and the reason in the data ([Table 6](#table-6), [Appendix
+H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier)).
 
-| Family | Presets | N (elements) |
-|---|---|---|
-| Regular | fixed_2, fixed_64, fixed_4096 | 2<sup>16</sup>, 2<sup>24</sup> each |
-| Regular / tail control | fixed_4 | 2<sup>17</sup>, 2<sup>24</sup> |
-| Variable spread | narrow, broad, narrow_1024 | 2<sup>16</sup>, 2<sup>24</sup> each |
-| Skewed / long tail | heavy_tail | 2<sup>16</sup>, 2<sup>24</sup> |
-| Skewed / short tail | short_tail | 2<sup>17</sup>, 2<sup>24</sup> |
-| Skewed / extreme tail | extreme_tail | 2<sup>17</sup>, 2<sup>24</sup> |
-| Empty / ordering | empty_pair (two orderings) | 2<sup>16</sup>, 2<sup>24</sup> each |
-| Empty / output-heavy | mostly_empty | 2<sup>16</sup>, 2<sup>20</sup> |
-| Dominant segment | giant (mean 64, 90 % in one segment) | 2<sup>16</sup>, 2<sup>24</sup> |
-| Small call | small_fixed_2, small_broad (fixed_2 and broad) | 1024 each |
+| Cell | Presets (N) | Variants | Reason |
+|---|---|---|---|
+| I-T | fixed_4, short_mix (2<sup>10</sup>) | homogeneous; mixed T and S | 250 matrices (8.6 %), 142 of them mixed |
+| I-S | broad_8 (2<sup>10</sup>); short_tail (2<sup>12</sup>) | moderate spread; mixed T and S | 294 matrices (10.1 %); median length by elements 8 |
+| II-T | fixed_2 (2<sup>16</sup>); fixed_4, short_mix (2<sup>17</sup>); mostly_empty (2<sup>16</sup>) | homogeneous; mixed; mostly empty | 163 matrices (5.6 %); 14 of the 28 mostly empty matrices are in tier II |
+| II-S | broad_8, fixed_64, narrow, broad (2<sup>16</sup>); short_tail, extreme_tail (2<sup>17</sup>); empty_pair, two orderings (2<sup>16</sup>) | spread, tails, empty segments and their order | 1,181 matrices (40.7 %), the largest cell; median length by elements 12 |
+| II-W | fixed_4096, heavy_tail (2<sup>16</sup>); narrow_1024 (2<sup>17</sup>) | homogeneous; narrow; mixed S and W | 20 matrices, 12 of them mixed; median length by elements 834 |
+| II-D | giant (2<sup>16</sup>); narrow_8192 (2<sup>17</sup>) | dominant segment; narrow | 2 matrices; a few long segments in a medium input |
+| III-T | fixed_2, fixed_4, short_mix (2<sup>24</sup>); mostly_empty (2<sup>20</sup>) | homogeneous; mixed; mostly empty | 75 matrices (2.6 %), among them `mc2depi` and `webbase-1M` |
+| III-S | fixed_64, narrow, broad, broad_8, short_tail, extreme_tail (2<sup>24</sup>); broad_8, narrow (2<sup>20</sup>); empty_pair, two orderings (2<sup>24</sup>) | spread, tails, empty segments and their order; the typical size | 828 matrices (28.5 %), 12 of the 16 reference inputs; median N about 1.5 million |
+| III-W | fixed_4096, narrow_1024, heavy_tail (2<sup>24</sup>) | homogeneous; narrow; mixed S and W | 76 matrices (2.6 %), 56 of them mixed; `dense2` |
+| III-D | narrow_8192, broad_8192, giant (2<sup>24</sup>) | narrow; moderate spread; dominant segment | 15 matrices; median length by elements about 10,000; `rail4284` |
 
-**30 offset-based points.** Notes on the choice of N and on reporting:
+**41 offset-based points.** Notes on the choice of N and on reporting:
 
-- **Lower N for fixed_4, short_tail and extreme_tail.** These three presets share the lower N of 2<sup>17</sup>, so that
-  they can be compared with one another (the tail comparison of [Table 14](#table-14)). The preset fixed_4 therefore
-  joins the mean-length comparison of the regular presets only at N = 2<sup>24</sup>.
+- **N by tier.** Tier I runs at 2<sup>10</sup>, or 2<sup>12</sup> for short_tail, whose histogram has 4096 elements;
+  tier II at 2<sup>16</sup> or 2<sup>17</sup>; tier III at 2<sup>24</sup> and, for the typical size of the collection,
+  also at 2<sup>20</sup> (the median N of the cell III-S is about 1.5 million).
+- **N = 2<sup>17</sup> for the presets of mean 4.** fixed_4, short_mix, short_tail and extreme_tail share N =
+  2<sup>17</sup> in tier II and 2<sup>24</sup> in tier III, so that they can be compared with one another (the tail
+  comparison of [Table 14](#table-14)).
 - **Why 2<sup>17</sup>.** One repetition of the histogram of extreme_tail has 32768 segments and 131072 elements, so
   2<sup>17</sup> is the smallest N at which its weights are exact. The largest length of extreme_tail remains 6000 as N
   grows; the number of rare tail segments scales with M.
 - **Upper N of mostly_empty.** The upper N of mostly_empty is 2<sup>20</sup>, not 2<sup>24</sup>: with a mean of 0.25
   the number of segments is M = 4N, and the smaller N limits the memory of the offsets and of the output.
-- **Small-call points.** Group the small-call points separately in reporting.
-- **Mean 1024.** For narrow_1024 (mean 1024), the smaller N gives 64 segments and the larger N gives 16384; this probes
-  both limited and abundant inter-segment parallelism. Include fixed_1024 at the same sizes in the extended set if a
-  matched spread comparison is needed.
+- **Tier I.** Group the points of tier I separately in reporting: their time is mostly the fixed cost of a call.
+- **Means 1024 and 8192.** narrow_1024 gives 128 segments at 2<sup>17</sup> and 16384 at 2<sup>24</sup>, narrow_8192 16
+  and 2048; this probes both limited and abundant inter-segment parallelism. Include fixed_1024 at the same sizes in the
+  extended set if a matched spread comparison is needed.
+- **Report by cell.** Report the points by cell of the map, with the variant within the cell; the groupings below are
+  secondary.
 - **Real data.** [Table E2](benchmarking_real_uses.md#table-e2) maps the families of real data to these presets.
 
 The same shapes are grouped in four ways in this document, each for its own purpose:
@@ -1055,27 +1078,26 @@ The same shapes are grouped in four ways in this document, each for its own purp
 - **Classes of [Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members).** They group the
   reference distributions by their statistics.
 - **Families of [Table E2](benchmarking_real_uses.md#table-e2).** They group the real data by where it occurs.
-- **Reporting families above.** They group the presets.
-- **Rows of the template of [Section 6.3.2](#632-sensitivity-and-redundancy-study).** They combine reporting families.
+- **Cells of [Table 16](#table-16).** They place the points on the map of the length classes and size tiers.
+- **Rows of the template of [Section 6.3.2](#632-sensitivity-and-redundancy-study).** They combine groups of presets.
 
 [Table 17](#table-17) relates the four.
 
-<a id="table-17"></a>**Table 17. The reporting families and the other groupings.** One row per reporting family of the
-offsets benchmark, or several with the same mapping: the class of [Section
-4.2](#42-classes-of-the-reference-distributions-and-their-typical-members) that its presets represent, the family of
-[Table E2](benchmarking_real_uses.md#table-e2), and the row of the template of [Section
+<a id="table-17"></a>**Table 17. The groups of presets and the other groupings.** One row per group of presets with the
+same mapping: the length classes of the cells of [Table 16](#table-16) where they run, the class of [Section
+4.2](#42-classes-of-the-reference-distributions-and-their-typical-members) that they represent, the family of [Table
+E2](benchmarking_real_uses.md#table-e2), and the row of the template of [Section
 6.3.2](#632-sensitivity-and-redundancy-study).
 
-| Reporting family | Class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) | Family ([Table E2](benchmarking_real_uses.md#table-e2)) | Row of [Section 6.3.2](#632-sensitivity-and-redundancy-study) |
-|---|---|---|---|
-| Regular; Regular / tail control | Fixed or nearly fixed length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
-| Variable spread | Narrow (narrow, narrow_1024); Moderate spread (broad) | Narrow; Moderate spread | Narrow / broad (narrow, broad); Intermediate / long length (narrow_1024) |
-| Skewed / long tail; Skewed / short tail | Heavy tail | Heavy tail with hubs | Heavy / extreme tail |
-| Skewed / extreme tail | Extreme tail | Heavy tail with hubs | Heavy / extreme tail |
-| Empty / ordering | none: an empty share of 11 % to 37 % occurs across the classes | Many empty segments | Empty / clustered |
-| Empty / output-heavy | Mostly empty | Many empty segments | Empty / clustered |
-| Dominant segment | Dominant segment | A few long or giant segments | Dominant segment |
-| Small call | none: a size, not a shape | Small inputs | none; reported separately |
+| Presets | Length classes | Class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) | Family ([Table E2](benchmarking_real_uses.md#table-e2)) | Row of [Section 6.3.2](#632-sensitivity-and-redundancy-study) |
+|---|---|---|---|---|
+| fixed_2, fixed_4, fixed_64, fixed_4096 | T: fixed_2, fixed_4; S: fixed_64; W: fixed_4096 | Fixed or nearly fixed length | Fixed length | Regular short / fixed (fixed_2, fixed_4, fixed_64); Intermediate / long length (fixed_4096) |
+| narrow, broad, broad_8, short_mix, narrow_1024, narrow_8192, broad_8192 | T: short_mix; S: narrow, broad, broad_8; W: narrow_1024; D: narrow_8192, broad_8192 | Narrow (narrow, narrow_1024, narrow_8192); Moderate spread (broad, broad_8, short_mix, broad_8192) | Narrow; Moderate spread | Narrow / broad (narrow, broad, broad_8, short_mix); Intermediate / long length (narrow_1024, narrow_8192, broad_8192) |
+| heavy_tail, short_tail | W: heavy_tail; S: short_tail | Heavy tail | Heavy tail with hubs | Heavy / extreme tail |
+| extreme_tail | S | Extreme tail | Heavy tail with hubs | Heavy / extreme tail |
+| empty_pair | S | none: an empty share of 11 % to 37 % occurs across the classes | Many empty segments | Empty / clustered |
+| mostly_empty | T | Mostly empty | Many empty segments | Empty / clustered |
+| giant | D | Dominant segment | A few long or giant segments | Dominant segment |
 
 #### 5.3.6 Fixed-length segments: parameters and core benchmark selection
 
@@ -1126,25 +1148,26 @@ Core benchmark points are a compact initial subset, not the Cartesian product of
 - **Sources of the anchors.** [Appendix E.3](benchmarking_real_uses.md#e3-uses-of-segments-of-one-length) lists the
   documented uses behind the application anchors.
 
-<a id="table-19"></a>**Table 19. Core benchmark points of the fixed-length overload.** One row per length L: its small
-and its large or anchor number of segments M, and the basis for including it.
+<a id="table-19"></a>**Table 19. Core benchmark points of the fixed-length overload.** One row per length L: its length
+class, the numbers of segments M with the size tier of N = L * M ([Table 5](#table-5)), and the basis for including it.
 
-| L | Small M | Large / anchor M | Basis for inclusion |
-|---:|---:|---:|---|
-| 1 | 64 | 16,777,216 | CuPy sweep; minimal reduction work per output ([S2][s2]) |
-| 2 | 64 | 1,000,000 | Exact published CCCL #921 reproducer ([S3][s3]) |
-| 7 | 64 | 1,048,576 | 3D stencil length; representative grid size ([S7][s7]) |
-| 32 | 64 | 524,288 | CuPy power-of-two sweep; scale/alignment reference ([S2][s2]) |
-| 39 | 64 | 49,152 | Exact conf5 matrix layout ([S4][s4]) |
-| 150 | 64 | 65,536 | Sequencing reads; proposed batch size ([S16][s16], [S17][s17]) |
-| 512 | 64 | 8,192 | Quadrature / AIHWKit scale; CEED benchmark size ([S1][s1], [S18][s18], [S19][s19], [S22][s22]) |
-| 1,024 | 64 | 16,384 | MindSpore path condition and intermediate sweep point ([S1][s1], [S23][s23], [S2][s2]) |
-| 4,096 | 64 | 2,048 | LLM normalization; model dimension, representative token batch ([S24][s24], [S26][s26], [S54][s54]) |
-| 32,000 | 1 | 64 | Vocabulary-sized rows; illustrative batches ([S25][s25]) |
-| 128,256 | 1 | 64 | Larger vocabulary; illustrative batches ([S25][s25]) |
-| 4,194,304 | 1 | 4 | Trace-column scale; memory-bounded stress points ([S1][s1], [S29][s29], [S30][s30]) |
+| L | Class | M (tier of N) | Basis for inclusion |
+|---:|---|---|---|
+| 1 | T | 64 (I); 16,777,216 (III) | CuPy sweep; minimal reduction work per output ([S2][s2]) |
+| 2 | T | 64 (I); 1,000,000 (III) | Exact published CCCL #921 reproducer ([S3][s3]) |
+| 4 | T | 8,192 (II); 4,194,304 (III) | Edge of class T; `mc2depi` is nearly fixed at this length ([Table 2](#table-2)) |
+| 7 | S | 64 (I); 1,048,576 (III) | 3D stencil length; representative grid size ([S7][s7]) |
+| 32 | S | 64 (I); 524,288 (III) | CuPy power-of-two sweep; scale/alignment reference ([S2][s2]) |
+| 39 | S | 64 (I); 49,152 (III) | Exact conf5 matrix layout ([S4][s4]) |
+| 150 | S | 64 (II); 65,536 (III) | Sequencing reads; proposed batch size ([S16][s16], [S17][s17]) |
+| 512 | W | 64 (II); 8,192 (III) | Quadrature / AIHWKit scale; CEED benchmark size ([S1][s1], [S18][s18], [S19][s19], [S22][s22]) |
+| 1,024 | W | 4 (I); 64 (II); 16,384 (III) | MindSpore path condition and intermediate sweep point; at M = 4 the whole input of tier I is four segments of one work-group each ([S1][s1], [S23][s23], [S2][s2]) |
+| 4,096 | W | 64 (II); 2,048 (III) | LLM normalization; model dimension, representative token batch ([S24][s24], [S26][s26], [S54][s54]) |
+| 32,000 | D | 1 (II); 64 (III) | Vocabulary-sized rows; illustrative batches ([S25][s25]) |
+| 128,256 | D | 1 (II); 64 (III) | Larger vocabulary; illustrative batches ([S25][s25]) |
+| 4,194,304 | D | 1 (III); 4 (III) | Trace-column scale; memory-bounded stress points ([S1][s1], [S29][s29], [S30][s30]) |
 
-**24 fixed-length core benchmark points.** What the points rest on, and what they do not show:
+**27 fixed-length core benchmark points.** What the points rest on, and what they do not show:
 
 - **Anchors and other M values.** The exact documented anchors are the CuPy sweep at L=1 and 32, the CCCL L=2
   reproducer, conf5, and the CEED L=512 benchmark configuration; other M values are representative choices or
@@ -1156,19 +1179,21 @@ and its large or anchor number of segments M, and the basis for including it.
   extended set and is run only where the memory allows.
 - **Vocabulary and normalization cases.** They show that such layouts exist, not that those applications reduce them by
   a sum.
-- **Small M of 64.** It is one value for all lengths up to 4096: like the 64 segments of the offsets points of mean 1024
-  at N = 2<sup>16</sup> ([Section 5.3.5](#535-offset-based-segments)), it probes limited inter-segment parallelism. It
-  is a chosen value, not a documented one.
+- **Small M of 64.** It is one value for most lengths up to 4096: like the 128 segments of the offsets points of mean
+  1024 at N = 2<sup>17</sup> ([Section 5.3.5](#535-offset-based-segments)), it probes limited inter-segment parallelism.
+  It is a chosen value, not a documented one. The point L = 4, M = 8,192 and the point L = 1,024, M = 4 fill the cells
+  II-T and I-W.
 - **Longer lengths.** The longer lengths take M = 1 as their small point.
 
-[Figure 8](#figure-8) shows the proposed core benchmark configurations as points (L, M), together with the lines of the
-fixed-N sweeps.
+[Figure 8](#figure-8) shows the proposed core benchmark configurations as points (L, M), together with the length
+classes of L, the size tiers of N = L * M and the lines of the fixed-N sweeps.
 
 <a id="figure-8"></a>![Fixed-length workload parameter space](figures/fixed_parameter_space.svg)
 
-*Figure 8. Proposed core benchmark configurations (L,M) and fixed-N sweep lines. The points are planned benchmark
-configurations, not observed production frequencies. Both axes are log10. [Open the
-figure](figures/fixed_parameter_space.svg?raw=true) to see the value under the mouse pointer.*
+*Figure 8. Proposed core benchmark configurations (L,M), colored by the size tier of N = L * M, with the length classes
+T, S, W and D of L (dashed vertical lines), the edges of the tiers N = 4K and N = 256K (dashed diagonals) and the
+fixed-N sweep lines. The points are planned benchmark configurations, not observed production frequencies. Both axes are
+log10. [Open the figure](figures/fixed_parameter_space.svg?raw=true) to see the value under the mouse pointer.*
 
 Compare the fixed-length results as follows:
 
@@ -1179,16 +1204,14 @@ Compare the fixed-length results as follows:
   boundaries; the offsets overload reads the array of offsets in addition, by design.
 - **Offsets computed on the fly.** Runs of the offsets overload with offsets that an iterator computes ([Section
   5.1](#51-benchmark-architecture)) are reported separately.
-- **Reporting families.** Group fixed results into short (L<=32), medium (32<L<=4096) and long (L>4096) reporting
-  families; these are not dispatch thresholds.
-- **Why these bounds.** The bounds are chosen so that every family has several core benchmark points (8, 10 and 6 of the
-  24): 32 is the upper bound of the first class of lengths of [Table E3](benchmarking_real_uses.md#table-e3) (1 to 32: a
-  work-item per segment, or several segments per sub-group), and 4096 is the longest length of the core benchmark that
-  is run with many segments (its longer lengths have at most 64).
+- **Reporting.** Group the fixed-length results by the length class of L (T, S, W, D), and give for every point the size
+  tier of N = L * M ([Table 5](#table-5)); these are not dispatch thresholds.
+- **Coverage of the map.** Every length class has points in at least two size tiers (T 6, S 8, W 7 and D 6 of the 27
+  points), and every cell that a fixed length can reach has a point; a length above 4K cannot be in tier I.
 
 #### 5.3.7 Core benchmark coverage and limitations
 
-**Sufficiency argument.** That the 54 points are sufficient cannot be proved: sufficiency is relative to the real data
+**Sufficiency argument.** That the 68 points are sufficient cannot be proved: sufficiency is relative to the real data
 and to the implementations considered, and a future implementation may change its behavior between two core benchmark
 points. The proposal therefore states the claim, gives the part of the argument that can be checked before any
 measurement, and names the known gaps.
@@ -1200,10 +1223,11 @@ measurement, and names the known gaps.
   refute this claim; they cannot establish it for all implementations.
 - **Coverage by design.** Each of the five layout properties of [Table 1](#table-1) is varied by at least one matched
   comparison of [Section 5.3.2](#532-controlled-comparisons). Each of the seven classes of reference distributions has a
-  preset that represents it by the statistic that defines the class ([Table 3](#table-3)); broad lies below the observed
-  range of its class (see the gaps below). Each reporting family of the fixed-length benchmark has core benchmark points
-  at two numbers of segments ([Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)).
-  [Table 20](#table-20) compares the ranges of the statistics.
+  preset that represents it by the statistic that defines the class ([Table 3](#table-3)); broad, broad_8 and broad_8192
+  lie below the observed range of their class (see the gaps below). Every populated cell of the map of [Table
+  6](#table-6) has points of the offsets benchmark ([Table 16](#table-16)), and every cell that a fixed length can reach
+  has points of the fixed-length benchmark ([Table 19](#table-19)). [Table 20](#table-20) compares the ranges of the
+  statistics.
 - **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
   is run, tests the claim on the reference inputs; the sensitivity study of [Section
   6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
@@ -1218,11 +1242,12 @@ segment, and a dominant segment is compared by its share of the elements.
 
 | Statistic | Reference distributions | Core benchmark presets | Outside the presets |
 |---|---|---|---|
-| Mean length | 0.03 to 2,634 | 0.25 to 4,096 | three mostly-empty collections (0.03 to 0.21) |
+| Mean length | 0.03 to 2,634 | 0.25 to 8,192 | three mostly-empty collections (0.03 to 0.21) |
 | Max / mean, layouts without a dominant segment | 1 to about 120,000 | 1 to 1,500 | five distributions of the extreme-tail class ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)) |
 | Share of empty segments | 0 to 96.7 % | 0 to 81.25 % | three mostly-empty collections (83.0 % to 96.7 %) |
 | Share of the longest segment, layouts with a dominant segment | 89.6 % to 97.7 % | 90 % | the CatBoost groups (89.6 %, represented approximately by 90 %) and the connected components of web-Google (97.7 %) |
-| Input size N | about 0.96 to 69 million | 1,024; 2<sup>16</sup> to 2<sup>24</sup> | `soc-LiveJournal1` (69 million) |
+| Input size N | about 0.96 to 69 million | 2<sup>10</sup> to 2<sup>24</sup> | `soc-LiveJournal1` (69 million) |
+| Size tier | III only (the 16 reference inputs); I to III in the collection ([Table 6](#table-6)) | I, II and III | none |
 
 The argument leaves these gaps; each is closed, in part or in full, outside the core benchmark:
 
@@ -1230,10 +1255,11 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
   lower edge of their classes, whose members reach 96.7 % and 97.7 %. The extended values, a dominant share of 99 %
   ([Section 5.2](#52-offsets-generator)) and other empty shares ([Section 5.3.8](#538-extended-and-real-data-coverage)),
   reach further, but not to 96.7 % of empty segments.
-- **Moderate spread below its observed range.** The broad preset represents moderate spread at a fixed mean of 64. Its
-  max/mean of 1.98 falls below the observed range of this class (2.1 to 12.1), whose typical member has max/mean 8.7. An
-  extended comparison near max/mean 8 to 10 could test whether that gap affects the sensitivity to implementation
-  changes; it stays optional until measurements justify a core benchmark point.
+- **Moderate spread below its observed range.** The presets broad, broad_8 and broad_8192 represent moderate spread at
+  the means 64, 8 and 8192. Their max/mean of 1.88 to 2.00 falls below the observed range of this class (2.1 to 12.1),
+  whose typical member has max/mean 8.7; short_mix (4), a mix of the classes T and S, lies inside it. An extended
+  comparison near max/mean 8 to 10 could test whether that gap affects the sensitivity to implementation changes; it
+  stays optional until measurements justify a core benchmark point.
 - **Tails beyond max/mean 1500.** The large max/mean of giant comes from its one dominant segment and does not cover a
   tail of several rare long segments. The extended set extends the tail beyond max/mean 1500 ([Section
   5.3.8](#538-extended-and-real-data-coverage)).
@@ -1247,8 +1273,8 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
   pair keeps the same lengths and changes their order, while the comparisons of the spread and of the tail compare
   different distributions. A heavy tail together with empty segments, as in `web-Google`, or a long mean together with a
   tail, as in `rail4284`, occurs only in the real files.
-- **Values between the core benchmark points.** The presets are run at two sizes each, and no preset has a mean between
-  64 and 1024; the sweeps of the extended set fill these intervals ([Section
+- **Values between the core benchmark points.** Most presets are run at two or three sizes, and no preset has a mean
+  between 64 and 1024; the sweeps of the extended set fill these intervals ([Section
   5.3.8](#538-extended-and-real-data-coverage)).
 
 #### 5.3.8 Extended and real-data coverage
@@ -1285,7 +1311,7 @@ The core benchmark of [Section 5.3.1](#531-proposed-core-benchmark-inputs) varie
 result (e.g. `int32` values summed into `int64`) and in the operation. These form a separate axis of the benchmark. Keep
 the type and the operation in the settings of the benchmark, not in the offsets generator or in the configuration of the
 fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 22](#table-22) proposes extended
-cases; they depend on the support of the API and of the backend and are not combined with every one of the 54 core
+cases; they depend on the support of the API and of the backend and are not combined with every one of the 68 core
 benchmark layouts.
 
 <a id="table-22"></a>**Table 22. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
@@ -1310,7 +1336,7 @@ dominant-segment layouts for offsets. Further rules for these cases:
   overload does it; do not silently substitute a different API.
 - **Validation.** The exact 16-bit types and the supported custom accumulators have to be validated with the
   implementation.
-- **Count.** Additional type/operation configurations are extended measurements, not part of the 54 core benchmark
+- **Count.** Additional type/operation configurations are extended measurements, not part of the 68 core benchmark
   layout count.
 
 ### 5.4 Measurement methodology
@@ -1429,7 +1455,7 @@ written. The benchmark suite has the runner, the measurement harness and a bench
 | Common configuration infrastructure | In the prototype: parsing and expansion of the region files; to be shared by the two benchmarks |
 | Offsets benchmark, oneDPL and CUB | Unmerged prototype; it can load a layout from a file ([Appendix B.1](#b1-file-format-of-the-segments)) |
 | Fixed-length benchmark, oneDPL and CUB | Unmerged prototype; it takes L and M directly, generates only the values and allocates no offsets |
-| Core benchmark configuration files | The prototype has files of an earlier set of points; files for the 30 + 24 points of [Appendix C](#appendix-c-proposed-configuration-files) in the syntax of the parser are new |
+| Core benchmark configuration files | The prototype has files of an earlier set of points; files for the 41 + 27 points of [Appendix C](#appendix-c-proposed-configuration-files) in the syntax of the parser are new |
 | Measurement harness | Exists: warm-up, target time, cold and warm builds. It differs from the target protocol in two things: the reported median still includes the warm-up calls, and the cold build writes the buffer that it goes through before every call to evict the input from the cache, instead of reading it ([Section 5.4](#54-measurement-methodology), [Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol)) |
 | Runner and reporting | The runner exists. In the prototype: its options for the region file, for a timeout and for a strict exit status (a failed or skipped run fails the whole run). New: the selection of the core benchmark or the extended set, the matching of the results by layout identifier, and the results per family |
 | Validation | New: coverage, with real data as an option ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)), optimization sensitivity ([Section 6.3.2](#632-sensitivity-and-redundancy-study)), execution cost of the benchmark suite in elapsed time ([Section 6.4](#64-execution-strategy-and-cost)) |
@@ -1601,9 +1627,9 @@ sub-groups and work-groups.
 
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
-- **Fill the table.** The rows of [Table 26](#table-26) group the families of [Section
-  5.3.5](#535-offset-based-segments) as [Table 17](#table-17) shows. The table is a template, not measured results;
-  populate it with the percentage change in latency and uncertainty, or N/A if the variant is not applicable.
+- **Fill the table.** The rows of [Table 26](#table-26) group the presets of [Section 5.3.5](#535-offset-based-segments)
+  as [Table 17](#table-17) shows. The table is a template, not measured results; populate it with the percentage change
+  in latency and uncertainty, or N/A if the variant is not applicable.
 
 <a id="table-26"></a>**Table 26. Template of the sensitivity study of the offsets overload.** One row per workload
 family, one column per implementation variant; the cells (TBD, to be determined) are to be filled with measurements.
@@ -2022,42 +2048,54 @@ Proposed configuration files for the two benchmarks, in the syntax of the exampl
 5.3.5](#535-offset-based-segments), its fixed-length part from [Section
 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection) and three extended application anchors.
 
-`segment_regions_core.txt` (offsets benchmark, 30 points):
+`segment_regions_core.txt` (offsets benchmark, 41 points):
 
 ```text
-# Proposed core benchmark, offsets overload (30 points); illustrative syntax, not parser-tested.
+# Proposed core benchmark, offsets overload (41 points); illustrative syntax, not parser-tested.
 # No line sets seed=: every point uses the default layout seed and the default value seed; the report records both.
+# The cells of the map (Table 16): tier I at n=2^10 and 2^12, tier II at 2^16 and 2^17, tier III at 2^20 and 2^24.
+# Class T
 fixed_2: n=2^16,2^24 len=2
+fixed_4: n=2^10,2^17,2^24 len=4
+short_mix: n=2^10,2^17,2^24 hist=2:12,4:18,16:2
+mostly_empty: n=2^16,2^20 hist=0:13,1:2,2:1
+# Class S
+broad_8: n=2^10,2^16,2^20,2^24 uniform=1:15
 fixed_64: n=2^16,2^24 len=64
-fixed_4096: n=2^16,2^24 len=4096
-fixed_4: n=2^17,2^24 len=4
-narrow: n=2^16,2^24 uniform=48:80
+narrow: n=2^16,2^20,2^24 uniform=48:80
 broad: n=2^16,2^24 uniform=1:127
-narrow_1024: n=2^16,2^24 uniform=768:1280
-heavy_tail: n=2^16,2^24 hist=4:48,32:8,128:7,2752:1
-short_tail: n=2^17,2^24 hist=2:960,16:48,64:14,128:1,384:1
+short_tail: n=2^12,2^17,2^24 hist=2:960,16:48,64:14,128:1,384:1
 extreme_tail: n=2^17,2^24 hist=2:22844,8:9923,6000:1
 empty_pair: n=2^16,2^24 hist=0:3,64:10,128:3 order=shuffle,cluster_zero
-mostly_empty: n=2^16,2^20 hist=0:13,1:2,2:1
+# Class W
+fixed_4096: n=2^16,2^24 len=4096
+narrow_1024: n=2^17,2^24 uniform=768:1280
+heavy_tail: n=2^16,2^24 hist=4:48,32:8,128:7,2752:1
+# Class D
+narrow_8192: n=2^17,2^24 uniform=6144:10240
+broad_8192: n=2^24 uniform=1:16383
 giant: n=2^16,2^24 avg=64 dominant_share=0.9
-small_fixed_2: n=1024 len=2
-small_broad: n=1024 uniform=1:127
 ```
 
-`segment_regions_fixed_core.txt` (fixed-length benchmark, 24 points):
+`segment_regions_fixed_core.txt` (fixed-length benchmark, 27 points):
 
 ```text
-# Proposed core benchmark, fixed-length overload (24 points); illustrative syntax, not parser-tested.
+# Proposed core benchmark, fixed-length overload (27 points); illustrative syntax, not parser-tested.
 # No line sets a seed: every point uses the default value seed; the report records it.
+# Class T
 fixed_1: len=1 m=64,16777216
 fixed_2: len=2 m=64,1000000
+fixed_4: len=4 m=8192,4194304
+# Class S
 fixed_7: len=7 m=64,1048576
 fixed_32: len=32 m=64,524288
 fixed_39: len=39 m=64,49152
 fixed_150: len=150 m=64,65536
+# Class W
 fixed_512: len=512 m=64,8192
-fixed_1024: len=1024 m=64,16384
+fixed_1024: len=1024 m=4,64,16384
 fixed_4096: len=4096 m=64,2048
+# Class D
 fixed_32000: len=32000 m=1,64
 fixed_128256: len=128256 m=1,64
 fixed_4194304: len=4194304 m=1,4
