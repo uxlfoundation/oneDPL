@@ -2860,11 +2860,13 @@ This section describes how the points of the offsets benchmark ([Table 17](#tabl
 - **Check with generated layouts.** The count was repeated with the layouts that the prototype of the generator
   (version 2) gives for the layout seeds 1 to 100, with the same seed for all points of a set. The 41 points then
   represent 2,226 to 2,231 problems (90.2 % to 90.4 %), and 2,088 to 2,093 (84.6 % to 84.8 %) if N must also be within a
-  factor of four; the best selection represents 2,202 to 2,208. The ranges are over the seeds; nothing is averaged. The
-  generated layouts farthest from their analytical distributions, with d of up to 0.19 octaves, are broad_16 at N =
-  2<sup>10</sup>, broad_512 at 2<sup>16</sup> and broad_8192 at 2<sup>20</sup>, which have only 64 or 128 segments.
-  Every point records the histograms of its segments and of its elements ([Section
-  5.5.1](#551-reproducibility-and-integration)), so these differences can be assessed for every run.
+  factor of four. The best selection was not optimized again for the seeds: the selection that is optimal for the
+  analytical distributions was held fixed and evaluated with each of the 100 seeds. With N within a factor of four it
+  represents 2,202 to 2,208 problems. The ranges are over the seeds; nothing is averaged. The generated layouts farthest
+  from their analytical distributions, with d of up to 0.19 octaves, are broad_16 at N = 2<sup>10</sup>, broad_512 at
+  2<sup>16</sup> and broad_8192 at 2<sup>20</sup>, which have only 64 or 128 segments. Every point records the
+  histograms of its segments and of its elements ([Section 5.5.1](#551-reproducibility-and-integration)), so these
+  differences can be assessed for every run.
 
 <a id="table-h7"></a>**Table H7. Matrices represented by every preset.** One row per preset, by layout kind: the number
 of distinct problems with at least 256 elements that its points represent in every size tier and in all. An empty cell
