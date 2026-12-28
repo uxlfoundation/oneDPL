@@ -2834,7 +2834,7 @@ This section describes how the points of the offsets benchmark ([Table 17](#tabl
   they represent 2,093 (84.8 %). The 31 points with N up to 2<sup>20</sup> alone represent 2,196 problems (89.0 %); the
   ten points at N = 2<sup>24</sup> serve the comparisons.
 - **Comparison with the best selection.** A second integer program ([Table H8](#table-h8)) gives the largest number of
-  problems that any 41 points from 86 candidate presets at eight sizes can represent with N within a factor of four:
+  problems that any 41 points from 79 candidate presets at eight sizes can represent with N within a factor of four:
   2,207 of the 2,467 (89.5 %), proved optimal by the solver. The proposed points represent 114 fewer. They were not
   chosen by this count alone: every layout kind has a preset, most presets of a tier run at one size, where they can be
   compared at the same N, and the ordering pair runs at two sizes. A preset for every kind costs one problem (the
@@ -2880,10 +2880,10 @@ its values are in the order mix_128, tail_8, tail_16, giants_8, tail_64. "The pr
 | Property | Histogram of a layout kind | Selection of the points |
 |---|---|---|
 | Decisions | The integer weight of every allowed length | Which presets run at which sizes |
-| Allowed values | The lengths 1, 2, 3, 4, 6, 8, 12, ..., 32,768 (2<sup>k</sup> and 1.5 * 2<sup>k</sup>), up to a quarter of the elements of one block | 86 candidate presets at N = 2<sup>10</sup>, 2<sup>12</sup>, ..., 2<sup>24</sup> |
+| Allowed values | The lengths 1, 2, 3, 4, 6, 8, 12, ..., 32,768 (2<sup>k</sup> and 1.5 * 2<sup>k</sup>), up to a quarter of the elements of one block | 79 candidate presets at N = 2<sup>10</sup>, 2<sup>12</sup>, ..., 2<sup>24</sup> |
 | Objective | The least sum over x = 0, 1/8, ..., 17 of the absolute differences of S(x) and of E(x) between the histogram and the median profile, plus 0.001 for every length used | The most problems represented by at least one chosen point, with N within a factor of four |
 | Totals | Exactly 16, 512, 512, 8,192 and 1,024 segments with 2,048, 4,096, 8,192, 65,536 and 65,536 elements in one block, so the mean is exact | At most 41 points; empty_pair counts as two |
-| Further constraints | At most 5, 6, 6, 6 and 7 lengths; the shares that define the layout kind, with a margin (listing below) | fixed_4, extreme_tail, fixed_64, narrow, broad, empty_pair and giant are fixed at N = 2<sup>24</sup> for the comparisons of [Table 15](#table-15); a preset runs only at the sizes at which it can be built (listing below); 528 combinations remain: the seven fixed ones and every other one that represents at least one problem |
+| Further constraints | At most 5, 6, 6, 6 and 7 lengths; the shares that define the layout kind, with a margin (listing below) | fixed_4, extreme_tail, fixed_64, narrow, broad, empty_pair and giant are fixed at N = 2<sup>24</sup> for the comparisons of [Table 15](#table-15); a preset runs only at the sizes at which it can be generated (listing below); 474 combinations remain: the seven fixed ones and every other one that represents at least one problem |
 | Solver | `scipy.optimize.milp` of SciPy 1.18.1 with HiGHS 1.12.0 | the same |
 | Termination | The presets: at a relative gap of 1 % or after 22 seconds. Repeated for this table: at a relative gap of 0.01 % | At a relative gap of 0 |
 | Status | Optimal in all five repeated runs | Optimal |
@@ -2891,9 +2891,8 @@ its values are in the order mix_128, tail_8, tail_16, giants_8, tail_64. "The pr
 | Value of the proposal | 6.736, 4.452, 10.224, 6.436 and 7.688 | 2,093 |
 
 ```text
-# Candidate presets (86) in the syntax of Appendix C; m is the mean length.
-fixed_L (23):    len=L, L = 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256,
-                 512, 1024, 2048, 4096, 8192, 16384, 32768
+# Candidate presets (79) in the syntax of Appendix C; m is the mean length.
+fixed_L (16):    len=L, L = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768
 narrow_m (17):   uniform=0.75m:1.25m, m = 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 512,
                  1024, 2048, 4096, 8192, 16384
 broad_m (19):    uniform=1:2m-1, m = 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192,
@@ -2901,10 +2900,11 @@ broad_m (19):    uniform=1:2m-1, m = 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128
 dominant (16):   avg=m dominant_share=s, m = 4, 8, 16, 32, 64 with s = 0.1, 0.2, 0.5; m = 64 with s = 0.9 (giant)
 histograms (11): mostly_empty, short_mix, short_tail, extreme_tail, empty_pair, mix_128, tail_8, tail_16, giants_8,
                  tail_64, heavy_tail
-# Sizes at which a candidate runs.
-fixed_L, narrow_m, broad_m: N is at least 4 times the longest segment
-histograms:                 N is a multiple of the elements of one block, so the weights are exact
-dominant:                   every N
+# Sizes at which a candidate runs, and its number of segments M.
+fixed_L:            N is a multiple of L and at least 4 L; M = N / L
+narrow_m, broad_m:  N is at least 4 times the longest segment; M = N / m, rounded to the nearest integer
+histograms:         N is a multiple of the elements of one block, so the weights are exact; M = N / m
+dominant:           every N; M = N / m
 # Shares that a fitted histogram must have, in percent; T, S, W, D are the length classes.
 mix_128  (kind 6):  segments in W >= 12; elements in S >= 12, W >= 12, T <= 8, D <= 5
 tail_8   (kind 9):  elements in T >= 12, W >= 15, D <= 5
@@ -2913,6 +2913,12 @@ giants_8 (kind 11): elements in S >= 12, D >= 15, W <= 8
 tail_64  (kind 12): elements in S >= 12, W >= 15, D >= 15
 ```
 
+- **Candidates that can be generated.** N is a power of two, so a fixed length of 3 * 2<sup>k</sup> elements has no
+  integer number of segments, and only powers of two are candidates. For a uniform preset on [a,b] the generator
+  requires a*M <= N <= b*M ([Section 5.2.3](#523-generator-contract)); this holds for all 259 combinations of a uniform
+  preset and a size. Where N / m is not an integer, the realized mean N / M differs from m: by 6.7 % for narrow_192 at
+  N = 2<sup>10</sup>, which has five segments, and by at most 3.1 % in the other combinations. For every uniform preset
+  of the core benchmark N / m is an integer, so its mean is exactly m.
 - **Rounding of tail_8.** The program returned `2:214,4:175,8:77,24:42,192:3,768:1`. The weights of the four shortest
   lengths were rounded to multiples of four, and the longest segment was set to 752, which keeps the 512 segments and
   the 4,096 elements. The other four histograms are used as returned.
