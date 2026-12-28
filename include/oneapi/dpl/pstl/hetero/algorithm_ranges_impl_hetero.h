@@ -582,31 +582,16 @@ __pattern_adjacent_find(__hetero_tag<_BackendTag>, _ExecutionPolicy&& __exec, _R
     if (__n < 2)
         return __n;
 
-    using _Predicate = oneapi::dpl::unseq_backend::single_match_pred<_BinaryPredicate>;
+    using _Predicate = oneapi::dpl::unseq_backend::adjacent_match_pred<_BinaryPredicate>;
+    using __size_calc = oneapi::dpl::unseq_backend::__adjacent_match_size_calc;
     using _IndexType = std::make_unsigned_t<oneapi::dpl::__internal::__difference_t<_Range>>;
-    using _TagType = std::conditional_t<__is_or_semantic(), oneapi::dpl::__par_backend_hetero::__parallel_or_tag,
-                                        oneapi::dpl::__par_backend_hetero::__parallel_find_forward_tag<_IndexType>>;
-
-    //ATTENTION!!! oneDPL supports SYCL buffer via a placeholder accessor; a 'subrange' cannot be used here because
-    //getting an iterator for the placeholder accessor is incorrect on the host; so, oneDPL uses lazy-access views
-    //for range transformations.
-    //For _ONEDPL_CPP20_RANGES_PRESENT, oneDPL may use std::ranges::take_view and std::ranges::drop_view, but there are
-    //C++ standard libraries (f.e libstdc++ 10), where the implementation might throw C++ exceptions, that is an issue,
-    //because "SYCL kernel cannot use exceptions".
-
-    auto __rng1 = oneapi::dpl::__ranges::take_view_simple(__rng, __n - 1);
-    auto __rng2 = oneapi::dpl::__ranges::drop_view_simple(__rng, 1);
-
-    using __size_calc = oneapi::dpl::__ranges::__first_size_calc;
-
-    assert(oneapi::dpl::__ranges::__size(__rng1) == oneapi::dpl::__ranges::__size(__rng2));
+    using _TagType = oneapi::dpl::__par_backend_hetero::__parallel_adjacent_find_tag<_OrFirstTag, _IndexType>;
 
     auto result = oneapi::dpl::__par_backend_hetero::__parallel_find_or(
-        _BackendTag{}, std::forward<_ExecutionPolicy>(__exec), _Predicate{__pred}, _TagType{}, __size_calc{}, __rng1,
-        __rng2);
+        _BackendTag{}, std::forward<_ExecutionPolicy>(__exec), _Predicate{__pred}, _TagType{}, __size_calc{},
+        std::forward<_Range>(__rng));
 
-    // inverted conditional because of
-    // reorder_predicate in glue_algorithm_impl.h
+    // conditions are inverted because the predicate is reordered for is_sorted{_until}
     if constexpr (__is_or_semantic())
         return result ? 0 : __n;
     else
