@@ -1016,10 +1016,10 @@ For a discrete uniform distribution on [a,b], the mean is `(a+b)/2` and the vari
 
 The presets serve two purposes. Most of them represent the matrices of the collection: every layout kind ([Table
 7](#table-7)) has one or more presets whose segment lengths are close to those of its matrices. The others are the sides
-of the matched comparisons of [Table 15](#table-15). A preset represents a matrix if their segment lengths differ on
-average by at most a factor of two, counted over the segments and over the elements (the distance d <= 1 of [Appendix
-H.1](#h1-method)). [Appendix H.7](#h7-selection-of-the-core-benchmark-points) describes the selection and gives the
-number of matrices that every preset represents.
+of the matched comparisons of [Table 15](#table-15). A benchmark point represents a matrix if both belong to the same
+size tier and the distance d between their layouts is at most 1 ([Appendix H.1](#h1-method)). [Appendix
+H.7](#h7-selection-of-the-core-benchmark-points) describes the selection and gives the number of matrices that every
+preset represents.
 
 - **Uniform distributions.** broad_8, broad_16, broad_32, broad_512 and broad_8192 have one shape, uniform on [1, 2m -
   1] with a CV of 0.54 to 0.58, at the means m = 8, 16, 32, 512 and 8192. The first three are close to most matrices of
@@ -1343,12 +1343,12 @@ measurement, and names the known gaps.
   has points: the offsets benchmark covers all of them except II-D, which holds two matrices, and the fixed-length
   benchmark covers every cell that a fixed length can reach, among them II-D ([Table 20](#table-20)). [Table
   22](#table-22) compares the ranges of the statistics.
-- **Coverage of the collection.** The points of the offsets benchmark represent 2,231 of the 2,467 distinct problems of
-  the collection with at least 256 elements (90.4 %): the segment lengths of a point of the same size tier differ from
-  those of the matrix on average by at most a factor of two ([Table 21](#table-21)). With the further condition that the
-  numbers of elements N differ by at most a factor of four they represent 2,093 (84.8 %). [Appendix
-  H.7](#h7-selection-of-the-core-benchmark-points) gives the numbers for every preset and compares them with the best
-  selection of 41 points.
+- **Coverage of the collection.** A benchmark point represents a matrix if both belong to the same size tier and the
+  distance d between their layouts is at most 1 ([Appendix H.1](#h1-method)). The points of the offsets benchmark
+  represent 2,231 of the 2,467 distinct problems of the collection with at least 256 elements (90.4 %, [Table
+  21](#table-21)). If the numbers of elements N must also be within a factor of four, they represent 2,093 (84.8 %).
+  [Appendix H.7](#h7-selection-of-the-core-benchmark-points) gives the numbers for every preset and compares them with
+  the best selection of 41 points.
 - **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
   is run, tests the claim on the reference inputs; the sensitivity study of [Section
   6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
@@ -2288,8 +2288,8 @@ has real inputs in every size tier in which it occurs:
 
 - **Population.** The 2,467 distinct problems with at least 256 elements ([Appendix H.1](#h1-method)). Only those with
   at most 2<sup>27</sup> elements can become inputs.
-- **Represented matrices.** An input represents the matrices of its size tier at a distance d of at most 1, i.e. those
-  whose segment lengths differ from its own on average by no more than a factor of two ([Appendix H.1](#h1-method)).
+- **Represented matrices.** An input represents a matrix if both belong to the same size tier and the distance d between
+  their layouts is at most 1, as for the benchmark points ([Appendix H.1](#h1-method)).
 - **First input.** The 12 kinds occur in 31 combinations of a kind and a size tier. Every combination gets its typical
   matrix: the matrix c with the smallest mean of `d(c, x) + |log2(N_c / N_x)| / 2` over the matrices x of the
   combination, where N_c and N_x are their numbers of elements.
@@ -2552,10 +2552,18 @@ follow from them.
   12 kinds ([Appendix H.6](#h6-layout-kinds)).
 - **Range of a kind.** The thin lines and the band of [Figure 2](#figure-2) are the 10th and the 90th percentile of the
   share in every length range over the matrices of the kind.
-- **Distance of two layouts.** The mean shift of the segment lengths in octaves (doublings), on the axis x = log2(L +
-  1): `d = (sum |S1(x) - S2(x)| + sum |E1(x) - E2(x)|) / 16` over x = 0, 1/8, 2/8, ..., 32, where S(x) and E(x) are the
-  shares of the segments and of the elements in segments with log2(L + 1) at most x. At d = 1 the lengths of the two
-  layouts differ on average by a factor of two.
+- **Distance of two layouts.** Let x = log2(L + 1). The distance d approximates the average of two one-dimensional
+  Wasserstein-1 distances on this axis: between the distributions in which every segment has the same weight, and
+  between those in which the weight of a segment is its length. `d = (sum |S1(x) - S2(x)| + sum |E1(x) - E2(x)|) / 16`
+  over x = 0, 1/8, 2/8, ..., 32, where S(x) and E(x) are the shares of the segments and of the elements, as fractions
+  from 0 to 1, in segments with log2(L + 1) at most x. The factor 1/16 combines the grid spacing 1/8 with the equal
+  weight 1/2 of the two distances. A value of d = 1 is an average displacement of one octave on this axis; the two
+  distributions can contribute to it unequally. One octave is a doubling of L + 1: about a factor of two between long
+  segments, but a factor of three between the lengths 1 and 3.
+- **Represented matrices.** A benchmark point represents a matrix if both belong to the same size tier and the distance
+  d between their layouts is at most 1. The same definition holds for the reference inputs of [Appendix
+  B.4](#b4-reference-inputs-by-layout-kind). The further condition that N is within a factor of four is stated wherever
+  it is used.
 - **Typical matrix of a layout kind.** The matrix that [Figure 2](#figure-2) shows is the distinct problem of the kind
   with the smallest mean distance d to the other distinct problems of the kind.
 - **Kinds of problems.** The kinds of the index are grouped into families: every kind of graph is one family, and the
@@ -2750,9 +2758,9 @@ This section describes how the points of the offsets benchmark ([Table 17](#tabl
 
 - **Population.** The 2,467 distinct problems with at least 256 elements: 368 in tier I, 1,173 in tier II and 926 in
   tier III.
-- **Represented matrices.** A point represents the matrices of its size tier at a distance d of at most 1 ([Appendix
-  H.1](#h1-method)), i.e. those whose segment lengths differ from its own on average by no more than a factor of two.
-  The reference inputs of [Appendix B.4](#b4-reference-inputs-by-layout-kind) follow the same rule.
+- **Represented matrices.** A benchmark point represents a matrix if both belong to the same size tier and the distance
+  d between their layouts is at most 1 ([Appendix H.1](#h1-method)). The further condition on N is stated where it is
+  used.
 - **Choice of the presets.** Every layout kind has at least one preset. The candidates were fixed lengths, uniform
   distributions, layouts with a dominant segment and histograms of a few lengths. Two properties decided between them:
   how many matrices a preset represents that the other presets leave out, and whether it takes part in a matched
