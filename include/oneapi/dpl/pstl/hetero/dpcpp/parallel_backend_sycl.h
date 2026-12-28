@@ -1175,9 +1175,7 @@ struct __parallel_find_or_nd_range_tuner
         // Limit the work-group size to prevent large sizes on CPUs. Empirically found value.
         // This value exceeds the current practical limit for GPUs, but may need to be re-evaluated in the future.
         const std::size_t __wgroup_size_limit = oneapi::dpl::__internal::__max_work_group_size(__q, 4096);
-        // If no more than 32 data elements per work item, a single work group will be used
-        if (__rng_n <= __wgroup_size_limit * 32)
-            return {/*__n_groups=*/1, __wgroup_size_limit};
+        // PROBE: multiple work-group kernel at every size
 
         // Vectorized kernels limit the work-group size to 512 to avoid excessive register usage on GPUs. On CPU,
         // the cap provides some benefit as well, but this path is not optimized for CPU targets.
@@ -1202,7 +1200,7 @@ struct __parallel_find_or_nd_range_tuner
                 // Empirically found formula for GPU devices.
                 // TODO : need to re-evaluate this formula.
                 const float __rng_x = (float)__rng_n / 4096.f;
-                const float __desired_iters_per_work_item = std::max(std::sqrt(__rng_x), 1.f);
+                const float __desired_iters_per_work_item = std::max(std::sqrt(__rng_x), __vectorized ? 4.f : 1.f); // PROBE: at least one full vector per item
 
                 if (__iters_per_work_item < __desired_iters_per_work_item)
                 {
@@ -1418,13 +1416,13 @@ __parallel_find_or(oneapi::dpl::__internal::__device_backend_tag, _ExecutionPoli
 
     _PRINT_INFO_IN_DEBUG_MODE(__q_local, __wgroup_size);
 
+    const auto __pred = oneapi::dpl::__par_backend_hetero::__early_exit_find_or<_Brick, __vector_size>{__f};
+
     _AtomicType __result;
-    if (__n_groups == 1)
+    if (__n_groups == 0) // PROBE: never taken
     {
         // We shouldn't have any restrictions for _AtomicType type here
         // because we have a single work-group and we don't need to use atomics for inter-work-group communication.
-
-        const auto __pred = oneapi::dpl::__par_backend_hetero::__early_exit_find_or<_Brick, 1>{__f};
 
         using __find_or_one_wg_kernel_name =
             oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<__find_or_kernel_one_wg<_CustomName>>;
@@ -1445,8 +1443,6 @@ __parallel_find_or(oneapi::dpl::__internal::__device_backend_tag, _ExecutionPoli
 
         using __find_or_kernel_name =
             oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<__find_or_kernel<_CustomName>>;
-
-        const auto __pred = oneapi::dpl::__par_backend_hetero::__early_exit_find_or<_Brick, __vector_size>{__f};
 
         // Multiple WG implementation
         __result =
