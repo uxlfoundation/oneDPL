@@ -115,7 +115,7 @@ This section describes the shapes of the segment lengths over all the uses.
 
 - **Statistics.** The statistics of the 16 reference inputs, which set the ranges of the generated layouts, are in
   [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs).
-- **Relation to the other classifications.** These families describe the data. [Table 17](benchmarking.md#table-17)
+- **Relation to the other classifications.** These families describe the data. [Table 18](benchmarking.md#table-18)
   relates them to the groups of presets of [Section 5.3.5](benchmarking.md#535-offset-based-segments), to the length
   classes of their cells and to the classes of [Section
   4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members).
@@ -260,6 +260,32 @@ and cluster_zero ([Section 5.3.8](benchmarking.md#538-extended-and-real-data-cov
   choice that brings the four features to comparable ranges. In a class of two members both are medoids, because each
   has the same distance to the other; [Section
   4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members) says which one is named.
+
+[Figure E1](#figure-e1) shows the typical member of every class of [Table 3](benchmarking.md#table-3), and `web-Google`
+as an input with some empty segments.
+
+<a id="figure-e1"></a>![Typical distributions of the classes](figures/significant_distributions.svg)
+
+*Figure E1. Shares of the segments (bars) and of the elements (line) by length range ([Section
+4.4](benchmarking.md#44-length-classes-and-size-tiers); dashed lines separate the length classes T, S, W and D) for the
+typical member of every class of [Table 3](benchmarking.md#table-3), and for `web-Google` as an input with some empty
+segments, at 0.1 percentage-point precision. Bars and lines may not sum to exactly 100 % due to rounding; shares of
+several ranges together, as quoted in the text, are computed from the counts before rounding. The ranges do not resolve
+variation within a range. [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the
+mouse pointer.*
+
+The examples show five patterns, which can overlap:
+
+- **Concentrated lengths.** In `conf5_4-8x8-05` and `shipsec1` all segments and elements are in the range 5-128; the
+  ranges do not tell a fixed length from a narrow distribution inside one range.
+- **Very short or empty segments.** All segments of the CMS fat jets are in the range 0-4, and 92.2 % of them are empty
+  ([Table 3](benchmarking.md#table-3)); the range does not tell empty segments from segments of 1 to 4 elements.
+- **A shift toward longer segments.** In `web-Google` the range 0-4 holds 56.7 % of the segments but only 14.3 % of the
+  elements, and the range 5-128 holds 85.4 % of the elements.
+- **A long tail over several ranges.** In the degrees of com-Youtube the segments longer than 128 are 0.4 % of the
+  segments and hold 26.5 % of the elements.
+- **A dominant segment.** In the connected components of web-Google one component holds 97.7 % of the elements; this
+  layout is not the row lengths of `web-Google` above.
 
 <a id="table-e5"></a>**Table E5. Reference distributions by class.** Within each class, distributions are sorted by
 max/mean.
