@@ -1348,8 +1348,9 @@ measurement, and names the known gaps.
   represent 2,231 of the 2,467 distinct problems of the collection with at least 256 elements (90.4 %, [Table
   21](#table-21) and, by layout kind, [Table 22](#table-22)). If the numbers of elements N must also be within a factor
   of four, they represent 2,093 (84.8 %). The shares depend on the limit of d: 79.4 % of the problems are represented at
-  0.75 and 94.5 % at 1.25 ([Table H9](#table-h9)). [Appendix H.7](#h7-selection-of-the-core-benchmark-points) gives the
-  numbers for every preset and compares them with the best selection of 41 points.
+  0.75 and 94.5 % at 1.25 ([Table H9](#table-h9)). These numbers use the analytical distributions of the presets.
+  [Appendix H.7](#h7-selection-of-the-core-benchmark-points) gives them for every preset, compares them with the best
+  selection of 41 points and repeats the count with generated layouts, which represent at most five problems fewer.
 - **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
   is run, tests the claim on the reference inputs; the sensitivity study of [Section
   6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
@@ -2821,6 +2822,13 @@ This section describes how the points of the offsets benchmark ([Table 17](#tabl
 - **Represented matrices.** A benchmark point represents a matrix if both belong to the same size tier and the distance
   d between their layouts is at most 1 ([Appendix H.1](#h1-method)). The further condition on N is stated where it is
   used.
+- **Distributions of the presets.** The selection of the points with its integer program ([Table H8](#table-h8)), the
+  coverage ([Table 21](#table-21), [Table 22](#table-22), [Table H7](#table-h7)) and its sensitivity to the limit of d
+  ([Table H9](#table-h9)) use the analytical distributions of the presets ([Table 16](#table-16)). The real matrices,
+  among them the reference inputs, enter with their actual row lengths. A generated layout with a fixed length, a
+  histogram or a dominant segment has exactly the analytical distribution. The lengths of a uniform preset are drawn at
+  random and then corrected to the sum N ([Section 5.2.3](#523-generator-contract)), so its generated distribution
+  differs from the analytical one.
 - **Choice of the presets.** Every layout kind has at least one preset. The candidates were fixed lengths, uniform
   distributions, layouts with a dominant segment and histograms of a few lengths. Two properties decided between them:
   how many matrices a preset represents that the other presets leave out, and whether it takes part in a matched
@@ -2840,6 +2848,14 @@ This section describes how the points of the offsets benchmark ([Table 17](#tabl
   compared at the same N, and the ordering pair runs at two sizes. A preset for every kind costs one problem (the
   maximum is then 2,206). With the 20 presets and the six sizes of the core benchmark the best assignment represents
   2,191 problems, so 98 of the 114 depend on which preset runs at which size.
+- **Check with generated layouts.** The count was repeated with the layouts that the prototype of the generator
+  (version 2) gives for the layout seeds 1 to 100, with the same seed for all points of a set. The 41 points then
+  represent 2,226 to 2,231 problems (90.2 % to 90.4 %), and 2,088 to 2,093 (84.6 % to 84.8 %) if N must also be within a
+  factor of four; the best selection represents 2,202 to 2,208. The ranges are over the seeds; nothing is averaged. The
+  generated layouts farthest from their analytical distributions, with d of up to 0.19 octaves, are broad_16 at N =
+  2<sup>10</sup>, broad_512 at 2<sup>16</sup> and broad_8192 at 2<sup>20</sup>, which have only 64 or 128 segments.
+  Every point records the histograms of its segments and of its elements ([Section
+  5.5.1](#551-reproducibility-and-integration)), so these differences can be assessed for every run.
 
 <a id="table-h7"></a>**Table H7. Matrices represented by every preset.** One row per preset, by layout kind: the number
 of distinct problems with at least 256 elements that its points represent in every size tier and in all. An empty cell
@@ -2944,6 +2960,9 @@ represents least. The last column adds the condition that N is within a factor o
 
 - **The limit sets the level.** Between the limits 0.75 and 1.5 the share of the 41 points rises from 79.4 % to 97.4 %.
   The limit of one octave is a convention of this RFC, so a share has a meaning only together with its limit.
+- **Generated layouts.** The table uses the analytical distributions of the presets. With the generated layouts of the
+  seeds 1 to 100 the shares of the 41 points differ from it by at most 1.3 percentage points at the limits 0.5 and 0.75
+  and by at most 0.3 from the limit 1 on.
 - **The order of the sets changes at 0.5.** There the 43 inputs represent more problems than the points (1,173 against
   930). The kinds 1 and 3 account for 175 of the 243 problems: their segments have few elements, so one element more or
   less is a large step on the axis, and other real matrices match such lengths more closely than the presets. From 0.75
