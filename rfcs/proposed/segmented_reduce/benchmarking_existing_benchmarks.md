@@ -204,7 +204,8 @@ this RFC. The notes on the provenance of the sources are in [benchmarking.md](be
 
 - <a id="s1"></a>**S1.** T. A. Davis and Y. Hu, The University of Florida Sparse Matrix Collection, ACM Transactions on
   Mathematical Software 38(1), 2011: [the paper](https://doi.org/10.1145/2049662.2049663); [the SuiteSparse Matrix
-  Collection](https://sparse.tamu.edu).
+  Collection](https://sparse.tamu.edu); [the index of the collection](https://sparse.tamu.edu/files/ssstats.csv) (of 31
+  October 2023).
 - **S2.** [J. Leskovec and A. Krevl, SNAP Datasets: Stanford Large Network Dataset Collection,
   2014](https://snap.stanford.edu/data)
 - **S3.** [Williams et al., Optimization of Sparse Matrix-Vector Multiplication on Emerging Multicore Platforms, SC07

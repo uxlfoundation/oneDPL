@@ -115,7 +115,7 @@ This section describes the shapes of the segment lengths over all the uses.
 
 - **Statistics.** The statistics of the 16 reference inputs, which set the ranges of the generated layouts, are in
   [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs).
-- **Relation to the other classifications.** These families describe the data. [Table 16](benchmarking.md#table-16)
+- **Relation to the other classifications.** These families describe the data. [Table 17](benchmarking.md#table-17)
   relates them to the reporting families of Sections [5.3.5](benchmarking.md#535-offset-based-segments) and
   [5.3.6](benchmarking.md#536-fixed-length-segments-parameters-and-core-benchmark-selection) and to the classes of
   [Section 4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members).
@@ -316,7 +316,8 @@ this RFC. The notes on the provenance of the sources are in [benchmarking.md](be
 - **S3.** [CCCL #921: one million length-2 sums, historical measurements](https://github.com/NVIDIA/cccl/issues/921)
 - <a id="s4"></a>**S4.** T. A. Davis and Y. Hu, The University of Florida Sparse Matrix Collection, ACM Transactions on
   Mathematical Software 38(1), 2011: [the paper](https://doi.org/10.1145/2049662.2049663); [the SuiteSparse Matrix
-  Collection](https://sparse.tamu.edu).
+  Collection](https://sparse.tamu.edu); [the index of the collection](https://sparse.tamu.edu/files/ssstats.csv) (of 31
+  October 2023).
 - **S5.** [J. Leskovec and A. Krevl, SNAP Datasets: Stanford Large Network Dataset Collection,
   2014](https://snap.stanford.edu/data)
 - **S6.** [Bell and Garland, Efficient Sparse Matrix-Vector Multiplication on CUDA, NVIDIA Technical Report NVR-2008-004
