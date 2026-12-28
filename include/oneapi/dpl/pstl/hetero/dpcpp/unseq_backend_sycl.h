@@ -552,7 +552,7 @@ struct single_match_pred_by_idx
 
     template <typename _Idx, typename... _Acc>
     bool
-    operator()(const _Idx __shifted_idx, const _Acc&... __acc) const
+    operator()(const _Idx __shifted_idx, _Acc&&... __acc) const
     {
         return __pred(__shifted_idx, __acc...);
     }
@@ -562,6 +562,49 @@ template <typename _Pred>
 struct single_match_pred : single_match_pred_by_idx<walk_n<_Pred>>
 {
     single_match_pred(_Pred __p) : single_match_pred_by_idx<walk_n<_Pred>>{__p} {}
+};
+
+// Whether the brick reads contiguous elements of each range
+// TODO: reevaluate single_match_pred_by_idx (is_heap) with a dedicated custom brick to enable vectorization.
+template <typename _Brick>
+struct __find_or_brick_vectorizable : std::false_type
+{
+};
+
+// single_match_pred applies its predicate through walk_n, i.e. to element __idx of each range.
+template <typename _Pred>
+struct __find_or_brick_vectorizable<single_match_pred<_Pred>> : std::true_type
+{
+};
+
+// Applies its predicate to elements __idx and __idx + 1 of one range (adjacent_find, is_sorted, is_sorted_until).
+template <typename _Pred>
+struct adjacent_match_pred
+{
+    _Pred __pred;
+
+    template <typename _Idx, typename _Range>
+    bool
+    operator()(const _Idx __idx, const _Range& __rng) const
+    {
+        return __pred(__rng[__idx], __rng[__idx + 1]);
+    }
+};
+
+template <typename _Pred>
+struct __find_or_brick_vectorizable<adjacent_match_pred<_Pred>> : std::true_type
+{
+};
+
+// The search size for adjacent_match_pred: the number of adjacent element pairs of a non-empty range
+struct __adjacent_match_size_calc
+{
+    template <typename _Range>
+    auto
+    operator()(const _Range& __rng) const
+    {
+        return oneapi::dpl::__ranges::__size(__rng) - 1;
+    }
 };
 
 template <typename _Pred>
