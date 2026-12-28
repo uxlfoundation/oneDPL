@@ -33,12 +33,13 @@ but no skew and no empty segments.
 
 ## D.3 Real sparse matrices (SpMV literature)
 
-Williams et al. ([S3][s3]) selected 14 matrices with diverse row structures for SpMV on multicore platforms; Bell and
-Garland ([S4][s4]) adopted the same set for GPUs, and ModernGPU ([S20][s20]) uses it in its SpMV benchmark of the
-Compressed Sparse Row (CSR) format. All of them (except a generated dense 2,000 x 2,000 matrix) come from the University
-of Florida Sparse Matrix Collection, now the SuiteSparse Matrix Collection ([S1][s1]). In terms of this algorithm, a row
-is a segment: "Rows" is the number of segments, "Nonzeros" is the input size, and "Row length" is the segment length,
-whose average is Nonzeros / Rows.
+Williams et al. ([S3][s3]) selected 14 matrices from a wide variety of applications for SpMV on multicore platforms.
+They cover properties relevant to SpMV: the dimensions of the matrix, the nonzeros per row, dense blocks and the
+concentration of the nonzeros near the diagonal. Bell and Garland ([S4][s4]) adopted the same set for GPUs, and
+ModernGPU ([S20][s20]) uses it in its SpMV benchmark of the Compressed Sparse Row (CSR) format. All of them (except a
+generated dense 2,000 x 2,000 matrix) come from the University of Florida Sparse Matrix Collection, now the SuiteSparse
+Matrix Collection ([S1][s1]). In terms of this algorithm, a row is a segment: "Rows" is the number of segments,
+"Nonzeros" is the input size, and "Row length" is the segment length, whose average is Nonzeros / Rows.
 
 <a id="table-d1"></a>**Table D1. The matrices of the Williams and Bell-Garland set.** FEM stands for the finite element
 method ([S19][s19]) and QCD for quantum chromodynamics ([S23][s23]). A row is a segment, and the nonzeros are the input

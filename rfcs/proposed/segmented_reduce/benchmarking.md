@@ -2005,21 +2005,24 @@ H.7](#h7-selection-of-the-core-benchmark-points)).
 - **The inputs.** The 13 real matrices and the generated dense matrix (`dense2`) of the SpMV matrix set of Williams et
   al. and Bell and Garland, and two graphs of the SNAP collection (Stanford Network Analysis Project). ([S6][s6],
   [S7][s7], [S4][s4], [S5][s5])
-- **Why these inputs.** They were chosen by precedent, not by their coverage of real data. Williams et al. selected
-  their 14 matrices for diverse row structures; the set became the standard set of the literature on SpMV, adopted by
-  Bell and Garland and used by ModernGPU, CSR5 and Merrill and Garland, so results on it can be compared with published
-  ones ([S6][s6], [S7][s7], [S56][s56], [Appendix
-  D.3](benchmarking_existing_benchmarks.md#d3-real-sparse-matrices-spmv-literature)). The two SNAP graphs add a web
-  graph and a social network, with heavy-tailed degrees and empty rows. All 15 real inputs are small enough to be
-  downloaded and measured on demand ([Appendix B](#appendix-b-real-data-files)).
+- **Why these inputs.** They were chosen by precedent, not by their coverage of segment layouts. Williams et al.
+  selected 14 matrices that span properties relevant to SpMV: the dimensions of the matrix, the nonzeros per row, dense
+  blocks and the concentration of the nonzeros near the diagonal. Bell and Garland used the same set, and ModernGPU,
+  CSR5 and Merrill and Garland use it as well, so results on it can be compared with published ones ([S6][s6], [S7][s7],
+  [S56][s56], [Appendix D.3](benchmarking_existing_benchmarks.md#d3-real-sparse-matrices-spmv-literature)). The two SNAP
+  graphs add a web graph and a social network, with heavy-tailed degrees and empty rows. All 15 real inputs are small
+  enough to be downloaded and measured on demand ([Appendix B](#appendix-b-real-data-files)).
 - **What they cover.** All 16 inputs are in size tier III: one in the range 256K-1M (`scircuit`), eight in 1M-4M, six in
   4M-16M and one in 64M-256M (`soc-LiveJournal1`). By the length classes, `mc2depi` and `webbase-1M` are in class T,
   `dense2` in W, `rail4284` in D and the other twelve inputs in S. The 15 real inputs belong to six of the 12 layout
   kinds ([Table 7](#table-7)), seven of them to kind 5, and to five of the seven classes of [Table 3](#table-3): none is
   mostly empty or has a dominant segment.
-- **What they do not show.** The counts of a set chosen for diversity do not describe the collection that it comes from.
-  By the distance of [Appendix H.1](#h1-method) the 15 real inputs represent 30.0 % of the distinct problems of the
-  collection with at least 256 elements, the points of the offsets benchmark 90.4 % ([Appendix
+- **What they do not show.** The historical selection gives no quantitative guarantee of the coverage of segment
+  layouts. Dense blocks and the concentration near the diagonal are properties of the column indices, and these do not
+  enter a segmented reduction with offsets: changing them while the row lengths and the input values stay fixed leaves
+  its input unchanged. The counts of a set chosen for diversity do not describe the collection that it comes from
+  either. By the distance of [Appendix H.1](#h1-method) the 15 real inputs represent 30.0 % of the distinct problems of
+  the collection with at least 256 elements, the points of the offsets benchmark 90.4 % ([Appendix
   H.7](#h7-selection-of-the-core-benchmark-points)) and the reference inputs of [Appendix
   B.4](#b4-reference-inputs-by-layout-kind) 86.7 %.
 
