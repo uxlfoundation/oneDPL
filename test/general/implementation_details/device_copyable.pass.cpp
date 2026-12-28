@@ -97,6 +97,11 @@ test_device_copyable()
         sycl::is_device_copyable_v<
             oneapi::dpl::unseq_backend::single_match_pred<noop_device_copyable>>,
         "single_match_pred is not device copyable with device copyable types");
+    //adjacent_match_pred
+    static_assert(
+        sycl::is_device_copyable_v<
+            oneapi::dpl::unseq_backend::adjacent_match_pred<noop_device_copyable>>,
+        "adjacent_match_pred is not device copyable with device copyable types");
     //multiple_match_pred
     static_assert(
         sycl::is_device_copyable_v<
@@ -219,7 +224,7 @@ test_device_copyable()
     // __early_exit_find_or
     static_assert(
         sycl::is_device_copyable_v<
-            oneapi::dpl::__par_backend_hetero::__early_exit_find_or<noop_device_copyable>>,
+            oneapi::dpl::__par_backend_hetero::__early_exit_find_or<noop_device_copyable, /*__vector_size=*/4>>,
         "__early_exit_find_or is not device copyable with device copyable types");
 
     // __leaf_sorter
@@ -413,6 +418,10 @@ test_non_device_copyable()
     //single_match_pred
     static_assert(!sycl::is_device_copyable_v<oneapi::dpl::unseq_backend::single_match_pred<noop_non_device_copyable>>,
                   "single_match_pred is device copyable with non device copyable types");
+    //adjacent_match_pred
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::unseq_backend::adjacent_match_pred<noop_non_device_copyable>>,
+        "adjacent_match_pred is device copyable with non device copyable types");
     //multiple_match_pred
     static_assert(
         !sycl::is_device_copyable_v<oneapi::dpl::unseq_backend::multiple_match_pred<noop_non_device_copyable>>,
@@ -533,7 +542,8 @@ test_non_device_copyable()
 
     // __early_exit_find_or
     static_assert(
-        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__early_exit_find_or<noop_non_device_copyable>>,
+        !sycl::is_device_copyable_v<
+            oneapi::dpl::__par_backend_hetero::__early_exit_find_or<noop_non_device_copyable, /*__vector_size=*/4>>,
         "__early_exit_find_or is device copyable with non device copyable types");
 
     // __leaf_sorter
