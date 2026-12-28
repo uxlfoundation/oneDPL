@@ -13,7 +13,7 @@ Table of contents:
   - [4.2 Classes of the reference distributions and their typical
     members](#42-classes-of-the-reference-distributions-and-their-typical-members)
   - [4.3 Spread and concentration](#43-spread-and-concentration)
-  - [4.4 Segment shares and element shares](#44-segment-shares-and-element-shares)
+  - [4.4 Length classes and size tiers](#44-length-classes-and-size-tiers)
   - [4.5 Limits of synthetic modeling](#45-limits-of-synthetic-modeling)
   - [4.6 Empty segments and ordering](#46-empty-segments-and-ordering)
   - [4.7 Fixed-length workloads in practice](#47-fixed-length-workloads-in-practice)
@@ -162,6 +162,11 @@ segments. CV is the standard deviation divided by the mean. ([S6][s6], [S7][s7],
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) gives the full statistics (Tables
 [A1](#table-a1) and [A2](#table-a2)) and distributions (Figures [A1](#figure-a1) and [A2](#figure-a2)).
 
+By the size tiers of [Section 4.4](#44-length-classes-and-size-tiers), all 16 reference inputs are in tier III, where
+the input fills the device: one in the range 256K-1M (`scircuit`), eight in 1M-4M, six in 4M-16M and one in 64M-256M
+(`soc-LiveJournal1`). By the length classes, `mc2depi` and `webbase-1M` are in class T, `dense2` in W, `rail4284` in D
+and the other twelve inputs in S.
+
 <a id="table-2"></a>**Table 2. Summary statistics of the reference inputs.** One row per input: the input size N in
 millions of elements, the number of segments M, and the mean, the median, the 99th percentile, the maximum and the CV of
 the segment lengths.
@@ -256,6 +261,9 @@ Remarks on [Table 3](#table-3):
   6.3.1](#631-validation-of-the-core-benchmark-coverage).
 - **The classes describe shapes, not how often they occur.** The counts are those of the distributions examined here,
   not frequencies of library calls.
+- **A second axis.** The classes describe the shape of a distribution, not its scale. [Section
+  4.4](#44-length-classes-and-size-tiers) places a layout on the scale by its length class and the size tier of the
+  input; the benchmark points are selected on both ([Section 5.3.5](#535-offset-based-segments)).
 
 One gap remains: the longest tails. Five of the eight distributions with an extreme tail exceed the max/mean of
 extreme_tail (1500): `webbase-1M` marginally (1513), and four considerably, from 1910 up to about 120,000 for Circuit5M.
@@ -267,10 +275,12 @@ length.
 
 <a id="figure-2"></a>![Typical distributions of the classes](figures/significant_distributions.svg)
 
-*Figure 2. Shares of the segments (bars) and of the elements (line) by segment length for the typical member of every
-class of [Table 3](#table-3), and for `web-Google` as an input with some empty segments, at 0.1 percentage-point
-precision. Bars and lines may not sum to exactly 100 % due to rounding. The bins do not resolve variation within a bin.
-[Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the mouse pointer.*
+*Figure 2. Shares of the segments (bars) and of the elements (line) by length range ([Section
+4.4](#44-length-classes-and-size-tiers); dashed lines separate the length classes T, S, W and D) for the typical member
+of every class of [Table 3](#table-3), and for `web-Google` as an input with some empty segments, at 0.1
+percentage-point precision. Bars and lines may not sum to exactly 100 % due to rounding. The ranges do not resolve
+variation within a range. [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the
+mouse pointer.*
 
 What this means for the oneDPL benchmarks:
 
@@ -310,9 +320,47 @@ All numerical observations in [Table 4](#table-4) are calculated from the refere
 ([S4][s4], [S5][s5]) The reference sample is not a frequency-weighted survey. In particular, eight narrow inputs do not
 imply that half of all calls use narrow distributions. A fitted distribution is also not a performance model.
 
-### 4.4 Segment shares and element shares
+### 4.4 Length classes and size tiers
 
-For a length bucket B, the segment share is `count(L[i] in B) / M`; the element share is `sum(L[i] for L[i] in B) / N`.
+The statistics of Sections [4.1](#41-reference-layouts) to [4.3](#43-spread-and-concentration) describe the shape of a
+distribution. This section adds its scale: one ladder of edges, taken from the levels of parallel execution on a GPU in
+SYCL (a work-item, a sub-group, a work-group and the whole device), classifies both the segment lengths and the size of
+the input ([Table 5](#table-5)). The ladder follows the execution model, not the dispatch thresholds of an
+implementation ([Section 4.9](#49-key-findings-and-recommendations-for-benchmark-design)). Its edges are powers of two,
+so a device with another sub-group or work-group size moves an edge by a power of two: with sub-groups of 16 work-items,
+for example, the edge 128 becomes 64.
+
+<a id="table-5"></a>**Table 5. Length classes and size tiers.** One row per class of the segment length or tier of the
+input size: the edges that divide it into ranges, its ranges, and the level of execution that it corresponds to. Every
+range includes its upper edge, and K is 1,024.
+
+| Axis | Class or tier | Edges | Ranges (elements) | Level of execution |
+|---|---|---|---|---|
+| Segment length | T | 4 | 0-4 | one work-item reduces the segment; the cost of a segment outweighs that of its elements, so an empty segment and a segment of 1 to 4 elements are not told apart |
+| Segment length | S | 128, 256 | 5-128, 129-256 | one sub-group of 32 work-items, with up to 4 elements per work-item for lengths up to 128 and up to 8 for lengths up to 256 |
+| Segment length | W | 1K, 4K | 257-1K, 1K-4K | one work-group of up to 1,024 work-items, with up to 1 element per work-item for lengths up to 1K and up to 4 for lengths up to 4K |
+| Segment length | D | 64K, ... | 4K-64K, >64K | several work-groups, or many elements per work-item |
+| Input size | I | 256, 1K, 4K | <= 256, 257-1K, 1K-4K | the whole input fits one work-group; the launch and the latencies set the time |
+| Input size | II | 16K, 64K, 256K | 4K-16K, 16K-64K, 64K-256K | the input occupies only a part of the device |
+| Input size | III | 1M, 4M, 16M, ... | 256K-1M, 1M-4M, 4M-16M, ... | the input fills the device; the bandwidth sets the time, first that of the cache, then that of the memory |
+
+Notes on [Table 5](#table-5):
+
+- **The edge 256K.** About 256K elements give every work-item of a large GPU, which runs on the order of 10<sup>5</sup>
+  work-items at once, a few elements; on a smaller GPU the edge is lower.
+- **The class of a layout** is the class of its element-weighted median length: the length such that half of the
+  elements lie in segments not longer than it. It shows where the work of reading the elements lies. A layout is mixed
+  if at least two classes hold 10 % of its elements or more each, and homogeneous otherwise.
+- **The tier of an input** is that of its number of elements N.
+- **Ranges.** The shares of the segments and of the elements (defined below) are counted in the ranges of the lengths,
+  and the inputs in the ranges of the sizes (powers of four). A histogram by powers of two, with the lengths 0 to 4 as
+  one range, can refine the ranges of the lengths where needed. Segments longer than 64K can be divided further, e.g. at
+  1M and 16M.
+- **Two axes.** The classes of [Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)
+  describe the shape of a distribution; the length class and the size tier describe its scale. A benchmark point has
+  both.
+
+For a length range B, the segment share is `count(L[i] in B) / M`; the element share is `sum(L[i] for L[i] in B) / N`.
 The two describe different costs. Empty segments contribute to the first, but not to the second.
 
 [Figure 4](#figure-4) shows the element shares by length range for four of the reference inputs.
@@ -325,10 +373,10 @@ the mouse pointer.*
 
 [Figure 4](#figure-4) shows three of the four reference inputs whose element shares differ most from their segment
 shares (`soc-LiveJournal1`, `rail4284` and `webbase-1M`; the fourth, `web-Google`, is in [Figure 2](#figure-2)), and
-`cant`, where the two differ little. In `webbase-1M`, 91.6 % of segments have length 1-3, yet they hold only 61.5 % of
-the elements; lengths 1024-4095 hold 5.2 %. In `soc-LiveJournal1`, most segments are shorter than 16, while about 71 %
-of elements belong to lengths 16-255. In `rail4284`, approximately 65 % of elements belong to lengths 4096-65535.
-([S4][s4], [S5][s5])
+`cant`, where the two differ little. In `webbase-1M` (class T), 94.9 % of the segments have at most 4 elements, yet they
+hold only 65.8 % of the elements; lengths 1K-4K hold 5.2 %. In `soc-LiveJournal1` (class S), 52.1 % of the segments have
+at most 4 elements but hold 5.6 % of the elements, while 74.9 % of the elements belong to lengths 5-128. In `rail4284`
+(class D), about 65 % of the elements belong to lengths 4K-64K. ([S4][s4], [S5][s5])
 
 What this means for the oneDPL benchmarks:
 
@@ -336,6 +384,8 @@ What this means for the oneDPL benchmarks:
   and CV alone cannot determine element concentration or the number of segments at a particular scale.
 - **Report both views.** Report segment and element histograms, max/mean, and the share of elements in the longest 1 %
   of segments (a proposed additional diagnostic, not a reported statistic for all references).
+- **Name the class and the tier.** Give every benchmark point and every real input its length class and size tier
+  ([Table 5](#table-5)), so that the coverage can be read on one map ([Section 5.3.5](#535-offset-based-segments)).
 
 ### 4.5 Limits of synthetic modeling
 
@@ -376,10 +426,10 @@ What this means for the oneDPL benchmarks:
 This section looks at empty segments and at the order in which the segments follow each other. Empty segments cost work
 per segment without any input elements. The order matters because the same lengths in another order can take a very
 different time: in the experiment described below, one input was about ten times slower than others of its size until
-its lengths were shuffled. [Table 5](#table-5) gives the share of empty segments and the longest run of consecutive
+its lengths were shuffled. [Table 6](#table-6) gives the share of empty segments and the longest run of consecutive
 empty segments for the three reference inputs that have empty segments.
 
-<a id="table-5"></a>**Table 5. Empty segments of the reference inputs.** One row per reference input that has empty
+<a id="table-6"></a>**Table 6. Empty segments of the reference inputs.** One row per reference input that has empty
 segments: their share and the longest run of consecutive empty segments.
 
 | Reference input | Empty share | Longest consecutive empty run |
@@ -434,12 +484,12 @@ the first tenth of the atoms to 72 in the last, at an overall mean of 376. ([S9]
 In a fixed-length layout every segment of a call has the same length L; different calls or batches may use different L.
 There is no distribution to fit, so the question is which values of L and M to measure.
 
-[Table 6](#table-6) lists the lengths that the sources document, from 1 to 4,194,304, and says for each what kind of
+[Table 7](#table-7) lists the lengths that the sources document, from 1 to 4,194,304, and says for each what kind of
 evidence it is: an observed layout, a size derived from an application, a published benchmark configuration or a
 condition in the code. [#2902][usage] adds the library call sites. The table does not say how often these lengths occur
 in production.
 
-<a id="table-6"></a>**Table 6. Documented fixed lengths.** One row per application or computation: the lengths L that
+<a id="table-7"></a>**Table 7. Documented fixed lengths.** One row per application or computation: the lengths L that
 its sources document, the kind of evidence and what it maps to.
 
 | Application / computation | Documented L | Evidence and mapping |
@@ -460,7 +510,7 @@ its sources document, the kind of evidence and what it maps to.
 | Airbender trace columns | 2<sup>20</sup>-2<sup>23</sup>; representative L=2<sup>22</sup> | Library finite-field reductions, possibly strided or chunked. A contiguous float sum is only a layout proxy. ([S1][s1], [S29][s29], [S30][s30]) |
 
 Sources: the references of each row; [#2902, workload survey][usage]; [CuPy issue][cupy]; [CCCL issue][small-sum].
-[Table 6](#table-6) is a review of those sources, not a new independent measurement campaign.
+[Table 7](#table-7) is a review of those sources, not a new independent measurement campaign.
 
 **Strong benchmark anchors.**
 
@@ -486,12 +536,12 @@ What this means for the oneDPL benchmarks:
 
 ### 4.8 Additional evidence from library call sites (#2902)
 
-The survey [#2902][usage] complements the layout study rather than replacing it. [Table 7](#table-7) transcribes
+The survey [#2902][usage] complements the layout study rather than replacing it. [Table 8](#table-8) transcribes
 selected reported configurations or estimates; it does not claim that a real application made a single call with exactly
 these dimensions. Each row distinguishes the evidence and its consequence for the proposed benchmark. [Appendix
 E](benchmarking_real_uses.md#appendix-e-real-uses-and-their-data) gives the uses and their data in more detail.
 
-<a id="table-7"></a>**Table 7. Evidence from library call sites.** One row per application or piece of evidence of the
+<a id="table-8"></a>**Table 8. Evidence from library call sites.** One row per application or piece of evidence of the
 survey #2902: the reported dimensions or property and the consequence for the coverage.
 
 | Application / evidence | Reported dimensions or property | Consequence for coverage |
@@ -574,7 +624,7 @@ how the segments are produced: each benchmark has one way only. The fixed-length
 from its configuration and computes `n = len * m` with a multiplication that is checked for overflow. It allocates no
 array of offsets or lengths.
 
-<a id="table-8"></a>**Table 8. Responsibilities of the two benchmarks.** One row per responsibility: how the offsets
+<a id="table-9"></a>**Table 9. Responsibilities of the two benchmarks.** One row per responsibility: how the offsets
 benchmark and the fixed-length benchmark handle it.
 
 | Responsibility | Offsets benchmark | Fixed-length benchmark |
@@ -644,7 +694,7 @@ files above.
 
 #### 5.2.1 Selection of the workload generation approach
 
-The segment layouts can be provided in four ways ([Table 9](#table-9)). They were compared by five criteria:
+The segment layouts can be provided in four ways ([Table 10](#table-10)). They were compared by five criteria:
 
 1. **Real uses.** The data represent documented uses.
 2. **Reproducible.** A layout is the same on every machine.
@@ -653,7 +703,7 @@ The segment layouts can be provided in four ways ([Table 9](#table-9)). They wer
 4. **No data files.** Nothing has to be delivered to the benchmark machines.
 5. **Identical inputs for oneDPL and CUB.** Both can be given the same inputs.
 
-<a id="table-9"></a>**Table 9. Options for the benchmark data.** One row per option: its strengths, its weaknesses and
+<a id="table-10"></a>**Table 10. Options for the benchmark data.** One row per option: its strengths, its weaknesses and
 the verdict.
 
 | Option | Strengths | Weaknesses | Verdict |
@@ -689,7 +739,7 @@ The offsets generator turns the description of a layout into the offsets that ar
 
 - **Input.** One benchmark point: the input size N, the number of segments M or the target mean length, the distribution
   of the lengths (one fixed length, a uniform range or a histogram, optionally with one dominant segment), the order of
-  the segments and a seed. [Table 10](#table-10) lists these controls.
+  the segments and a seed. [Table 11](#table-11) lists these controls.
 - **Output.** An array of M+1 offsets: offset i is the position in the input at which segment i begins, the first offset
   is 0 and the last is N. With it come N, M and the diagnostics of the layout (the realized statistics and both
   histograms).
@@ -701,10 +751,10 @@ nonnegative lengths, including the special case of equal lengths. Fixed-length c
 5.1](#51-benchmark-architecture). The design is a proposal motivated by the evidence in [Section
 4](#4-workload-characterization).
 
-Keep the input controls separate from the computed diagnostics. [Table 10](#table-10) lists the controls of the offsets
+Keep the input controls separate from the computed diagnostics. [Table 11](#table-11) lists the controls of the offsets
 generator. For each control, it gives the empirical motivation and the initial choice.
 
-<a id="table-10"></a>**Table 10. Controls of the offsets generator.** One row per control: the observation that
+<a id="table-11"></a>**Table 11. Controls of the offsets generator.** One row per control: the observation that
 motivates it and the initial choice.
 
 | Control | Empirical motivation | Initial choice |
@@ -721,12 +771,12 @@ motivates it and the initial choice.
 #### 5.2.3 Generator contract
 
 The contract states what every layout of the offsets generator must satisfy and how each property is checked ([Table
-11](#table-11)). The generator takes one validated point of the offsets benchmark and produces an ordered array of M+1
+12](#table-12)). The generator takes one validated point of the offsets benchmark and produces an ordered array of M+1
 offsets, with N, M and the diagnostics ([Section 5.2](#52-offsets-generator)). It works with the segment lengths
 internally; the algorithm receives only the offsets. A real layout can be loaded from a file instead of being generated
 ([Appendix B.1](#b1-file-format-of-the-segments)).
 
-<a id="table-11"></a>**Table 11. Contract of the offsets generator.** One row per required property: the check that
+<a id="table-12"></a>**Table 12. Contract of the offsets generator.** One row per required property: the check that
 accepts it.
 
 | Required property | Acceptance check |
@@ -812,10 +862,10 @@ benchmark has 54 points: 30 of the offsets benchmark and 24 of the fixed-length 
 A controlled comparison targets one characteristic of the input and holds the other characteristics constant where
 feasible. Choose such matched pairs before adding more combinations. A change of one property may force a change of
 another: e.g. with more empty segments at the same N and M the other segments are longer. When several characteristics
-change together, interpret the timing difference as their combined effect. [Table 12](#table-12) states for every
+change together, interpret the timing difference as their combined effect. [Table 13](#table-13) states for every
 question what is changed and what really stays constant.
 
-<a id="table-12"></a>**Table 12. Controlled comparisons.** One row per question: what is changed and what is held
+<a id="table-13"></a>**Table 13. Controlled comparisons.** One row per question: what is changed and what is held
 constant.
 
 | Question | Change | Hold constant |
@@ -864,12 +914,12 @@ suite does not cover the full Cartesian product of presets and sizes.
 
 #### 5.3.4 Exact synthetic presets and diagnostics
 
-All weighted histograms below specify `length:weight` with integer weights. [Table 13](#table-13) gives analytical
+All weighted histograms below specify `length:weight` with integer weights. [Table 14](#table-14) gives analytical
 targets before measurement; uniform CV is a population target. The realized integer statistics of a generated layout,
 which every point records ([Section 5.5.1](#551-reproducibility-and-integration)), can differ from them. Exact histogram
 counts require M to be a multiple of the sum of weights.
 
-<a id="table-13"></a>**Table 13. Presets of the offsets benchmark.** One row per preset: its definition and its
+<a id="table-14"></a>**Table 14. Presets of the offsets benchmark.** One row per preset: its definition and its
 analytical mean, CV and max/mean.
 
 | Preset | Definition | Mean | CV | Max / mean |
@@ -917,11 +967,11 @@ characteristics. [Open the figure](figures/synthetic_heavy_tail.svg?raw=true) to
 
 #### 5.3.5 Offset-based segments
 
-This subsection lists the benchmark points of the offsets overload. Each row of [Table 14](#table-14) gives one
+This subsection lists the benchmark points of the offsets overload. Each row of [Table 15](#table-15) gives one
 reporting family, the presets in it, and the number of elements N at which they are run. Where a row says "each", every
 preset of the row is run at each listed N. The notes below the table explain the choice of N.
 
-<a id="table-14"></a>**Table 14. Core benchmark points of the offsets overload.** One row per reporting family: its
+<a id="table-15"></a>**Table 15. Core benchmark points of the offsets overload.** One row per reporting family: its
 presets and the input sizes N at which they run.
 
 | Family | Presets | N (elements) |
@@ -940,7 +990,7 @@ presets and the input sizes N at which they run.
 **30 offset-based points.** Notes on the choice of N and on reporting:
 
 - **Lower N for fixed_4, short_tail and extreme_tail.** These three presets share the lower N of 2<sup>17</sup>, so that
-  they can be compared with one another (the tail comparison of [Table 12](#table-12)). The preset fixed_4 therefore
+  they can be compared with one another (the tail comparison of [Table 13](#table-13)). The preset fixed_4 therefore
   joins the mean-length comparison of the regular presets only at N = 2<sup>24</sup>.
 - **Why 2<sup>17</sup>.** One repetition of the histogram of extreme_tail has 32768 segments and 131072 elements, so
   2<sup>17</sup> is the smallest N at which its weights are exact. The largest length of extreme_tail remains 6000 as N
@@ -961,9 +1011,9 @@ The same shapes are grouped in four ways in this document, each for its own purp
 - **Reporting families above.** They group the presets.
 - **Rows of the template of [Section 6.3.2](#632-sensitivity-and-redundancy-study).** They combine reporting families.
 
-[Table 15](#table-15) relates the four.
+[Table 16](#table-16) relates the four.
 
-<a id="table-15"></a>**Table 15. The reporting families and the other groupings.** One row per reporting family of the
+<a id="table-16"></a>**Table 16. The reporting families and the other groupings.** One row per reporting family of the
 offsets benchmark, or several with the same mapping: the class of [Section
 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members) that its presets represent, the family of
 [Table E2](benchmarking_real_uses.md#table-e2), and the row of the template of [Section
@@ -1005,9 +1055,9 @@ Use `L` and `M` as independent controls. `N=M*L` is derived.
 - **Changing M at fixed L changes N as well.** A fixed-N sweep changes L and M together, so neither sweep alone isolates
   all effects.
 
-The points can be selected in four ways ([Table 16](#table-16)).
+The points can be selected in four ways ([Table 17](#table-17)).
 
-<a id="table-16"></a>**Table 16. Ways to select fixed-length points.** One row per selection: the question it answers
+<a id="table-17"></a>**Table 17. Ways to select fixed-length points.** One row per selection: the question it answers
 and how to run it.
 
 | Selection | What it answers | How to run |
@@ -1029,7 +1079,7 @@ Core benchmark points are a compact initial subset, not the Cartesian product of
 - **Sources of the anchors.** [Appendix E.3](benchmarking_real_uses.md#e3-uses-of-segments-of-one-length) lists the
   documented uses behind the application anchors.
 
-<a id="table-17"></a>**Table 17. Core benchmark points of the fixed-length overload.** One row per length L: its small
+<a id="table-18"></a>**Table 18. Core benchmark points of the fixed-length overload.** One row per length L: its small
 and its large or anchor number of segments M, and the basis for including it.
 
 | L | Small M | Large / anchor M | Basis for inclusion |
@@ -1052,7 +1102,7 @@ and its large or anchor number of segments M, and the basis for including it.
 - **Anchors and other M values.** The exact documented anchors are the CuPy sweep at L=1 and 32, the CCCL L=2
   reproducer, conf5, and the CEED L=512 benchmark configuration; other M values are representative choices or
   application-scale configurations, not measured production calls. ([S2][s2], [S3][s3], [S4][s4], [S19][s19])
-- **L=1024.** It is the threshold of a code path (the MindSpore condition of [Table 17](#table-17)), not evidence that
+- **L=1024.** It is the threshold of a code path (the MindSpore condition of [Table 18](#table-18)), not evidence that
   this exact length is frequent.
 - **Points of L = 4,194,304.** These are trace columns of the Airbender prover. The points deliberately use fewer
   columns (M = 1 and 4) than the cited proof tree of 12 to 192 columns; a larger point at M=12 or 96 belongs to the
@@ -1106,13 +1156,13 @@ measurement, and names the known gaps.
   preset that represents it by the statistic that defines the class ([Table 3](#table-3)); broad lies below the observed
   range of its class (see the gaps below). Each reporting family of the fixed-length benchmark has core benchmark points
   at two numbers of segments ([Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection)).
-  [Table 18](#table-18) compares the ranges of the statistics.
+  [Table 19](#table-19) compares the ranges of the statistics.
 - **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
   is run, tests the claim on the reference inputs; the sensitivity study of [Section
   6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
   part of the core benchmark on its documented anchors and sweeps.
 
-<a id="table-18"></a>**Table 18. Ranges of the statistics: the reference distributions and the core benchmark presets.**
+<a id="table-19"></a>**Table 19. Ranges of the statistics: the reference distributions and the core benchmark presets.**
 One row per statistic: its range over the 39 reference distributions of [Table E5](benchmarking_real_uses.md#table-e5)
 (for the input size, over the 16 reference inputs of [Table 2](#table-2)), its range over the presets of the offsets
 part of the core benchmark, and the reference distributions outside the range of the presets. A dominant segment and a
@@ -1158,9 +1208,9 @@ The argument leaves these gaps; each is closed, in part or in full, outside the 
 
 This subsection lists the axes that go beyond the core benchmark points of [Section 5.3.5](#535-offset-based-segments)
 and [Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection). Each row of [Table
-19](#table-19) names an additional axis and gives the reason for it or what it covers. These axes are optional.
+20](#table-20) names an additional axis and gives the reason for it or what it covers. These axes are optional.
 
-<a id="table-19"></a>**Table 19. Extended coverage.** One row per additional axis: what it covers and the reason for it.
+<a id="table-20"></a>**Table 20. Extended coverage.** One row per additional axis: what it covers and the reason for it.
 
 | Additional axis | Content and reason |
 |---|---|
@@ -1187,11 +1237,11 @@ The core benchmark of [Section 5.3.1](#531-proposed-core-benchmark-inputs) varie
 [#2902 survey][usage] shows that real uses also differ in the types of the input values, of the accumulator and of the
 result (e.g. `int32` values summed into `int64`) and in the operation. These form a separate axis of the benchmark. Keep
 the type and the operation in the settings of the benchmark, not in the offsets generator or in the configuration of the
-fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 20](#table-20) proposes extended
+fixed-length layouts. A value seed is independent of the offsets layout seed. [Table 21](#table-21) proposes extended
 cases; they depend on the support of the API and of the backend and are not combined with every one of the 54 core
 benchmark layouts.
 
-<a id="table-20"></a>**Table 20. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
+<a id="table-21"></a>**Table 21. Type and operation coverage.** One row per piece of evidence of the survey #2902: the
 proposed coverage of types and operations.
 
 | Evidence from #2902 | Proposed type / operation coverage |
@@ -1222,10 +1272,10 @@ Measure **one completed algorithm call** on data that are already on the device.
 caller, rather than only the throughput of the main kernel (the function that runs on the device). [Appendix
 F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail) details the methodology; where this section
 and [Appendix F](benchmarking_methodology.md#appendix-f-measurement-methodology-in-detail) differ, this section applies.
-[Table 21](#table-21) lists the decisions of the protocol with their reasons; the rules after it say how the existing
+[Table 22](#table-22) lists the decisions of the protocol with their reasons; the rules after it say how the existing
 harness is used and what is compared with what.
 
-<a id="table-21"></a>**Table 21. Decisions of the measurement protocol.** One row per decision: its rationale.
+<a id="table-22"></a>**Table 22. Decisions of the measurement protocol.** One row per decision: its rationale.
 
 | Decision | Rationale |
 |---|---|
@@ -1319,12 +1369,12 @@ Integration into the existing benchmark suite:
 
 #### 5.5.2 Implementation status
 
-[Table 22](#table-22) gives the state of every part that the two benchmarks need. A part is in one of three states: it
+[Table 23](#table-23) gives the state of every part that the two benchmarks need. A part is in one of three states: it
 exists in the oneDPL benchmark suite, it exists in a prototype that is not merged, or it is new, i.e. still to be
 written. The benchmark suite has the runner, the measurement harness and a benchmark of the key-based
 `reduce_by_segment`; everything else is in the prototype or is new.
 
-<a id="table-22"></a>**Table 22. Implementation status.** One row per area: its status.
+<a id="table-23"></a>**Table 23. Implementation status.** One row per area: its status.
 
 | Area | Status |
 |---|---|
@@ -1362,7 +1412,7 @@ the same workloads and the same protocol. A value above one is a gain for S and 
 For a family of k points, report the geometric mean `G_S = exp(sum(log(S_i)) / k)`; the geometric mean of the latency
 ratios is `G_R = exp(sum(log(R_i)) / k)`. The families are:
 
-- **Offsets overload.** The rows of [Table 14](#table-14) ([Section 5.3.5](#535-offset-based-segments)).
+- **Offsets overload.** The rows of [Table 15](#table-15) ([Section 5.3.5](#535-offset-based-segments)).
 - **Fixed-length overloads.** The short, medium and long reporting families of [Section
   5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-selection).
 
@@ -1432,13 +1482,13 @@ family. The results per family and the worst regression show such a case.
 #### 6.3.1 Validation of the core benchmark coverage
 
 This section describes how to check that the core benchmark covers the performance behavior of real data. [Table
-23](#table-23) lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the timings.
+24](#table-24) lists five steps and the evidence that each step requires. Steps 1 and 2 check the setup and the timings.
 Steps 3 and 4 compare the core benchmark with the original reference layouts and with implementation variants. Step 3 is
 optional: it needs the real files, which are not part of the routine benchmark suite ([Appendix
 B](#appendix-b-real-data-files)), and it does not hold up the core benchmark. Step 5 changes the benchmark suite if
 needed. The text after the table says what counts as validated coverage.
 
-<a id="table-23"></a>**Table 23. Steps of the validation of the coverage.** One row per step: the evidence it requires.
+<a id="table-24"></a>**Table 24. Steps of the validation of the coverage.** One row per step: the evidence it requires.
 
 | Step | Evidence required |
 |---|---|
@@ -1504,11 +1554,11 @@ sub-groups and work-groups.
 
 - **Compare to one baseline.** Compare each applicable variant to the same baseline on the same device, using matched
   layouts and repeated A/B measurements.
-- **Fill the table.** The rows of [Table 24](#table-24) group the families of [Section
-  5.3.5](#535-offset-based-segments) as [Table 15](#table-15) shows. The table is a template, not measured results;
+- **Fill the table.** The rows of [Table 25](#table-25) group the families of [Section
+  5.3.5](#535-offset-based-segments) as [Table 16](#table-16) shows. The table is a template, not measured results;
   populate it with the percentage change in latency and uncertainty, or N/A if the variant is not applicable.
 
-<a id="table-24"></a>**Table 24. Template of the sensitivity study of the offsets overload.** One row per workload
+<a id="table-25"></a>**Table 25. Template of the sensitivity study of the offsets overload.** One row per workload
 family, one column per implementation variant; the cells (TBD, to be determined) are to be filled with measurements.
 
 | Workload family | Scalar loads | Alternate input split | Alternate sub-group | Alternate work-group |
@@ -1521,9 +1571,9 @@ family, one column per implementation variant; the cells (TBD, to be determined)
 | Dominant segment | TBD | TBD | TBD | TBD |
 
 For the fixed-length overloads the variants and the regimes in which they are expected to respond are in [Table
-25](#table-25), which is a template too. These are experimental regimes, not prescribed dispatch thresholds.
+26](#table-26), which is a template too. These are experimental regimes, not prescribed dispatch thresholds.
 
-<a id="table-25"></a>**Table 25. Variants and regimes of the fixed-length overloads.** One row per implementation
+<a id="table-26"></a>**Table 26. Variants and regimes of the fixed-length overloads.** One row per implementation
 variant: the parameters and regimes in which it is expected to respond.
 
 | Implementation variant | Relevant parameters and regimes |
@@ -1553,10 +1603,10 @@ Rules of the study:
 
 ### 6.4 Execution strategy and cost
 
-The benchmark suite runs in three execution modes. [Table 26](#table-26) shows the number of layout configurations and
+The benchmark suite runs in three execution modes. [Table 27](#table-27) shows the number of layout configurations and
 the purpose of each mode. A layout count is not an execution cost; the list below says what multiplies it.
 
-<a id="table-26"></a>**Table 26. Execution modes of the benchmark suite.**
+<a id="table-27"></a>**Table 27. Execution modes of the benchmark suite.**
 
 | Execution mode | Layout configurations | Purpose |
 |---|---|---|
@@ -1659,7 +1709,8 @@ Responsibilities:
 
 All values are computed from the row lengths of the real files ([Appendix B](#appendix-b-real-data-files)). [Table
 A1](#table-a1) gives the distribution of the lengths over the segments, [Table A2](#table-a2) the share of the elements
-by segment length, and the observations after them set the ranges of the generated layouts.
+by length range together with the class of every input, and the observations after them set the ranges of the generated
+layouts.
 
 The columns of [Table A1](#table-a1) that need an explanation:
 
@@ -1703,30 +1754,32 @@ three parts:
 How much each part weighs differs between implementations and inputs, so the statistics describe both the segments and
 the elements. [Table A1](#table-a1) describes the segments. [Table A2](#table-a2) shows how the elements are spread over
 the segments of different lengths, as the share of the elements, in percent, that lie in the segments of each length
-range.
+range of [Section 4.4](#44-length-classes-and-size-tiers); its last column gives the element-weighted median length and
+the class of the input.
 
-<a id="table-a2"></a>**Table A2. Share of the elements by segment length, in percent.** In the order of [Table
-A1](#table-a1). K is 1,024, and each range ends one below the start of the next. An empty cell is zero, and <1 is a
-nonzero share below 1 %.
+<a id="table-a2"></a>**Table A2. Share of the elements by length range, in percent, and the class of the input.** In the
+order of [Table A1](#table-a1). Every range includes its upper edge, K is 1,024, and the range 0-4 includes the empty
+segments, which hold no elements. An empty cell is zero, and <1 is a nonzero share below 1 %. The last column gives the
+element-weighted median length and its class ([Section 4.4](#44-length-classes-and-size-tiers)).
 
-| Input | 1-3 | 4-15 | 16-63 | 64-255 | 256-1K | 1K-4K | 4K-16K | 16K-64K |
+| Input | 0-4 | 5-128 | 129-256 | 257-1K | 1K-4K | 4K-64K | >64K | Median (class) |
 |---|---|---|---|---|---|---|---|---|
-| dense2 |  |  |  |  |  | 100 |  |  |
-| conf5_4-8x8-05 |  |  | 100 |  |  |  |  |  |
-| mc2depi | <1 | 100 |  |  |  |  |  |  |
-| pwtk | <1 | <1 | 98 | 2 |  |  |  |  |
-| shipsec1 |  |  | 75 | 25 |  |  |  |  |
-| cant | <1 |  | 30 | 70 |  |  |  |  |
-| consph | <1 |  | 9 | 91 |  |  |  |  |
-| pdb1HYS |  |  | 3 | 97 |  |  |  |  |
-| rma10 |  | <1 | 53 | 47 |  |  |  |  |
-| cop20k_A |  | 2 | 96 | 1 |  |  |  |  |
-| mac_econ_fwd500 | 13 | 69 | 17 |  |  |  |  |  |
-| scircuit | 5 | 85 | 9 | 1 | <1 |  |  |  |
-| web-Google | 10 | 61 | 28 | 1 | <1 |  |  |  |
-| rail4284 | <1 | <1 | <1 | 1 | 6 | 28 | 49 | 16 |
-| soc-LiveJournal1 | 4 | 17 | 41 | 30 | 8 | <1 | <1 | <1 |
-| webbase-1M | 61 | 13 | 8 | 9 | 3 | 5 | <1 |  |
+| dense2 |  |  |  |  | 100 |  |  | 2,000 (W) |
+| conf5_4-8x8-05 |  | 100 |  |  |  |  |  | 39 (S) |
+| mc2depi | 100 |  |  |  |  |  |  | 4 (T) |
+| pwtk | <1 | >99 | <1 |  |  |  |  | 54 (S) |
+| shipsec1 |  | >99 |  |  |  |  |  | 54 (S) |
+| cant | <1 | >99 |  |  |  |  |  | 74 (S) |
+| consph | <1 | >99 |  |  |  |  |  | 81 (S) |
+| pdb1HYS |  | 44 | 56 |  |  |  |  | 132 (S) |
+| rma10 | <1 | >99 | <1 |  |  |  |  | 59 (S) |
+| cop20k_A |  | 100 |  |  |  |  |  | 23 (S) |
+| mac_econ_fwd500 | 22 | 78 |  |  |  |  |  | 8 (S) |
+| scircuit | 33 | 67 | <1 | <1 |  |  |  | 6 (S) |
+| web-Google | 14 | 85 | <1 | <1 |  |  |  | 11 (S) |
+| rail4284 | <1 | <1 | <1 | 6 | 28 | 65 |  | 6,511 (D) |
+| soc-LiveJournal1 | 6 | 75 | 11 | 8 | <1 | <1 |  | 44 (S) |
+| webbase-1M | 66 | 23 | 3 | 3 | 5 | <1 |  | 2 (T) |
 
 Observations:
 
@@ -1781,12 +1834,13 @@ reference input. [Figure A1](#figure-a1) shows the shares of the segments and of
 A2](#figure-a2) shows how many of the non-empty segments are at least as long as x, for each length x. The text after
 each figure explains how to read it.
 
-<a id="figure-a1"></a>**Figure A1. Shares of the segments and of the elements by segment length.** One panel per
-reference input, in the order of [Table A1](#table-a1): the bars are the shares of the segments in the ranges of lengths
-of [Table A2](#table-a2) and, left of them, of the empty segments ([Table A1](#table-a1)), and the line is the share of
-the elements ([Table A2](#table-a2)); the vertical axis gives both shares in percent. Opened on its own in a browser
-([the figure file](figures/segment_lengths_hist.svg?raw=true)), the figure shows the values of the bar or the point
-under the mouse. ([S4][s4], [S5][s5])
+<a id="figure-a1"></a>**Figure A1. Shares of the segments and of the elements by length range.** One panel per reference
+input, in the order of [Table A1](#table-a1): the bars are the shares of the segments in the ranges of [Table
+A2](#table-a2), whose first range 0-4 includes the empty segments, and the line is the share of the elements ([Table
+A2](#table-a2)); dashed lines separate the length classes T, S, W and D ([Section
+4.4](#44-length-classes-and-size-tiers)), and the vertical axis gives both shares in percent. Opened on its own in a
+browser ([the figure file](figures/segment_lengths_hist.svg?raw=true)), the figure shows the values of the bar or the
+point under the mouse. ([S4][s4], [S5][s5])
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="figures/segment_lengths_hist_dark.svg">
@@ -1796,15 +1850,18 @@ under the mouse. ([S4][s4], [S5][s5])
 How to read [Figure A1](#figure-a1):
 
 - **Bars and line peak in the same range.** The elements are spread over the lengths like the segments, as for the fixed
-  and narrow lengths of the first eight panels (the inputs with CV up to 0.27).
+  and narrow lengths of the first eight panels (the inputs with CV up to 0.27); in `pdb1HYS`, whose lengths straddle the
+  edge 128, the two peaks fall into neighboring ranges.
 - **The line lies to the right of the bars.** A few long segments hold a large share of the elements, and these elements
   dominate the work of reading the data. Examples:
-  - In `webbase-1M`, 91.6 % of the segments are 1 to 3 elements long but hold only 61.5 % of the elements, while the
+  - In `webbase-1M`, 94.9 % of the segments have at most 4 elements but hold only 65.8 % of the elements, while the
     segments of 1K to 4K elements, too few to show as bars, hold 5.2 %.
-  - In `soc-LiveJournal1`, most segments are shorter than 16, but most elements lie in segments of 16 to 255.
-  - In `rail4284`, the segments peak at 1K to 4K and the elements at 4K to 16K.
-- **The leftmost bar.** It is the share of the empty segments (17.6 % in `cop20k_A`, 11 to 19 % in the two SNAP graphs).
-  They hold no elements, but each still costs the work of a segment.
+  - In `soc-LiveJournal1`, about half of the segments have at most 4 elements, but three quarters of the elements lie in
+    segments of 5 to 128.
+  - In `rail4284`, the segments peak at 1K to 4K and the elements at 4K to 64K.
+- **The leftmost bar.** It includes the empty segments: in `cop20k_A` the range 0-4 consists of its empty segments only
+  (17.6 %), and in the two SNAP graphs 11 to 19 % of the segments are empty. Empty segments hold no elements, but each
+  still costs the work of a segment.
 
 <a id="figure-a2"></a>**Figure A2. The lengths of the non-empty segments, as the share of the segments with a length of
 at least x.** One panel per reference input, in the same order, on log10 axes: the blue curve is the input, the gray
