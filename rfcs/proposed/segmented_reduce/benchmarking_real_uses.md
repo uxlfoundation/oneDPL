@@ -98,35 +98,40 @@ sizes reflect the scale of the application.
 | Molecular dynamics | neighbor lists | narrow | the atoms within the neighbor-list distance of an atom (cutoff plus skin): mean 752 (the full list, twice the half list of the log), CV 0.03 | 2<sup>24</sup> elements | ([S8][s8]) |
 | High-energy physics | particle-flow candidates, muons and electrons per collision event, summed per event as ragged arrays (such sums run as segmented reductions in Awkward Array) | narrow; many empty | the objects of an event: particle-flow candidates mean 1,606, CV 0.18; muons mean 1.27; electrons mean 0.21, none in 83 % of the events | 2<sup>26</sup> elements (about 42,000 events) for particle-flow candidates; 2<sup>18</sup> elements for muons and electrons | ([S9][s9], [S7][s7], [S48][s48]) |
 | Graph learning | degrees of a protein interaction graph; one pooling call over molecules; one sampled batch | heavy tail (the degrees); small inputs (the other two; the atoms per molecule have a moderate spread) | the neighbors of a vertex (mean 28.3, at most 721); the atoms of a molecule; the sampled neighbors of a seed | 2<sup>20</sup>; 816 (32 molecules of 25.5 atoms); 6,574 elements (the last one computed for this proposal; the sources give 1,024 seeds and a fan-out of 10) | ([S40][s40], [S46][s46], [S44][s44], [S49][s49], [S34][s34], [S50][s50], [S51][s51]) |
-| Circuit simulation | rows of circuit matrices | heavy tail | a row; in the source matrices a heavy tail up to 10<sup>5</sup> times the average, beyond the 16 reference inputs | 2<sup>24</sup> elements, two exponents (2.1 and 2.65) | ([S42][s42], [S43][s43]) |
+| Circuit simulation | rows of circuit matrices | heavy tail | a row; in the source matrices a heavy tail up to 10<sup>5</sup> times the average, beyond the 16 inputs of [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs) | 2<sup>24</sup> elements, two exponents (2.1 and 2.65) | ([S42][s42], [S43][s43]) |
 | Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed, after the capacity factors of up to 11 that the MegaBlocks study cites) | 524,288 and 2<sup>20</sup> tokens for 64 experts; 2<sup>26</sup> and 503,316,480 for 256 | ([S35][s35], [S47][s47], [S36][s36]) |
 | Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | ([S41][s41]) |
 
-The 16 reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other source
-of important data: finite element models, a wind tunnel, lattice quantum chromodynamics, a protein, an epidemic model,
-economics, a linear program, a circuit, web and social graphs and a dense matrix. They are not tied to one application,
-but they show the irregular shapes of real data and are the reference for the generated layouts; the domains of the
-matrices are listed in [Table D1](benchmarking_existing_benchmarks.md#table-d1), and the two graphs of [Table
+Matrices and graphs from public collections are the other source of data. They are not tied to one application, but they
+show the irregular shapes of real data and are the reference for the generated layouts. [Appendix
+H](benchmarking.md#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) describes the whole
+SuiteSparse Matrix Collection by families of problems ([Table H3](benchmarking.md#table-h3)). The 16 well-known inputs
+of [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs) are examples:
+finite element models, a wind tunnel, lattice quantum chromodynamics, a protein, an epidemic model, economics, a linear
+program, a circuit, web and social graphs and the generated `dense2`; the domains of the matrices are listed in [Table
+D1](benchmarking_existing_benchmarks.md#table-d1), and the two graphs of [Table
 D2](benchmarking_existing_benchmarks.md#table-d2) are a web and a social network.
 
 ## E.2 Families of segment lengths
 
 This section describes the shapes of the segment lengths over all the uses.
 
-- **Statistics.** The statistics of the 16 reference inputs, which set the ranges of the generated layouts, are in
-  [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs).
+- **Statistics.** [Section 4.1](benchmarking.md#41-source-data) and [Appendix
+  H](benchmarking.md#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) give the statistics of
+  the whole collection, [Appendix
+  A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs) those of the 16 well-known
+  inputs.
 - **Relation to the other classifications.** These families describe the data. [Table 18](benchmarking.md#table-18)
   relates them to the groups of presets of [Section 5.3.5](benchmarking.md#535-offset-based-segments), to the layout
   kinds of the presets and to the classes of [Section
-  4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members); the last column of [Table
-  E2](#table-e2) gives their layout kinds.
-- **Heavy tail.** In the classes of [Section
-  4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members), e.g. `rail4284` and the
-  degrees of the PPI graph are in the heavy-tail class, and the heavy-tail and extreme-tail classes together correspond
-  to the family "heavy tail with hubs" below.
+  4.2](benchmarking.md#42-classes-of-the-distributions-and-layout-kinds); the last column of [Table E2](#table-e2) gives
+  their layout kinds.
+- **Heavy tail.** In the classes of [Section 4.2](benchmarking.md#42-classes-of-the-distributions-and-layout-kinds),
+  e.g. `rail4284` and the degrees of the PPI graph are in the heavy-tail class, and the heavy-tail and extreme-tail
+  classes together correspond to the family "heavy tail with hubs" below.
 
-Two sources of data were analyzed: the 16 reference inputs described in [Appendix
-A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs), and the documented uses of
+Two sources of data were analyzed: the 16 well-known inputs of [Appendix
+A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs), and the documented uses of
 segmented reductions in applications, from the survey of #2902 and the sources of [Table E1](#table-e1). Their segment
 lengths fall into a few families:
 
@@ -153,7 +158,7 @@ Each family stresses a different part of the cost of a call: short and empty seg
 and giant segments the balance of the work, long fixed segments the reading of the data, small inputs the fixed cost of
 the call. The collections and the survey show which families occur, but not how often, so every family is considered on
 its own, without weights by frequency. The average length follows the input size only loosely (see [Appendix
-A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs)), so the two are swept
+A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs)), so the two are swept
 separately.
 
 ## E.3 Uses of segments of one length
@@ -213,16 +218,18 @@ segments or with sizes at the scale of the application:
 
 **Real data.** A layout of one length is set by `m` and `L` alone, so a layout with the `m` and `L` of a documented use
 reproduces it exactly, not as a fit, and a separate real-layout file is not needed for this purpose; an effect of the
-values themselves on the performance is not excluded in general. Of the 15 real reference inputs, only `conf5_4-8x8-05`
-has rows of one length; the other lattice-QCD matrices of its group, e.g. `conf5_0-4x4-10` and `conf6_0-4x4-30` with
-3,072 rows and `conf6_0-8x8-30` with 49,152 rows, also have 39 entries in every row ([S4][s4]); `mc2depi` (CV 0.02) and
-the others do not, and the 16th, `dense2`, is generated.
+values themselves on the performance is not excluded in general. Of the 15 real inputs of [Appendix
+A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs), only `conf5_4-8x8-05` has rows
+of one length; the other lattice-QCD matrices of its group, e.g. `conf5_0-4x4-10` and `conf6_0-4x4-30` with 3,072 rows
+and `conf6_0-8x8-30` with 49,152 rows, also have 39 entries in every row ([S4][s4]); `mc2depi` (CV 0.02) and the others
+do not, and the 16th, `dense2`, is generated.
 
 ## E.4 Concentration and placement of long segments in further data
 
 [Table E4](#table-e4) gives the concentration of the elements and the placement of the long segments in real data beyond
-the 16 reference inputs. The values are computed from the public files, except those of Circuit5M, which are derived
-from its published histogram of row lengths. They back the tail presets and `dominant_share` ([Section
+the 16 inputs of [Appendix A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs). The
+values are computed from the public files, except those of Circuit5M, which are derived from its published histogram of
+row lengths. They back the tail presets and `dominant_share` ([Section
 5.3.3](benchmarking.md#533-numerical-calibration)) with real maxima and concentrations, the empty shares of [Section
 4.6](benchmarking.md#46-empty-segments-and-ordering), and the orderings: the long segments of real data are often not
 placed at random, but gathered at one end of the index.
@@ -248,34 +255,44 @@ and cluster_zero ([Section 5.3.8](benchmarking.md#538-extended-and-real-data-cov
 
 ## E.5 Catalog of the reference distributions
 
-[Table E5](#table-e5) lists the 39 reference distributions and application-derived layouts behind [Section
-4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members), with their classes.
+[Table E5](#table-e5) lists the 39 reference distributions and application-derived layouts that this document describes
+with statistics, with their classes: the 16 inputs of [Appendix
+A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs), the further data of [Table
+E4](#table-e4), the uses of [Table E1](#table-e1) and the call sites of [Section
+4.8](benchmarking.md#48-additional-evidence-from-library-call-sites-2902). The edges of the classes of [Table
+3](benchmarking.md#table-3) were set at gaps in their statistics.
 
 - **Observed or modelled.** Thirty-seven of them are observed data; `dense2` is generated, and the half neighbor lists
   of LAMMPS are a model that stores each pair at the atom with the lower id.
 - **Source of the statistics.** The statistics are computed from the public data, except for Circuit5M, the XGBoost and
   CatBoost groups and the two GraphBLAST graphs, whose values are published or derived from published values.
 - **Longest segment.** The longest segment is given as its share of the elements.
-- **Typical member of a class.** The typical member of a class in [Table 3](benchmarking.md#table-3) is its medoid: the
-  member with the smallest sum of Euclidean distances to the other members of its class, between the vectors
-  `(log10(mean), log10(max/mean), 3 * e, 0.5 * log10(max(s, 1e-6)))`, where `e` is the share of empty segments, taken as
-  0 where it is not published, and `s` is the share of the elements in the longest segment. The weights 3 and 0.5 are a
-  choice that brings the four features to comparable ranges. In a class of two members both are medoids, because each
-  has the same distance to the other; [Section
-  4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members) says which one is named.
+- **Missing values.** The tests of a dominant segment and of mostly empty segments come first wherever their inputs are
+  available; for a distribution without a published CV the tests on CV are omitted, and the thresholds of max/mean are
+  applied in the same order.
+- **Typical member of a class.** The typical member of a class ([Table E6](#table-e6)) is its medoid, an actual member
+  of the class, unlike an average: the member with the smallest sum of Euclidean distances to the other members of its
+  class, between the vectors `(log10(mean), log10(max/mean), 3 * e, 0.5 * log10(max(s, 1e-6)))`, where `e` is the share
+  of empty segments, taken as 0 where it is not published, and `s` is the share of the elements in the longest segment.
+  The weights 3 and 0.5 are a choice that brings the four features to comparable ranges. In a class of two members both
+  are medoids, because each has the same distance to the other; for the dominant segment the connected components of
+  web-Google are named. Two of the other choices are close and depend on how the statistics are scaled: in the narrow
+  class `cant` is almost as central as `shipsec1`, and in the heavy-tail class `scircuit` takes the place of the PPI
+  (protein-protein interaction) graph under other scalings. The classes, their ranges and the presets do not depend on
+  which member is named typical.
 
-[Figure E1](#figure-e1) shows the typical member of every class of [Table 3](benchmarking.md#table-3), and `web-Google`
-as an input with some empty segments.
+[Figure E1](#figure-e1) shows the typical member of every class ([Table E6](#table-e6)), and `web-Google` as an input
+with some empty segments.
 
 <a id="figure-e1"></a>![Typical distributions of the classes](figures/significant_distributions.svg)
 
 *Figure E1. Shares of the segments (bars) and of the elements (line) by length range ([Section
 4.4](benchmarking.md#44-length-classes-and-size-tiers); dashed lines separate the length classes T, S, W and D) for the
-typical member of every class of [Table 3](benchmarking.md#table-3), and for `web-Google` as an input with some empty
-segments, at 0.1 percentage-point precision. Bars and lines may not sum to exactly 100 % due to rounding; shares of
-several ranges together, as quoted in the text, are computed from the counts before rounding. The ranges do not resolve
-variation within a range. [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the
-mouse pointer.*
+typical member of every class ([Table E6](#table-e6)), and for `web-Google` as an input with some empty segments, at 0.1
+percentage-point precision. Bars and lines may not sum to exactly 100 % due to rounding; shares of several ranges
+together, as quoted in the text, are computed from the counts before rounding. The ranges do not resolve variation
+within a range. [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the mouse
+pointer.*
 
 The examples show five patterns, which can overlap:
 
@@ -335,6 +352,20 @@ lengths are not available.
 | CMS, FSR photons per event | 14,113 | 0.03 | 5.47 | 60.1 | 96.7 % | 0.43 % | Mostly empty | ([S7][s7]) | 1 |
 | CatBoost groups (Adult, native-country) | 42 | 775 | not published | 37.6 | 0.0 % | 89.59 % | Dominant segment | ([S1][s1], [S22][s22], [S23][s23]) | - |
 | web-Google, connected components | 2,746 | 319 | 51.2 | 2,684 | 0.0 % | 97.73 % | Dominant segment | ([S41][s41]) | 8 |
+
+<a id="table-e6"></a>**Table E6. Typical members of the classes.** One row per class of [Table
+3](benchmarking.md#table-3): the number of the distributions of [Table E5](#table-e5) in it, its typical member, and the
+range of the statistic that defines the class over them, with the members that have its smallest and its largest value.
+
+| Class | Distributions | Typical member | Range over the distributions |
+|---|---:|---|---|
+| Fixed or nearly fixed length | 4 | `conf5_4-8x8-05` (mean 39) | mean 4 (`mc2depi`) to 2000 (`dense2`) |
+| Narrow | 7 | `shipsec1` (CV 0.20) | CV 0.09 (`pwtk`) to 0.27 (`pdb1HYS`) |
+| Moderate spread | 9 | atoms per molecule of ogbg-molhiv (CV 0.47, max/mean 8.7) | max/mean 2.1 (half neighbor lists of molecular dynamics) to 12.1 (embedding bags of DLRM-DCNv2, a deep learning recommendation model) |
+| Heavy tail | 5 | degrees of the PPI graph (CV 1.39, max/mean 25.5) | max/mean 21 (`rail4284`) to about 390 (soc-orkut) |
+| Extreme tail | 8 | degrees of com-Youtube (max/mean 5461) | max/mean 1085 (in-degrees of web-Google) to about 120,000 (Circuit5M) |
+| Mostly empty | 4 | CMS (the Compact Muon Solenoid experiment) fat jets per event (92.2 % empty) | 81.2 % (photons) to 96.7 % (FSR, final-state radiation, photons) |
+| Dominant segment | 2 | connected components of web-Google (97.7 %) | 89.6 % (CatBoost groups) to 97.7 % |
 
 ## References
 

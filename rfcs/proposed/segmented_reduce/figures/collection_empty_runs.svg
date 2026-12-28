@@ -581,52 +581,21 @@ z
      <use xlink:href="#m1700994499" x="137.11808" y="131.188508" style="fill: #c87629; fill-opacity: 0.8"/>
     </g>
    </g>
-   <g id="text_16">
-    <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #262626" x="146.125753" y="101.240961" transform="rotate(-0 146.125753 101.240961)">the input of Appendix G</text>
-   </g>
-   <g id="PathCollection_1">
-    <path d="M 155.125753 121.132985 
-L 162.017777 114.240961 
-L 155.125753 107.348937 
-L 148.233728 114.240961 
-L 155.125753 121.132985 
-z
-" clip-path="url(#pdcf40b04c3)" style="fill: none; stroke: #262626; stroke-width: 1.3"/>
-   </g>
-   <g id="c20">
-   <title>cop20k_A: 17.6 % of the rows are empty, all in one run of 21,349</title>
-    <defs>
-     <path id="mb610d42309" d="M 0 5.5 
-C 1.458617 5.5 2.857689 4.920485 3.889087 3.889087 
-C 4.920485 2.857689 5.5 1.458617 5.5 0 
-C 5.5 -1.458617 4.920485 -2.857689 3.889087 -3.889087 
-C 2.857689 -4.920485 1.458617 -5.5 0 -5.5 
-C -1.458617 -5.5 -2.857689 -4.920485 -3.889087 -3.889087 
-C -4.920485 -2.857689 -5.5 -1.458617 -5.5 0 
-C -5.5 1.458617 -4.920485 2.857689 -3.889087 3.889087 
-C -2.857689 4.920485 -1.458617 5.5 0 5.5 
-z
-" style="stroke: #1f77b4; stroke-opacity: 0"/>
-    </defs>
-    <g clip-path="url(#pdcf40b04c3)">
-     <use xlink:href="#mb610d42309" x="155.125753" y="114.240961" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
-    </g>
-   </g>
    <g id="legend_1">
-    <g id="PathCollection_2">
+    <g id="PathCollection_1">
      <g>
       <use xlink:href="#m2ba4ec5862" x="322.206797" y="21.057422" style="fill: #437eae; fill-opacity: 0.55"/>
      </g>
     </g>
-    <g id="text_17">
+    <g id="text_16">
      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #262626" x="337.506797" y="23.288672" transform="rotate(-0 337.506797 23.288672)">Up to ten times as long as in a random order (228 matrices)</text>
     </g>
-    <g id="PathCollection_3">
+    <g id="PathCollection_2">
      <g>
       <use xlink:href="#m1700994499" x="322.206797" y="33.808086" style="fill: #c87629; fill-opacity: 0.8"/>
      </g>
     </g>
-    <g id="text_18">
+    <g id="text_17">
      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: start; fill: #262626" x="337.506797" y="36.039336" transform="rotate(-0 337.506797 36.039336)">At least ten times as long (66 matrices)</text>
     </g>
    </g>

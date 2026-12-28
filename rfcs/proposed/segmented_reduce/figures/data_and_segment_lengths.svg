@@ -4198,217 +4198,217 @@ z
      <use xlink:href="#m4acf3e7283" x="376.639457" y="242.460975" style="fill: #f47230; stroke: #ffffff"/>
     </g>
    </g>
-   <g id="b0"><title>reference input Rommes/M10PI_n1: layout kind 1, N = 1,317, median length 3, cell I-T</title>
+   <g id="b0"><title>reference input of layout kind 1: N = 1,317, median length 3, cell I-T</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m858bf3f5da" x="207.580577" y="377.02799" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b1"><title>reference input JGD_Homology/cis-n4c6-b3: layout kind 1, N = 23,880, median length 4, cell II-T</title>
+   <g id="b1"><title>reference input of layout kind 1: N = 23,880, median length 4, cell II-T</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#ma804aa90b8" x="296.911839" y="371.182593" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b2"><title>reference input DIMACS10/hugetrace-00000: layout kind 1, N = 13,758,266, median length 3, cell III-T</title>
+   <g id="b2"><title>reference input of layout kind 1: N = 13,758,266, median length 3, cell III-T</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mb1be7ecf12" x="492.868658" y="377.02799" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b3"><title>reference input LPnetlib/lpi_box1: layout kind 2, N = 651, median length 2, cell I-T</title>
+   <g id="b3"><title>reference input of layout kind 2: N = 651, median length 2, cell I-T</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m26536d50f8" x="185.858756" y="385.266613" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b4"><title>reference input Pajek/Erdos982: layout kind 2, N = 14,750, median length 11, cell II-S</title>
+   <g id="b4"><title>reference input of layout kind 2: N = 14,750, median length 11, cell II-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mab9872eeca" x="282.058726" y="350.62793" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b5"><title>reference input Mittelmann/sgpf5y6: layout kind 2, N = 831,976, median length 3, cell III-T</title>
+   <g id="b5"><title>reference input of layout kind 2: N = 831,976, median length 3, cell III-T</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m85d5fb1d4a" x="406.376496" y="377.02799" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b6"><title>reference input LPnetlib/lpi_bgdbg1: layout kind 3, N = 1,662, median length 6, cell I-S</title>
+   <g id="b6"><title>reference input of layout kind 3: N = 1,662, median length 6, cell I-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mc23fa4cad1" x="214.753297" y="362.94397" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b7"><title>reference input Hollinger/jan99jac020: layout kind 3, N = 38,692, median length 8, cell II-S</title>
+   <g id="b7"><title>reference input of layout kind 3: N = 38,692, median length 8, cell II-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mbda72625ca" x="311.789411" y="357.098574" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b8"><title>reference input DIMACS10/nm2010: layout kind 3, N = 830,970, median length 5, cell III-S</title>
+   <g id="b8"><title>reference input of layout kind 3: N = 830,970, median length 5, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mc136d225c6" x="406.339196" y="366.648552" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b9"><title>reference input JGD_Forest/TF11: layout kind 4, N = 1,607, median length 8, cell I-S</title>
+   <g id="b9"><title>reference input of layout kind 4: N = 1,607, median length 8, cell I-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mb47f620d05" x="213.715838" y="357.098574" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b10"><title>reference input LPnetlib/lp_80bau3b: layout kind 4, N = 23,264, median length 13, cell II-S</title>
+   <g id="b10"><title>reference input of layout kind 4: N = 23,264, median length 13, cell II-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m858bf3f5da" x="296.106162" y="347.233567" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b11"><title>reference input Hollinger/g7jac180: layout kind 4, N = 747,276, median length 38, cell III-S</title>
+   <g id="b11"><title>reference input of layout kind 4: N = 747,276, median length 38, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#ma804aa90b8" x="403.066471" y="325.438719" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b12"><title>reference input Mulvey/finan512: layout kind 4, N = 596,992, median length 8, cell III-S</title>
+   <g id="b12"><title>reference input of layout kind 4: N = 596,992, median length 8, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mb1be7ecf12" x="396.144522" y="357.098574" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b13"><title>reference input HB/dwt_209: layout kind 5, N = 1,743, median length 9, cell I-S</title>
+   <g id="b13"><title>reference input of layout kind 5: N = 1,743, median length 9, cell I-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m26536d50f8" x="216.220304" y="354.705347" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b14"><title>reference input ML_Graph/YaleB_10NN: layout kind 5, N = 34,808, median length 14, cell II-S</title>
+   <g id="b14"><title>reference input of layout kind 5: N = 34,808, median length 14, cell II-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mab9872eeca" x="308.5282" y="345.727772" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b15"><title>reference input VLSI/nv1: layout kind 5, N = 2,449,194, median length 35, cell III-S</title>
+   <g id="b15"><title>reference input of layout kind 5: N = 2,449,194, median length 35, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m85d5fb1d4a" x="439.66235" y="327.109711" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b16"><title>reference input HB/mbeacxc: layout kind 6, N = 49,920, median length 246, cell II-S</title>
+   <g id="b16"><title>reference input of layout kind 6: N = 49,920, median length 246, cell II-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mc23fa4cad1" x="319.644168" y="287.488104" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b17"><title>reference input Mycielski/mycielskian13: layout kind 6, N = 1,227,742, median length 324, cell III-W</title>
+   <g id="b17"><title>reference input of layout kind 6: N = 1,227,742, median length 324, cell III-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mbda72625ca" x="418.372738" y="281.892023" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b18"><title>reference input JGD_BIBD/bibd_14_7: layout kind 7, N = 72,072, median length 792, cell II-W</title>
+   <g id="b18"><title>reference input of layout kind 7: N = 72,072, median length 792, cell II-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mc136d225c6" x="330.965744" y="263.730587" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b19"><title>reference input Meszaros/air02: layout kind 7, N = 61,555, median length 1,695, cell II-W</title>
+   <g id="b19"><title>reference input of layout kind 7: N = 61,555, median length 1,695, cell II-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mb47f620d05" x="326.103026" y="248.270377" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b20"><title>reference input JGD_Groebner/c8_mat11: layout kind 7, N = 2,462,970, median length 924, cell III-W</title>
+   <g id="b20"><title>reference input of layout kind 7: N = 2,462,970, median length 924, cell III-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m858bf3f5da" x="439.835266" y="260.598408" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b21"><title>reference input Meszaros/t0331-4l: layout kind 7, N = 430,982, median length 893, cell III-W</title>
+   <g id="b21"><title>reference input of layout kind 7: N = 430,982, median length 893, cell III-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#ma804aa90b8" x="386.099446" y="261.291802" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b22"><title>reference input LPnetlib/lp_fit2d: layout kind 8, N = 129,042, median length 6,423, cell II-D</title>
+   <g id="b22"><title>reference input of layout kind 8: N = 129,042, median length 6,423, cell II-D</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mb1be7ecf12" x="348.922489" y="221.201426" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b23"><title>reference input Mittelmann/rail4284: layout kind 8, N = 11,284,032, median length 6,511, cell III-D</title>
+   <g id="b23"><title>reference input of layout kind 8: N = 11,284,032, median length 6,511, cell III-D</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m26536d50f8" x="486.756872" y="220.924931" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b24"><title>reference input Mittelmann/rail582: layout kind 8, N = 402,290, median length 1,856, cell III-W</title>
+   <g id="b24"><title>reference input of layout kind 8: N = 402,290, median length 1,856, cell III-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mab9872eeca" x="383.975575" y="246.426618" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b25"><title>reference input LPnetlib/lp_standata: layout kind 9, N = 3,230, median length 14, cell I-S</title>
+   <g id="b25"><title>reference input of layout kind 9: N = 3,230, median length 14, cell I-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m85d5fb1d4a" x="235.237612" y="345.727772" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b26"><title>reference input Schenk_IBMNA/c-33: layout kind 9, N = 56,123, median length 15, cell II-S</title>
+   <g id="b26"><title>reference input of layout kind 9: N = 56,123, median length 15, cell II-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mc23fa4cad1" x="323.254924" y="344.325909" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b27"><title>reference input Schenk_IBMNA/c-67: layout kind 9, N = 531,935, median length 22, cell III-S</title>
+   <g id="b27"><title>reference input of layout kind 9: N = 531,935, median length 22, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mbda72625ca" x="392.587456" y="336.543911" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b28"><title>reference input VDOL/tumorAntiAngiogenesis_2: layout kind 10, N = 2,699, median length 8, cell I-S</title>
+   <g id="b28"><title>reference input of layout kind 10: N = 2,699, median length 8, cell I-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mc136d225c6" x="229.70079" y="357.098574" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b29"><title>reference input Bates/Chem97Zt: layout kind 10, N = 62,044, median length 75, cell II-S</title>
+   <g id="b29"><title>reference input of layout kind 10: N = 62,044, median length 75, cell II-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mb47f620d05" x="326.346964" y="311.623829" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b30"><title>reference input DIMACS10/vsp_c-30_data_data: layout kind 10, N = 124,368, median length 13, cell II-S</title>
+   <g id="b30"><title>reference input of layout kind 10: N = 124,368, median length 13, cell II-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m858bf3f5da" x="347.785133" y="347.233567" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b31"><title>reference input PARSEC/Ga10As10H30: layout kind 10, N = 6,115,633, median length 37, cell III-S</title>
+   <g id="b31"><title>reference input of layout kind 10: N = 6,115,633, median length 37, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#ma804aa90b8" x="467.873175" y="325.98059" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b32"><title>reference input PowerSystem/power197k: layout kind 10, N = 3,698,357, median length 79, cell III-S</title>
+   <g id="b32"><title>reference input of layout kind 10: N = 3,698,357, median length 79, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mb1be7ecf12" x="452.367688" y="310.568062" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b33"><title>reference input Shen/shermanACb: layout kind 11, N = 145,149, median length 9, cell II-S</title>
+   <g id="b33"><title>reference input of layout kind 11: N = 145,149, median length 9, cell II-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m26536d50f8" x="352.548625" y="354.705347" style="fill: #17becf; fill-opacity: 0; stroke: #17becf; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b34"><title>reference input Sandia/ASIC_320k: layout kind 11, N = 2,635,364, median length 11, cell III-S</title>
+   <g id="b34"><title>reference input of layout kind 11: N = 2,635,364, median length 11, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mab9872eeca" x="441.920917" y="350.62793" style="fill: #1f77b4; fill-opacity: 0; stroke: #1f77b4; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b35"><title>reference input QY/case39: layout kind 11, N = 1,042,160, median length 42, cell III-S</title>
+   <g id="b35"><title>reference input of layout kind 11: N = 1,042,160, median length 42, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m85d5fb1d4a" x="413.320527" y="323.405129" style="fill: #ff7f0e; fill-opacity: 0; stroke: #ff7f0e; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b36"><title>reference input MAWI/mawi_201512012345: layout kind 11, N = 38,040,320, median length 4, cell III-T</title>
+   <g id="b36"><title>reference input of layout kind 11: N = 38,040,320, median length 4, cell III-T</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mc23fa4cad1" x="524.221448" y="371.182593" style="fill: #2ca02c; fill-opacity: 0; stroke: #2ca02c; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b37"><title>reference input LPnetlib/lp_d6cube: layout kind 12, N = 37,704, median length 1,642, cell II-W</title>
+   <g id="b37"><title>reference input of layout kind 12: N = 37,704, median length 1,642, cell II-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mbda72625ca" x="310.99198" y="248.915864" style="fill: #d62728; fill-opacity: 0; stroke: #d62728; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b38"><title>reference input DIMACS10/kron_g500-logn16: layout kind 12, N = 4,912,469, median length 646, cell III-W</title>
+   <g id="b38"><title>reference input of layout kind 12: N = 4,912,469, median length 646, cell III-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mc136d225c6" x="461.119527" y="267.870814" style="fill: #9467bd; fill-opacity: 0; stroke: #9467bd; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b39"><title>reference input TSOPF/TSOPF_FS_b300: layout kind 12, N = 4,400,122, median length 277, cell III-W</title>
+   <g id="b39"><title>reference input of layout kind 12: N = 4,400,122, median length 277, cell III-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mb47f620d05" x="457.723941" y="285.07653" style="fill: #8c564b; fill-opacity: 0; stroke: #8c564b; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b40"><title>reference input Gupta/gupta1: layout kind 12, N = 2,164,210, median length 62, cell III-S</title>
+   <g id="b40"><title>reference input of layout kind 12: N = 2,164,210, median length 62, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#m858bf3f5da" x="435.848755" y="315.491616" style="fill: #e377c2; fill-opacity: 0; stroke: #e377c2; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b41"><title>reference input Kamvar/Stanford: layout kind 12, N = 2,312,497, median length 64, cell III-S</title>
+   <g id="b41"><title>reference input of layout kind 12: N = 2,312,497, median length 64, cell III-S</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#ma804aa90b8" x="437.891836" y="314.846516" style="fill: #7f7f7f; fill-opacity: 0; stroke: #7f7f7f; stroke-opacity: 0"/>
     </g>
    </g>
-   <g id="b42"><title>reference input LPnetlib/lp_osa_14: layout kind 12, N = 317,097, median length 2,256, cell III-W</title>
+   <g id="b42"><title>reference input of layout kind 12: N = 317,097, median length 2,256, cell III-W</title>
     <g clip-path="url(#p361e520143)">
      <use xlink:href="#mb1be7ecf12" x="376.639457" y="242.460975" style="fill: #bcbd22; fill-opacity: 0; stroke: #bcbd22; stroke-opacity: 0"/>
     </g>
