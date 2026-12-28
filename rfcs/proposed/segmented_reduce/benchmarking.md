@@ -1632,8 +1632,6 @@ The terms and the scope of this requirement are the following:
   its families ([Table E2](benchmarking_real_uses.md#table-e2)) select the candidates; membership in the same cell alone
   does not establish relevance. For example, for the contiguous run of empty rows of `cop20k_A` the relevant points are
   the two orderings of empty_pair, not fixed_64, although all of them are in the cell III-S.
-- **Coverage gap and missed regime.** A reference workload without a relevant core benchmark point is a coverage gap; a
-  qualifying regression that the relevant points do not detect is a missed regime. Both lead to step 5.
 - **Scope.** This is a requirement on the validation of the coverage, not an automated acceptance gate; the regression
   policy of [Section 6.2](#62-regression-policy) is unchanged.
 
@@ -1646,8 +1644,9 @@ fixed before the measurement:
   untested for that scope, not validated.
 - **Detected.** At least one relevant core benchmark point shows a qualifying regression for the same change on the same
   device as the reference regression.
-- **Missed.** At least one relevant point exists, all relevant comparisons are conclusive, and none detects the
-  qualifying reference regression: a missed regime.
+- **Missed.** At least one relevant core benchmark point exists, all relevant comparisons are conclusive, and none
+  detects the qualifying reference regression. Record this as a missed regime and review the benchmark selection in
+  step 5.
 - **Inconclusive.** No relevant point detects the qualifying reference regression, and at least one relevant comparison
   remains inconclusive; it counts as neither detected nor missed. An inconclusive measurement on the reference workload
   is not an outcome of this list: it establishes no qualifying regression.
