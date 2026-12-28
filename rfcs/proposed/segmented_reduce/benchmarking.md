@@ -2096,11 +2096,18 @@ validation (step 3 of [Section 6.3.1](#631-validation-of-the-core-benchmark-cove
 matrices of the SuiteSparse Matrix Collection, so that every populated cell of the map of [Table 6](#table-6) has real
 inputs:
 
-- **Cells without a real reference input.** Two matrices of different problems, taken from the three distinct problems
-  closest to the median N and to the median length of all matrices of the cell (distances in logarithms): one with a
-  homogeneous and one with a mixed layout where the cell has both. The cell II-D has only these two matrices.
-- **Cells with real reference inputs.** III-T and III-D get one more matrix each, and III-W two, because its reference
-  input `dense2` is generated. III-S has 12 reference inputs and needs none.
+- **Candidates.** The matrices of the cell that are distinct problems (a flag of the index) and are not among the 15
+  real reference inputs, ranked by the Euclidean distance from the center of the cell in the plane of the logarithms of
+  N and of the element-weighted median row length (a length below 1 counts as 1). The center is the median N and the
+  median length of the cell ([Appendix H.1](#h1-method)); ties are broken by the order of the index. The three nearest
+  candidates are considered.
+- **Cells without a real reference input.** The nearest candidate, and the nearer of the two others whose layout
+  (homogeneous or mixed) differs from that of the nearest one, or the second nearest if both have its layout. The cell
+  II-D has only these two matrices.
+- **Cells with real reference inputs.** III-W, whose reference input `dense2` is generated, gets two matrices by the
+  same rule. III-T and III-D get one matrix each, chosen by judgment among the three nearest candidates: `roadNet-CA` in
+  III-T, and `bibd_19_9` in III-D, where the nearest candidate, `rail2586`, is of the same family as the reference input
+  `rail4284`. These two are the only manual choices. III-S has 12 reference inputs and needs none.
 - **Preparation.** The archives take about 54 MB; they are prepared as in
   [B.2](#b2-preparation-of-the-data-step-by-step), from the same source.
 
