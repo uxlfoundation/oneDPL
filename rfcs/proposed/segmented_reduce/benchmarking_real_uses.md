@@ -28,7 +28,7 @@ well represented in real data collections and can serve as examples of real irre
 form ([S30][s30], [S37][s37]), the row offsets are exactly the offsets of this algorithm, and a row sum or a vertex
 degree computation is a segmented reduction over them.
 
-These data have the following kinds of rows:
+These data have the following types of rows:
 
 - **Nearly uniform rows.** Finite element meshes ([S38][s38]).
 - **Heavy-tailed rows.** Web and social graphs ([S32][s32]).
@@ -102,7 +102,7 @@ sizes reflect the scale of the application.
 | Mixture of experts | tokens per expert (the shape only, no reached call found) | few giant | the tokens routed to an expert, one expert (64 experts) or four experts (256) about 11 times the mean each (assumed, after the capacity factors of up to 11 that the MegaBlocks study cites) | 524,288 and 2<sup>20</sup> tokens for 64 experts; 2<sup>26</sup> and 503,316,480 for 256 | ([S35][s35], [S47][s47], [S36][s36]) |
 | Graph analytics | connected components | few giant | the vertices of a component, one holding 97.73 % | 875,713 vertices | ([S41][s41]) |
 
-The 16 reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other kind
+The 16 reference inputs of the review, fifteen real matrices and graphs and the generated `dense2`, are the other source
 of important data: finite element models, a wind tunnel, lattice quantum chromodynamics, a protein, an epidemic model,
 economics, a linear program, a circuit, web and social graphs and a dense matrix. They are not tied to one application,
 but they show the irregular shapes of real data and are the reference for the generated layouts; the domains of the
@@ -118,30 +118,33 @@ This section describes the shapes of the segment lengths over all the uses.
 - **Relation to the other classifications.** These families describe the data. [Table 18](benchmarking.md#table-18)
   relates them to the groups of presets of [Section 5.3.5](benchmarking.md#535-offset-based-segments), to the length
   classes of their cells and to the classes of [Section
-  4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members).
+  4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members); the last column of [Table
+  E2](#table-e2) gives their layout kinds.
 - **Heavy tail.** In the classes of [Section
   4.2](benchmarking.md#42-classes-of-the-reference-distributions-and-their-typical-members), e.g. `rail4284` and the
   degrees of the PPI graph are in the heavy-tail class, and the heavy-tail and extreme-tail classes together correspond
   to the family "heavy tail with hubs" below.
 
-Two kinds of data were analyzed: the 16 reference inputs described in [Appendix
+Two sources of data were analyzed: the 16 reference inputs described in [Appendix
 A](benchmarking.md#appendix-a-statistics-and-full-distributions-of-the-reference-inputs), and the documented uses of
 segmented reductions in applications, from the survey of #2902 and the sources of [Table E1](#table-e1). Their segment
 lengths fall into a few families:
 
-<a id="table-e2"></a>**Table E2. Families of segment lengths.** For the corresponding presets, see [Section
+<a id="table-e2"></a>**Table E2. Families of segment lengths.** The last column gives the layout kinds ([Table
+7](benchmarking.md#table-7)) of the reference distributions of the family, for the small inputs those of the matrices of
+tier I in [Table B1](benchmarking.md#table-b1). For the corresponding presets, see [Section
 5.3.5](benchmarking.md#535-offset-based-segments) and [Appendix
 C](benchmarking.md#appendix-c-proposed-configuration-files).
 
-| Family | Domains and examples | Reference inputs | Covered by |
-|---|---|---|---|
-| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow linear programs), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model, normalization layers of language models, vertical columns of climate models, sequencing reads and quadrature points of finite elements | `dense2`, `conf5_4-8x8-05`, `mc2depi` (practically one length) | `fixed(L)`; in the fixed-length benchmark, `len` and `m`; mixed embedding bags: a histogram of lengths 1 to 100 (offsets benchmark) |
-| Narrow | neighbor lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (CV 0.09 to 0.27) | `uniform(a,b)` in narrow bounds (`narrow`, `narrow_1024`, `narrow_8192`) |
-| Moderate spread | atoms per molecule in ogbg-molhiv (mean 25.5, CV 0.47, max/mean 8.70) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (CV 0.55 to 0.72) | `uniform(a,b)` with a moderate spread (`broad`, `broad_8`, `broad_8192`); a mix of the classes T and S (`short_mix`) |
-| Heavy tail with hubs | vertex degrees in the protein interaction (PPI) graph of graph learning (mean 28.3, maximum 721), web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | exact-weight histograms (`heavy_tail`, `short_tail`, `extreme_tail`) |
-| Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) | a histogram with a weight of length 0 and an ordering (`empty_pair`, `mostly_empty`) |
-| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | `dominant_share` (`giant`) for one dominant segment such as the giant component; `fixed_4096`, `narrow_8192`, `broad_8192` and the extended long layouts for inputs of long segments such as `rail4284`; the moderate imbalance of a mixture of experts (about 17 % of the elements in the top segments) is not in the core benchmark: an extended `dominant_share` value can approximate a single overloaded expert, while several overloaded experts need an explicit histogram or an extension of the generator |
-| Small inputs, one call of up to a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none; the reference inputs by layout kind of tier I ([Table B1](benchmarking.md#table-b1)) | the points of tier I (`fixed_4`, `short_mix` and `broad_8` at N = 2<sup>10</sup>, `short_tail` at 2<sup>12</sup>) |
+| Family | Domains and examples | Reference inputs | Covered by | Layout kinds |
+|---|---|---|---|---|
+| Fixed length | batched sums of 1 or 2 elements (array libraries, network-flow linear programs), embedding bags of recommender models, stencils of PDE solvers, argmax over the vocabulary of a language model, normalization layers of language models, vertical columns of climate models, sequencing reads and quadrature points of finite elements | `dense2`, `conf5_4-8x8-05`, `mc2depi` (practically one length) | `fixed(L)`; in the fixed-length benchmark, `len` and `m`; mixed embedding bags: a histogram of lengths 1 to 100 (offsets benchmark) | 1, 5, 7 |
+| Narrow | neighbor lists of molecular dynamics, particle-flow candidates per collision event | `pwtk`, `shipsec1`, `cant`, `consph`, `pdb1HYS` (CV 0.09 to 0.27); the full neighbor lists of molecular dynamics (CV 0.03) are of the class "fixed or nearly fixed length" in [Table 3](benchmarking.md#table-3) | `uniform(a,b)` in narrow bounds (`narrow`, `narrow_1024`, `narrow_8192`) | 5, 7 |
+| Moderate spread | atoms per molecule in ogbg-molhiv (mean 25.5, CV 0.47, max/mean 8.70) | `rma10`, `cop20k_A`, `mac_econ_fwd500` (CV 0.55 to 0.72) | `uniform(a,b)` with a moderate spread (`broad`, `broad_8`, `broad_8192`); a mix of the classes T and S (`short_mix`) | 3, 4, 5 |
+| Heavy tail with hubs | vertex degrees in the protein interaction (PPI) graph of graph learning (mean 28.3, maximum 721), web and social graphs, rows of circuit matrices | `scircuit`, `web-Google`, `soc-LiveJournal1`, `webbase-1M` | exact-weight histograms (`heavy_tail`, `short_tail`, `extreme_tail`) | 2, 3, 4, 9, 11 |
+| Many empty segments | objects per collision event (no electron in 83 % of the events), graphs | `web-Google`, `soc-LiveJournal1` (scattered), `cop20k_A` (one run) | a histogram with a weight of length 0 and an ordering (`empty_pair`, `mostly_empty`) | 1, 3, 4, 9 |
+| A few long or giant segments | tokens per expert of a mixture of experts, the giant connected component of a graph | `rail4284` | `dominant_share` (`giant`) for one dominant segment such as the giant component; `fixed_4096`, `narrow_8192`, `broad_8192` and the extended long layouts for inputs of long segments such as `rail4284`; the moderate imbalance of a mixture of experts (about 17 % of the elements in the top segments) is not in the core benchmark: an extended `dominant_share` value can approximate a single overloaded expert, while several overloaded experts need an explicit histogram or an extension of the generator | 8 |
+| Small inputs, one call of up to a few thousand elements | pooling of the molecules of a graph neural network, one sampled batch of it | none; the matrices of tier I in [Table B1](benchmarking.md#table-b1) | the points of tier I (`fixed_4`, `short_mix` and `broad_8` at N = 2<sup>10</sup>, `short_tail` at 2<sup>12</sup>) | 1 to 5, 9, 10 |
 
 [Table E1](#table-e1) uses the short names fixed length, narrow, moderate spread, heavy tail, many empty, few giant and
 small inputs for these families.
@@ -288,49 +291,50 @@ The examples show five patterns, which can overlap:
   layout is not the row lengths of `web-Google` above.
 
 <a id="table-e5"></a>**Table E5. Reference distributions by class.** Within each class, distributions are sorted by
-max/mean.
+max/mean. The last column gives the layout kind ([Table 7](benchmarking.md#table-7)); a dash marks a distribution whose
+lengths are not available.
 
-| Distribution | Segments | Mean | CV | Max / mean | Empty | Longest segment | Class | Source |
-|---|---:|---:|---:|---:|---:|---:|---|---|
-| `conf5_4-8x8-05` | 49,152 | 39.0 | 0.00 | 1.00 | 0.0 % | < 0.01 % | Fixed or nearly fixed length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| `dense2` | 2,000 | 2,000 | 0.00 | 1.00 | 0.0 % | 0.05 % | Fixed or nearly fixed length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| `mc2depi` | 525,825 | 3.99 | 0.02 | 1.00 | 0.0 % | < 0.01 % | Fixed or nearly fixed length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| LAMMPS rhodopsin, full neighbor lists | 32,000 | 752 | 0.03 | 1.10 | 0.0 % | < 0.01 % | Fixed or nearly fixed length | ([S8][s8]) |
-| `consph` | 83,334 | 72.1 | 0.26 | 1.12 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| `cant` | 62,451 | 64.2 | 0.22 | 1.22 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| `pdb1HYS` | 36,417 | 119 | 0.27 | 1.71 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| `shipsec1` | 140,874 | 55.5 | 0.20 | 1.84 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| CMS, particle-flow candidates per event | 395,138 | 1,606 | 0.18 | 2.12 | 0.0 % | < 0.01 % | Narrow | ([S9][s9]) |
-| `pwtk` | 217,918 | 53.4 | 0.09 | 3.37 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| GraphBLAST, road_usa | about 24,000,000 | 2.40 | not published | 3.75 | not published | < 0.01 % | Narrow | ([S1][s1], [S24][s24], [S26][s26]) |
-| LAMMPS rhodopsin, half neighbor lists (a model) | 32,000 | 376 | 0.52 | 2.10 | 0.1 % | < 0.01 % | Moderate spread | ([S8][s8]) |
-| `rma10` | 46,835 | 50.7 | 0.55 | 2.86 | 0.0 % | < 0.01 % | Moderate spread | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| `cop20k_A` | 121,192 | 21.7 | 0.64 | 3.74 | 17.6 % | < 0.01 % | Moderate spread | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| CMS, jets per event | 14,113 | 3.82 | 0.55 | 4.18 | 0.2 % | 0.03 % | Moderate spread | ([S7][s7]) |
-| CMS, muons per event | 14,113 | 1.27 | 0.45 | 6.28 | 0.7 % | 0.04 % | Moderate spread | ([S7][s7]) |
-| XGBoost ranking groups (MSLR-WEB10k) | 6,000 | 121 | not published | 6.71 | 0.0 % | 0.11 % | Moderate spread | ([S1][s1], [S21][s21], [S27][s27]) |
-| `mac_econ_fwd500` | 206,500 | 6.17 | 0.72 | 7.14 | 0.0 % | < 0.01 % | Moderate spread | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| ogbg-molhiv, atoms per molecule | 41,127 | 25.5 | 0.47 | 8.70 | 0.0 % | 0.02 % | Moderate spread | ([S49][s49]) |
-| DLRM-DCNv2, embedding bags of 26 features | 1,703,936 | 8.23 | 2.33 | 12.1 | 0.0 % | < 0.01 % | Moderate spread | ([S39][s39], [S10][s10]) |
-| `rail4284` | 4,284 | 2,634 | 1.60 | 21.3 | 0.0 % | 0.50 % | Heavy tail | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| PPI graph, degrees | 56,944 | 28.3 | 1.39 | 25.5 | 0.0 % | 0.04 % | Heavy tail | ([S40][s40]) |
-| `scircuit` | 170,998 | 5.61 | 0.78 | 62.9 | 0.0 % | 0.04 % | Heavy tail | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| `web-Google` | 916,428 | 5.57 | 1.18 | 81.9 | 19.3 % | < 0.01 % | Heavy tail | ([S5][s5], [Table A1](benchmarking.md#table-a1)) |
-| GraphBLAST, soc-orkut | about 3,000,000 | 70.0 | not published | 393 | not published | 0.01 % | Heavy tail | ([S1][s1], [S24][s24], [S25][s25]) |
-| web-Google, in-degrees | 875,713 | 5.83 | 6.73 | 1,085 | 18.4 % | 0.12 % | Extreme tail | ([S41][s41]) |
-| lp_osa_60 | 10,280 | 137 | 21.4 | 1,266 | 0.0 % | 12.31 % | Extreme tail | ([S42][s42]) |
-| `soc-LiveJournal1` | 4,847,571 | 14.2 | 2.54 | 1,426 | 11.1 % | 0.03 % | Extreme tail | ([S5][s5], [Table A1](benchmarking.md#table-a1)) |
-| `webbase-1M` | 1,000,005 | 3.11 | 8.16 | 1,513 | 0.0 % | 0.15 % | Extreme tail | ([S4][s4], [Table A1](benchmarking.md#table-a1)) |
-| ogbn-arxiv, in-degrees | 169,343 | 6.89 | 9.82 | 1,910 | 36.6 % | 1.13 % | Extreme tail | ([S53][s53]) |
-| com-Youtube, degrees | 1,134,890 | 5.27 | 9.64 | 5,461 | 0.0 % | 0.48 % | Extreme tail | ([S52][s52]) |
-| ASIC_680k | 682,862 | 5.67 | 116 | 69,712 | 0.0 % | 10.21 % | Extreme tail | ([S42][s42]) |
-| Circuit5M | 5,558,326 | 10.7 | 127 | 120,506 | 0.0 % | 2.17 % | Extreme tail | ([S43][s43]) |
-| CMS, electrons per event | 14,113 | 0.21 | 2.43 | 24.1 | 83.0 % | 0.17 % | Mostly empty | ([S7][s7]) |
-| CMS, photons per event | 14,113 | 0.25 | 2.36 | 28.5 | 81.2 % | 0.20 % | Mostly empty | ([S7][s7]) |
-| CMS, fat jets per event | 14,113 | 0.12 | 3.67 | 32.4 | 92.2 % | 0.23 % | Mostly empty | ([S7][s7]) |
-| CMS, FSR photons per event | 14,113 | 0.03 | 5.47 | 60.1 | 96.7 % | 0.43 % | Mostly empty | ([S7][s7]) |
-| CatBoost groups (Adult, native-country) | 42 | 775 | not published | 37.6 | 0.0 % | 89.59 % | Dominant segment | ([S1][s1], [S22][s22], [S23][s23]) |
-| web-Google, connected components | 2,746 | 319 | 51.2 | 2,684 | 0.0 % | 97.73 % | Dominant segment | ([S41][s41]) |
+| Distribution | Segments | Mean | CV | Max / mean | Empty | Longest segment | Class | Source | Kind |
+|---|---:|---:|---:|---:|---:|---:|---|---|---:|
+| `conf5_4-8x8-05` | 49,152 | 39.0 | 0.00 | 1.00 | 0.0 % | < 0.01 % | Fixed or nearly fixed length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 5 |
+| `dense2` | 2,000 | 2,000 | 0.00 | 1.00 | 0.0 % | 0.05 % | Fixed or nearly fixed length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 7 |
+| `mc2depi` | 525,825 | 3.99 | 0.02 | 1.00 | 0.0 % | < 0.01 % | Fixed or nearly fixed length | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 1 |
+| LAMMPS rhodopsin, full neighbor lists | 32,000 | 752 | 0.03 | 1.10 | 0.0 % | < 0.01 % | Fixed or nearly fixed length | ([S8][s8]) | 7 |
+| `consph` | 83,334 | 72.1 | 0.26 | 1.12 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 5 |
+| `cant` | 62,451 | 64.2 | 0.22 | 1.22 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 5 |
+| `pdb1HYS` | 36,417 | 119 | 0.27 | 1.71 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 5 |
+| `shipsec1` | 140,874 | 55.5 | 0.20 | 1.84 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 5 |
+| CMS, particle-flow candidates per event | 395,138 | 1,606 | 0.18 | 2.12 | 0.0 % | < 0.01 % | Narrow | ([S9][s9]) | - |
+| `pwtk` | 217,918 | 53.4 | 0.09 | 3.37 | 0.0 % | < 0.01 % | Narrow | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 5 |
+| GraphBLAST, road_usa | about 24,000,000 | 2.40 | not published | 3.75 | not published | < 0.01 % | Narrow | ([S1][s1], [S24][s24], [S26][s26]) | 1 |
+| LAMMPS rhodopsin, half neighbor lists (a model) | 32,000 | 376 | 0.52 | 2.10 | 0.1 % | < 0.01 % | Moderate spread | ([S8][s8]) | 6 |
+| `rma10` | 46,835 | 50.7 | 0.55 | 2.86 | 0.0 % | < 0.01 % | Moderate spread | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 5 |
+| `cop20k_A` | 121,192 | 21.7 | 0.64 | 3.74 | 17.6 % | < 0.01 % | Moderate spread | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 4 |
+| CMS, jets per event | 14,113 | 3.82 | 0.55 | 4.18 | 0.2 % | 0.03 % | Moderate spread | ([S7][s7]) | 3 |
+| CMS, muons per event | 14,113 | 1.27 | 0.45 | 6.28 | 0.7 % | 0.04 % | Moderate spread | ([S7][s7]) | 1 |
+| XGBoost ranking groups (MSLR-WEB10k) | 6,000 | 121 | not published | 6.71 | 0.0 % | 0.11 % | Moderate spread | ([S1][s1], [S21][s21], [S27][s27]) | - |
+| `mac_econ_fwd500` | 206,500 | 6.17 | 0.72 | 7.14 | 0.0 % | < 0.01 % | Moderate spread | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 3 |
+| ogbg-molhiv, atoms per molecule | 41,127 | 25.5 | 0.47 | 8.70 | 0.0 % | 0.02 % | Moderate spread | ([S49][s49]) | 5 |
+| DLRM-DCNv2, embedding bags of 26 features | 1,703,936 | 8.23 | 2.33 | 12.1 | 0.0 % | < 0.01 % | Moderate spread | ([S39][s39], [S10][s10]) | 3 |
+| `rail4284` | 4,284 | 2,634 | 1.60 | 21.3 | 0.0 % | 0.50 % | Heavy tail | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 8 |
+| PPI graph, degrees | 56,944 | 28.3 | 1.39 | 25.5 | 0.0 % | 0.04 % | Heavy tail | ([S40][s40]) | 4 |
+| `scircuit` | 170,998 | 5.61 | 0.78 | 62.9 | 0.0 % | 0.04 % | Heavy tail | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 3 |
+| `web-Google` | 916,428 | 5.57 | 1.18 | 81.9 | 19.3 % | < 0.01 % | Heavy tail | ([S5][s5], [Table A1](benchmarking.md#table-a1)) | 3 |
+| GraphBLAST, soc-orkut | about 3,000,000 | 70.0 | not published | 393 | not published | 0.01 % | Heavy tail | ([S1][s1], [S24][s24], [S25][s25]) | - |
+| web-Google, in-degrees | 875,713 | 5.83 | 6.73 | 1,085 | 18.4 % | 0.12 % | Extreme tail | ([S41][s41]) | 9 |
+| lp_osa_60 | 10,280 | 137 | 21.4 | 1,266 | 0.0 % | 12.31 % | Extreme tail | ([S42][s42]) | 11 |
+| `soc-LiveJournal1` | 4,847,571 | 14.2 | 2.54 | 1,426 | 11.1 % | 0.03 % | Extreme tail | ([S5][s5], [Table A1](benchmarking.md#table-a1)) | 4 |
+| `webbase-1M` | 1,000,005 | 3.11 | 8.16 | 1,513 | 0.0 % | 0.15 % | Extreme tail | ([S4][s4], [Table A1](benchmarking.md#table-a1)) | 2 |
+| ogbn-arxiv, in-degrees | 169,343 | 6.89 | 9.82 | 1,910 | 36.6 % | 1.13 % | Extreme tail | ([S53][s53]) | 9 |
+| com-Youtube, degrees | 1,134,890 | 5.27 | 9.64 | 5,461 | 0.0 % | 0.48 % | Extreme tail | ([S52][s52]) | 9 |
+| ASIC_680k | 682,862 | 5.67 | 116 | 69,712 | 0.0 % | 10.21 % | Extreme tail | ([S42][s42]) | 11 |
+| Circuit5M | 5,558,326 | 10.7 | 127 | 120,506 | 0.0 % | 2.17 % | Extreme tail | ([S43][s43]) | 12 |
+| CMS, electrons per event | 14,113 | 0.21 | 2.43 | 24.1 | 83.0 % | 0.17 % | Mostly empty | ([S7][s7]) | 1 |
+| CMS, photons per event | 14,113 | 0.25 | 2.36 | 28.5 | 81.2 % | 0.20 % | Mostly empty | ([S7][s7]) | 1 |
+| CMS, fat jets per event | 14,113 | 0.12 | 3.67 | 32.4 | 92.2 % | 0.23 % | Mostly empty | ([S7][s7]) | 1 |
+| CMS, FSR photons per event | 14,113 | 0.03 | 5.47 | 60.1 | 96.7 % | 0.43 % | Mostly empty | ([S7][s7]) | 1 |
+| CatBoost groups (Adult, native-country) | 42 | 775 | not published | 37.6 | 0.0 % | 89.59 % | Dominant segment | ([S1][s1], [S22][s22], [S23][s23]) | - |
+| web-Google, connected components | 2,746 | 319 | 51.2 | 2,684 | 0.0 % | 97.73 % | Dominant segment | ([S41][s41]) | 8 |
 
 ## References
 

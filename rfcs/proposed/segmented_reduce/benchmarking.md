@@ -74,6 +74,7 @@ Table of contents:
   - [H.4 Families of problems and classes of the
     distributions](#h4-families-of-problems-and-classes-of-the-distributions)
   - [H.5 Empty segments, columns and powers of two](#h5-empty-segments-columns-and-powers-of-two)
+  - [H.6 Layout kinds](#h6-layout-kinds)
 - [References](#references)
 
 ## 1. Introduction
@@ -129,10 +130,11 @@ current implementation.
 The [initial core benchmark](#531-proposed-core-benchmark-inputs) is the small set of configurations for routine
 regression checks: 68 benchmark points ([Section 5.1](#51-benchmark-architecture)), 41 for the offset-based overload and
 27 for the fixed-length overload, selected on the map of the length classes and size tiers ([Section
-4.4](#44-length-classes-and-size-tiers)). Extended workloads probe additional regimes ([Section
-5.3.8](#538-extended-and-real-data-coverage)). The [validation study](#63-benchmark-validation) assesses how the
-selected workloads respond to implementation changes. An optional comparison with the original reference layouts checks
-whether the core benchmark detects regressions observed on those layouts.
+4.4](#44-length-classes-and-size-tiers)) and checked against the 12 layout kinds ([Table 7](#table-7)). Extended
+workloads probe additional regimes ([Section 5.3.8](#538-extended-and-real-data-coverage)). The [validation
+study](#63-benchmark-validation) assesses how the selected workloads respond to implementation changes. An optional
+comparison with the original reference layouts and with reference inputs of every layout kind ([Appendix
+B.4](#b4-reference-inputs-by-layout-kind)) checks whether the core benchmark detects the regressions observed on them.
 
 The primary metric is the completed-call latency: the elapsed time measured on the host from the start of an algorithm
 call until its completion. Results are reported for individual workloads and for workload families (groups of similar
@@ -281,9 +283,10 @@ Remarks on [Table 3](#table-3):
   6.3.1](#631-validation-of-the-core-benchmark-coverage).
 - **The classes describe shapes, not how often they occur.** The counts are those of the distributions examined here,
   not frequencies of library calls.
-- **A second axis.** The classes describe the shape of a distribution, not its scale. [Section
+- **Two more descriptions.** The classes describe the shape of a distribution, not its scale. [Section
   4.4](#44-length-classes-and-size-tiers) places a layout on the scale by its length class and the size tier of the
-  input; the benchmark points are selected on both ([Section 5.3.5](#535-offset-based-segments)).
+  input; the benchmark points are selected on both ([Section 5.3.5](#535-offset-based-segments)). The layout kind
+  ([Figure 2](#figure-2), [Table 7](#table-7)) tells which length classes hold the segments and which hold the elements.
 
 One gap remains: the longest tails. Five of the eight distributions with an extreme tail exceed the max/mean of
 extreme_tail (1500): `webbase-1M` marginally (1513), and four considerably, from 1910 up to about 120,000 for Circuit5M.
@@ -294,14 +297,15 @@ In ASIC_680k one segment holds 10 % of the elements. This justifies an extended 
 E.5](benchmarking_real_uses.md#e5-catalog-of-the-reference-distributions) shows the typical member of every class: the
 shares of the segments and of the elements by segment length.
 
-**Shapes in the whole collection.** The 39 distributions are a selection. [Figure 2](#figure-2) shows the shapes that
-occur in all 2,904 matrices of the SuiteSparse Matrix Collection ([S4][s4], [Appendix
+**Layout kinds in the whole collection.** The 39 distributions are a selection. [Figure 2](#figure-2) shows the layout
+kinds that occur in all 2,904 matrices of the SuiteSparse Matrix Collection ([S4][s4], [Appendix
 H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier)), by the length classes of [Section
 4.4](#44-length-classes-and-size-tiers): T (lengths 0 to 4), S (5 to 256), W (257 to 4K) and D (above 4K). The layout
-kind of a matrix follows from two sets of classes: those that hold at least 10 % of its segments, and those that hold at
-least 10 % of its elements. 35 combinations of the two sets occur, and they form 12 kinds; [Table 7](#table-7) gives the
-rule and the counts. The other reference distributions whose lengths are available (17, among them collision events,
-molecules and graph degrees) fall in the same 12 kinds.
+kind of a matrix follows from two sets of length classes: those that hold at least 10 % of its segments, and those that
+hold at least 10 % of its elements. 35 combinations of the two sets occur, and they form 12 kinds; [Table 7](#table-7)
+gives the rule and the counts, and [Appendix H.6](#h6-layout-kinds) the combinations. The other reference distributions
+whose lengths are available, among them collision events, molecules and graph degrees, fall in ten of these kinds and
+add no further one ([Table E5](benchmarking_real_uses.md#table-e5)).
 
 <a id="figure-2"></a>![Layout kinds of the collection](figures/suitesparse_kinds.svg)
 
@@ -315,8 +319,8 @@ figure](figures/suitesparse_kinds.svg?raw=true) to see the value under the mouse
 The bars count the segments of every length range, and the line the elements in them: every segment costs its boundary
 and its output, every element a read. [Figure 2](#figure-2) shows:
 
-- **Short segments in most matrices.** In the kinds 1 to 5, 2,504 matrices (86.2 %), neither W nor D holds 10 % of the
-  elements.
+- **Short segments in most matrices.** In the 2,504 matrices (86.2 %) of the kinds 1 to 5 neither W nor D holds 10 % of
+  the elements.
 - **Most elements in few matrices.** The 400 matrices of the kinds 6 to 12 (13.8 %) hold 64.9 % of all elements of the
   collection; the 36 matrices of kind 12 alone, among them 15 graphs, hold 32.6 %.
 - **Segments and elements in different classes.** In the typical matrix of kind 12 the segments longer than 256 are
@@ -333,7 +337,7 @@ What this means for the oneDPL benchmarks:
   bounded-uniform primitives (the building blocks of the offsets generator, [Section 5.2](#52-offsets-generator)), and
   the class of moderate spread a wider uniform distribution.
 - **Tails.** The two tail classes motivate independent controls over tail lengths and weights.
-- **All shapes.** The benchmark suite needs inputs of every layout kind, not only of the frequent ones; [Section
+- **All layout kinds.** The benchmark suite needs inputs of every layout kind, not only of the frequent ones; [Section
   5.3.7](#537-core-benchmark-coverage-and-limitations) says which kinds the core presets cover.
 - **Empty and dominant segments.** The classes with empty and dominant segments motivate the histogram weight of length
   0 and `dominant_share` (the share of the elements in one dominant segment).
@@ -364,8 +368,9 @@ what it means for the benchmark.
 | rail4284 has mean 2634 and median 1159 | Include long segments and low segment counts. |
 
 All numerical observations in [Table 4](#table-4) are calculated from the reference inputs of [Table 2](#table-2).
-([S4][s4], [S5][s5]) The reference sample is not a frequency-weighted survey. In particular, eight narrow inputs do not
-imply that half of all calls use narrow distributions. A fitted distribution is also not a performance model.
+([S4][s4], [S5][s5]) The reference sample is not a frequency-weighted survey. In particular, eight inputs with CV <=
+0.27 do not imply that half of all calls use narrow distributions. A fitted distribution is also not a performance
+model.
 
 ### 4.4 Length classes and size tiers
 
@@ -407,9 +412,11 @@ Notes on [Table 5](#table-5):
   one range, can refine the ranges of the lengths where needed; [Appendix
   H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) gives one for the whole collection.
   Segments longer than 64K can be divided further, e.g. at 1M and 16M.
-- **Two axes.** The classes of [Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)
-  describe the shape of a distribution; the length class and the size tier describe its scale. A benchmark point has
-  both.
+- **Three descriptions of a layout.** The seven classes of [Section
+  4.2](#42-classes-of-the-reference-distributions-and-their-typical-members) describe the shape of a distribution
+  ([Table 3](#table-3)); the length class and the size tier describe its scale and give its cell ([Table 6](#table-6));
+  the layout kind tells which length classes hold its segments and which its elements ([Table 7](#table-7)). A benchmark
+  point has all three.
 
 For a length range B, the segment share is `count(L[i] in B) / M`; the element share is `sum(L[i] for L[i] in B) / N`.
 The two describe different costs. Empty segments contribute to the first, but not to the second.
@@ -476,20 +483,21 @@ value under the mouse pointer for the reference inputs, the benchmark points and
 
 **Layout kinds.** The length class of a layout tells where half of its elements lie; its layout kind ([Figure
 2](#figure-2)) tells which classes hold its segments and which hold its elements. A cell of the map does not fix the
-kind: the cells II-S and III-S contain matrices of nine kinds each. [Table 7](#table-7) gives the rule of every kind,
-its matrices by size tier and the core presets of the kind.
+kind: the cells II-S and III-S both contain matrices of the same nine kinds (2 to 6 and 9 to 12). [Table 7](#table-7)
+gives the rule of every kind, its matrices by size tier and the core presets of the kind.
 
 <a id="table-7"></a>**Table 7. Layout kinds of the SuiteSparse Matrix Collection.** One row per kind: the classes that
 hold at least 10 % of the segments and those that hold at least 10 % of the elements, which define it; its matrices by
 size tier; their share of all elements of the collection; and the presets of the core benchmark of this kind ([Section
-5.3.4](#534-exact-synthetic-presets-and-diagnostics)). An empty cell is zero.
+5.3.4](#534-exact-synthetic-presets-and-diagnostics)). "With W" means that W is among the classes, "without W" that it
+is not, and "any" that the column sets no condition. An empty cell is zero.
 
 | Kind | Segments | Elements | I | II | III | All | Share of all elements | Core presets |
 |---|---|---|---:|---:|---:|---:|---:|---|
 | 1. All in T | T | T | 108 | 94 | 56 | 258 (8.9 %) | 4.5 % | fixed_2, fixed_4, mostly_empty |
 | 2. Segments in T, elements in T and S | T | T, S | 35 | 34 | 6 | 75 (2.6 %) | < 0.1 % | short_mix, short_tail |
 | 3. Segments and elements in T and S | T, S | T, S | 249 | 338 | 158 | 745 (25.7 %) | 0.7 % | extreme_tail |
-| 4. Segments in T and S, elements in S | T, or T, S | S | 37 | 163 | 105 | 305 (10.5 %) | 11.6 % | broad_8, empty_pair |
+| 4. Segments in T and S, elements in S | with T | S | 37 | 163 | 105 | 305 (10.5 %) | 11.6 % | broad_8, empty_pair |
 | 5. All in S | S | S | 106 | 546 | 469 | 1,121 (38.6 %) | 18.3 % | fixed_64, narrow, broad |
 | 6. Segments and elements in S and W | with W | S, W |  | 8 | 21 | 29 (1.0 %) | 11.4 % | none |
 | 7. Elements in W | any | W |  | 8 | 20 | 28 (1.0 %) | 0.3 % | fixed_4096, narrow_1024 |
@@ -506,8 +514,9 @@ What this means for the oneDPL benchmarks:
   and CV alone cannot determine element concentration or the number of segments at a particular scale.
 - **Report both views.** Report segment and element histograms, max/mean, and the share of elements in the longest 1 %
   of segments (a proposed additional diagnostic, not a reported statistic for all references).
-- **Name the class and the tier.** Give every benchmark point and every real input its length class and size tier
-  ([Table 5](#table-5)), so that the coverage can be read on one map ([Section 5.3.5](#535-offset-based-segments)).
+- **Name the class, the tier and the kind.** Give every benchmark point and every real input its length class, its size
+  tier ([Table 5](#table-5)) and its layout kind ([Table 7](#table-7)), so that the coverage can be read on the map
+  ([Section 5.3.5](#535-offset-based-segments)) and by kind.
 - **Cover the populated cells.** Tiers I and II hold most matrices, and the segments longer than 256 hold more than a
   third of all elements, so the benchmark needs points in every populated cell of [Table 6](#table-6), not only in tier
   III.
@@ -720,6 +729,7 @@ Based on these findings, this RFC makes the following recommendations for the be
   ordering;
 - cover every populated cell of the map of the length classes and size tiers ([Section
   4.4](#44-length-classes-and-size-tiers)), with variants of the shape of the distribution;
+- cover the 12 layout kinds ([Table 7](#table-7)), and name the kinds and tiers that stay without a benchmark point;
 - select the fixed-length workloads from documented applications, complemented by systematic parameter sweeps;
 - consider the data types and the reduction operations independently of the segment layouts;
 - ensure the reproducibility and the comparability of the benchmark inputs across implementations;
@@ -1094,8 +1104,8 @@ mean, CV and max/mean, and its length class, the class of its element-weighted m
 | broad_8192 | uniform 1-16383 | 8192 | 0.577 | 2.00 | D |
 
 The two orderings of `empty_pair` (shuffle, a random order, and cluster_zero, the same order with all empty segments
-moved into one contiguous run) are two layouts of one histogram. The points of tier I run the same presets at a small N
-([Section 5.3.5](#535-offset-based-segments)).
+moved into one contiguous run) are two layouts of one histogram. The points of tier I run some of these presets at a
+small N ([Section 5.3.5](#535-offset-based-segments)).
 
 [Figure 7](#figure-7) shows the tails of selected presets: for every length, the share of the segments that are at least
 that long.
@@ -1316,7 +1326,9 @@ Compare the fixed-length results as follows:
 - **Reporting.** Group the fixed-length results by the length class of L (T, S, W, D), and give for every point the size
   tier of N = L * M ([Table 5](#table-5)); these are not dispatch thresholds.
 - **Coverage of the map.** Every length class has points in at least two size tiers (T 6, S 8, W 7 and D 6 of the 27
-  points), and every cell that a fixed length can reach has a point; a length above 4K cannot be in tier I.
+  points), and every cell that a fixed length can reach has a point; a length above 4K cannot be in tier I. A layout of
+  one length can only be of four kinds ([Table 7](#table-7)): kind 1 for L up to 4, kind 5 for L from 5 to 256, kind 7
+  for L from 257 to 4K and kind 8 above 4K; the other kinds need the offsets benchmark.
 
 #### 5.3.7 Core benchmark coverage and limitations
 
@@ -1602,9 +1614,9 @@ coverage of the core benchmark is validated (Sections [6.3.1](#631-validation-of
 ### 6.1 Reporting and performance metrics
 
 For every point report the latency T, the throughputs in elements per second (N/T) and in segments per second (M/T), the
-number of samples and their spread, the identifier or the hash of the layout, N, M, the type, the operation, the cache
-mode, the device and the revision of the software. The throughputs are computed from T; they are not additional
-independent measurements.
+number of samples and their spread, the identifier or the hash of the layout, its cell and its layout kind, N, M, the
+mean length, the type, the operation, the cache mode, the device and the revision of the software. The throughputs are
+computed from T; they are not additional independent measurements.
 
 The speedup of a change is `S = T_old / T_new` and its latency ratio is `R = T_new / T_old`, on the same device, with
 the same workloads and the same protocol. A value above one is a gain for S and a slowdown for R.
@@ -1809,8 +1821,9 @@ Rules of the study:
 - **When a point looks redundant.** Apparent redundancy requires repeatable agreement across multiple relevant variants
   and devices, as well as comparable coverage on original layouts. N/A and inconclusive results are not evidence of
   equivalence.
-- **What must stay.** Do not remove all representatives of a family, mandatory controls (the baselines of the matched
-  comparisons of [Section 5.3.2](#532-controlled-comparisons): fixed_4 and fixed_64), or the matched ordering pair.
+- **What must stay.** Do not remove all representatives of a family or of a layout kind ([Table 7](#table-7)), mandatory
+  controls (the baselines of the matched comparisons of [Section 5.3.2](#532-controlled-comparisons): fixed_4 and
+  fixed_64), or the matched ordering pair.
 - **Purpose.** Use these experiments for validation, not to define the offsets generator around the current
   implementation.
 
@@ -1833,8 +1846,8 @@ About the execution cost of these modes:
   cache eviction and the repetitions.
 - **If the budget is exceeded.** If the regular budget is exceeded, reduce the secondary points or run them in turn (a
   secondary point is a second size of a preset, or one of several presets of a cell) while preserving every cell of the
-  map and the matched ordering pair. Such a run is a scheduled subset and is reported as described in [Section
-  6.1](#61-reporting-and-performance-metrics).
+  map, every layout kind that has a core preset ([Table 7](#table-7)) and the matched ordering pair. Such a run is a
+  scheduled subset and is reported as described in [Section 6.1](#61-reporting-and-performance-metrics).
 - **Status of the 68 points.** The 68 points are proposed, not a validated CI budget or a claim of optimal coverage.
 - **More executions.** Baseline/overload comparisons, warm/cold passes and repeated A/B and A/A runs increase the number
   of executions. For example, the candidate procedure of [Appendix
@@ -1977,27 +1990,27 @@ the class of the input.
 
 <a id="table-a2"></a>**Table A2. Share of the elements by length range, in percent, and the class of the input.** In the
 order of [Table A1](#table-a1). Every range includes its upper edge, K is 1,024, and the range 0-4 includes the empty
-segments, which hold no elements. An empty cell is zero, and <1 is a nonzero share below 1 %. The last column gives the
-element-weighted median length and its class ([Section 4.4](#44-length-classes-and-size-tiers)).
+segments, which hold no elements. An empty cell is zero, and <1 is a nonzero share below 1 %. The last two columns give
+the element-weighted median length with its class ([Section 4.4](#44-length-classes-and-size-tiers)).
 
-| Input | 0-4 | 5-128 | 129-256 | 257-1K | 1K-4K | 4K-64K | >64K | Median (class) |
-|---|---|---|---|---|---|---|---|---|
-| dense2 |  |  |  |  | 100 |  |  | 2,000 (W) |
-| conf5_4-8x8-05 |  | 100 |  |  |  |  |  | 39 (S) |
-| mc2depi | 100 |  |  |  |  |  |  | 4 (T) |
-| pwtk | <1 | >99 | <1 |  |  |  |  | 54 (S) |
-| shipsec1 |  | >99 |  |  |  |  |  | 54 (S) |
-| cant | <1 | >99 |  |  |  |  |  | 74 (S) |
-| consph | <1 | >99 |  |  |  |  |  | 81 (S) |
-| pdb1HYS |  | 44 | 56 |  |  |  |  | 132 (S) |
-| rma10 | <1 | >99 | <1 |  |  |  |  | 59 (S) |
-| cop20k_A |  | 100 |  |  |  |  |  | 23 (S) |
-| mac_econ_fwd500 | 22 | 78 |  |  |  |  |  | 8 (S) |
-| scircuit | 33 | 67 | <1 | <1 |  |  |  | 6 (S) |
-| web-Google | 14 | 85 | <1 | <1 |  |  |  | 11 (S) |
-| rail4284 | <1 | <1 | <1 | 6 | 28 | 65 |  | 6,511 (D) |
-| soc-LiveJournal1 | 6 | 75 | 11 | 8 | <1 | <1 |  | 44 (S) |
-| webbase-1M | 66 | 23 | 3 | 3 | 5 | <1 |  | 2 (T) |
+| Input | 0-4 | 5-128 | 129-256 | 257-1K | 1K-4K | 4K-64K | >64K | Median (class) | Kind |
+|---|---|---|---|---|---|---|---|---|---:|
+| dense2 |  |  |  |  | 100 |  |  | 2,000 (W) | 7 |
+| conf5_4-8x8-05 |  | 100 |  |  |  |  |  | 39 (S) | 5 |
+| mc2depi | 100 |  |  |  |  |  |  | 4 (T) | 1 |
+| pwtk | <1 | >99 | <1 |  |  |  |  | 54 (S) | 5 |
+| shipsec1 |  | >99 |  |  |  |  |  | 54 (S) | 5 |
+| cant | <1 | >99 |  |  |  |  |  | 74 (S) | 5 |
+| consph | <1 | >99 |  |  |  |  |  | 81 (S) | 5 |
+| pdb1HYS |  | 44 | 56 |  |  |  |  | 132 (S) | 5 |
+| rma10 | <1 | >99 | <1 |  |  |  |  | 59 (S) | 5 |
+| cop20k_A |  | 100 |  |  |  |  |  | 23 (S) | 4 |
+| mac_econ_fwd500 | 22 | 78 |  |  |  |  |  | 8 (S) | 3 |
+| scircuit | 33 | 67 | <1 | <1 |  |  |  | 6 (S) | 3 |
+| web-Google | 14 | 85 | <1 | <1 |  |  |  | 11 (S) | 3 |
+| rail4284 | <1 | <1 | <1 | 6 | 28 | 65 |  | 6,511 (D) | 8 |
+| soc-LiveJournal1 | 6 | 75 | 11 | 8 | <1 | <1 |  | 44 (S) | 4 |
+| webbase-1M | 66 | 23 | 3 | 3 | 5 | <1 |  | 2 (T) | 2 |
 
 Observations:
 
@@ -2112,8 +2125,9 @@ How to read [Figure A2](#figure-a2):
 The real matrices and graphs are the reference for the generated layouts. The use of real files described here is not
 part of the proposed routine benchmark suite: the files serve for the optional validation of the coverage of the
 generated layouts against the original layouts ([Section 6.3.1](#631-validation-of-the-core-benchmark-coverage)) and for
-runs on demand. This appendix describes the file format of the segments, how the data are prepared, and how they would
-be delivered to the benchmarks.
+runs on demand. This appendix describes the file format of the segments, how the data are prepared, how they would be
+delivered to the benchmarks, and which further inputs are selected by layout kind
+([B.4](#b4-reference-inputs-by-layout-kind)).
 
 ### B.1 File format of the segments
 
@@ -2152,7 +2166,8 @@ A script prepares the data once. It runs these steps:
 1. It downloads 15 archives into a cache: the 13 real matrices of the Williams and Bell-Garland set and the two SNAP
    graphs. The source is the SuiteSparse collection through its University of Florida mirror
    (`https://www.cise.ufl.edu/research/sparse/MM/<group>/<name>.tar.gz`). Behind a proxy, `http_proxy` and `https_proxy`
-   must be set.
+   must be set. For the inputs of [B.4](#b4-reference-inputs-by-layout-kind) it downloads the archives of [Table
+   B1](#table-b1) in the same way.
 2. It verifies their checksums.
 3. It converts every Matrix Market file into a segments file as above, with symmetric matrices expanded to both
    triangles and rows without entries giving empty segments.
@@ -2174,8 +2189,8 @@ Two options are considered:
 
 Downloading on every run is not proposed, for two reasons:
 
-- **Size.** The archives total about 0.5 GB, of which the 13 matrix archives take about 260 MB and the two SNAP archives
-  the rest.
+- **Size.** The archives of the 15 inputs total about 0.5 GB, of which the 13 matrix archives take about 260 MB and the
+  two SNAP archives the rest; those of [Table B1](#table-b1) add about 342 MB.
 - **Availability.** An unavailable server would break the runs.
 
 What this means for the oneDPL benchmarks:
@@ -2186,29 +2201,31 @@ What this means for the oneDPL benchmarks:
 ### B.4 Reference inputs by layout kind
 
 The 15 real reference inputs are all in tier III ([Section 4.1](#41-reference-layouts)) and in six of the 12 layout
-kinds ([Table 7](#table-7)), seven of them in kind 5. For the optional real-data validation (step 3 of [Section
+kinds ([Table 7](#table-7)); seven of them are in kind 5. For the optional real-data validation (step 3 of [Section
 6.3.1](#631-validation-of-the-core-benchmark-coverage)), [Table B1](#table-b1) gives 43 matrices of the SuiteSparse
 Matrix Collection. One rule, without manual choices, selects them so that every layout kind has real inputs in every
 size tier in which it occurs:
 
-- **Population.** The 2,467 distinct problems with at least 256 elements. The inputs have at most 2<sup>27</sup>
-  elements.
+- **Population.** The 2,467 distinct problems with at least 256 elements ([Appendix H.1](#h1-method)). Only those with
+  at most 2<sup>27</sup> elements can become inputs.
 - **Represented matrices.** An input represents the matrices of its size tier at a distance d of at most 1, i.e. those
   whose segment lengths differ from its own on average by no more than a factor of two ([Appendix H.1](#h1-method)).
 - **First input.** The 12 kinds occur in 31 combinations of a kind and a size tier. Every combination gets its typical
-  matrix, the one with the smallest mean of `d + |log2(N1 / N2)| / 2` over the matrices of the combination.
-- **Further inputs.** While the inputs of a combination represent less than half of its matrices, the matrix that
-  represents the most of the others is added. The order of the index breaks ties.
+  matrix: the matrix c with the smallest mean of `d(c, x) + |log2(N_c / N_x)| / 2` over the matrices x of the
+  combination, where N_c and N_x are their numbers of elements.
+- **Further inputs.** While the inputs of a combination represent less than half of its matrices, the matrix of the
+  combination that represents the most of its matrices not yet represented is added. A tie goes to the matrix that comes
+  first in the index of the collection ([S4][s4]).
 - **Result.** The 43 inputs represent 86.7 % of the population and at least 60.7 % of every kind; the 15 real reference
   inputs alone represent 30.0 % of the population. Random sets of 43 matrices represent almost as much of the population
-  (85.5 % on average over 40 draws), because the kinds 3 and 5 are so frequent, but they miss the rare kinds: they
-  represent 1.5 % of their worst kind on average, and 17.9 % in the best draw.
+  (85.5 % on average over 40 draws), because the kinds 3 and 5 are so frequent, but they miss the rare kinds: of the
+  kind that they represent worst they represent 1.5 % of the matrices on average, and 17.9 % in the best draw.
 - **Preparation.** The archives take about 342 MB; they are prepared as in
   [B.2](#b2-preparation-of-the-data-step-by-step), from the same source. `rail4284` is also one of the 15 real reference
   inputs.
 
 <a id="table-b1"></a>**Table B1. Reference inputs by layout kind.** One row per matrix: its layout kind ([Table
-7](#table-7)) and size tier, its name in the collection, the kind of its problem, its numbers of elements N and of
+7](#table-7)) and size tier, its name in the collection, the type of its problem, its numbers of elements N and of
 segments M, its mean and its longest segment, and the size of its archive. ([S4][s4])
 
 | Kind | Tier | Matrix | Problem | N | M | Mean length | Longest | Archive |
@@ -2309,13 +2326,14 @@ multi_scale 8,192 segments and 65,536 elements, and both repeat exactly at both 
 uniform distribution on [1,15]; a report gives the realized shares of every measured layout.
 
 <a id="table-c1"></a>**Table C1. Presets of mean 8.** One row per preset: its number of segments M at N = 2<sup>16</sup>
-and at N = 2<sup>24</sup>, and the shares of its elements in the length classes, in percent.
+and at N = 2<sup>24</sup>, the shares of its elements in the length classes, in percent, and its layout kind ([Table
+7](#table-7)).
 
-| Preset | M at N = 2<sup>16</sup> | M at N = 2<sup>24</sup> | T | S | W | D |
-|---|---:|---:|---:|---:|---:|---:|
-| broad_8 | 8,192 | 2,097,152 | 8.33 | 91.67 | 0.00 | 0.00 |
-| shifted | 8,192 | 2,097,152 | 14.06 | 85.94 | 0.00 | 0.00 |
-| multi_scale | 8,192 | 2,097,152 | 20.31 | 61.72 | 8.79 | 9.18 |
+| Preset | M at N = 2<sup>16</sup> | M at N = 2<sup>24</sup> | T | S | W | D | Kind |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| broad_8 | 8,192 | 2,097,152 | 8.33 | 91.67 | 0.00 | 0.00 | 4 |
+| shifted | 8,192 | 2,097,152 | 14.06 | 85.94 | 0.00 | 0.00 | 3 |
+| multi_scale | 8,192 | 2,097,152 | 20.31 | 61.72 | 8.79 | 9.18 | 3 |
 
 `segment_regions_fixed_core.txt` (fixed-length benchmark, 27 points):
 
@@ -2408,7 +2426,8 @@ mainly serves to discover such cases.
 
 The 16 reference inputs are examples chosen for their diversity ([Section 4.1](#41-reference-layouts)). To see how the
 length classes and size tiers of [Section 4.4](#44-length-classes-and-size-tiers) are populated without such a choice,
-this appendix applies them to all 2,904 matrices of the SuiteSparse Matrix Collection ([S4][s4]).
+this appendix applies them to all 2,904 matrices of the SuiteSparse Matrix Collection ([S4][s4]) and groups the matrices
+into the 12 layout kinds of [Table 7](#table-7).
 
 ### H.1 Method
 
@@ -2429,7 +2448,11 @@ this appendix applies them to all 2,904 matrices of the SuiteSparse Matrix Colle
   observations the two middle values are averaged.
 - **Distinct problems.** The index marks 330 matrices as subsequent problems of a sequence or as duplicates; the counts
   of distinct problems leave them out.
-- **Layout kinds.** Every matrix has one of the 12 layout kinds, by the rule of [Table 7](#table-7).
+- **Layout kinds.** A length class holds the segments, or the elements, of a matrix if at least 10 % of them are in it.
+  The two sets of classes of a matrix form one of 35 combinations, and the rule of [Table 7](#table-7) groups them into
+  12 kinds ([Appendix H.6](#h6-layout-kinds)).
+- **Range of a kind.** The thin lines and the band of [Figure 2](#figure-2) are the 10th and the 90th percentile of the
+  share in every length range over the matrices of the kind.
 - **Distance of two layouts.** The mean shift of the segment lengths in octaves (doublings), on the axis x = log2(L +
   1): `d = (sum |S1(x) - S2(x)| + sum |E1(x) - E2(x)|) / 16` over x = 0, 1/8, 2/8, ..., 32, where S(x) and E(x) are the
   shares of the segments and of the elements in segments with log2(L + 1) at most x. At d = 1 the lengths of the two
@@ -2596,6 +2619,31 @@ columns are those of [Table H2](#table-h2).
 | 64M-128M | 0.0 | 0.0 | 0.0 | 0.2 | 1 |
 | 128M-256M | 0.0 | 0.0 | 0.0 | 0.4 | 1 |
 
+### H.6 Layout kinds
+
+[Table H6](#table-h6) gives the typical matrix of every layout kind, which [Figure 2](#figure-2) shows, and the
+combinations of length classes that the rule of [Table 7](#table-7) groups into the kind.
+
+<a id="table-h6"></a>**Table H6. Typical matrices and combinations of the layout kinds.** One row per kind: its typical
+matrix ([Appendix H.1](#h1-method)) with its numbers of elements N and of segments M and its longest segment, and the
+combinations with their numbers of matrices. A combination names the classes with at least 10 % of the segments, and
+after the slash those with at least 10 % of the elements.
+
+| Kind | Typical matrix | N | M | Longest | Combinations |
+|---:|---|---:|---:|---:|---|
+| 1 | `AG-Monien/airfoil1_dual` | 23,626 | 8,034 | 3 | T / T: 258 |
+| 2 | `LPnetlib/lpi_box1` | 651 | 231 | 34 | T / T, S: 75 |
+| 3 | `DIMACS10/wy2010` | 427,586 | 86,204 | 136 | T, S / T, S: 745 |
+| 4 | `LPnetlib/lp_80bau3b` | 23,264 | 2,262 | 113 | T, S / S: 305 |
+| 5 | `DIMACS10/rgg_n_2_24_s0` | 265,114,400 | 16,777,216 | 40 | S / S: 1,121 |
+| 6 | `HB/psmigr_1` | 543,162 | 3,140 | 2,294 | S, W / S, W: 21; T, S, W / S, W: 8 |
+| 7 | `LPnetlib/lp_fit1d` | 13,427 | 24 | 1,027 | S, W / W: 13; W / W: 8; T, W / W: 6; T, S, W / W: 1 |
+| 8 | `Mittelmann/rail4284` | 11,284,032 | 4,284 | 56,182 | S, W / W, D: 7; D / D: 5; W, D / W, D: 4; S, W, D / W, D: 4; T, S, W / W, D: 1; W, D / D: 1; T, S, W, D / W, D: 1 |
+| 9 | `Schenk_IBMNA/c-67` | 531,935 | 57,975 | 2,346 | T, S / T, S, W: 112; T / T, S, W: 11; T / T, W: 6 |
+| 10 | `Bates/Chem97Zt` | 62,044 | 2,541 | 969 | T, S / S, W: 53; S / S, W: 49; T / S, W: 1 |
+| 11 | `Sandia/ASIC_100k` | 954,163 | 99,340 | 99,029 | T, S / T, S, D: 15; S / S, D: 14; T, S / S, D: 14; T / T, D: 8; T / S, D: 1 |
+| 12 | `DIMACS10/kron_g500-logn18` | 21,165,908 | 262,144 | 49,163 | T, S / S, W, D: 14; S / S, W, D: 9; T, S / T, S, W, D: 5; T, S, W / S, W, D: 5; T / S, W, D: 2; S, W / S, W, D: 1 |
+
 What this means for the oneDPL benchmarks:
 
 - **Small and medium inputs.** Most matrices have at most 256K elements, so the core benchmark needs points in the tiers
@@ -2605,6 +2653,8 @@ What this means for the oneDPL benchmarks:
   point.
 - **Mixed layouts and shapes.** Mixed layouts and every class of the distributions occur within the cells, so the points
   of a cell vary the shape and the mixture of classes.
+- **Layout kinds.** One cell holds up to nine layout kinds, and the 400 matrices of the kinds 6 to 12 hold 64.9 % of all
+  elements, so the coverage is read by kind as well as by cell ([Table 7](#table-7)).
 - **Counts are not frequencies of use.** The collection gathers matrices from many fields; it is not a sample of the
   calls of a library ([Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members)).
 
