@@ -1355,8 +1355,10 @@ measurement, and names the known gaps.
   21](#table-21) and, by layout kind, [Table 22](#table-22)). If the numbers of elements N must also be within a factor
   of four, they represent 2,093 (84.8 %). The shares depend on the limit of d: 79.4 % of the problems are represented at
   0.75 and 94.5 % at 1.25 ([Table H9](#table-h9)). These numbers use the analytical distributions of the presets.
-  [Appendix H.7](#h7-selection-of-the-core-benchmark-points) gives them for every preset, compares them with the best
-  selection of 41 points and repeats the count with generated layouts, which represent at most five problems fewer.
+  [Appendix H.7](#h7-selection-of-the-core-benchmark-points) gives them for every preset and compares them with the best
+  selection of 41 points. At d <= 1 the generated layouts of the 41 points represented 2,226 to 2,231 problems across
+  the 100 tested seeds, compared with 2,231 for the analytical distributions. With the further condition on N the counts
+  were 2,088 to 2,093, compared with 2,093. In both comparisons the largest observed shortfall was five problems.
 - **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
   is run, tests the claim on the reference inputs; the sensitivity study of [Section
   6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
