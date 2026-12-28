@@ -170,6 +170,16 @@ segments. CV is the standard deviation divided by the mean. ([S6][s6], [S7][s7],
 A](#appendix-a-statistics-and-full-distributions-of-the-reference-inputs) gives the full statistics (Tables
 [A1](#table-a1) and [A2](#table-a2)) and distributions (Figures [A1](#figure-a1) and [A2](#figure-a2)).
 
+These inputs are examples, not a sample. The 14 matrices of Williams et al. were selected for their diverse row
+structures; they are the standard set of the literature on SpMV, adopted by Bell and Garland and used by ModernGPU, CSR5
+and Merrill and Garland, so results on them can be compared with published ones ([S6][s6], [S7][s7], [S56][s56],
+[Appendix D.3](benchmarking_existing_benchmarks.md#d3-real-sparse-matrices-spmv-literature)). The two SNAP graphs add a
+web graph and a social network, with heavy-tailed degrees and empty rows. All 15 real inputs are small enough to be
+downloaded and measured on demand ([Appendix B](#appendix-b-real-data-files)). Because the set was chosen for diversity,
+its counts do not describe the collection that it comes from: [Appendix
+H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) describes all 2,904 matrices of the
+SuiteSparse Matrix Collection by length class and size tier.
+
 By the size tiers of [Section 4.4](#44-length-classes-and-size-tiers), all 16 reference inputs are in tier III, where
 the input fills the device: one in the range 256K-1M (`scircuit`), eight in 1M-4M, six in 4M-16M and one in 64M-256M
 (`soc-LiveJournal1`). By the length classes, `mc2depi` and `webbase-1M` are in class T, `dense2` in W, `rail4284` in D
@@ -1701,8 +1711,11 @@ Data and inputs:
 - **Real files on demand.** Whether the real files of [Appendix B](#appendix-b-real-data-files) should become part of
   the benchmark suite for runs on demand. This needs a review of the licenses of the SuiteSparse and SNAP data, because
   the files would be downloaded to the benchmark machines.
-- **More reference inputs.** Whether to extend the reference inputs beyond the Williams and Bell-Garland matrices, e.g.
-  to a sample of the SuiteSparse collection, or to the whole collection as Merrill and Garland do ([S56][s56]).
+- **More reference inputs.** Whether to extend the reference inputs of the benchmark beyond the Williams and
+  Bell-Garland matrices, e.g. to a sample of the SuiteSparse collection, or to the whole collection as Merrill and
+  Garland do ([S56][s56]). For the description of the workloads, [Appendix
+  H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier) already covers the whole collection;
+  the question concerns only the real files that the benchmark measures ([Appendix B](#appendix-b-real-data-files)).
 - **Values of the real inputs.** Whether to take the values of the real inputs from the matrices instead of generating
   them: for a sum of floating-point values this is not expected to change the performance, but for operations whose work
   depends on the values (e.g. the minimum with its position) it may.
