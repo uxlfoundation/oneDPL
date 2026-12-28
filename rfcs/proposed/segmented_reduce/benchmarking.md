@@ -370,9 +370,10 @@ Notes on [Table 5](#table-5):
 
 - **The edge 256K.** About 256K elements give every work-item of a large GPU, which runs on the order of 10<sup>5</sup>
   work-items at once, a few elements; a smaller GPU can be saturated by fewer elements, but the edge stays the same.
-- **The class of a layout** is the class of its element-weighted median length: the length such that half of the
-  elements lie in segments not longer than it. It shows where the work of reading the elements lies. A layout is mixed
-  if at least two classes hold 10 % of its elements or more each, and homogeneous otherwise.
+- **The class of a layout** is the class of its element-weighted median length: for N > 0, the smallest segment length L
+  for which the segments of length at most L hold at least half of all elements (a layout without elements has the
+  median 0). It shows where the work of reading the elements lies. A layout is mixed if at least two classes hold 10 %
+  of its elements or more each, and homogeneous otherwise.
 - **The tier of an input** is that of its number of elements N.
 - **Ranges.** The shares of the segments and of the elements (defined below) are counted in the ranges of the lengths,
   and the inputs in the ranges of the sizes (powers of four). A histogram by powers of two, with the lengths 0 to 4 as
