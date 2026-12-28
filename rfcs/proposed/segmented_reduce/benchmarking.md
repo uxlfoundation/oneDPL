@@ -2376,9 +2376,12 @@ Observations:
 
 - **The long classes in a few families.** Most matrices of the classes W and D are in the families linear programming
   (31), graph (26) and combinatorial (15) ([Table H3](#table-h3)).
-- **Shape and scale are independent.** Every class of the distributions occurs in class S, and most of them in all four
-  length classes; 1,263 matrices have a moderate spread and 703 narrow lengths ([Table H4](#table-h4)). The shape is
-  therefore a second axis of the benchmark points, next to the length class and the size tier.
+- **Shape and scale capture different properties.** Every class of the distributions occurs in length class S, and most
+  of them in all four length classes ([Table H4](#table-h4)), so the length class alone does not determine the shape of
+  a distribution. The two are not independent: the share of class S is 47.7 % for the fixed or nearly fixed lengths (124
+  of 260), 85.5 % for the narrow ones (601 of 703), 79.3 % for the moderate spread (1,002 of 1,263) and 87.0 % for the
+  heavy tails (490 of 563). The benchmark points therefore represent both: the shape is a second axis, next to the
+  length class and the size tier.
 
 ### H.5 Empty segments, columns and powers of two
 
