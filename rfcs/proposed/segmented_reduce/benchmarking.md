@@ -346,12 +346,14 @@ The statistics of Sections [4.1](#41-reference-layouts) to [4.3](#43-spread-and-
 distribution. This section adds its scale: one ladder of edges, taken from the levels of parallel execution on a GPU in
 SYCL (a work-item, a sub-group, a work-group and the whole device), classifies both the segment lengths and the size of
 the input ([Table 5](#table-5)). The ladder follows the execution model, not the dispatch thresholds of an
-implementation ([Section 4.9](#49-key-findings-and-recommendations-for-benchmark-design)). Its edges are powers of two,
-so a device with another sub-group or work-group size moves an edge by a power of two: with sub-groups of 16 work-items,
-for example, the edge 128 becomes 64.
+implementation ([Section 4.9](#49-key-findings-and-recommendations-for-benchmark-design)). The edges of [Table
+5](#table-5) are fixed for this version of the benchmark suite and apply to all devices, so that the classes and their
+aggregates stay comparable across devices. The levels of execution explain the choice of the edges; the actual mapping
+of the segments to the levels of execution and the saturation of the device depend on the hardware and the
+implementation.
 
 <a id="table-5"></a>**Table 5. Length classes and size tiers.** One row per class of the segment length or tier of the
-input size: the edges that divide it into ranges, its ranges, and the level of execution that it corresponds to. Every
+input size: the edges that divide it into ranges, its ranges, and the level of execution that motivates its edges. Every
 range includes its upper edge, and K is 1,024.
 
 | Axis | Class or tier | Edges | Ranges (elements) | Level of execution |
@@ -367,7 +369,7 @@ range includes its upper edge, and K is 1,024.
 Notes on [Table 5](#table-5):
 
 - **The edge 256K.** About 256K elements give every work-item of a large GPU, which runs on the order of 10<sup>5</sup>
-  work-items at once, a few elements; on a smaller GPU the edge is lower.
+  work-items at once, a few elements; a smaller GPU can be saturated by fewer elements, but the edge stays the same.
 - **The class of a layout** is the class of its element-weighted median length: the length such that half of the
   elements lie in segments not longer than it. It shows where the work of reading the elements lies. A layout is mixed
   if at least two classes hold 10 % of its elements or more each, and homogeneous otherwise.
