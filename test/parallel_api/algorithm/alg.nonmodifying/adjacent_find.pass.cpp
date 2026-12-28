@@ -61,31 +61,46 @@ struct CustomPred
     }
 };
 
+template <template <std::size_t> class Invoke, typename T>
+void
+test_adjacent_find_size(std::size_t n, const std::vector<std::size_t>& positions)
+{
+    CustomPred<T> custom_pred;
+    for (std::size_t e : positions)
+    {
+        Sequence<T> in(n, [](std::int32_t v) -> T { return static_cast<T>(v); }); // fill 0...n
+        in[e] = in[e + 1] + 2;                                                    // make an adjacent pair
+
+        auto i = std::adjacent_find(in.cbegin(), in.cend(), custom_pred);
+        EXPECT_TRUE(i == in.cbegin() + e, "std::adjacent_find returned wrong result");
+
+        Invoke<0>()(test_adjacent_find<T>(), in.begin(), in.end());
+        Invoke<1>()(test_adjacent_find_predicate<T>(), in.begin(), in.end(), custom_pred);
+#if !ONEDPL_FPGA_DEVICE
+        Invoke<2>()(test_adjacent_find<T>(), in.cbegin(), in.cend());
+        Invoke<3>()(test_adjacent_find_predicate<T>(), in.cbegin(), in.cend(), custom_pred);
+#endif
+    }
+}
+
 template <typename T>
 void
 test_adjacent_find_by_type()
 {
     CustomPred<T> custom_pred;
-    size_t counts[] = {2, 3, 500};
-    for (std::int32_t c = 0; c < const_size(counts); ++c)
+    for (std::size_t n : {2, 3, 500})
     {
-
-        for (std::int32_t e = 0; e < (counts[c] >= 64 ? 64 : (counts[c] == 2 ? 1 : 2)); ++e)
-        {
-            Sequence<T> in(counts[c], [](std::int32_t v) -> T { return T(v); }); //fill 0...n
-            in[e] = in[e + 1]+2;                                         //make an adjacent pair
-
-            auto i = ::std::adjacent_find(in.cbegin(), in.cend(), custom_pred);
-            EXPECT_TRUE(i == in.cbegin() + e, "::std::adjacent_find returned wrong result");
-
-            invoke_on_all_policies<0>()(test_adjacent_find<T>(), in.begin(), in.end());
-            invoke_on_all_policies<1>()(test_adjacent_find_predicate<T>(), in.begin(), in.end(), custom_pred);
-#if !ONEDPL_FPGA_DEVICE
-            invoke_on_all_policies<2>()(test_adjacent_find<T>(), in.cbegin(), in.cend());
-            invoke_on_all_policies<3>()(test_adjacent_find_predicate<T>(), in.cbegin(), in.cend(), custom_pred);
-#endif
-        }
+        std::vector<std::size_t> positions;
+        for (std::size_t e = 0; e < (n >= 64 ? 64 : (n == 2 ? 1 : 2)); ++e)
+            positions.push_back(e);
+        test_adjacent_find_size<invoke_on_all_policies, T>(n, positions);
     }
+#if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
+    // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
+    // adjacent_find searches n - 1 adjacent pairs
+    const std::size_t n = early_exit_test_big_n;
+    test_adjacent_find_size<invoke_on_all_hetero_policies, T>(n + 1, {0, n / 2, n - 2, n - 1});
+#endif
 
     //special cases: size=0, size=1;
     for (std::int32_t expect = 0; expect < 1; ++expect)

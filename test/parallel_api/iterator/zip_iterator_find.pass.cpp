@@ -118,6 +118,8 @@ test_usm_and_buffer()
     using ValueType = std::int32_t;
     PRINT_DEBUG("test_for_each");
     test1buffer<alloc_type, test_find_if<ValueType>>();
+    // Exceeds the single work-group path of the SYCL backend, so the vectorized search runs
+    test1buffer_at<alloc_type, test_find_if<ValueType>>(TestUtils::early_exit_test_big_n + 1);
 }
 #endif // TEST_DPCPP_BACKEND_PRESENT
 
