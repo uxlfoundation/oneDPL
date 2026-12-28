@@ -478,7 +478,7 @@ struct __write_red_by_seg;
 template <bool __is_inclusive, typename _InitWrapper, typename _BinaryOp>
 struct __write_scan_by_seg;
 
-template <typename _Pred>
+template <typename _Pred, std::size_t __vector_size>
 struct __early_exit_find_or;
 
 template <typename _Range, typename _Compare>
@@ -640,8 +640,9 @@ struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__par_backen
 {
 };
 
-template <typename _Pred>
-struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__par_backend_hetero::__early_exit_find_or, _Pred)>
+template <typename _Pred, std::size_t __vector_size>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::__par_backend_hetero::__early_exit_find_or, _Pred,
+                                                       __vector_size)>
     : oneapi::dpl::__internal::__are_all_device_copyable<_Pred>
 {
 };
@@ -807,6 +808,9 @@ template <typename _Pred>
 struct single_match_pred;
 
 template <typename _Pred>
+struct adjacent_match_pred;
+
+template <typename _Pred>
 struct multiple_match_pred;
 
 template <typename _Pred, typename _Tp, typename _Size>
@@ -866,6 +870,12 @@ struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::unseq_backen
 
 template <typename _Pred>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::unseq_backend::single_match_pred, _Pred)>
+    : oneapi::dpl::__internal::__are_all_device_copyable<_Pred>
+{
+};
+
+template <typename _Pred>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(oneapi::dpl::unseq_backend::adjacent_match_pred, _Pred)>
     : oneapi::dpl::__internal::__are_all_device_copyable<_Pred>
 {
 };

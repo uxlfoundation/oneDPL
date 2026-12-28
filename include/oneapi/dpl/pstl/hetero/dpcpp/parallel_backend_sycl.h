@@ -948,9 +948,16 @@ template <typename _AtomicType>
 using __find_or_global_atomic_t = sycl::atomic_ref<_AtomicType, sycl::memory_order::relaxed, sycl::memory_scope::device,
                                                    sycl::access::address_space::global_space>;
 
+template <bool _IsFindTag, bool _IsBackwardTag>
+struct __find_or_tag_base
+{
+    static constexpr bool __is_find_tag = _IsFindTag;
+    static constexpr bool __is_backward_tag = _IsBackwardTag;
+};
+
 // Tag for __parallel_find_or to find the first element that satisfies predicate
 template <typename _IndexType>
-struct __parallel_find_forward_tag
+struct __parallel_find_forward_tag : public __find_or_tag_base<true, false>
 {
 // FPGA devices don't support 64-bit atomics
 #if _ONEDPL_FPGA_DEVICE
@@ -988,7 +995,7 @@ struct __parallel_find_forward_tag
 
 // Tag for __parallel_find_or to find the last element that satisfies predicate
 template <typename _IndexType>
-struct __parallel_find_backward_tag
+struct __parallel_find_backward_tag : public __find_or_tag_base<true, true>
 {
 // FPGA devices don't support 64-bit atomics
 #if _ONEDPL_FPGA_DEVICE
@@ -1024,7 +1031,7 @@ struct __parallel_find_backward_tag
 };
 
 // Tag for __parallel_find_or for or-semantic
-struct __parallel_or_tag
+struct __parallel_or_tag : public __find_or_tag_base<false, false>
 {
     using _AtomicType = int32_t;
 
@@ -1054,71 +1061,81 @@ struct __parallel_or_tag
     }
 };
 
-template <typename _RangeType>
-constexpr bool
-__is_backward_tag(__parallel_find_backward_tag<_RangeType>)
-{
-    return true;
-}
-
-template <typename _TagType>
-constexpr bool
-__is_backward_tag(_TagType)
-{
-    return false;
-}
+// Converts the general semantics of adjacent_find into a proper tag
+template <typename _Semantics, typename _IndexType>
+using __parallel_adjacent_find_tag = std::conditional_t<_Semantics::value, __parallel_or_tag,
+                                                        __parallel_find_forward_tag<_IndexType>>;
 
 //------------------------------------------------------------------------
 // early_exit (find_or)
 //------------------------------------------------------------------------
 
-template <typename _Pred>
+// With __vector_size > 1, each work item reads __vector_size contiguous elements per iteration and votes less often.
+// Fewer, wider loads per element, at the cost of more registers and of reading a little past a match.
+template <typename _Pred, std::size_t __vector_size>
 struct __early_exit_find_or
 {
     _Pred __pred;
+
+    // Each iteration's matches are collected in a std::uint32_t bit mask.
+    static_assert(__vector_size <= 32);
 
     template <typename _NDItemId, typename _SrcDataSize, typename _IterationDataSize, typename _LocalFoundState,
               typename _BrickTag, typename... _Ranges>
     void
     operator()(const _NDItemId __item, const _SrcDataSize __source_data_size, const std::size_t __iters_per_work_item,
-               const _IterationDataSize __iteration_data_size, _LocalFoundState& __found_local, _BrickTag __brick_tag,
+               const _IterationDataSize __iteration_data_size, _LocalFoundState& __found_local, _BrickTag,
                _Ranges&&... __rngs) const
     {
-        // Return the index of this item in the kernel's execution range
-        const auto __global_id = __item.get_global_linear_id();
+        constexpr bool __backward_search = _BrickTag::__is_backward_tag;
+        const std::size_t __global_id = __item.get_global_linear_id();
+        const std::size_t __last = oneapi::dpl::__internal::__dpl_ceiling_div(__iters_per_work_item, __vector_size) - 1;
 
+        // Record the hit nearest the search start among the vector of elements starting at __base.
+        auto __record = [&](std::size_t __base, std::uint32_t __hits) {
+            if (__hits == 0)
+                return false;
+            std::size_t __hit_offset = 0;
+            if constexpr (__backward_search)
+                __hit_offset = 31 - sycl::clz(__hits);
+            else if constexpr (_BrickTag::__is_find_tag)
+                __hit_offset = sycl::ctz(__hits);
+            _BrickTag::__save_state_to(__found_local, __base + __hit_offset);
+            return true;
+        };
+        auto __check_vector = [&](std::size_t __base) {
+            std::uint32_t __hits = 0;
+            _ONEDPL_PRAGMA_UNROLL
+            for (std::size_t __j = 0; __j < __vector_size; ++__j)
+                __hits |= std::uint32_t{__pred(__base + __j, __rngs...)} << __j;
+            return __record(__base, __hits);
+        };
+        // Only the last vector may be partially or entirely out of bounds; it is tested element by element
+        auto __check_last = [&]() {
+            const std::size_t __base = __vector_size * (__global_id + __last * __iteration_data_size);
+            if (__base + __vector_size - 1 < __source_data_size)
+                return __check_vector(__base);
+            std::uint32_t __hits = 0;
+            for (std::size_t __j = 0; __base + __j < __source_data_size; ++__j)
+                __hits |= std::uint32_t{__pred(__base + __j, __rngs...)} << __j;
+            return __record(__base, __hits);
+        };
+
+        // Forward or backward, every element of an iteration precedes every element of the next one across the whole
+        // grid in the search order, so if something was found, we can exit early.
         bool __something_was_found = false;
-        for (_SrcDataSize __i = 0; !__something_was_found && __i < __iters_per_work_item; ++__i)
+        if constexpr (__backward_search)
+            __something_was_found = __dpl_sycl::__any_of_group(__item.get_sub_group(), __check_last());
+        for (std::size_t __i = 0; !__something_was_found && __i < __last; ++__i)
         {
-            auto __local_src_data_idx = __i;
-            if constexpr (__is_backward_tag(__brick_tag))
-                __local_src_data_idx = __iters_per_work_item - 1 - __i;
-
-            const auto __src_data_idx_current = __global_id + __local_src_data_idx * __iteration_data_size;
-            if (__src_data_idx_current < __source_data_size && __pred(__src_data_idx_current, __rngs...))
-            {
-                // Update local found state
-                _BrickTag::__save_state_to(__found_local, __src_data_idx_current);
-
-                // This break is mandatory from the performance point of view.
-                // This break is safe for all our cases:
-                // 1) __parallel_find_forward_tag : when we search for the first matching data entry,
-                //    we process data from start to end (forward direction).
-                //    This means that after first found entry there is no reason to process data anymore.
-                // 2) __parallel_find_backward_tag : when we search for the last matching data entry,
-                //    we process data from end to start (backward direction).
-                //    This means that after the first found entry there is no reason to process data anymore too.
-                // 3) __parallel_or_tag : when we search for any matching data entry,
-                //    we process data from start to end (forward direction).
-                //    This means that after the first found entry there is no reason to process data anymore too.
-                // But break statement here shows poor perf in some cases.
-                // So we use bool variable state check in the for-loop header.
-                __something_was_found = true;
-            }
-
-            // Share found into state between items in our sub-group to early exit if something was found
-            //  - the update of __found_local state isn't required here because it updates later on the caller side
-            __something_was_found = __dpl_sycl::__any_of_group(__item.get_sub_group(), __something_was_found);
+            const std::size_t __idx = __backward_search ? __last - 1 - __i : __i;
+            const std::size_t __base = __vector_size * (__global_id + __idx * __iteration_data_size);
+            __something_was_found = __dpl_sycl::__any_of_group(__item.get_sub_group(), __check_vector(__base));
+        }
+        if constexpr (!__backward_search)
+        {
+            if (!__something_was_found)
+                __check_last();
         }
     }
 };
@@ -1127,7 +1144,27 @@ struct __early_exit_find_or
 // parallel_find_or - sync pattern
 //------------------------------------------------------------------------
 
-template <typename Tag>
+template <typename _Brick, typename... _Ranges>
+constexpr std::size_t
+__find_or_vector_size()
+{
+#if !(_ONEDPL_FPGA_DEVICE || _ONEDPL_FPGA_EMU)
+    if constexpr (oneapi::dpl::unseq_backend::__find_or_brick_vectorizable<_Brick>::value)
+    {
+        constexpr std::size_t __max_elem_size = std::max({oneapi::dpl::__internal::__max_loaded_size<
+            decltype(std::declval<const std::decay_t<_Ranges>&>()[0])>::value...});
+        constexpr std::size_t __max_bytes = 16;
+        constexpr std::size_t __max_vector_size = 4;
+        if constexpr (__max_elem_size == 0)
+            return __max_vector_size;
+        else
+            return std::clamp<std::size_t>(__max_bytes / __max_elem_size, 1, __max_vector_size);
+    }
+#endif
+    return 1;
+}
+
+template <bool __vectorized>
 struct __parallel_find_or_nd_range_tuner
 {
     // Tune the amount of work-groups and work-group size
@@ -1137,39 +1174,30 @@ struct __parallel_find_or_nd_range_tuner
         // TODO: find a way to generalize getting of reliable work-group size
         // Limit the work-group size to prevent large sizes on CPUs. Empirically found value.
         // This value exceeds the current practical limit for GPUs, but may need to be re-evaluated in the future.
-        const std::size_t __wgroup_size = oneapi::dpl::__internal::__max_work_group_size(__q, (std::size_t)4096);
-        std::size_t __n_groups = 1;
+        const std::size_t __wgroup_size_limit = oneapi::dpl::__internal::__max_work_group_size(__q, 4096);
         // If no more than 32 data elements per work item, a single work group will be used
-        if (__rng_n > __wgroup_size * 32)
-        {
-            // Compute the number of groups and limit by the number of compute units
-            __n_groups = std::min<std::size_t>(oneapi::dpl::__internal::__dpl_ceiling_div(__rng_n, __wgroup_size),
-                                               oneapi::dpl::__internal::__max_compute_units(__q));
-        }
+        if (__rng_n <= __wgroup_size_limit * 32)
+            return {/*__n_groups=*/1, __wgroup_size_limit};
 
-        return {__n_groups, __wgroup_size};
-    }
-};
+        // Vectorized kernels limit the work-group size to 512 to avoid excessive register usage on GPUs. On CPU,
+        // the cap provides some benefit as well, but this path is not optimized for CPU targets.
+        const std::size_t __wgroup_size =
+            __vectorized ? std::min<std::size_t>(__wgroup_size_limit, 512) : __wgroup_size_limit;
+        const std::size_t __group_count_scale =
+            oneapi::dpl::__internal::__dpl_ceiling_div(__wgroup_size_limit, __wgroup_size);
+        // Compute the number of groups and limit by the work capacity of the compute units
+        std::size_t __n_groups =
+            std::min<std::size_t>(oneapi::dpl::__internal::__dpl_ceiling_div(__rng_n, __wgroup_size),
+                                  oneapi::dpl::__internal::__max_compute_units(__q) * __group_count_scale);
 
-// No tuning for FPGA_EMU because we are not going to tune here the performance for FPGA emulation.
 #if !_ONEDPL_FPGA_EMU
-template <>
-struct __parallel_find_or_nd_range_tuner<oneapi::dpl::__internal::__device_backend_tag>
-{
-    // Tune the amount of work-groups and work-group size
-    std::tuple<std::size_t, std::size_t>
-    operator()(const sycl::queue& __q, const std::size_t __rng_n) const
-    {
-        // Call common tuning function to get the work-group size
-        auto [__n_groups, __wgroup_size] = __parallel_find_or_nd_range_tuner<int>{}(__q, __rng_n);
-
         if (__n_groups > 1)
         {
             auto __iters_per_work_item =
                 oneapi::dpl::__internal::__dpl_ceiling_div(__rng_n, __n_groups * __wgroup_size);
 
-            // If our work capacity is not enough to process all data in one iteration, will tune the number of work-groups
-            if (__iters_per_work_item > 1)
+            // For sufficient data or vectorized mode, tune the number of work groups
+            if (__vectorized || __iters_per_work_item > 1)
             {
                 // Empirically found formula for GPU devices.
                 // TODO : need to re-evaluate this formula.
@@ -1188,11 +1216,11 @@ struct __parallel_find_or_nd_range_tuner<oneapi::dpl::__internal::__device_backe
                 }
             }
         }
+#endif // !_ONEDPL_FPGA_EMU
 
         return {__n_groups, __wgroup_size};
     }
 };
-#endif // !_ONEDPL_FPGA_EMU
 
 template <bool __or_tag_check, typename KernelName>
 struct __parallel_find_or_impl_one_wg;
@@ -1377,23 +1405,26 @@ __parallel_find_or(oneapi::dpl::__internal::__device_backend_tag, _ExecutionPoli
 
     assert(__rng_n > 0);
 
-    // Evaluate the amount of work-groups and work-group size
-    const auto [__n_groups, __wgroup_size] =
-        __parallel_find_or_nd_range_tuner<oneapi::dpl::__internal::__device_backend_tag>{}(__q_local, __rng_n);
-
-    _PRINT_INFO_IN_DEBUG_MODE(__q_local, __wgroup_size);
-
     using _AtomicType = typename _BrickTag::_AtomicType;
     const _AtomicType __init_value = _BrickTag::__init_value(__rng_n);
-    const auto __pred = oneapi::dpl::__par_backend_hetero::__early_exit_find_or<_Brick>{__f};
 
-    constexpr bool __or_tag_check = std::is_same_v<_BrickTag, __parallel_or_tag>;
+    constexpr bool __or_tag_check = !_BrickTag::__is_find_tag;
+
+    constexpr std::size_t __vector_size = __find_or_vector_size<_Brick, _Ranges...>();
+    constexpr bool __vectorized = __vector_size > 1;
+
+    // Evaluate the amount of work-groups and work-group size
+    const auto [__n_groups, __wgroup_size] = __parallel_find_or_nd_range_tuner<__vectorized>{}(__q_local, __rng_n);
+
+    _PRINT_INFO_IN_DEBUG_MODE(__q_local, __wgroup_size);
 
     _AtomicType __result;
     if (__n_groups == 1)
     {
         // We shouldn't have any restrictions for _AtomicType type here
         // because we have a single work-group and we don't need to use atomics for inter-work-group communication.
+
+        const auto __pred = oneapi::dpl::__par_backend_hetero::__early_exit_find_or<_Brick, 1>{__f};
 
         using __find_or_one_wg_kernel_name =
             oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<__find_or_kernel_one_wg<_CustomName>>;
@@ -1414,6 +1445,8 @@ __parallel_find_or(oneapi::dpl::__internal::__device_backend_tag, _ExecutionPoli
 
         using __find_or_kernel_name =
             oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<__find_or_kernel<_CustomName>>;
+
+        const auto __pred = oneapi::dpl::__par_backend_hetero::__early_exit_find_or<_Brick, __vector_size>{__f};
 
         // Multiple WG implementation
         __result =

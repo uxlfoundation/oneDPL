@@ -60,39 +60,52 @@ struct Parity
     }
 };
 
+template <template <std::size_t> class Invoke, typename T>
+void
+test_size(std::size_t n, size_t bits)
+{
+    // Sequence of odd values
+    Sequence<T> in(n, [n, bits](size_t) { return T(2 * HashBits(n, bits - 1) ^ 1); });
+
+    // Even value, or false when T is bool.
+    T spike = 0;
+    if constexpr (!std::is_same_v<T, bool>)
+        spike = 2 * HashBits(n, bits - 1);
+    Sequence<T> inCopy(in);
+
+    Invoke<0>()(test_all_of<T>(), in.begin(), in.end(), Parity<T>(1), true);
+    Invoke<1>()(test_all_of<T>(), in.cbegin(), in.cend(), Parity<T>(1), true);
+    EXPECT_EQ(in, inCopy, "all_of modified input sequence");
+    if (n > 0)
+    {
+        // A single miss in the last element
+        in[n - 1] = spike;
+        Invoke<6>()(test_all_of<T>(), in.begin(), in.end(), Parity<T>(1), false);
+        in[n - 1] = inCopy[n - 1];
+
+        // Sprinkle in a miss
+        in[2 * n / 3] = spike;
+        Invoke<2>()(test_all_of<T>(), in.begin(), in.end(), Parity<T>(1), false);
+        Invoke<3>()(test_all_of<T>(), in.cbegin(), in.cend(), Parity<T>(1), false);
+
+        // Sprinkle in a few more misses
+        in[n / 2] = spike;
+        in[n / 3] = spike;
+        Invoke<4>()(test_all_of<T>(), in.begin(), in.end(), Parity<T>(1), false);
+        Invoke<5>()(test_all_of<T>(), in.cbegin(), in.cend(), Parity<T>(1), false);
+    }
+}
+
 template <typename T>
 void
 test(size_t bits)
 {
     for (size_t n = 0; n <= 100000; n = n <= 16 ? n + 1 : size_t(3.1415 * n))
-    {
-
-        // Sequence of odd values
-        Sequence<T> in(n, [n, bits](size_t) { return T(2 * HashBits(n, bits - 1) ^ 1); });
-
-        // Even value, or false when T is bool.
-        T spike = 0;
-        if constexpr (!std::is_same_v<T, bool>)
-            spike = 2 * HashBits(n, bits - 1);
-        Sequence<T> inCopy(in);
-
-        invoke_on_all_policies<0>()(test_all_of<T>(), in.begin(), in.end(), Parity<T>(1), true);
-        invoke_on_all_policies<1>()(test_all_of<T>(), in.cbegin(), in.cend(), Parity<T>(1), true);
-        EXPECT_EQ(in, inCopy, "all_of modified input sequence");
-        if (n > 0)
-        {
-            // Sprinkle in a miss
-            in[2 * n / 3] = spike;
-            invoke_on_all_policies<2>()(test_all_of<T>(), in.begin(), in.end(), Parity<T>(1), false);
-            invoke_on_all_policies<3>()(test_all_of<T>(), in.cbegin(), in.cend(), Parity<T>(1), false);
-
-            // Sprinkle in a few more misses
-            in[n / 2] = spike;
-            in[n / 3] = spike;
-            invoke_on_all_policies<4>()(test_all_of<T>(), in.begin(), in.end(), Parity<T>(1), false);
-            invoke_on_all_policies<5>()(test_all_of<T>(), in.cbegin(), in.cend(), Parity<T>(1), false);
-        }
-    }
+        test_size<invoke_on_all_policies, T>(n, bits);
+#if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
+    // Exceeds the single work-group path of the SYCL backend; too slow to run on host policies
+    test_size<invoke_on_all_hetero_policies, T>(early_exit_test_big_n, bits);
+#endif
 }
 
 struct test_non_const

@@ -49,6 +49,11 @@ constexpr std::size_t scan_test_max_n_cpu = 32000;
 constexpr std::size_t scan_test_set_max_n_cpu = 24000;
 constexpr std::size_t scan_test_unique_max_n_cpu = 32000;
 
+// Size for early exit tests (find, any_of, ...) on device policies: exceeds the SYCL backend's single work-group path
+// and is a multiple of 4, so early_exit_test_big_n + k ends the vectorized search with a partial vector of k elements.
+// Tests of the same path use different k.
+constexpr std::size_t early_exit_test_big_n = (std::size_t{1} << 18) + 36;
+
 inline std::size_t
 get_scan_test_max_n()
 {

@@ -153,8 +153,11 @@ test_usm_and_buffer()
     using ValueType = std::int32_t;
     PRINT_DEBUG("test_equal");
     test2buffers<alloc_type, test_equal<ValueType>>();
+    // Exceeds the single work-group path of the SYCL backend, so the vectorized search runs
+    test2buffers_at<alloc_type, test_equal<ValueType>>(TestUtils::early_exit_test_big_n + 2);
     PRINT_DEBUG("test_equal_structured_binding");
     test2buffers<alloc_type, test_equal_structured_binding<ValueType>>();
+    test2buffers_at<alloc_type, test_equal_structured_binding<ValueType>>(TestUtils::early_exit_test_big_n + 3);
 }
 #endif // TEST_DPCPP_BACKEND_PRESENT
 
