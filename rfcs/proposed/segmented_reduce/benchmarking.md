@@ -595,6 +595,13 @@ Rules for the shared infrastructure:
   `seggen`.
 - **Unsupported fields.** Reject unsupported fields rather than silently ignoring them.
 
+**Benchmark points.** A benchmark point (a point) is one measured configuration: the overload (offsets or fixed-length),
+the layout of the segments (a preset of the offsets generator with its N, the pair (L, M), or a real file), the type of
+the values, the operation and the type of the offsets (by default `float` values, addition and 32-bit offsets, [Section
+5.4](#54-measurement-methodology)), the device and the cache state. A point gives one reported result, the median of its
+calls ([Appendix F.1](benchmarking_methodology.md#f1-measurement-protocol)), and has an identifier, e.g.
+`offsets/narrow_1024/N=2^17` or `fixed/L=39/M=49152`. A line of a configuration file stands for one or several points.
+
 Examples of configurations of the offsets benchmark:
 
 ```text
