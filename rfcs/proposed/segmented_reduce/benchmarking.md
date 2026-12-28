@@ -1648,12 +1648,14 @@ fixed before the measurement:
   device as the reference regression.
 - **Missed.** At least one relevant point exists, all relevant comparisons are conclusive, and none detects the
   qualifying reference regression: a missed regime.
-- **Inconclusive.** The reference result is inconclusive, or no relevant point detects the qualifying reference
-  regression and at least one relevant comparison remains inconclusive; it is recorded separately and counts as neither
-  detected nor missed.
+- **Inconclusive.** No relevant point detects the qualifying reference regression, and at least one relevant comparison
+  remains inconclusive; it counts as neither detected nor missed. An inconclusive measurement on the reference workload
+  is not an outcome of this list: it establishes no qualifying regression.
 
-The report gives the coverage gaps by reference workload and the detection outcomes by qualifying reference regression:
-the numbers of the regressions detected, missed and inconclusive.
+Report the coverage gaps by reference workload. Count the inconclusive reference measurements separately and exclude
+them from the number of qualifying reference regressions. For each qualifying reference regression, record whether a
+relevant core benchmark point was available, and report the regressions without a relevant point separately. For the
+other regressions, report how many were detected, how many were missed and how many had inconclusive detection results.
 
 **Fixed-length part of the core benchmark.** Validate the fixed-length part of the core benchmark independently using
 documented (L, M) anchors and selected length, segment-count and boundary sweeps. Verify that the core benchmark detects
