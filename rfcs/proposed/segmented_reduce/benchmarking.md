@@ -132,12 +132,18 @@ The [initial core benchmark](#531-proposed-core-benchmark-inputs) is the small s
 regression checks: 68 benchmark points ([Section 5.1](#51-benchmark-architecture)), 41 for the offset-based overload and
 27 for the fixed-length overload. The points of the offset-based overload are selected by the 12 layout kinds found in a
 collection of 2,904 matrices ([Table 7](#table-7)) and by the size tier of the input ([Section
-4.4](#44-length-classes-and-size-tiers)): about 90 % of these matrices have a point of their size tier with similar
-segment lengths ([Section 5.3.7](#537-core-benchmark-coverage-and-limitations)). Extended workloads probe additional
-regimes ([Section 5.3.8](#538-extended-and-real-data-coverage)). The [validation study](#63-benchmark-validation)
-assesses how the selected workloads respond to implementation changes. An optional comparison with reference inputs,
-real matrices of every layout kind ([Appendix B.4](#b4-reference-inputs-by-layout-kind)), checks whether the core
-benchmark detects the regressions observed on them.
+4.4](#44-length-classes-and-size-tiers)). Extended workloads probe additional regimes ([Section
+5.3.8](#538-extended-and-real-data-coverage)). The [validation study](#63-benchmark-validation) assesses how the
+selected workloads respond to implementation changes. An optional comparison with reference inputs, real matrices of
+every layout kind ([Appendix B.4](#b4-reference-inputs-by-layout-kind)), checks whether the core benchmark detects the
+regressions observed on them.
+
+Two measures describe how much of the collection the offset-based points cover. Under the proposed criterion (the same
+size tier and a limit on the distance between the two layouts, [Appendix H.1](#h1-method)) they represent 90.4 % of the
+eligible problems, the distinct problems of the collection with at least 256 elements. The represented problems contain
+30.5 % of the elements of all eligible problems, because a few very large graphs dominate the element count. [Table
+21](#table-21) reports both measures. Neither estimates how often applications call oneDPL or which fraction of the
+regressions the benchmark detects ([Section 5.3.7](#537-core-benchmark-coverage-and-limitations)).
 
 The primary metric is the completed-call latency: the elapsed time measured on the host from the start of an algorithm
 call until its completion. Results are reported for individual workloads and for workload families (groups of similar
