@@ -978,11 +978,12 @@ For a discrete uniform distribution on [a,b], the mean is `(a+b)/2` and the vari
   representative intermediate scale, not a fit to either example. ([S9][s9], [S10][s10])
 - **Presets from the collection.** Four presets follow the cells of the SuiteSparse Matrix Collection ([Table
   6](#table-6), [Appendix H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier)). broad_8
-  ([1,15], mean 8, CV 0.540) has the typical length of class S in the tiers I and II: the element-weighted median
-  lengths of the cells I-S and II-S are 8 and 12. short_mix (2:12, 4:18, 16:2; mean 4, CV 0.810) is a mixed layout of
+  ([1,15], mean 8, CV 0.540) has the typical length of class S in the tiers I and II: its element-weighted median is 11,
+  between those of the cells I-S and II-S, 8 and 12. short_mix (2:12, 4:18, 16:2; mean 4, CV 0.810) is a mixed layout of
   class T with 25 % of its elements in class S, like most mixed matrices of class T (219 of 230 combine only T and S).
   narrow_8192 ([6144,10240], mean 8192, CV 0.144) and broad_8192 ([1,16383], mean 8192, CV 0.577) are layouts of class D
-  without a dominant segment, near the median lengths of the cells II-D and III-D (about 6,100 and 10,000).
+  without a dominant segment; their element-weighted medians, 8,444 and 11,585, are within a factor of 1.4 of those of
+  the cells II-D and III-D (about 6,100 and 10,000).
 
 An empty share of 3/16 = 18.75 % lies within the observed 11.1-19.3 % range and allows exact counts. The high-empty
 model uses 13/16 = 81.25 % and mean 0.25, close to the observed CMS example, not an exact fit. ([S4][s4], [S5][s5],
