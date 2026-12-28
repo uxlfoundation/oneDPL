@@ -1361,6 +1361,17 @@ and [Section 5.3.6](#536-fixed-length-segments-parameters-and-core-benchmark-sel
 | Real layouts | Run the original reference layouts and the reference inputs by cell ([Table B1](#table-b1)), which add the tiers I and II; both are loaded from files ([Appendix B.1](#b1-file-format-of-the-segments)); keep the checksums of the data and the records of their license and origin |
 | Type / operation | Selected mixed precision, wider types and nontrivial operations motivated by #2902. ([S1][s1]) |
 
+**Element shares at a fixed mean.** broad_8, shifted and multi_scale are compared at the same N and M (8,192 segments at
+N = 2<sup>16</sup> and 2,097,152 at 2<sup>24</sup>). All three have the mean length 8 and are in class S by their
+analytical element-weighted medians (11, 16 and 16), but they spread their elements differently over the length classes
+([Table C1](#table-c1)): shifted approximates the shares of the range 0-4 of `web-Google` (56.25 % of the segments,
+14.06 % of the elements) without its empty segments and its small tail, and multi_scale puts elements into all four
+length classes, a stress case, not a fit of com-Youtube. For each N, run the same implementation change on the same
+device with the same input values, types, operation, ordering, seeds and cache mode, and compare the ratio of the old
+time to the new time of each preset with that of broad_8 by the criteria of noise and of practical significance of
+[Section 6.3.1](#631-validation-of-the-core-benchmark-coverage). A longer absolute time alone does not establish a
+coverage gap.
+
 How to proceed with the extended set:
 
 - **Start small.** There is no requirement to implement every optional control up front. Start with the primitives
