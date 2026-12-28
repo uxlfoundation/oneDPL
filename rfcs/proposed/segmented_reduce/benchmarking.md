@@ -1598,7 +1598,7 @@ needed. The text after the table says what counts as validated coverage.
 | 2. Baseline runs | Stable timings and the measured elapsed time of the benchmark suite on the supported devices |
 | 3. Real-data validation (optional) | Where the real files are available, compare the ratios of the old time to the new time on the original reference layouts, on the reference inputs by cell ([Table B1](#table-b1)) and on the synthetic families; investigate regressions or performance regimes not reproduced by the core benchmark |
 | 4. Optimization experiments | Evaluate implementation alternatives or disable optional optimizations; record which workloads distinguish them |
-| 5. Review the benchmark suite | Add or replace points if they expose a practically relevant missed behavior; remove redundant points only with evidence |
+| 5. Review the benchmark suite | Add or replace points for the coverage gaps and the missed regimes of practical relevance; remove redundant points only with evidence |
 
 The validation target is **coverage of performance behavior**, not a requirement for a synthetic point to match the
 absolute runtime of a particular real layout. A similar response to a change (the ratio of the old time to the new time)
@@ -1621,26 +1621,34 @@ The terms and the scope of this requirement are the following:
 - **Reference workload.** A reference workload is one of the original reference layouts or of the reference inputs by
   cell of step 3 ([Appendix B](#appendix-b-real-data-files)); its size tier and length class give its cell ([Table
   5](#table-5)).
-- **Relevant core benchmark point.** A core benchmark point is relevant when it is in the cell of the reference workload
-  ([Table 16](#table-16), [Table 19](#table-19)) or when its preset covers one of the families to which the workload
-  belongs ([Table E2](benchmarking_real_uses.md#table-e2) lists the reference inputs and the presets of every family).
-- **Missed regime.** A reference workload without such a point shows a regime that the core benchmark misses and leads
-  to step 5.
+- **Relevant core benchmark point.** Before the measurement, identify for each reference workload and change under test
+  its relevant core benchmark points: points of the same overload that vary or hold the workload property under
+  investigation. The size tier and the length class of the workload ([Table 16](#table-16), [Table 19](#table-19)) and
+  its families ([Table E2](benchmarking_real_uses.md#table-e2)) select the candidates; membership in the same cell alone
+  does not establish relevance. For example, for the contiguous run of empty rows of `cop20k_A` the relevant points are
+  the two orderings of empty_pair, not fixed_64, although all of them are in the cell III-S.
+- **Coverage gap and missed regime.** A reference workload without a relevant core benchmark point is a coverage gap; a
+  qualifying regression that the relevant points do not detect is a missed regime. Both lead to step 5.
 - **Scope.** This is a requirement on the validation of the coverage, not an automated acceptance gate; the regression
   policy of [Section 6.2](#62-regression-policy) is unchanged.
 
-Report this check by its outcomes, with the criteria of practical significance and of noise fixed before the results are
-interpreted:
+Report this check by its outcomes, with the relevant points and the criteria of practical significance and of noise
+fixed before the measurement:
 
+- **Coverage gap.** No relevant core benchmark point exists for the reference workload and the change: record the gap
+  separately and review the selection in step 5.
 - **No opportunity.** No tested change causes a qualifying regression on a reference workload: the detection coverage is
   untested for that scope, not validated.
-- **Detected.** A qualifying regression on a reference workload has a counterpart on a relevant core benchmark point.
-- **Missed.** A qualifying regression has no such counterpart: a missed regime.
-- **Inconclusive.** The comparison on the reference workload or on the core benchmark point is inconclusive; it is
-  recorded separately and counts as neither detected nor missed.
+- **Detected.** At least one relevant core benchmark point shows a qualifying regression for the same change on the same
+  device as the reference regression.
+- **Missed.** At least one relevant point exists, all relevant comparisons are conclusive, and none detects the
+  qualifying reference regression: a missed regime.
+- **Inconclusive.** The reference result is inconclusive, or no relevant point detects the qualifying reference
+  regression and at least one relevant comparison remains inconclusive; it is recorded separately and counts as neither
+  detected nor missed.
 
-The report gives the number of qualifying reference regressions, the number detected by relevant core benchmark points,
-the number missed and the number of inconclusive comparisons.
+The report gives the coverage gaps by reference workload and the detection outcomes by qualifying reference regression:
+the numbers of the regressions detected, missed and inconclusive.
 
 **Fixed-length part of the core benchmark.** Validate the fixed-length part of the core benchmark independently using
 documented (L, M) anchors and selected length, segment-count and boundary sweeps. Verify that the core benchmark detects
