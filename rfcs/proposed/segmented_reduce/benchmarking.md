@@ -476,10 +476,11 @@ four groups ([Section 5.3.5](#535-offset-based-segments), [Section
 
 *Figure 5. The SuiteSparse Matrix Collection on the plane of the data length N (horizontal) and the segment length, the
 element-weighted median row length (vertical), with the edges of the size ranges and of the length ranges of [Table
-5](#table-5): one point per matrix, the 16 reference inputs, the core benchmark points of the offsets and of the
-fixed-length benchmarks, and the four groups. No layout lies above the diagonal, where a segment would be longer than
-the input. Both axes are log10. ([S4][s4]) [Open the figure](figures/data_and_segment_lengths.svg?raw=true) to see the
-value under the mouse pointer for the reference inputs, the benchmark points and the groups.*
+5](#table-5): one point per matrix, the 16 reference inputs, the 43 reference inputs by layout kind ([Appendix
+B.4](#b4-reference-inputs-by-layout-kind)), the core benchmark points of the offsets and of the fixed-length benchmarks,
+and the four groups. No layout lies above the diagonal, where a segment would be longer than the input. Both axes are
+log10. ([S4][s4]) [Open the figure](figures/data_and_segment_lengths.svg?raw=true) to see the value under the mouse
+pointer for the reference inputs, the benchmark points and the groups.*
 
 **Layout kinds.** The length class of a layout tells where half of its elements lie; its layout kind ([Figure
 2](#figure-2)) tells which classes hold its segments and which hold its elements. A cell of the map does not fix the
