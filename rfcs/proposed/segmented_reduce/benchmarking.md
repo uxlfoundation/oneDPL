@@ -302,6 +302,23 @@ percentage-point precision. Bars and lines may not sum to exactly 100 % due to r
 variation within a range. [Open the figure](figures/significant_distributions.svg?raw=true) to see the value under the
 mouse pointer.*
 
+The bars count the segments of every length range, and the line the elements in them: every segment costs its boundary
+and its output, every element a read. The examples show five patterns, which can overlap:
+
+- **Concentrated lengths.** In `conf5_4-8x8-05` and `shipsec1` all segments and elements are in the range 5-128; the
+  ranges do not tell a fixed length from a narrow distribution inside one range.
+- **Very short or empty segments.** All segments of the CMS fat jets are in the range 0-4, and 92.2 % of them are empty
+  ([Table 3](#table-3)); the range does not tell empty segments from segments of 1 to 4 elements.
+- **A shift toward longer segments.** In `web-Google` the range 0-4 holds 56.7 % of the segments but only 14.3 % of the
+  elements, and the range 5-128 holds 85.4 % of the elements.
+- **A long tail over several ranges.** In the degrees of com-Youtube the segments longer than 128 are 0.4 % of the
+  segments and hold 26.5 % of the elements.
+- **A dominant segment.** In the connected components of web-Google one component holds 97.7 % of the elements; this
+  layout is not the row lengths of `web-Google` above.
+
+Neither share measures the time: whether two layouts respond differently to a change of the implementation is for the
+measurements to show ([Section 6.3](#63-benchmark-validation)).
+
 What this means for the oneDPL benchmarks:
 
 - **Regular lengths.** The classes of fixed or nearly fixed length and of narrow lengths motivate the fixed and
