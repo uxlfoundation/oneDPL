@@ -1346,9 +1346,10 @@ measurement, and names the known gaps.
 - **Coverage of the collection.** A benchmark point represents a matrix if both belong to the same size tier and the
   distance d between their layouts is at most 1 ([Appendix H.1](#h1-method)). The points of the offsets benchmark
   represent 2,231 of the 2,467 distinct problems of the collection with at least 256 elements (90.4 %, [Table
-  21](#table-21)). If the numbers of elements N must also be within a factor of four, they represent 2,093 (84.8 %).
-  [Appendix H.7](#h7-selection-of-the-core-benchmark-points) gives the numbers for every preset and compares them with
-  the best selection of 41 points.
+  21](#table-21)). If the numbers of elements N must also be within a factor of four, they represent 2,093 (84.8 %). The
+  shares depend on the limit of d: 79.4 % of the problems are represented at 0.75 and 94.5 % at 1.25 ([Table
+  H9](#table-h9)). [Appendix H.7](#h7-selection-of-the-core-benchmark-points) gives the numbers for every preset and
+  compares them with the best selection of 41 points.
 - **Empirical check.** The validation of [Section 6.3.1](#631-validation-of-the-core-benchmark-coverage), where step 3
   is run, tests the claim on the reference inputs; the sensitivity study of [Section
   6.3.2](#632-sensitivity-and-redundancy-study) tests it on several implementation variants, and for the fixed-length
@@ -2860,6 +2861,32 @@ tail_64  (kind 12): elements in S >= 12, W >= 15, D >= 15
   of every preset. The presets are within 0.4 % of the proved least values of [Table H8](#table-h8), except tail_64 with
   4.1 %, whose first run was stopped by the time limit. Their distances d to the median profile of their kind are 0.42,
   0.28, 0.64, 0.40 and 0.48 octaves.
+
+**Sensitivity to the limit of the distance.** [Table H9](#table-h9) repeats the count for other limits of d. The 2,467
+problems, the size tiers and the sets of layouts stay the same, so the table shows the effect of the definition alone.
+
+<a id="table-h9"></a>**Table H9. Represented problems by the limit of the distance d.** One row per limit: for each set
+of layouts the share of the 2,467 problems that it represents, and in parentheses the share of the layout kind that it
+represents least. The last column adds the condition that N is within a factor of four.
+
+| d at most | 15 real inputs of [Appendix A](#appendix-a-statistics-and-full-distributions-of-16-well-known-inputs) | 43 reference inputs of [Appendix B.4](#b4-reference-inputs-by-layout-kind) | 41 points | 41 points, N within a factor of four |
+|---:|---:|---:|---:|---:|
+| 0.5 | 16.4 % (0 %, kinds 7, 11 and 12) | 47.5 % (17.9 %, kind 7) | 37.7 % (0 %, kinds 8, 11 and 12) | 32.2 % |
+| 0.75 | 25.1 % (0 %, kinds 7 and 12) | 74.2 % (39.3 %, kind 7) | 79.4 % (0 %, kind 8) | 73.2 % |
+| 1 | 30.0 % (0 %, kinds 7 and 12) | 86.7 % (60.7 %, kind 7) | 90.4 % (13.0 %, kind 8) | 84.8 % |
+| 1.25 | 32.5 % (0 %, kind 7) | 93.3 % (64.3 %, kind 7) | 94.5 % (26.1 %, kind 8) | 90.0 % |
+| 1.5 | 33.2 % (0 %, kind 7) | 96.7 % (65.2 %, kind 8) | 97.4 % (47.1 %, kind 12) | 93.0 % |
+
+- **The limit sets the level.** Between the limits 0.75 and 1.5 the share of the 41 points rises from 79.4 % to 97.4 %.
+  The limit of one octave is a convention of this RFC, so a share has a meaning only together with its limit.
+- **The order of the sets changes at 0.5.** There the 43 inputs represent more problems than the points (1,173 against
+  930). The kinds 1 and 3 account for 175 of the 243 problems: their segments have few elements, so one element more or
+  less is a large step on the axis, and other real matrices match such lengths more closely than the presets. From 0.75
+  on the points represent more problems, because of the most frequent kind 5 (263 problems more at 0.75).
+- **Rare kinds.** At every limit the 43 inputs represent their least represented kind better than the points represent
+  theirs.
+- **The 15 real inputs.** All of them are in tier III, which holds 37.5 % of the problems, so no limit can bring them
+  above this share.
 
 What this means for the oneDPL benchmarks:
 
