@@ -1123,6 +1123,21 @@ H](#appendix-h-the-suitesparse-matrix-collection-by-length-class-and-size-tier))
   secondary.
 - **Real data.** [Table E2](benchmarking_real_uses.md#table-e2) maps the families of real data to these presets.
 
+**Profiles of the presets.** The presets are compared with the reference workloads by both shares:
+
+- **Two profiles.** For every offsets layout compute the shares of the segments and of the elements in the length ranges
+  of [Figure 2](#figure-2), from the realized lengths after the corrections of the generator, and record the share of
+  empty segments and the share of the elements in the largest segment. Compare these profiles with the reference
+  distributions of [Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members). The ordering
+  pair of empty_pair stays: the order of the segments changes neither profile.
+- **The range 0-4.** The presets already move elements out of the shortest range: it holds 93.75 % of the segments and
+  75.00 % of the elements of short_mix, 93.75 % and 46.88 % of short_tail and 69.71 % and 34.86 % of extreme_tail,
+  against 56.7 % and 14.3 % of `web-Google`.
+- **From a difference to a point.** A difference selects an extended experiment ([Section
+  5.3.8](#538-extended-and-real-data-coverage)). A core point is added or replaced only by the review of [Section
+  6.3](#63-benchmark-validation), when the experiment shows a practically significant response that the existing points
+  miss, at an acceptable cost.
+
 The same shapes are grouped in four ways in this document, each for its own purpose:
 
 - **Classes of [Section 4.2](#42-classes-of-the-reference-distributions-and-their-typical-members).** They group the
