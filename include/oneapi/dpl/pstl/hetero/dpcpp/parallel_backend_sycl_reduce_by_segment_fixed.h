@@ -432,7 +432,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         const bool __is_gpu = __q.get_device().is_gpu();
 
         using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
-        if (__try_segmented_reduce_on_gpu<_Acc, _InRange, _BinaryOperation>(
+        if (__try_reduce_on_gpu<_Acc, _InRange, _BinaryOperation>(
                 __q, __is_gpu, __layout.__input_size, __layout.__num_segments, [&](auto __sizes, auto __n, auto __m) {
                     using _Index = decltype(__n);
                     const __segmented_reduce_fixed_layout<_Index> __indexed{__n, _Index(__layout.__length), __m};
