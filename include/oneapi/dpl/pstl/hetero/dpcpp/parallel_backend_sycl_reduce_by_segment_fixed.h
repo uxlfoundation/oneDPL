@@ -396,7 +396,7 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                    const std::uint32_t __units, const _Load __load) const
     {
         auto&& __first = __load(__lane < __units ? __lane : 0);
-        _Acc __acc = __lane == 0 ? __reduce_pair<_Acc>(__init, __first, __binary_op) : _Acc(__first);
+        _Acc __acc = __reduce_init_lane(__lane, __init, __first, __binary_op);
         __acc = __fold_strided(__acc, __lane + __sg_size, __units, __sg_size, __load, __binary_op);
         return __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc, std::min(__units, __sg_size), __binary_op);
     }
@@ -421,8 +421,8 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
             const std::uint32_t __unit = __lane < __units ? __lane : 0;
             auto&& __first0 = __load(__unit);
             auto&& __first1 = __load(__units + __unit);
-            _Acc __acc0 = __lane == 0 ? __reduce_pair<_Acc>(__init, __first0, __binary_op) : _Acc(__first0);
-            _Acc __acc1 = __lane == 0 ? __reduce_pair<_Acc>(__init, __first1, __binary_op) : _Acc(__first1);
+            _Acc __acc0 = __reduce_init_lane(__lane, __init, __first0, __binary_op);
+            _Acc __acc1 = __reduce_init_lane(__lane, __init, __first1, __binary_op);
             for (std::uint32_t __u = __lane + __sg_size; __u < __units; __u += __sg_size)
             {
                 auto&& __x0 = __load(__u);
