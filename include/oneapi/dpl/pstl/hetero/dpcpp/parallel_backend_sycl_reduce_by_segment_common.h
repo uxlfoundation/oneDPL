@@ -284,7 +284,7 @@ inline constexpr bool __has_pointer_begin_v<
     _Range, std::enable_if_t<std::is_pointer_v<decltype(std::declval<const _Range&>().begin())>>> = true;
 
 // Whether lanes may load the input in vectors of up to 16 bytes: a pointer input of an arithmetic type of 1, 2, 4 or 8
-// bytes, where sycl::vec::load works
+// bytes
 template <typename _InRange>
 constexpr bool
 __may_load_vectors()
@@ -478,6 +478,7 @@ struct __reduce_vector_loader
     {
         constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
         sycl::vec<_T, __vector_width> __values;
+        static_assert(std::is_trivially_copyable_v<_T> && std::is_trivially_copyable_v<decltype(__values)>);
         // Not sycl::vec::load: it may read the elements one by one, and the compiler does not always merge the reads
         std::memcpy(&__values, __builtin_assume_aligned(__data + __vector_width * __vector_index, sizeof(__values)),
                     sizeof(__values));
