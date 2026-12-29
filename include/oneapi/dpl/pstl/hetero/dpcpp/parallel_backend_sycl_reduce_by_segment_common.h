@@ -239,7 +239,8 @@ struct __segmented_reduce_chunk_brick
         // GPU paths
         _Acc __start = __init;
         if (!__is_first_chunk)
-            __start = std::invoke(__binary_op, __input[__chunk_begin], __input[__chunk_begin + 1]);
+            __start = oneapi::dpl::__internal::__invoke_binary_op<_Acc>(__binary_op, __input[__chunk_begin],
+                                                                        __input[__chunk_begin + 1]);
 
         __chunk_partials[__idx] = __serial_accumulate<_Acc>(__input, __chunk_begin + (__is_first_chunk ? 0 : 2),
                                                             __chunk_end, std::move(__start), __binary_op);
@@ -450,7 +451,8 @@ template <typename _Acc, typename _T1, typename _T2, typename _BinaryOperation>
 _Acc
 __reduce_pair(_T1&& __a, _T2&& __b, _BinaryOperation __binary_op)
 {
-    return std::invoke(__binary_op, std::forward<_T1>(__a), std::forward<_T2>(__b));
+    return oneapi::dpl::__internal::__invoke_binary_op<_Acc>(__binary_op, std::forward<_T1>(__a),
+                                                             std::forward<_T2>(__b));
 }
 
 // Op on four values as they are, as two pairs whose results are accumulators; as the arguments of the call, all four

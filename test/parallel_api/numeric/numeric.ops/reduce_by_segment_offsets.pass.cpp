@@ -238,6 +238,10 @@ struct bit_set
     operator std::uint64_t() const { return bits; }
 };
 
+struct reference_minimum : oneapi::dpl::minimum<std::int64_t>
+{
+};
+
 struct bit_set_union
 {
     static std::uint64_t
@@ -1025,6 +1029,15 @@ main()
     test_counting_input<18>();
     test_narrow_counting_input<19>();
     test_small_types<20>();
+
+    test_segments<27, int, std::int64_t, int, int>(
+        std::int64_t{5}, oneapi::dpl::minimum<std::int64_t>{}, [](std::size_t i) { return int(i % 101) - 50; },
+        std::int64_t{-100});
+    test_segments<28, int, std::int64_t, int, int>(
+        std::int64_t{-5}, oneapi::dpl::maximum<std::int64_t>{}, [](std::size_t i) { return int(i % 101) - 50; },
+        std::int64_t{-100});
+    test_segments<29, int, std::int64_t, int, int>(
+        std::int64_t{5}, reference_minimum{}, [](std::size_t i) { return int(i % 101) - 50; }, std::int64_t{-100});
 
     // The tests of the paths call the algorithm with the same types: one call number lets them share its kernels
     test_boundaries<21>();

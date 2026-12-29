@@ -1334,6 +1334,18 @@ __clamp_to_size_and_cast(_Tp __value, _Size __n)
     return static_cast<_ResultT>(std::min<_Common>(std::max<_Tp>(__value, 0), __n));
 }
 
+// Convert a reference result before temporaries made by argument conversions expire. Calling a function object
+// through std::invoke would destroy those temporaries before the caller can convert the returned reference.
+template <typename _Result, typename _BinaryOperation, typename _T1, typename _T2>
+_Result
+__invoke_binary_op(_BinaryOperation& __binary_op, _T1&& __a, _T2&& __b)
+{
+    if constexpr (std::is_member_pointer_v<std::decay_t<_BinaryOperation>>)
+        return std::invoke(__binary_op, std::forward<_T1>(__a), std::forward<_T2>(__b));
+    else
+        return __binary_op(std::forward<_T1>(__a), std::forward<_T2>(__b));
+}
+
 // Folds the elements [__begin, __end) of a random access iterator or a range from left to right into an accumulator
 // made from the initial value, as std::accumulate does; an empty range gives the initial value converted to the
 // accumulator type
@@ -1345,7 +1357,7 @@ __serial_accumulate(const _Source& __src, _Index __begin, _Index __end, _InitTyp
 
     _ONEDPL_PRAGMA_UNROLL_BY(16)
     for (; __begin < __end; ++__begin)
-        __acc = std::invoke(__binary_op, std::move(__acc), __src[__begin]);
+        __acc = __invoke_binary_op<_Acc>(__binary_op, std::move(__acc), __src[__begin]);
 
     return __acc;
 }
