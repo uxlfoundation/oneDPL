@@ -178,7 +178,12 @@ struct forced_lane_tuning : h::__segmented_reduce_lane_tuning
 // Exercise a segment shorter than the actual sub-group even on devices whose sub-groups have fewer than 64 lanes.
 struct short_lane_tuning : forced_lane_tuning
 {
-    static constexpr std::size_t __max_lane_length = 1;
+    template <typename _Size>
+    static constexpr bool
+    __is_short_enough_for_lane(_Size __length)
+    {
+        return __length <= _Size(1);
+    }
 };
 
 // No work-item per segment
