@@ -98,36 +98,28 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
         const sycl::nd_range<1> __range(sycl::range<1>(__num_work_groups * __work_group_size),
                                         sycl::range<1>(__work_group_size));
         const std::size_t __length_cap = _Tuning::__max_segment_length(__input_size);
-        // The cap of the capped kernel, which runs only for a cap below the input size
-        const _Size __length_cap_size = _Size(std::min<std::size_t>(__length_cap, __input_size));
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, std::size_t(__input_size), __length_cap, [&](sycl::handler& __cgh, auto __flag_acc) {
+            __run(__q, __range, __input_size, __length_cap, [&](sycl::handler& __cgh, auto __raise_flag) {
                 oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
 
                 return [=, *this](sycl::nd_item<1> __item)
                            [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
-                               if constexpr (std::is_null_pointer_v<decltype(__flag_acc)>)
-                                   __reduce_segment(__item, __segments_per_work_group, __input, __offsets, __result,
-                                                    __input_size, __num_segments, __input_size, [] {});
-                               else
-                                   __reduce_segment(__item, __segments_per_work_group, __input, __offsets, __result,
-                                                    __input_size, __num_segments, __length_cap_size,
-                                                    [&] { __flag_acc.__data()[0] = true; });
+                               __reduce_segment(__item, __segments_per_work_group, __input, __offsets, __result,
+                                                __input_size, __num_segments, __raise_flag);
                            };
             });
     }
 
   private:
-    // Reduces the segment of this sub-group; if it is longer than __length_cap, only lane 0 calls __raise_flag.
+    // Reduces the segment of this sub-group; if it is longer than the cap of __raise_flag, only lane 0 calls it.
     // Sub-groups beyond the segments of their work-group idle
-    template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size, typename _RaiseFlag>
+    template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size, typename _LengthGuard>
     void
     __reduce_segment(const sycl::nd_item<1> __item, const std::uint32_t __segments_per_work_group,
                      const _InRange __input, const _OffsetRange __offsets, const _OutRange __result,
-                     const _Size __input_size, const _Size __num_segments, const _Size __length_cap,
-                     const _RaiseFlag __raise_flag) const
+                     const _Size __input_size, const _Size __num_segments, const _LengthGuard __raise_flag) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
 
@@ -151,7 +143,7 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
         }
 
         // Left to the flat path
-        if (__end - __begin > __length_cap)
+        if (__raise_flag.__exceeded_by(__end - __begin))
         {
             if (__lane == 0)
                 __raise_flag();
@@ -226,34 +218,28 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
         const sycl::nd_range<1> __range(sycl::range<1>(__num_work_groups * __work_group_size),
                                         sycl::range<1>(__work_group_size));
         const std::size_t __length_cap = _Tuning::__max_segment_length(__input_size);
-        // The cap of the capped kernel, which runs only for a cap below the input size
-        const _Size __length_cap_size = _Size(std::min<std::size_t>(__length_cap, __input_size));
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, std::size_t(__input_size), __length_cap, [&](sycl::handler& __cgh, auto __flag_acc) {
+            __run(__q, __range, __input_size, __length_cap, [&](sycl::handler& __cgh, auto __raise_flag) {
                 oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
 
                 return [=, *this](sycl::nd_item<1> __item)
                            [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
-                               if constexpr (std::is_null_pointer_v<decltype(__flag_acc)>)
-                                   __reduce_segments(__item, __input, __offsets, __result, __input_size, __num_segments,
-                                                     __input_size, [] {});
-                               else
-                                   __reduce_segments(__item, __input, __offsets, __result, __input_size, __num_segments,
-                                                     __length_cap_size, [&] { __flag_acc.__data()[0] = true; });
+                               __reduce_segments(__item, __input, __offsets, __result, __input_size, __num_segments,
+                                                 __raise_flag);
                            };
             });
     }
 
   private:
     // Reduces the segment of this work-item if it is short, then with the sub-group the long segments of its lanes;
-    // for one longer than __length_cap, only lane 0 calls __raise_flag
-    template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size, typename _RaiseFlag>
+    // for one longer than the cap of __raise_flag, only lane 0 calls it
+    template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size, typename _LengthGuard>
     void
     __reduce_segments(const sycl::nd_item<1> __item, const _InRange __input, const _OffsetRange __offsets,
                       const _OutRange __result, const _Size __input_size, const _Size __num_segments,
-                      const _Size __length_cap, const _RaiseFlag __raise_flag) const
+                      const _LengthGuard __raise_flag) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
 
@@ -297,7 +283,7 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
             const std::size_t __owner_segment = __dpl_sycl::__select_from_group(__sg, __segment, __owner);
 
             // Left to the flat path
-            if (__owner_length > __length_cap)
+            if (__raise_flag.__exceeded_by(__owner_length))
             {
                 if (__lane == 0)
                     __raise_flag();
