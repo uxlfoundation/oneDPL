@@ -38,6 +38,21 @@ namespace __par_backend_hetero
 
 // The paths of reduce_by_segment over segments given by a range of offsets, apart from the choice among them
 
+// The GPU paths may start a partial result by converting an input element to the accumulator. For different
+// arithmetic types this is only safe for known arithmetic, bitwise, logical and min/max operations.
+template <typename _Acc, typename _Input, typename _BinaryOperation>
+inline constexpr bool __can_use_segmented_reduce_gpu_v =
+    std::is_arithmetic_v<_Acc> && std::is_arithmetic_v<_Input> &&
+    (std::is_same_v<_Acc, std::remove_cv_t<_Input>> ||
+     oneapi::dpl::unseq_backend::__is_one_of_ops<
+         _BinaryOperation, _Acc, std::plus, sycl::plus, std::multiplies, sycl::multiplies, std::bit_and, sycl::bit_and,
+         std::bit_or, sycl::bit_or, std::bit_xor, sycl::bit_xor, std::logical_and, sycl::logical_and, std::logical_or,
+         sycl::logical_or, sycl::minimum, sycl::maximum>::value ||
+     oneapi::dpl::unseq_backend::__is_one_of_ops<_BinaryOperation, _Input, std::logical_and, sycl::logical_and,
+                                                 std::logical_or, sycl::logical_or>::value ||
+     std::is_same_v<_BinaryOperation, oneapi::dpl::minimum<_Acc>> ||
+     std::is_same_v<_BinaryOperation, oneapi::dpl::maximum<_Acc>>);
+
 // A zero-initialized value that kernels raise, with atomics or, for a flag, with plain stores of one value.
 // _ByAtomics selects where the kernels write it:
 // - true: the scratch, in device memory, as atomics on host USM may be unsupported; the host copies it out.

@@ -366,8 +366,8 @@ struct __parallel_reduce_by_segment_offsets
     }
 
   private:
-    // Arithmetic input and accumulator on a GPU that lists sub-group sizes: the sub-group, work-group or flat path,
-    // with 32-bit indices when they fit
+    // Compatible arithmetic input and accumulator on a GPU that lists sub-group sizes: the sub-group, work-group
+    // or flat path, with 32-bit indices when they fit
     template <typename _ExecutionPolicy, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size,
               typename _BinaryOperation>
     static bool
@@ -375,8 +375,8 @@ struct __parallel_reduce_by_segment_offsets
                         _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
                         const _Size __num_segments, const _Acc& __init, _BinaryOperation __binary_op)
     {
-        if constexpr (std::is_arithmetic_v<_Acc> &&
-                      std::is_arithmetic_v<oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>>)
+        if constexpr (__can_use_segmented_reduce_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
+                                                       _BinaryOperation>)
         {
             // As in reduce-then-scan, any non-empty list of sub-group sizes works; queried once per call
             const __segmented_reduce_sub_group_sizes __sub_group_sizes =

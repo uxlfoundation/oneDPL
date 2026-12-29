@@ -40,6 +40,8 @@
 #include <cstdint>    // std::int64_t, std::uint32_t, std::uint64_t
 #include <functional> // std::plus
 #include <string>     // std::string
+#include <tuple>      // std::tuple
+#include <type_traits> // std::conditional_t, std::is_same_v
 #include <utility>    // std::make_pair, std::move, std::pair
 #include <vector>     // std::vector
 
@@ -260,15 +262,16 @@ template <std::size_t CallNumber, typename WorkGroupTuning, typename SubGroupTun
 void
 check_reduce(std::vector<T> in, std::vector<Offset> offsets, Acc init, BinaryOp op, const std::string& message)
 {
-    auto policy = TestUtils::get_dpcpp_test_policy<CallNumber>();
+    auto policy = TestUtils::get_dpcpp_test_policy<CallNumber, std::tuple<T, Offset, Acc, BinaryOp>>();
     sycl::queue q = policy.queue();
     const std::size_t num_segments = offsets.size() - 1;
-    std::vector<Acc> expected(num_segments);
+    using Out = std::conditional_t<std::is_same_v<Acc, bool>, std::uint8_t, Acc>;
+    std::vector<Out> expected(num_segments);
     reduce_by_segment_offsets_serial(in.begin(), in.end(), offsets.begin(), num_segments, init, op, expected.begin());
 
     TestUtils::usm_data_transfer<sycl::usm::alloc::device, T> in_usm(q, in.begin(), in.end());
     TestUtils::usm_data_transfer<sycl::usm::alloc::device, Offset> offsets_usm(q, offsets.begin(), offsets.end());
-    TestUtils::usm_data_transfer<sycl::usm::alloc::device, Acc> out_usm(q, num_segments);
+    TestUtils::usm_data_transfer<sycl::usm::alloc::device, Out> out_usm(q, num_segments);
     {
         auto in_keep = oneapi::dpl::__ranges::__get_sycl_range<h::access_mode::read>();
         auto in_rng = in_keep(in_usm.get_data(), in_usm.get_data() + in.size());
@@ -281,7 +284,7 @@ check_reduce(std::vector<T> in, std::vector<Offset> offsets, Acc init, BinaryOp 
             oneapi::dpl::__internal::__device_backend_tag{}, policy, in_rng.all_view(), offsets_rng.all_view(),
             out_rng.all_view(), std::int64_t(in.size()), std::int64_t(num_segments), init, op);
     }
-    std::vector<Acc> result(num_segments);
+    std::vector<Out> result(num_segments);
     out_usm.retrieve_data(result.begin());
     EXPECT_EQ_N(expected.begin(), result.begin(), num_segments, ("wrong result from " + message).c_str());
 }
@@ -649,6 +652,94 @@ test_accumulator_type_first(Acc init, T big, T small)
         }
     }
 }
+
+template <typename T, typename Acc, typename BinaryOp>
+void
+test_standard_arithmetic_operation(Acc init, BinaryOp op, const std::vector<T>& pattern)
+{
+    static_assert(h::__can_use_segmented_reduce_gpu_v<Acc, T, BinaryOp>);
+    std::vector<T> in(4103);
+    for (std::size_t i = 0; i < in.size(); ++i)
+        in[i] = pattern[i % pattern.size()];
+    const std::vector<int> offsets{0, 0, 1, 3, 10, 43, 108, 621, 1027, 4103, 4110};
+    path_calls::flat = path_calls::sub_group = path_calls::work_group = path_calls::lane = 0;
+    check_reduce<17, forced_work_group_tuning, no_sub_group_tuning>(in, offsets, init, op,
+                                                                    "standard mixed-type work-group reduction");
+    check_reduce<18, no_work_group_tuning, forced_sub_group_tuning>(in, offsets, init, op,
+                                                                    "standard mixed-type sub-group reduction");
+    check_reduce<19, no_work_group_tuning, no_sub_group_tuning, forced_lane_tuning>(
+        in, offsets, init, op, "standard mixed-type lane reduction");
+    check_reduce<20, no_work_group_tuning, no_sub_group_tuning>(in, offsets, init, op,
+                                                                "standard mixed-type flat reduction");
+    const int calls = gpu_paths() ? 1 : 0;
+    EXPECT_TRUE(path_calls::flat == calls && path_calls::sub_group == calls && path_calls::work_group == calls &&
+                    path_calls::lane == calls,
+                "a standard mixed-type operation must retain the GPU paths");
+}
+
+template <template <typename> class Operation, typename T, typename Acc>
+void
+test_standard_operation_forms(Acc init, const std::vector<T>& pattern)
+{
+    test_standard_arithmetic_operation(init, Operation<Acc>{}, pattern);
+    test_standard_arithmetic_operation(init, Operation<void>{}, pattern);
+}
+
+void
+test_standard_arithmetic_operations()
+{
+    const std::vector<std::uint32_t> bits{0x80000001u, 0xaaaaaaaau, 0xffffffffu, 0x55555555u};
+    const std::uint64_t high_bit = std::uint64_t{1} << 40;
+    const std::vector<std::uint32_t> summands{1'900'000'000u, 1'800'000'000u, 3, 5};
+    test_standard_operation_forms<std::plus>(high_bit, summands);
+    test_standard_operation_forms<sycl::plus>(high_bit, summands);
+    const std::vector<std::uint32_t> factors{1, 1, 1, 1, 1, 1, 1, 2};
+    test_standard_operation_forms<std::multiplies>(std::uint64_t{3}, factors);
+    test_standard_operation_forms<sycl::multiplies>(std::uint64_t{3}, factors);
+    test_standard_operation_forms<std::bit_and>(high_bit | 0xffffffffu, bits);
+    test_standard_operation_forms<sycl::bit_and>(high_bit | 0xffffffffu, bits);
+    test_standard_operation_forms<std::bit_or>(high_bit, bits);
+    test_standard_operation_forms<sycl::bit_or>(high_bit, bits);
+    test_standard_operation_forms<std::bit_xor>(high_bit, bits);
+    test_standard_operation_forms<sycl::bit_xor>(high_bit, bits);
+    const std::vector<int> logical{0, -3, 5, 1};
+    test_standard_operation_forms<std::logical_and>(true, logical);
+    test_standard_operation_forms<sycl::logical_and>(true, logical);
+    test_standard_operation_forms<std::logical_or>(false, logical);
+    test_standard_operation_forms<sycl::logical_or>(false, logical);
+    test_standard_arithmetic_operation(true, std::logical_and<int>{}, logical);
+    test_standard_arithmetic_operation(true, sycl::logical_and<int>{}, logical);
+    test_standard_arithmetic_operation(false, std::logical_or<int>{}, logical);
+    test_standard_arithmetic_operation(false, sycl::logical_or<int>{}, logical);
+    const std::vector<int> extrema{-12, 7, 0, 21, -1};
+    test_standard_operation_forms<sycl::minimum>(std::int64_t{5}, extrema);
+    test_standard_operation_forms<sycl::maximum>(std::int64_t{-5}, extrema);
+    test_standard_arithmetic_operation(std::int64_t{5}, oneapi::dpl::minimum<std::int64_t>{}, extrema);
+    test_standard_arithmetic_operation(std::int64_t{-5}, oneapi::dpl::maximum<std::int64_t>{}, extrema);
+}
+
+void
+test_mixed_arithmetic_operation()
+{
+    path_calls::flat = path_calls::sub_group = path_calls::work_group = path_calls::lane = 0;
+    for (int length : {2, 65, 513, 32769})
+    {
+        std::vector<int> in(3 * length + 1, 40);
+        std::vector<int> offsets{0, 0, 1, length + 1, 2 * length + 1, 3 * length + 1, 3 * length + 5};
+        const bit_set_union<std::uint64_t> op;
+        check_reduce<12, forced_work_group_tuning, no_sub_group_tuning>(in, offsets, std::uint64_t{1}, op,
+                                                                        "mixed-type operation with work-group tuning");
+        check_reduce<13, no_work_group_tuning, forced_sub_group_tuning>(in, offsets, std::uint64_t{1}, op,
+                                                                        "mixed-type operation with sub-group tuning");
+        check_reduce<14, no_work_group_tuning, no_sub_group_tuning, forced_lane_tuning>(
+            in, offsets, std::uint64_t{1}, op, "mixed-type operation with lane tuning");
+        check_reduce<15, no_work_group_tuning, no_sub_group_tuning>(in, offsets, std::uint64_t{1}, op,
+                                                                    "mixed-type operation with flat tuning");
+    }
+    EXPECT_TRUE(path_calls::flat == 0 && path_calls::sub_group == 0 && path_calls::work_group == 0 &&
+                    path_calls::lane == 0,
+                "a mixed-type user operation must not take a path that converts input elements to partials");
+}
 #endif // TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
 
 int
@@ -663,6 +754,8 @@ main()
     test_sub_group_path();
     test_work_group_path();
     test_lane_path();
+    test_mixed_arithmetic_operation();
+    test_standard_arithmetic_operations();
 
     // The sum of two values exceeds 32 bits; 2^24 + 1 is not exact in float
     test_accumulator_type_first<5>(std::uint64_t{1}, std::uint32_t{4'000'000'000u}, std::uint32_t{3'000'000'000u});

@@ -242,35 +242,6 @@ struct reference_minimum : oneapi::dpl::minimum<std::int64_t>
 {
 };
 
-struct bit_set_union
-{
-    static std::uint64_t
-    bit(int i)
-    {
-        return std::uint64_t{1} << i;
-    }
-    bit_set
-    operator()(bit_set a, int b) const
-    {
-        return bit_set(a.bits | bit(b));
-    }
-    bit_set
-    operator()(int a, bit_set b) const
-    {
-        return bit_set(bit(a) | b.bits);
-    }
-    bit_set
-    operator()(int a, int b) const
-    {
-        return bit_set(bit(a) | bit(b));
-    }
-    bit_set
-    operator()(bit_set a, bit_set b) const
-    {
-        return bit_set(a.bits | b.bits);
-    }
-};
-
 // An integer accumulator made from a floating-point initial value: an empty segment gets the initial value converted
 // to the accumulator, so without its fraction
 struct int_sum
@@ -1005,7 +976,7 @@ main()
 
     // Set union into an accumulator which can be made from an input element, but with another meaning
     test_segments<11, int, std::uint64_t, std::uint32_t, std::int64_t>(
-        bit_set(1), bit_set_union{}, [](std::size_t i) { return int(32 + (i * 7) % 32); }, std::uint64_t{0});
+        bit_set(1), bit_set_union<bit_set>{}, [](std::size_t i) { return int(32 + (i * 7) % 32); }, std::uint64_t{0});
 
     // An accumulator which cannot keep the fraction of the initial value: an empty segment gets the initial value
     // converted to the accumulator type (2), not the initial value itself (2.5)
@@ -1029,6 +1000,10 @@ main()
     test_counting_input<18>();
     test_narrow_counting_input<19>();
     test_small_types<20>();
+
+    test_segments<26, int, std::uint64_t, std::uint32_t, std::int64_t>(
+        std::uint64_t{1}, bit_set_union<std::uint64_t>{}, [](std::size_t i) { return int(32 + (i * 7) % 32); },
+        std::uint64_t{0});
 
     test_segments<27, int, std::int64_t, int, int>(
         std::int64_t{5}, oneapi::dpl::minimum<std::int64_t>{}, [](std::size_t i) { return int(i % 101) - 50; },
