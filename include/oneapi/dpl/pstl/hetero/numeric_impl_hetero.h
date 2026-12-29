@@ -331,7 +331,7 @@ __pattern_reduce_by_segment_offsets(__hetero_tag<__fpga_backend_tag>, _Execution
 }
 #endif // _ONEDPL_FPGA_DEVICE
 
-// The caller returns for no segments and for a negative length
+// The caller guarantees a positive segment count and a nonnegative length.
 template <typename _BackendTag, typename _ExecutionPolicy, typename _RandomAccessInputIt, typename _SegmentNum,
           typename _SegmentLength, typename _RandomAccessOutputIt, typename _InitType, typename _BinaryOperation>
 _RandomAccessOutputIt
@@ -341,21 +341,20 @@ __pattern_reduce_by_segment_fixed(__hetero_tag<_BackendTag>, _ExecutionPolicy&& 
                                   _BinaryOperation __binary_op)
 {
     using _Acc = __reduction_accumulator_t<_BinaryOperation, _RandomAccessInputIt, _InitType>;
-    // The type of the index arithmetic, signed and at least 64-bit as for the offsets
     using _Size = std::common_type_t<std::int64_t, std::make_signed_t<decltype((__last - __first) + __num_segments)>>;
 
-    // Converted once, on the host: every kernel starts from this accumulator
+    // Convert once on the host for both the fill and reduction kernels.
     _Acc __init_acc = std::move(__init);
 
     const _Size __n = __last - __first;
-    // Not longer than the input, so that no segment bound overflows; zero for an empty input
+    // Clamp before conversion: __segment_length may exceed the range of _Size.
     const _Size __length = __clamp_to_size_and_cast<_Size>(__segment_length, __n);
 
-    // Not no_init: the segments within the input and past it are written by different kernels
+    // Avoid no_init: the reduction must preserve results written by the fill kernel for trailing empty segments.
     auto __keep_result = oneapi::dpl::__ranges::__get_sycl_range<__par_backend_hetero::access_mode::write>();
     auto __result_buf = __keep_result(__result, __result + __num_segments);
 
-    // A zero length or an empty input: every segment is empty
+    // This also covers empty input after clamping.
     if (__length == 0)
     {
         __par_backend_hetero::__parallel_reduce_by_segment_offsets_fill(

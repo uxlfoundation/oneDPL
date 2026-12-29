@@ -91,7 +91,7 @@ reduce_by_segment(Policy&& policy, InputIterator1 first1, InputIterator1 last1, 
 
 namespace experimental
 {
-// Segments defined by offsets: an integral offsets argument selects the fixed-length overloads below
+// An integral argument in place of the offsets iterator selects a fixed-length overload below.
 template <typename Policy, typename InputIterator, typename OutputIterator, typename SegmentNumT,
           typename OffsetIterator, typename T>
 __internal::__returns<OutputIterator, __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>,
