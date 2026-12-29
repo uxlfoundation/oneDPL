@@ -29,6 +29,8 @@ namespace __par_backend_hetero
 template <typename _Size>
 struct __segmented_reduce_fixed_layout
 {
+    using value_type = _Size;
+
     _Size __input_size = {};   // excludes any unused input suffix
     _Size __length = {};       // in [1, __input_size]
     _Size __num_segments = {}; // in [1, ceil(__input_size / __length)]
@@ -45,24 +47,14 @@ struct __segmented_reduce_fixed_layout
     {
         return std::min(__length, __input_size - __begin(__segment));
     }
-};
 
-// Supply offsets to the shared kernels without allocating an array. Store the final offset separately:
-// __num_segments * __length can overflow or extend past a partial last segment.
-template <typename _Size>
-struct __segmented_reduce_fixed_offsets
-{
-    using value_type = _Size;
-
-    _Size __length = {};
-    _Size __num_segments = {};
-    _Size __end = {};
-
+    // Supply offsets to the shared kernels. For the final offset, multiplying by __length could
+    // overflow or extend past a partial last segment.
     template <typename _Index>
     _Size
     operator[](const _Index __idx) const
     {
-        return _Size(__idx) < __num_segments ? _Size(__idx) * __length : __end;
+        return _Size(__idx) < __num_segments ? __begin(_Size(__idx)) : __input_size;
     }
 
     // Include the end offset in the range exposed to the chunk path.
@@ -538,8 +530,9 @@ struct __parallel_reduce_by_segment_fixed
         const std::size_t __num_segments = std::size_t(__layout.__num_segments);
 
         const bool __small_input = _WorkGroupTuning::__is_small_input(__input_size);
-        const std::size_t __max_lane_length =
-            __small_input ? __sub_group_sizes.first : _Tuning::__max_lane_length_in_sub_groups * __sub_group_sizes.second;
+        const std::size_t __max_lane_length = __small_input
+                                                  ? __sub_group_sizes.first
+                                                  : _Tuning::__max_lane_length_in_sub_groups * __sub_group_sizes.second;
         const bool __by_sub_groups =
             __length <= _Tuning::__max_sub_group_length &&
             __segmented_reduce_sub_group_tuning::__has_enough_segments(__small_input, __num_segments);
@@ -565,11 +558,6 @@ struct __parallel_reduce_by_segment_fixed
                 __q, __sub_group_sizes, __input, __result, __layout, std::false_type{});
             return;
         }
-
-        __segmented_reduce_fixed_offsets<_Index> __offsets{__layout.__length, __layout.__num_segments,
-                                                           __layout.__input_size};
-        const _Index __index_input_size = __layout.__input_size;
-        const _Index __index_num_segments = __layout.__num_segments;
 
         if (__by_sub_groups)
         {
@@ -613,7 +601,7 @@ struct __parallel_reduce_by_segment_fixed
 
             __segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel, _BinaryOperation,
                                                     __segmented_reduce_fixed_work_group_tuning>{__init, __binary_op}(
-                __q, __sub_group_sizes, __input, __offsets, __result, __index_input_size, __index_num_segments,
+                __q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size, __layout.__num_segments,
                 __layout.__length);
             return;
         }
@@ -625,7 +613,7 @@ struct __parallel_reduce_by_segment_fixed
 
         __segmented_reduce_flat_submitter<_Acc, _FlatKernel, _FlatTailKernel, _BinaryOperation,
                                           __segmented_reduce_flat_tuning>{__init, __binary_op}(
-            __q, __sub_group_sizes, __input, __offsets, __result, __index_input_size, __index_num_segments);
+            __q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size, __layout.__num_segments);
     }
 
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OutRange, typename _Size,
@@ -649,11 +637,9 @@ struct __parallel_reduce_by_segment_fixed
         }
 
         // Set the short-segment threshold to zero so the chunk path also handles a short final segment.
-        __segmented_reduce_fixed_offsets<_Size> __offsets{__layout.__length, __layout.__num_segments,
-                                                          __layout.__input_size};
         __segmented_reduce_chunk_path<_Acc, _ChunkTuning>::__reduce_in_chunks(
             _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_chunk_wrapper>(__exec), __q, __is_gpu, __input,
-            __offsets, __result, __layout.__input_size, __layout.__num_segments, /*__short_segment_max*/ _Size{0},
+            __layout, __result, __layout.__input_size, __layout.__num_segments, /*__short_segment_max*/ _Size{0},
             __layout.__length, /*__max_long_segments*/ __layout.__num_segments, __init, __binary_op);
     }
 };
