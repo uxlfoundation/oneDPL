@@ -78,12 +78,11 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
     _Acc __init;
     mutable _BinaryOperation __binary_op;
 
-    // Returns false if any segment exceeded the cap and was skipped.
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
-               _OffsetRange&& __offsets, _OutRange&& __result, const _Size __input_size, const _Size __num_segments,
-               const std::size_t __longest_length) const
+               _OffsetRange&& __offsets, _OutRange&& __result, const _Size __input_size,
+               const _Size __num_segments) const
     {
         const std::uint32_t __work_group_size =
             __segmented_reduce_flat_tuning::__compute_max_work_group_size(__q, __sub_group_sizes);
@@ -98,16 +97,15 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, __input_size, __longest_length, __length_cap,
-                  [&](sycl::handler& __cgh, auto __raise_flag) {
-                      oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
+            __run(__q, __range, __input_size, __length_cap, [&](sycl::handler& __cgh, auto __raise_flag) {
+                oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
 
-                      return [=, *this](sycl::nd_item<1> __item)
-                                 [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
-                                     __reduce_segment(__item, __segments_per_work_group, __input, __offsets, __result,
-                                                      __input_size, __num_segments, __raise_flag);
-                                 };
-                  });
+                return [=, *this](sycl::nd_item<1> __item)
+                           [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
+                               __reduce_segment(__item, __segments_per_work_group, __input, __offsets, __result,
+                                                __input_size, __num_segments, __raise_flag);
+                           };
+            });
     }
 
   private:
@@ -221,16 +219,15 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, __input_size, std::size_t(__input_size), __length_cap,
-                  [&](sycl::handler& __cgh, auto __raise_flag) {
-                      oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
+            __run(__q, __range, __input_size, __length_cap, [&](sycl::handler& __cgh, auto __raise_flag) {
+                oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
 
-                      return [=, *this](sycl::nd_item<1> __item)
-                                 [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
-                                     __reduce_segments(__item, __input, __offsets, __result, __input_size,
-                                                       __num_segments, __raise_flag);
-                                 };
-                  });
+                return [=, *this](sycl::nd_item<1> __item)
+                           [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
+                               __reduce_segments(__item, __input, __offsets, __result, __input_size, __num_segments,
+                                                 __raise_flag);
+                           };
+            });
     }
 
   private:
@@ -441,8 +438,7 @@ struct __parallel_reduce_by_segment_offsets
 
             if (__segmented_reduce_sub_group_submitter<_Acc, _SubGroupKernel, _SubGroupCappedKernel, _BinaryOperation,
                                                        _SubGroupTuning>{__init, __binary_op}(
-                    __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments,
-                    std::size_t(__input_size)))
+                    __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments))
                 return;
         }
         else if (_WorkGroupTuning::__applies(__q, __input_size, __num_segments))
@@ -455,7 +451,7 @@ struct __parallel_reduce_by_segment_offsets
             if (__segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel,
                                                         _BinaryOperation, _WorkGroupTuning>{__init, __binary_op}(
                     __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments,
-                    std::size_t(__input_size)))
+                    /*__longest_length=*/__input_size))
                 return;
         }
 

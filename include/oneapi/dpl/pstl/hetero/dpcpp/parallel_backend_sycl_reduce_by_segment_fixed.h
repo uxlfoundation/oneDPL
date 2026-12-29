@@ -537,14 +537,12 @@ struct __parallel_reduce_by_segment_fixed
         const std::size_t __input_size = std::size_t(__layout.__input_size);
         const std::size_t __num_segments = std::size_t(__layout.__num_segments);
 
-        const std::size_t __max_lane_length = __input_size <= _WorkGroupTuning::__max_input_size
-                                                  ? __sub_group_sizes.first
-                                                  : _Tuning::__max_lane_length_in_sub_groups * __sub_group_sizes.second;
-        const std::size_t __min_sub_group_segments = __input_size <= _WorkGroupTuning::__max_input_size
-                                                         ? __segmented_reduce_sub_group_tuning::__min_segments
-                                                         : __segmented_reduce_sub_group_tuning::__min_guarded_segments;
+        const bool __small_input = _WorkGroupTuning::__is_small_input(__input_size);
+        const std::size_t __max_lane_length =
+            __small_input ? __sub_group_sizes.first : _Tuning::__max_lane_length_in_sub_groups * __sub_group_sizes.second;
         const bool __by_sub_groups =
-            __length <= _Tuning::__max_sub_group_length && __num_segments >= __min_sub_group_segments;
+            __length <= _Tuning::__max_sub_group_length &&
+            __segmented_reduce_sub_group_tuning::__has_enough_segments(__small_input, __num_segments);
         // Prefer one lane per short segment unless misalignment favors the sub-group path.
         if (__length <= __max_lane_length &&
             !(__by_sub_groups && __unaligned_by_sub_groups(__input, __length, __num_segments)))
@@ -599,15 +597,14 @@ struct __parallel_reduce_by_segment_fixed
         }
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
-        const bool __small_input =
-            __input_size <= _WorkGroupTuning::__max_input_size && __num_segments <= _WorkGroupTuning::__max_segments;
         // These limits keep the segment length within the work-group cap, avoiding a fallback to the flat path.
         const std::size_t __max_inputs_per_thread = __length <= _Tuning::__max_dense_work_group_length
                                                         ? _Tuning::__max_dense_work_group_inputs_per_thread
                                                         : _Tuning::__max_work_group_inputs_per_thread;
-        if (__small_input || (__length <= _Tuning::__max_work_group_length &&
-                              __num_segments >= _WorkGroupTuning::__min_guarded_segments &&
-                              __input_size <= __max_inputs_per_thread * __compute_units.__hw_threads))
+        if ((__small_input && _WorkGroupTuning::__is_within_small_input_segment_limit(__num_segments)) ||
+            (__length <= _Tuning::__max_work_group_length &&
+             _WorkGroupTuning::__has_enough_guarded_segments(__num_segments) &&
+             __input_size <= __max_inputs_per_thread * __compute_units.__hw_threads))
         {
             using _WorkGroupKernel =
                 __internal::__kernel_name_provider<__segmented_reduce_fixed_work_group_kernel<_CustomName, _Index>>;
@@ -617,7 +614,7 @@ struct __parallel_reduce_by_segment_fixed
             __segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel, _BinaryOperation,
                                                     __segmented_reduce_fixed_work_group_tuning>{__init, __binary_op}(
                 __q, __sub_group_sizes, __input, __offsets, __result, __index_input_size, __index_num_segments,
-                __length);
+                __layout.__length);
             return;
         }
 
