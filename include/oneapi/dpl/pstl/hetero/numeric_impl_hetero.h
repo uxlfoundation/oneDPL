@@ -287,8 +287,8 @@ __pattern_reduce_by_segment_offsets(__hetero_tag<_BackendTag>, _ExecutionPolicy&
         return __result;
 
     using _Acc = __reduction_accumulator_t<_BinaryOperation, _RandomAccessInputIt, _InitType>;
-    // The type of the index arithmetic; signed, as a reversed segment has a negative length. At least 64-bit: an
-    // unsigned count of segments fits, and the GPU paths choose 32-bit indices only where the sums past the sizes fit
+    // Reversed segments have negative lengths. Use at least 64 bits to also represent unsigned 32-bit
+    // segment counts. GPU paths may narrow indices when intermediate sums fit in 32 bits.
     using _Size = std::common_type_t<std::int64_t, std::make_signed_t<decltype((__last - __first) + __num_segments)>>;
 
     // Converted once, on the host: every kernel starts from this accumulator
