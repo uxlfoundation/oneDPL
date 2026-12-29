@@ -342,17 +342,20 @@ test_dispatch_rules()
     using work_group = work_group_rules;
 
     const sycl::queue q = TestUtils::get_dpcpp_test_policy().queue();
-    const std::size_t small = work_group::__max_input_size;
-    const std::size_t max_segments = work_group::__max_segments;
-    EXPECT_TRUE(sub_group::__applies(small, sub_group::__min_segments) && sub_group::__applies(small, max_segments) &&
-                    !sub_group::__applies(small, sub_group::__min_segments - 1) &&
+    constexpr std::size_t small = std::size_t(1) << 16;
+    constexpr std::size_t max_segments = std::size_t(1) << 14;
+    constexpr std::size_t min_sub_group_segments = 512;
+    EXPECT_TRUE(sub_group::__applies(small, min_sub_group_segments) && sub_group::__applies(small, max_segments) &&
+                    !sub_group::__applies(small, min_sub_group_segments - 1) &&
                     !sub_group::__applies(small, max_segments + 1),
                 "wrong rule of a sub-group per segment for small inputs");
     EXPECT_TRUE(work_group::__applies(q, small, 1) && work_group::__applies(q, small, max_segments) &&
                     !work_group::__applies(q, small, max_segments + 1),
                 "wrong rule of a work-group per segment for small inputs");
 
-    const std::size_t guarded = work_group::__max_guarded_input_size;
+    constexpr std::size_t guarded = std::size_t(1) << 23;
+    constexpr std::size_t min_guarded_sub_group_segments = 1024;
+    constexpr std::size_t min_guarded_work_group_segments = 16;
     const std::size_t min_average = sub_group::__min_guarded_average_length;
     const std::size_t max_average = sub_group::__max_guarded_average_length;
     EXPECT_TRUE(sub_group::__applies(guarded, guarded / min_average) &&
@@ -360,9 +363,9 @@ test_dispatch_rules()
                     !sub_group::__applies(guarded, guarded / min_average + 1) &&
                     !sub_group::__applies(guarded, guarded / max_average - 1) &&
                     !sub_group::__applies(guarded + 1, (guarded + 1) / min_average) &&
-                    !sub_group::__applies(small + 1, sub_group::__min_guarded_segments - 1),
+                    !sub_group::__applies(small + 1, min_guarded_sub_group_segments - 1),
                 "wrong rule of a sub-group per segment beyond small inputs");
-    EXPECT_TRUE(!work_group::__applies(q, small + 1, work_group::__min_guarded_segments - 1) &&
+    EXPECT_TRUE(!work_group::__applies(q, small + 1, min_guarded_work_group_segments - 1) &&
                     !work_group::__applies(q, guarded + 1, max_segments),
                 "wrong rule of a work-group per segment beyond small inputs");
 

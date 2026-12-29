@@ -1210,7 +1210,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 // segments get the init
 class __segmented_reduce_work_group_tuning
 {
-  public:
+  private:
     // Up to this many elements, a single kernel with a work-group per segment (or a sub-group per segment, see
     // __segmented_reduce_sub_group_tuning) beats the flat path whatever the segment lengths; beyond them see
     // __max_guarded_input_size. Positions within a segment fit in 32 bits
@@ -1228,14 +1228,34 @@ class __segmented_reduce_work_group_tuning
     // The fewest segments of a guarded input, see __applies_guarded
     static constexpr std::size_t __min_guarded_segments = 16;
 
+  public:
+    static bool
+    __is_small_input(const std::size_t __input_size)
+    {
+        return __input_size <= __max_input_size;
+    }
+
+    static bool
+    __is_within_small_input_segment_limit(const std::size_t __num_segments)
+    {
+        return __num_segments <= __max_segments;
+    }
+
+    static bool
+    __is_within_guarded_input_size(const std::size_t __input_size)
+    {
+        return __input_size <= __max_guarded_input_size;
+    }
+
     static bool
     __applies(const sycl::queue& __q, const std::size_t __input_size, const std::size_t __num_segments)
     {
         // More segments launch more work-groups than the flat path needs work-items
-        if (__input_size <= __max_input_size)
-            return __num_segments <= __max_segments;
+        if (__is_small_input(__input_size))
+            return __is_within_small_input_segment_limit(__num_segments);
 
-        return __input_size <= __max_guarded_input_size && __applies_guarded(__q, __input_size, __num_segments);
+        return __is_within_guarded_input_size(__input_size) &&
+               __applies_guarded(__q, __input_size, __num_segments);
     }
 
     // The longest segment that a per-segment path with the cap __cap reduces; none is longer than a small input, so it
@@ -1559,21 +1579,22 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
 // guarded like the work-group path, for many segments of 64 to 1024 elements on average
 class __segmented_reduce_sub_group_tuning
 {
-  public:
+  private:
     // Fewer segments leave the device underused
     static constexpr std::size_t __min_segments = 512;
 
     // Guarded inputs: fewer segments also underuse the device, and one long segment would hold up the kernel
     static constexpr std::size_t __min_guarded_segments = 1024;
 
+  public:
     static bool
     __applies(const std::size_t __input_size, const std::size_t __num_segments)
     {
-        if (__input_size <= __segmented_reduce_work_group_tuning::__max_input_size)
+        if (__segmented_reduce_work_group_tuning::__is_small_input(__input_size))
             return __num_segments >= __min_segments &&
-                   __num_segments <= __segmented_reduce_work_group_tuning::__max_segments;
+                   __segmented_reduce_work_group_tuning::__is_within_small_input_segment_limit(__num_segments);
 
-        return __input_size <= __segmented_reduce_work_group_tuning::__max_guarded_input_size &&
+        return __segmented_reduce_work_group_tuning::__is_within_guarded_input_size(__input_size) &&
                __num_segments >= __min_guarded_segments &&
                __input_size >= __min_guarded_average_length * __num_segments &&
                __input_size <= __max_guarded_average_length * __num_segments;
