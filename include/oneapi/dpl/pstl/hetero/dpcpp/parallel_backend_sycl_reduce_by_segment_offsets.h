@@ -341,8 +341,12 @@ struct __parallel_reduce_by_segment_offsets
         const sycl::device __device = __q.get_device();
         const bool __is_gpu = __device.is_gpu();
 
-        if (__try_reduce_on_gpu(__exec, __q, __is_gpu, __input, __offsets, __result, __input_size, __num_segments,
-                                __init, __binary_op))
+        using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
+        if (__try_segmented_reduce_on_gpu<_Acc, _InRange, _BinaryOperation>(
+                __q, __is_gpu, __input_size, __num_segments, [&](auto __sizes, auto __n, auto __m) {
+                    __reduce_on_gpu<_CustomName>(__q, __sizes, __input, __offsets, __result, __n, __m, __init,
+                                                 __binary_op);
+                }))
             return;
 
         // Without an atomic maximum, process all segments in chunks and use the input size as the length bound.
@@ -367,48 +371,6 @@ struct __parallel_reduce_by_segment_offsets
     }
 
   private:
-    // GPU paths require compatible arithmetic types and at least one supported sub-group size.
-    template <typename _ExecutionPolicy, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size,
-              typename _BinaryOperation>
-    static bool
-    __try_reduce_on_gpu(_ExecutionPolicy&&, sycl::queue& __q, const bool __is_gpu, _InRange& __input,
-                        _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
-                        const _Size __num_segments, const _Acc& __init, _BinaryOperation __binary_op)
-    {
-        if constexpr (__can_use_segmented_reduce_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
-                                                       _BinaryOperation>)
-        {
-            const __segmented_reduce_sub_group_sizes __sub_group_sizes =
-                __is_gpu ? oneapi::dpl::__internal::__min_max_sub_group_size(__q)
-                         : __segmented_reduce_sub_group_sizes(0, 0);
-            const std::uint32_t __max_sub_group_size = __sub_group_sizes.second;
-            if (__max_sub_group_size != 0)
-            {
-                using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
-
-                // Prefer 32-bit indices to avoid emulated 64-bit arithmetic. Leave room for sums of two sizes.
-                using _Index32 = std::int32_t;
-                if constexpr (sizeof(_Size) > sizeof(_Index32))
-                {
-                    constexpr _Size __index32_max = std::numeric_limits<_Index32>::max() / 2;
-                    if (__input_size <= __index32_max && __num_segments <= __index32_max)
-                    {
-                        __reduce_on_gpu<_CustomName>(__q, __sub_group_sizes, __input, __offsets, __result,
-                                                     _Index32(__input_size), _Index32(__num_segments), __init,
-                                                     __binary_op);
-                        return true;
-                    }
-                }
-
-                __reduce_on_gpu<_CustomName>(__q, __sub_group_sizes, __input, __offsets, __result, __input_size,
-                                             __num_segments, __init, __binary_op);
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     // Try one lane, sub-group or work-group per segment. The flat path instead partitions the input by position.
     template <typename _CustomName, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Index,
               typename _BinaryOperation>

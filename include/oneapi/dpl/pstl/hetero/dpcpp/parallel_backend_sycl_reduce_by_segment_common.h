@@ -37,7 +37,7 @@ namespace dpl
 namespace __par_backend_hetero
 {
 
-// Shared reduction kernels and tuning for offset-defined segments.
+// Shared reduction kernels and tuning for offset-defined and fixed-length segments.
 
 // The GPU paths may start a partial result by converting an input element to the accumulator. For different
 // arithmetic types this is only safe for known arithmetic, bitwise, logical and min/max operations.
@@ -334,6 +334,32 @@ struct __segmented_reduce_flat_geometry
 // first: minimum supported sub-group size, which determines the maximum number of sub-groups to store.
 // second: maximum supported sub-group size, used to round work-group sizes to whole sub-groups.
 using __segmented_reduce_sub_group_sizes = std::pair<std::uint32_t, std::uint32_t>;
+
+template <typename _Acc, typename _InRange, typename _BinaryOperation, typename _Size, typename _Submit>
+bool
+__try_segmented_reduce_on_gpu(sycl::queue& __q, bool __is_gpu, _Size __input_size, _Size __num_segments,
+                              _Submit __submit)
+{
+    using _Input = oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>;
+    if constexpr (__can_use_segmented_reduce_gpu_v<_Acc, _Input, _BinaryOperation>)
+    {
+        if (!__is_gpu)
+            return false;
+        const auto __sizes = oneapi::dpl::__internal::__min_max_sub_group_size(__q);
+        if (__sizes.second == 0)
+            return false;
+
+        // Leave room for sums of two indices. Empty segments can outnumber input elements.
+        using _Index32 = std::int32_t;
+        constexpr auto __limit = std::numeric_limits<_Index32>::max() / 2;
+        if (sizeof(_Size) > sizeof(_Index32) && __input_size <= __limit && __num_segments <= __limit)
+            __submit(__sizes, _Index32(__input_size), _Index32(__num_segments));
+        else
+            __submit(__sizes, __input_size, __num_segments);
+        return true;
+    }
+    return false;
+}
 
 // The largest work-group size of the device up to __limit, a multiple of the largest sub-group size
 inline std::size_t
