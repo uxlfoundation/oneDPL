@@ -171,8 +171,16 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
 // __max_lane_length elements, its sub-group then the longer segments of its lanes one after another
 class __segmented_reduce_lane_tuning
 {
-  public:
+  private:
     static constexpr std::uint32_t __max_lane_length = 32;
+
+  public:
+    template <typename _Size>
+    static bool
+    __is_short_enough_for_lane(const _Size __length)
+    {
+        return __length <= _Size(__max_lane_length);
+    }
 
     static bool
     __applies(const std::size_t __input_size, const std::size_t __num_segments)
@@ -259,17 +267,17 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
         const _Size __end = __has_segment ? __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size) : 0;
         // A reversed segment is empty
         const _Size __length = std::max(_Size(0), __end - __begin);
-        const bool __is_long = __length > _Size(_Tuning::__max_lane_length);
+        const bool __is_long = !_Tuning::__is_short_enough_for_lane(__length);
 
         if (__has_segment && !__is_long)
         {
-            // Within the lane length, whose size fits in 32 bits. Branches, as in __reduce_init_lane
-            _Acc __acc = __init;
+            // The lane length fits in 32 bits; skip the input load for an empty segment
             if (__length > 0)
-                __acc = __fold_strided(
+                __result[__segment] = __fold_strided(
                     __reduce_pair<_Acc>(__init, __input[__begin], __binary_op), 1, std::uint32_t(__length), 1,
                     [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
-            __result[__segment] = __acc;
+            else
+                __result[__segment] = __init;
         }
 
         // The long segments of the lanes, from the lowest lane; uniform across the sub-group
