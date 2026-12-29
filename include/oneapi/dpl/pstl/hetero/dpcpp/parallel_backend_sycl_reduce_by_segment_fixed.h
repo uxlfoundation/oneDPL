@@ -239,24 +239,12 @@ struct __segmented_reduce_fixed_lane_submitter<_Acc, __internal::__optional_kern
                        if constexpr (_ByVectors)
                        {
                            using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
-                           // Four elements per vector, two for 8-byte types: at most 16 bytes
-                           constexpr std::uint32_t __vector_width = std::min<std::uint32_t>(4, 16 / sizeof(_T));
-                           using _V = sycl::vec<_T, __vector_width>;
+                           constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
 
                            if (__length % __vector_width == 0)
                            {
-                               const _T* __data = __input.begin() + __begin;
-                               auto __load_vector = [&](const std::uint32_t __vector_index) -> _Acc {
-                                   _V __values;
-                                   __values.load(0, sycl::address_space_cast<sycl::access::address_space::generic_space,
-                                                                             sycl::access::decorated::no>(
-                                                        __data + __vector_width * __vector_index));
-                                   if constexpr (__vector_width == 2)
-                                       return __reduce_pair<_Acc>(_T(__values[0]), _T(__values[1]), __binary_op);
-                                   else
-                                       return __reduce_four<_Acc>(_T(__values[0]), _T(__values[1]), _T(__values[2]),
-                                                                  _T(__values[3]), __binary_op);
-                               };
+                               const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __load_vector{
+                                   __input.begin() + __begin, __binary_op};
                                __result[__segment] =
                                    __fold_strided(__reduce_pair<_Acc>(__init, __load_vector(0), __binary_op), 1,
                                                   __length / __vector_width, 1, __load_vector, __binary_op);
@@ -340,26 +328,12 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                            if constexpr (_ByVectors)
                            {
                                using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
-                               // Four elements per vector, two for 8-byte types: at most 16 bytes
-                               constexpr std::uint32_t __vector_width = std::min<std::uint32_t>(4, 16 / sizeof(_T));
-                               using _V = sycl::vec<_T, __vector_width>;
+                               constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
 
                                // A segment of the full length is a multiple of the vector
-                               const _T* __data = __input.begin() + __begin;
-                               __reduce_full(
-                                   __sg, __sg_size, __lane, __result, __first, __length / __vector_width,
-                                   [&](const std::uint32_t __vector_index) -> _Acc {
-                                       _V __values;
-                                       __values.load(
-                                           0, sycl::address_space_cast<sycl::access::address_space::generic_space,
-                                                                       sycl::access::decorated::no>(
-                                                  __data + __vector_width * __vector_index));
-                                       if constexpr (__vector_width == 2)
-                                           return __reduce_pair<_Acc>(_T(__values[0]), _T(__values[1]), __binary_op);
-                                       else
-                                           return __reduce_four<_Acc>(_T(__values[0]), _T(__values[1]), _T(__values[2]),
-                                                                      _T(__values[3]), __binary_op);
-                                   });
+                               __reduce_full(__sg, __sg_size, __lane, __result, __first, __length / __vector_width,
+                                             __reduce_vector_loader<_Acc, _T, _BinaryOperation>{
+                                                 __input.begin() + __begin, __binary_op});
                            }
                            else
                            {
@@ -397,8 +371,8 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
     {
         auto&& __first = __load(__lane < __units ? __lane : 0);
         _Acc __acc = __reduce_init_lane(__lane, __init, __first, __binary_op);
-        __acc = __fold_strided(__acc, __lane + __sg_size, __units, __sg_size, __load, __binary_op);
-        return __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc, std::min(__units, __sg_size), __binary_op);
+        return __fold_reduce_active_lanes(__sg, __sg_size, __acc, __units, std::min(__units, __sg_size), __load,
+                                          __binary_op);
     }
 
     // The _SegmentsPerSubGroup segments of the full length from __first, __units units each, the units of the second
@@ -549,29 +523,8 @@ struct __parallel_reduce_by_segment_fixed
         return false;
     }
 
-    // Whether the segments may load in vectors of 16 bytes: a pointer input of an arithmetic type of 1, 2, 4 or 8
-    // bytes, where sycl::vec::load works
-    template <typename _InRange>
-    static constexpr bool
-    __may_load_vectors()
-    {
-#if _ONEDPL_SYCL2020_VEC_LOAD_BROKEN
-        return false;
-#else
-        if constexpr (__has_pointer_begin_v<_InRange>)
-        {
-            using _T = std::remove_cv_t<std::remove_pointer_t<decltype(std::declval<const _InRange&>().begin())>>;
-
-            return std::is_arithmetic_v<_T> && !std::is_same_v<_T, bool> &&
-                   (sizeof(_T) == 1 || sizeof(_T) == 2 || sizeof(_T) == 4 || sizeof(_T) == 8);
-        }
-        else
-            return false;
-#endif
-    }
-
-    // With __may_load_vectors: whether every segment begins at an address aligned to 16 bytes, as the input does and
-    // the length is a multiple of 16 bytes
+    // For vector-loadable input: every segment begins aligned to 16 bytes if the input does and the length is a
+    // multiple of 16 bytes
     template <typename _InRange>
     static bool
     __segments_aligned(const _InRange& __input, const std::size_t __length)
@@ -591,8 +544,7 @@ struct __parallel_reduce_by_segment_fixed
             return __length >= _Tuning::__min_unaligned_sub_group_length &&
                    __num_segments <= _Tuning::__max_unaligned_sub_group_segments &&
                    !__segments_aligned(__input, __length);
-        else
-            return false;
+        return false;
     }
 
     // A sub-group per segment, or with __pairs per two segments; the kernel names by the number of segments
