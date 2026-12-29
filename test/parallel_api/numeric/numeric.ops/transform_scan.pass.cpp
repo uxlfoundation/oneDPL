@@ -76,7 +76,7 @@ struct test_transform_exclusive_scan_in_place
         if constexpr (!TestUtils::is_reverse_v<Iterator>)
         {
             std::copy(in_first, in_last, first);
-            auto orr = oneapi::dpl::transform_exclusive_scan(std::forward<Policy>(exec), first, last, first, init, binary_op, unary_op);
+            auto orr = transform_exclusive_scan(std::forward<Policy>(exec), first, last, first, init, binary_op, unary_op);
             EXPECT_TRUE(last == orr, "in-place transform_exclusive_scan returned wrong iterator");
             EXPECT_EQ_N(expected_first, first, n, "wrong result from in-place transform_exclusive_scan");
         }
