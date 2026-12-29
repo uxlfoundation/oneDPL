@@ -256,8 +256,7 @@ reduce_by_segment_offsets_impl(_Tag, _Policy&&, _RandomAccessInputIt __first, _R
 // reduce_by_segment with segments of a fixed length
 //------------------------------------------------------------------------
 
-// The host policies, the segments one after another. Within the input every segment has __segment_length elements but
-// the last one, which takes the rest of the input; the segments beyond the input are empty and get the init
+// Host policies process segments sequentially. Clip each segment to the input; empty segments yield __init.
 template <typename _Tag, typename _Policy, typename _RandomAccessInputIt, typename _SegmentNum, typename _SegmentLength,
           typename _RandomAccessOutputIt, typename _InitType, typename _BinaryOperation>
 _RandomAccessOutputIt
@@ -273,13 +272,13 @@ reduce_by_segment_fixed_impl(_Tag, _Policy&&, _RandomAccessInputIt __first, _Ran
     using _Size = typename std::iterator_traits<_RandomAccessInputIt>::difference_type;
 
     const _Size __n = __last - __first;
-    // Not longer than the input, so that the segment bounds stay within it
+    // Clamp before conversion: __segment_length may exceed the range of _Size.
     const _Size __length = __internal::__clamp_to_size_and_cast<_Size>(__segment_length, __n);
 
     _RandomAccessOutputIt __this_segment = __result;
     _Size __begin = 0;
-    // A counter of the promoted type: with an unsigned counter narrower than int, icx and icpx at -O2 run this loop a
-    // wrong number of times for more segments than half its range (from 129 for 8 bits, from 32769 for 16 bits)
+    // Promote narrow unsigned counters to avoid an incorrect trip count with icx/icpx at -O2
+    // (starting at 129 segments for 8-bit counters and 32769 for 16-bit counters).
     for (decltype(+__num_segments) __segment = 0; __segment < __num_segments; ++__segment)
     {
         const _Size __end = __begin + std::min(__length, __n - __begin);
@@ -379,7 +378,7 @@ reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, Outp
     static_assert(!std::is_same_v<SegmentLengthT, bool>,
                   "The segment length of reduce_by_segment must be of an integral type other than bool");
 
-    // No segments or a negative length: the input is not read and the output is not written
+    // Unlike a negative length, a zero length still produces one result per segment.
     if (num_segments <= 0)
         return result;
     if constexpr (std::is_signed_v<SegmentLengthT>)
