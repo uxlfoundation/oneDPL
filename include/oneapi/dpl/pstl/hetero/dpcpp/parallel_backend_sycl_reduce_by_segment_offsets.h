@@ -80,8 +80,7 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
     _Acc __init; // init converted to _Acc
     mutable _BinaryOperation __binary_op;
 
-    // Returns false if a segment was longer than the cap and left unreduced: the flat path then reduces all of them.
-    // __longest_length bounds the segment lengths: the input size if the caller does not know it
+    // Returns false if any segment exceeded the cap and was skipped.
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
