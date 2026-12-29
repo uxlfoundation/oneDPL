@@ -1379,12 +1379,9 @@ struct __segmented_reduce_length_guard
     }
 };
 
-// Runs a per-segment path, whose kernel __make_kernel(__cgh, __raise_flag) returns once it has set up its accessors:
-// where the longest segment length the caller knows (the input size if it knows none) is within the cap __length_cap,
-// the uncapped kernel _Name with the input size as its limit and no flag; else the capped kernel _CappedName, whose
-// work-items call __raise_flag for a longer segment and leave it unreduced.
-// Waits for the kernel, as the algorithm has no asynchronous interface; returns false if a segment was left unreduced:
-// the flat path then reduces all of them
+// __longest_length bounds every segment. Use the input size if no tighter bound is known.
+// If the bound fits the cap, launch the kernel without a flag. Otherwise, the kernel skips segments
+// above the cap and sets a flag. In that case, return false so the flat path recomputes all results.
 template <typename _KernelName, typename _CappedKernelName>
 struct __segmented_reduce_per_segment_runner;
 
@@ -1451,8 +1448,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
     _Acc __init; // init converted to _Acc
     mutable _BinaryOperation __binary_op;
 
-    // Returns false if a segment was longer than the cap and left unreduced: the flat path then reduces all of them.
-    // __longest_length bounds the segment lengths: the input size if the caller does not know it
+    // Returns false if any segment exceeded the cap and was skipped.
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
