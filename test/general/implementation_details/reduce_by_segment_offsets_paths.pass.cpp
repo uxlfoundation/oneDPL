@@ -173,6 +173,12 @@ struct forced_lane_tuning : h::__segmented_reduce_lane_tuning
     }
 };
 
+// Exercise a segment shorter than the actual sub-group even on devices whose sub-groups have fewer than 64 lanes.
+struct short_lane_tuning : forced_lane_tuning
+{
+    static constexpr std::size_t __max_lane_length = 1;
+};
+
 // No work-item per segment
 struct no_lane_tuning : h::__segmented_reduce_lane_tuning
 {
@@ -547,6 +553,13 @@ test_sub_group_path()
 void
 test_lane_path()
 {
+    check_paths<16, no_work_group_tuning, no_sub_group_tuning, short_lane_tuning>(
+        offsets_of(0, {1, 2, 1, 3}), 0, 0, 0, 0, 1, "segments shorter than their sub-group in the lane path");
+    std::vector<std::int64_t> short_lengths(8192, 1);
+    short_lengths.back() = 33;
+    check_paths<11, no_work_group_tuning, no_sub_group_tuning, forced_lane_tuning>(
+        offsets_of(0, short_lengths), 0, 0, 0, 0, 1, "a final segment of 33 elements in the lane path");
+
     const std::vector<std::int64_t> pattern{0, 1, 2, 7, 31, 32, 33, 0, 64, 65, 100, 1, 300, 0, 17, 3};
     std::vector<std::int64_t> lengths = repeated_lengths(pattern, 601);
     for (std::int64_t length = 33; length < 33 + 70; ++length)
