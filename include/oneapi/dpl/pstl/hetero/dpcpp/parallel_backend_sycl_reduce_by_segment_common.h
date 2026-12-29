@@ -14,6 +14,7 @@
 #include <cmath>       // std::sqrt
 #include <cstddef>     // std::size_t
 #include <cstdint>     // std::uint8_t, std::uint32_t, std::uintptr_t
+#include <cstring>     // std::memcpy
 #include <functional>  // std::invoke, std::less, std::plus
 #include <limits>      // std::numeric_limits
 #include <tuple>       // std::get
@@ -299,7 +300,7 @@ inline constexpr bool __has_pointer_begin_v<
     _Range, std::enable_if_t<std::is_pointer_v<decltype(std::declval<const _Range&>().begin())>>> = true;
 
 // Whether lanes may load the input in vectors of up to 16 bytes: a pointer input of an arithmetic type of 1, 2, 4 or 8
-// bytes, where sycl::vec::load works
+// bytes
 template <typename _InRange>
 constexpr bool
 __may_load_vectors()
@@ -494,9 +495,10 @@ struct __reduce_vector_loader
     {
         constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
         sycl::vec<_T, __vector_width> __values;
-        __values.load(0,
-                      sycl::address_space_cast<sycl::access::address_space::generic_space, sycl::access::decorated::no>(
-                          __data + __vector_width * __vector_index));
+        static_assert(std::is_trivially_copyable_v<_T> && std::is_trivially_copyable_v<decltype(__values)>);
+        // Not sycl::vec::load: it may read the elements one by one, and the compiler does not always merge the reads
+        std::memcpy(&__values, __builtin_assume_aligned(__data + __vector_width * __vector_index, sizeof(__values)),
+                    sizeof(__values));
         if constexpr (__vector_width == 2)
             return __reduce_pair<_Acc>(_T(__values[0]), _T(__values[1]), __binary_op);
         else
@@ -828,12 +830,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                 __by_vectors = true;
                 __active = std::min(__sub_group_size, __num_vectors);
 
-                const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __loader{__piece_data + __aligned_first,
-                                                                                  __binary_op};
-                // Called through a lambda: passed as it is, the loader makes long segments slower on some GPUs
-                auto __load_vector = [&](const std::uint32_t __vector_index) -> _Acc {
-                    return __loader(__vector_index);
-                };
+                const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __load_vector{__piece_data + __aligned_first,
+                                                                                       __binary_op};
 
                 if (__lane < __active)
                 {
