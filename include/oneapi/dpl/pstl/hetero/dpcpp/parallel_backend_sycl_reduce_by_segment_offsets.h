@@ -345,12 +345,25 @@ struct __parallel_reduce_by_segment_offsets
                                 __init, __binary_op))
             return;
 
-        if (__try_reduce_without_atomics(_BackendTag{}, __exec, __q, __device, __is_gpu, __input, __offsets, __result,
-                                         __input_size, __num_segments, __init, __binary_op))
-            return;
-
-        __reduce_short_and_long_segments(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
-                                         __input_size, __num_segments, __init, __binary_op);
+        // Without an atomic maximum, process all segments in chunks and use the input size as the length bound.
+        const _Size __short_segment_max = oneapi::dpl::__internal::__has_device_scope_atomics(__device)
+                                              ? _ChunkTuning::__short_segment_max(__is_gpu)
+                                              : 0;
+        _Size __longest_length = __input_size;
+        _Size __max_long_segments = __num_segments;
+        if (__short_segment_max > 0)
+        {
+            __longest_length = __reduce_short_segments(_BackendTag{}, __exec, __q, __input, __offsets, __result,
+                                                       __input_size, __num_segments, __short_segment_max, __init,
+                                                       __binary_op);
+            if (__longest_length == 0)
+                return;
+            // At most __input_size / __short_segment_max segments are longer than __short_segment_max.
+            __max_long_segments = __input_size / __short_segment_max;
+        }
+        __chunk_path::__reduce_in_chunks(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
+                                         __input_size, __num_segments, __short_segment_max, __longest_length,
+                                         __max_long_segments, __init, __binary_op);
     }
 
   private:
@@ -394,45 +407,6 @@ struct __parallel_reduce_by_segment_offsets
         }
 
         return false;
-    }
-
-    template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OffsetRange,
-              typename _OutRange, typename _Size, typename _BinaryOperation>
-    static bool
-    __try_reduce_without_atomics(_BackendTag, _ExecutionPolicy&& __exec, const sycl::queue& __q,
-                                 const sycl::device& __device, const bool __is_gpu, _InRange& __input,
-                                 _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
-                                 const _Size __num_segments, const _Acc& __init, _BinaryOperation __binary_op)
-    {
-        if (oneapi::dpl::__internal::__has_device_scope_atomics(__device))
-            return false;
-
-        // Without an atomic maximum, use the chunk path even for short segments.
-        __chunk_path::__reduce_in_chunks(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
-                                         __input_size, __num_segments, _Size{0}, __input_size, __num_segments, __init,
-                                         __binary_op);
-
-        return true;
-    }
-
-    // Reduce short segments per work-item; split longer segments into chunks and combine their partial results.
-    template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OffsetRange,
-              typename _OutRange, typename _Size, typename _BinaryOperation>
-    static void
-    __reduce_short_and_long_segments(_BackendTag, _ExecutionPolicy&& __exec, sycl::queue& __q, const bool __is_gpu,
-                                     _InRange& __input, _OffsetRange& __offsets, _OutRange& __result,
-                                     const _Size __input_size, const _Size __num_segments, const _Acc& __init,
-                                     _BinaryOperation __binary_op)
-    {
-        const _Size __short_segment_max = _ChunkTuning::__short_segment_max(__is_gpu);
-        const _Size __longest_length =
-            __reduce_short_segments(_BackendTag{}, __exec, __q, __input, __offsets, __result, __input_size,
-                                    __num_segments, __short_segment_max, __init, __binary_op);
-        // At most __input_size / __short_segment_max segments are longer than __short_segment_max
-        if (__longest_length > 0)
-            __chunk_path::__reduce_in_chunks(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
-                                             __input_size, __num_segments, __short_segment_max, __longest_length,
-                                             __input_size / __short_segment_max, __init, __binary_op);
     }
 
     // Try one lane, sub-group or work-group per segment. The flat path instead partitions the input by position.
