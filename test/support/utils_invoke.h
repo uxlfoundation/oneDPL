@@ -212,7 +212,7 @@ struct test_policy_container
     TestingPolicyType get()
     {
         if (__policy_new_returned)
-            throw std::logic_error("The second call of test_policy_container::get() function");
+            issue_error_message("The second call of test_policy_container::get() function");
 
         __policy_new_returned = true;
 
