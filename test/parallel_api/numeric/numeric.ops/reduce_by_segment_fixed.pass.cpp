@@ -65,8 +65,7 @@ is_negative(T value)
         return false;
 }
 
-// The reference, from the definition of the RFC: segment s is [s * length, (s + 1) * length) intersected with the
-// input; no segments or a negative length write nothing
+// The RFC defines segment s as the intersection of [s * length, (s + 1) * length) with the input.
 template <typename InputIt, typename SegmentNum, typename SegmentLength, typename Init, typename BinaryOp,
           typename OutputIt>
 void
@@ -82,7 +81,7 @@ reduce_by_segment_fixed_serial(InputIt first, InputIt last, SegmentNum num_segme
     for (std::uint64_t s = 0; s < std::uint64_t(num_segments); ++s)
     {
         Acc acc = init;
-        // The segments from n / length on start at or past the end of the input (for a non-zero length)
+        // Check before multiplying to avoid overflow. At s == n / length a partial segment may remain.
         if (length != 0 && s <= n / length)
         {
             const std::uint64_t begin = s * length;
@@ -94,14 +93,12 @@ reduce_by_segment_fixed_serial(InputIt first, InputIt last, SegmentNum num_segme
     }
 }
 
-// The operation of the overload without a binary operation: the test calls that overload for it, and the reference
-// takes it as std::plus<>, the default of the RFC
+// Select the default overload in the test and use std::plus<> in the reference.
 struct default_operation : std::plus<>
 {
 };
 
-// The algorithm requires random access iterators: the forward and bidirectional iterators that the test framework
-// makes for the host policies are skipped
+// Skip forward and bidirectional iterators supplied by the host policy tests.
 struct test_reduce_by_segment_fixed
 {
     template <typename Policy, typename InputIt, typename... Args>
@@ -116,7 +113,6 @@ struct test_reduce_by_segment_fixed
     operator()(Policy&& exec, InputIt first, InputIt last, OutputIt out_first, OutputIt out_last,
                SegmentNum num_segments, SegmentLength segment_length, Init init, BinaryOp op, Out unwritten)
     {
-        // The reference runs on a copy of the input
         const std::vector<typename std::iterator_traits<InputIt>::value_type> input(first, last);
         std::vector<Out> expected(std::distance(out_first, out_last), unwritten);
         reduce_by_segment_fixed_serial(input.begin(), input.end(), num_segments, segment_length, init, op,
@@ -135,7 +131,6 @@ struct test_reduce_by_segment_fixed
                                   std::to_string(std::int64_t(segment_length)) + ")";
         EXPECT_EQ_N(expected.begin(), out_first, expected.size(),
                     ("wrong result from reduce_by_segment with fixed-length segments" + where).c_str());
-        // The end of the results; no segments or a negative length leave it at the start
         const bool writes = num_segments > 0 && !is_negative(segment_length);
         EXPECT_EQ(writes ? out_first + num_segments : out_first, res,
                   ("wrong iterator returned by reduce_by_segment with fixed-length segments" + where).c_str());
@@ -144,7 +139,7 @@ struct test_reduce_by_segment_fixed
     }
 };
 
-// An accumulator which only the operation makes from the input elements, so that a device takes the path for any type
+// Force the generic device path: input elements cannot be converted directly to the accumulator type.
 struct sum_acc
 {
     std::int64_t value;
@@ -162,9 +157,7 @@ struct sum_acc_plus
     sum_acc operator()(sum_acc a, sum_acc b) const { return sum_acc(a.value + b.value, nullptr); }
 };
 
-// The lengths reach every path of the device implementation and their bounds: one element, at most a sub-group
-// (8, 16 or 32 elements), at most a work-group (some hundreds to some thousands of elements), several work-groups,
-// the short segments of the path for any type (512 or 32768 elements on a GPU or a CPU), and the input size
+// Probe common sub-group sizes, the GPU and CPU chunking thresholds, and the input boundary.
 std::vector<std::int64_t>
 lengths_for(std::size_t n)
 {
@@ -188,8 +181,7 @@ test_segments(Init init, BinaryOp op, Generator generator, Out unwritten)
         {
             if (std::uint64_t(length) > std::uint64_t(std::numeric_limits<SegmentLength>::max()))
                 continue;
-            // The segments that have elements, then fewer (the end of the input is not reduced) and more (the
-            // segments past the input are empty)
+            // Vary the count to leave an unused input suffix or request trailing empty segments.
             const std::int64_t with_elements =
                 length == 0 ? 3 : (std::int64_t(n) + length - 1) / std::max<std::int64_t>(length, 1);
             for (std::int64_t m : {with_elements, with_elements - 1, with_elements + 2})
@@ -215,7 +207,7 @@ test_segments(Init init, BinaryOp op, Generator generator, Out unwritten)
                                                  out.end(), SegmentNum(3), SegmentLength(-1), init, op, unwritten);
     }
 
-    // Read-only input; on a device, the kernels are those of the writable input above
+    // Reuse the device kernels above with read-only input.
     const std::size_t n = 1000;
     Sequence<T> in(n, generator);
     Sequence<Out> out(40, [unwritten](std::size_t) { return unwritten; });
@@ -223,9 +215,7 @@ test_segments(Init init, BinaryOp op, Generator generator, Out unwritten)
                                          out.end(), SegmentNum(40), SegmentLength(30), init, op, unwritten);
 }
 
-// Larger inputs for the paths of the device implementation that need many segments or many elements: a sub-group per
-// segment (from 1024 segments), a work-group per segment (at most some thousand elements per hardware thread), and the
-// flat path over pieces of the input beyond them. With the types of test_segments<0>, whose kernels they share
+// Target the sub-group, work-group and flat paths with larger inputs. Reuse the kernels from test_segments<0>.
 template <std::size_t CallNumber>
 void
 test_paths()
@@ -246,7 +236,7 @@ test_paths()
     }
 }
 
-// Narrow and unsigned types of the number of segments and of the length, with lengths beyond the input
+// Exercise narrow and unsigned counts and lengths, including lengths larger than the input.
 template <std::size_t CallNumber>
 void
 test_argument_types()
@@ -316,8 +306,7 @@ test_device_copyable_operation()
     }
 }
 
-// The input is the middle of a larger USM allocation, whose other elements are poison: a read out of the bounds of the
-// input changes a result
+// Surround the USM input with poison values to detect reductions that include out-of-range elements.
 constexpr std::size_t guard_length = 1000;
 constexpr int poison = 1000000;
 
@@ -356,10 +345,8 @@ test_usm()
     }
 }
 
-// USM pointers beyond the small inputs, where the device implementation picks the path of the short segments also by
-// their number and by whether they begin at aligned addresses: lengths around 35 and up to 64 for numbers of segments
-// around 65536; the input begins where an allocation usually is aligned or one element after that, and ends with the
-// last segment or two elements before its end. With the types of test_usm, whose kernels it shares
+// Probe the lane/sub-group crossover for unaligned segments. Vary the input alignment and truncate
+// the last segment independently so both full and partial tails are tested with each alignment.
 template <sycl::usm::alloc alloc_type, std::size_t CallNumber>
 void
 test_usm_short_segments()
@@ -441,24 +428,19 @@ main()
     // reduce_by_segment with fixed-length segments does not support FPGA policies
     return done(0);
 #else
-    // Sum; the initial value is not the identity
     test_segments<0, int, int, int, int>(5, std::plus<int>{}, [](std::size_t i) { return int(i % 101) - 50; }, -1);
 
-    // Sum of 32-bit values by the overload without a binary operation: its std::plus<> deduces the 64-bit accumulator
-    // from the initial value, where std::plus<std::uint32_t> would wrap around
+    // The default std::plus<> must preserve the 64-bit initial value; std::plus<std::uint32_t> would wrap.
     test_segments<1, std::uint32_t, std::uint64_t, std::size_t, std::int64_t>(
         std::uint64_t{1}, default_operation{}, [](std::size_t i) { return std::uint32_t(2'000'000'000u + i % 1000); },
         std::uint64_t{0});
 
-    // An accumulator which cannot be made from an input element
     test_segments<2, int, std::int64_t, std::int64_t, std::uint32_t>(
         sum_acc(5, nullptr), sum_acc_plus{}, [](std::size_t i) { return int(i % 101) - 50; }, std::int64_t{-1});
 
 #if !PSTL_USE_DEBUG
-    // Debug builds skip the other operations and types: with the debug information of every kernel, the binary would
-    // grow too large
+    // Limit kernel instantiations to keep the debug binary small.
 
-    // Sum of a user-defined type
     test_segments<3, MatrixPoint<float>, MatrixPoint<float>, std::uint32_t, std::int64_t>(
         MatrixPoint<float>(1, 2), std::plus<>{}, [](std::size_t i) { return MatrixPoint<float>(i % 7, i % 3); },
         MatrixPoint<float>(-1, -1));
@@ -467,7 +449,6 @@ main()
     test_segments<4, int, int, int, std::int64_t>(NoDefaultCtorWrapper<int>(5), std::plus<NoDefaultCtorWrapper<int>>{},
                                                   [](std::size_t i) { return int(i % 101) - 50; }, -1);
 
-    // Minimum; the initial value is the identity for the input
     test_segments<5, float, float, std::uint64_t, int>(
         std::numeric_limits<float>::max(), oneapi::dpl::minimum<float>{},
         [](std::size_t i) { return float((i * 7919) % 1000) - 500.f; }, -1.f);
@@ -477,13 +458,11 @@ main()
         std::numeric_limits<int>::lowest(), [](int a, int b) { return std::max(a, b); },
         [](std::size_t i) { return int((i * 7919) % 1000) - 500; }, 0);
 
-    // Bitwise exclusive or
     test_segments<7, std::uint64_t, std::uint64_t, std::uint32_t, std::size_t>(
         std::uint64_t{0}, std::bit_xor<std::uint64_t>{},
         [](std::size_t i) { return std::uint64_t(i) * 0x9E3779B97F4A7C15ull; }, std::uint64_t{1});
 
-    // Sum of float values with an int initial value, by the overload without a binary operation: its std::plus<> adds
-    // in float, where std::plus<int> would drop the fractions. The sums are exact in any order
+    // Despite the int initial value, std::plus<> must retain fractional parts. The sums are exact in any order.
     test_segments<8, float, float, int, int>(
         1, default_operation{}, [](std::size_t i) { return float(i % 7) * 0.25f; }, -1.f);
 #endif // !PSTL_USE_DEBUG
@@ -506,7 +485,7 @@ main()
     test_device_copyable_operation();
     test_standard_fixed_operations();
 
-    // Shared and device USM give the same pointer types: one call number lets them share the kernels
+    // Shared and device USM use the same pointer types, so one call number suffices for both.
     test_usm<sycl::usm::alloc::shared, 10>();
     test_usm<sycl::usm::alloc::device, 10>();
     test_usm_short_segments<sycl::usm::alloc::device, 10>();
