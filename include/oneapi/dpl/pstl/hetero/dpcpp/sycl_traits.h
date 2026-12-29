@@ -540,6 +540,9 @@ struct __segmented_reduce_fixed_short_brick;
 template <typename _Acc, typename _KernelName, typename _BinaryOperation>
 struct __segmented_reduce_fixed_lane_submitter;
 
+template <typename _Acc, typename _KernelName, typename _BinaryOperation, std::uint32_t _SegmentsPerSubGroup>
+struct __segmented_reduce_fixed_sub_group_submitter;
+
 } // namespace oneapi::dpl::__par_backend_hetero
 
 template <typename _UnaryOp, typename _InitType>
@@ -779,6 +782,14 @@ struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
 template <typename _Acc, typename _KernelName, typename _BinaryOperation>
 struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
     oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_lane_submitter, _Acc, _KernelName, _BinaryOperation)>
+    : oneapi::dpl::__internal::__are_all_device_copyable<_Acc, _BinaryOperation>
+{
+};
+
+template <typename _Acc, typename _KernelName, typename _BinaryOperation, std::uint32_t _SegmentsPerSubGroup>
+struct sycl::is_device_copyable<_ONEDPL_SPECIALIZE_FOR(
+    oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_sub_group_submitter, _Acc, _KernelName,
+    _BinaryOperation, _SegmentsPerSubGroup)>
     : oneapi::dpl::__internal::__are_all_device_copyable<_Acc, _BinaryOperation>
 {
 };

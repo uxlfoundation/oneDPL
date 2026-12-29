@@ -37,6 +37,24 @@
 
 using namespace TestUtils;
 
+#if TEST_DPCPP_BACKEND_PRESENT
+struct device_copyable_plus
+{
+    device_copyable_plus() = default;
+    device_copyable_plus(const device_copyable_plus&) {}
+    int
+    operator()(int a, int b) const
+    {
+        return a + b;
+    }
+};
+
+template <>
+struct sycl::is_device_copyable<device_copyable_plus> : std::true_type
+{
+};
+#endif
+
 template <typename T>
 bool
 is_negative(T value)
@@ -286,6 +304,18 @@ test_standard_fixed_operations()
     test_standard_fixed_operation<24>(std::int64_t{-5}, oneapi::dpl::maximum<std::int64_t>{}, extrema);
 }
 
+void
+test_device_copyable_operation()
+{
+    for (int m : {1, 1024, 65536})
+    {
+        Sequence<int> in(std::size_t(m) * 65 - 2, [](std::size_t) { return 1; });
+        Sequence<int> out(m + 1, [](std::size_t) { return -1; });
+        invoke_on_all_policies<13>()(test_reduce_by_segment_fixed(), in.begin(), in.end(), out.begin(), out.end(),
+                                     m + 1, 65, 5, device_copyable_plus{}, -1);
+    }
+}
+
 // The input is the middle of a larger USM allocation, whose other elements are poison: a read out of the bounds of the
 // input changes a result
 constexpr std::size_t guard_length = 1000;
@@ -473,6 +503,7 @@ main()
         std::int64_t{-100});
 
 #if TEST_DPCPP_BACKEND_PRESENT
+    test_device_copyable_operation();
     test_standard_fixed_operations();
 
     // Shared and device USM give the same pointer types: one call number lets them share the kernels

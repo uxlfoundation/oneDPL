@@ -391,7 +391,17 @@ test_device_copyable()
             int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
             binary_op_device_copyable>>,
         "__segmented_reduce_fixed_lane_submitter is not device copyable with device copyable types");
-#endif
+    static_assert(
+        sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_sub_group_submitter<
+            int_device_copyable, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            binary_op_device_copyable, 1>>,
+        "fixed sub-group submitter is not device copyable with device copyable types");
+    static_assert(
+        sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_sub_group_submitter<
+            int_device_copyable, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            binary_op_device_copyable, 2>>,
+        "fixed paired sub-group submitter is not device copyable with device copyable types");
+#    endif
 
     // ignore_copyable
     static_assert(sycl::is_device_copyable_v<oneapi::dpl::internal::ignore_copyable>,
@@ -722,7 +732,27 @@ test_non_device_copyable()
             int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
             binary_op_non_device_copyable>>,
         "__segmented_reduce_fixed_lane_submitter is device copyable with non device copyable types");
-#endif
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_sub_group_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_non_device_copyable,
+            1>>,
+        "fixed sub-group submitter accepts a non-device-copyable operation");
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_sub_group_submitter<
+            int, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>, binary_op_non_device_copyable,
+            2>>,
+        "fixed paired sub-group submitter accepts a non-device-copyable operation");
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_sub_group_submitter<
+            int_non_device_copyable, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            binary_op_device_copyable, 1>>,
+        "fixed sub-group submitter accepts a non-device-copyable accumulator");
+    static_assert(
+        !sycl::is_device_copyable_v<oneapi::dpl::__par_backend_hetero::__segmented_reduce_fixed_sub_group_submitter<
+            int_non_device_copyable, oneapi::dpl::__par_backend_hetero::__internal::__optional_kernel_name<>,
+            binary_op_device_copyable, 2>>,
+        "fixed paired sub-group submitter accepts a non-device-copyable accumulator");
+#    endif
 
     //__unary_op
     static_assert(!sycl::is_device_copyable_v<oneapi::dpl::__internal::__unary_op<noop_non_device_copyable,
