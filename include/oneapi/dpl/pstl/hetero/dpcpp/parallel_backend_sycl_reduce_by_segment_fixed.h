@@ -431,53 +431,19 @@ struct __parallel_reduce_by_segment_fixed
         sycl::queue __q = __exec.queue();
         const bool __is_gpu = __q.get_device().is_gpu();
 
-        if (__try_reduce_on_gpu(__exec, __q, __is_gpu, __input, __result, __layout, __init, __binary_op))
+        using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
+        if (__try_segmented_reduce_on_gpu<_Acc, _InRange, _BinaryOperation>(
+                __q, __is_gpu, __layout.__input_size, __layout.__num_segments, [&](auto __sizes, auto __n, auto __m) {
+                    using _Index = decltype(__n);
+                    const __segmented_reduce_fixed_layout<_Index> __indexed{__n, _Index(__layout.__length), __m};
+                    __reduce_on_gpu<_CustomName>(__q, __sizes, __input, __result, __indexed, __init, __binary_op);
+                }))
             return;
 
         __reduce_by_work_items(_BackendTag{}, __exec, __q, __is_gpu, __input, __result, __layout, __init, __binary_op);
     }
 
   private:
-    template <typename _ExecutionPolicy, typename _InRange, typename _OutRange, typename _Size,
-              typename _BinaryOperation>
-    static bool
-    __try_reduce_on_gpu(_ExecutionPolicy&&, sycl::queue& __q, const bool __is_gpu, _InRange& __input,
-                        _OutRange& __result, const __segmented_reduce_fixed_layout<_Size> __layout, const _Acc& __init,
-                        _BinaryOperation __binary_op)
-    {
-        if constexpr (__can_use_segmented_reduce_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
-                                                       _BinaryOperation>)
-        {
-            const __segmented_reduce_sub_group_sizes __sub_group_sizes =
-                __is_gpu ? oneapi::dpl::__internal::__min_max_sub_group_size(__q)
-                         : __segmented_reduce_sub_group_sizes(0, 0);
-            if (__sub_group_sizes.second != 0)
-            {
-                using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
-
-                // Prefer 32-bit arithmetic where possible, leaving room for intermediate indices past the end.
-                using _Index32 = std::int32_t;
-                if constexpr (sizeof(_Size) > sizeof(_Index32))
-                {
-                    if (__layout.__input_size <= _Size(std::numeric_limits<_Index32>::max() / 2))
-                    {
-                        const __segmented_reduce_fixed_layout<_Index32> __layout32{_Index32(__layout.__input_size),
-                                                                                   _Index32(__layout.__length),
-                                                                                   _Index32(__layout.__num_segments)};
-                        __reduce_on_gpu<_CustomName>(__q, __sub_group_sizes, __input, __result, __layout32, __init,
-                                                     __binary_op);
-                        return true;
-                    }
-                }
-
-                __reduce_on_gpu<_CustomName>(__q, __sub_group_sizes, __input, __result, __layout, __init, __binary_op);
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     // Both the base address and the byte stride must preserve 16-byte alignment.
     template <typename _InRange>
     static bool
