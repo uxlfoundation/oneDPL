@@ -615,7 +615,9 @@ test_accumulator_type_first(Acc init, T big, T small)
     if (!gpu_paths() || !TestUtils::has_type_support<Acc>(device))
         return;
 
-    for (std::size_t n : {std::size_t(10000), std::size_t(1) << 20})
+    // Also around the lengths of eight elements per lane, for sub-groups of 16 and 32 lanes
+    for (std::size_t n : {std::size_t(128), std::size_t(129), std::size_t(256), std::size_t(257),
+                         std::size_t(10000), std::size_t(1) << 20})
     {
         std::vector<T> in(n);
         for (std::size_t i = 0; i < n; ++i)
