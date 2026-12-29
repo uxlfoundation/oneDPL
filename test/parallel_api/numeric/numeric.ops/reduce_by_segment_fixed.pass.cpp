@@ -16,6 +16,7 @@
 #include "oneapi/dpl/iterator"
 #include "oneapi/dpl/numeric"
 
+#include "support/reduce_serial_impl.h"
 #include "support/utils.h"
 #include "support/utils_device_copyable.h"
 
@@ -250,6 +251,41 @@ test_argument_types()
 }
 
 #if TEST_DPCPP_BACKEND_PRESENT
+template <std::size_t CallNumber, typename T, typename Acc, typename BinaryOp>
+void
+test_standard_fixed_operation(Acc init, BinaryOp op, const std::vector<T>& pattern)
+{
+    using Out = std::conditional_t<std::is_same_v<Acc, bool>, std::uint8_t, Acc>;
+    for (const auto& [length, m] : {std::pair<int, int>{3, 2}, {65, 1024}, {65, 65536}, {513, 65}, {32769, 33}})
+    {
+        Sequence<T> in(std::size_t(length) * m - 1, [&](std::size_t i) { return pattern[i % pattern.size()]; });
+        Sequence<Out> out(m + 1, [](std::size_t) { return Out{42}; });
+        invoke_on_all_policies<CallNumber>()(test_reduce_by_segment_fixed(), in.begin(), in.end(), out.begin(),
+                                             out.end(), m + 1, length, init, op, Out{42});
+    }
+}
+
+void
+test_standard_fixed_operations()
+{
+    const std::vector<std::uint32_t> factors{1, 1, 1, 1, 1, 1, 1, 2};
+    test_standard_fixed_operation<14>(std::uint64_t{3}, std::multiplies<std::uint64_t>{}, factors);
+    test_standard_fixed_operation<15>(std::uint64_t{3}, sycl::multiplies<>{}, factors);
+    const std::vector<std::uint32_t> bits{0x80000001u, 0xaaaaaaaau, 0xffffffffu, 0x55555555u};
+    const std::uint64_t high_bit = std::uint64_t{1} << 40;
+    test_standard_fixed_operation<16>(high_bit | 0xffffffffu, std::bit_and<std::uint64_t>{}, bits);
+    test_standard_fixed_operation<17>(high_bit, sycl::bit_or<>{}, bits);
+    test_standard_fixed_operation<18>(high_bit, std::bit_xor<std::uint64_t>{}, bits);
+    const std::vector<int> logical{0, -3, 5, 1};
+    test_standard_fixed_operation<19>(true, std::logical_and<int>{}, logical);
+    test_standard_fixed_operation<20>(false, sycl::logical_or<>{}, logical);
+    const std::vector<int> extrema{-12, 7, 0, 21, -1};
+    test_standard_fixed_operation<21>(std::int64_t{5}, sycl::minimum<std::int64_t>{}, extrema);
+    test_standard_fixed_operation<22>(std::int64_t{-5}, sycl::maximum<>{}, extrema);
+    test_standard_fixed_operation<23>(std::int64_t{5}, oneapi::dpl::minimum<std::int64_t>{}, extrema);
+    test_standard_fixed_operation<24>(std::int64_t{-5}, oneapi::dpl::maximum<std::int64_t>{}, extrema);
+}
+
 // The input is the middle of a larger USM allocation, whose other elements are poison: a read out of the bounds of the
 // input changes a result
 constexpr std::size_t guard_length = 1000;
@@ -425,6 +461,10 @@ main()
     test_paths<0>();
     test_argument_types<9>();
 
+    test_segments<12, int, std::uint64_t, int, int>(
+        std::uint64_t{1}, bit_set_union<std::uint64_t>{}, [](std::size_t i) { return int(32 + (i * 7) % 32); },
+        std::uint64_t{0});
+
     test_segments<25, int, std::int64_t, int, int>(
         std::int64_t{5}, oneapi::dpl::minimum<std::int64_t>{}, [](std::size_t i) { return int(i % 101) - 50; },
         std::int64_t{-100});
@@ -433,6 +473,8 @@ main()
         std::int64_t{-100});
 
 #if TEST_DPCPP_BACKEND_PRESENT
+    test_standard_fixed_operations();
+
     // Shared and device USM give the same pointer types: one call number lets them share the kernels
     test_usm<sycl::usm::alloc::shared, 10>();
     test_usm<sycl::usm::alloc::device, 10>();

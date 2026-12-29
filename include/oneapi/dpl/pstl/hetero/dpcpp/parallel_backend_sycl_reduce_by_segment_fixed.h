@@ -484,8 +484,8 @@ struct __parallel_reduce_by_segment_fixed
     }
 
   private:
-    // Arithmetic input and accumulator on a GPU that lists sub-group sizes: the paths of __reduce_on_gpu, with 32-bit
-    // indices when they fit
+    // Compatible arithmetic input and accumulator on a GPU that lists sub-group sizes: the paths of __reduce_on_gpu,
+    // with 32-bit indices when they fit
     template <typename _ExecutionPolicy, typename _InRange, typename _OutRange, typename _Size,
               typename _BinaryOperation>
     static bool
@@ -493,8 +493,8 @@ struct __parallel_reduce_by_segment_fixed
                         _OutRange& __result, const __segmented_reduce_fixed_layout<_Size> __layout, const _Acc& __init,
                         _BinaryOperation __binary_op)
     {
-        if constexpr (std::is_arithmetic_v<_Acc> &&
-                      std::is_arithmetic_v<oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>>)
+        if constexpr (__can_use_segmented_reduce_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
+                                                       _BinaryOperation>)
         {
             const __segmented_reduce_sub_group_sizes __sub_group_sizes =
                 __is_gpu ? oneapi::dpl::__internal::__min_max_sub_group_size(__q)
