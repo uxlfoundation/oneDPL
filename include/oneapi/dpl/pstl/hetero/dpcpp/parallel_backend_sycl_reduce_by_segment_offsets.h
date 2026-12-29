@@ -162,8 +162,7 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
         // and the active lane count excludes them below
         const std::uint32_t __length = __end - __begin;
         const std::uint32_t __load_index = __lane < __length ? __lane : 0;
-        _Acc __acc = __lane == 0 ? __reduce_pair<_Acc>(__init, __input[__begin], __binary_op)
-                                 : _Acc(__input[__begin + __load_index]);
+        _Acc __acc = __reduce_init_lane(__lane, __init, __input[__begin + __load_index], __binary_op);
         __acc = __fold_strided(
             __acc, __lane + __sg_size, __length, __sg_size,
             [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
@@ -273,14 +272,13 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
 
         if (__has_segment && !__is_long)
         {
-            // Within the lane length, whose size fits in 32 bits
-            __result[__segment] =
-                __length == 0
-                    ? __init
-                    : __fold_strided(
-                          __reduce_pair<_Acc>(__init, __input[__begin], __binary_op), 1, std::uint32_t(__length), 1,
-                          [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; },
-                          __binary_op);
+            // Within the lane length, whose size fits in 32 bits. Branches, as in __reduce_init_lane
+            _Acc __acc = __init;
+            if (__length > 0)
+                __acc = __fold_strided(
+                    __reduce_pair<_Acc>(__init, __input[__begin], __binary_op), 1, std::uint32_t(__length), 1,
+                    [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
+            __result[__segment] = __acc;
         }
 
         // The long segments of the lanes, from the lowest lane; uniform across the sub-group
@@ -308,8 +306,7 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
 
             // Longer than the sub-group: every lane loads, lane 0 from op(init, first element)
             const std::uint32_t __owner_length_32 = std::uint32_t(__owner_length);
-            _Acc __acc = __lane == 0 ? __reduce_pair<_Acc>(__init, __input[__owner_begin], __binary_op)
-                                     : _Acc(__input[__owner_begin + __lane]);
+            _Acc __acc = __reduce_init_lane(__lane, __init, __input[__owner_begin + __lane], __binary_op);
             __acc = __fold_strided(
                 __acc, __lane + __sg_size, __owner_length_32, __sg_size,
                 [&](const std::uint32_t __i) -> decltype(auto) { return __input[__owner_begin + __i]; }, __binary_op);

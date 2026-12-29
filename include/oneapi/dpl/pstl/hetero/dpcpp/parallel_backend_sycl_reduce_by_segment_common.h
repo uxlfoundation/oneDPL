@@ -433,6 +433,19 @@ __reduce_four(_T1&& __a, _T2&& __b, _T3&& __c, _T4&& __d, _BinaryOperation __bin
                                __binary_op);
 }
 
+// The first value of a work-item: op(init, first element) for the first one, its element for the others. Branches
+// instead of a conditional expression: in debug builds some GPU drivers lose the element loaded by one operand of the
+// expression where other lanes make the call of the other operand
+template <typename _Acc, typename _Value, typename _BinaryOperation>
+_Acc
+__reduce_init_lane(const std::uint32_t __lane, const _Acc& __init, _Value&& __value, _BinaryOperation __binary_op)
+{
+    if (__lane == 0)
+        return __reduce_pair<_Acc>(__init, std::forward<_Value>(__value), __binary_op);
+
+    return _Acc(std::forward<_Value>(__value));
+}
+
 // Combines the first __active lanes of a sub-group of __sub_group_size onto lane 0: by a sub-group reduce when the
 // identity is known, else by shifts, which are compile-time ones where the size is a constant, as run-time ones reach
 // other lanes' registers indirectly. The result is valid on lane 0 only; every lane passes a constructed value
@@ -1386,8 +1399,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
         // in bounds, and __active excludes them below
         const std::uint32_t __length = __end - __begin;
         const std::uint32_t __load_index = __local_id < __length ? __local_id : 0;
-        _Acc __acc = __local_id == 0 ? __reduce_pair<_Acc>(__init, __input[__begin], __binary_op)
-                                     : _Acc(__input[__begin + __load_index]);
+        _Acc __acc = __reduce_init_lane(__local_id, __init, __input[__begin + __load_index], __binary_op);
         // Up to two work-groups long, a work-item has at most one more element; a plain step is cheaper than the fold
         if (__length > 2 * __work_group_size)
             __acc = __fold_strided(
