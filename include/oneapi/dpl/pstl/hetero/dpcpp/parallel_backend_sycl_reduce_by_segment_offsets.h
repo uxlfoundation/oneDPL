@@ -295,11 +295,12 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
                 continue;
             }
 
-            // Longer than the sub-group: every lane loads, lane 0 from op(init, first element)
+            // A segment beyond the lane limit may still be shorter than the actual sub-group.
             const std::uint32_t __owner_length_32 = std::uint32_t(__owner_length);
-            _Acc __acc = __reduce_init_lane(__lane, __init, __input[__owner_begin + __lane], __binary_op);
+            const std::uint32_t __load_index = __lane < __owner_length_32 ? __lane : 0;
+            _Acc __acc = __reduce_init_lane(__lane, __init, __input[__owner_begin + __load_index], __binary_op);
             __acc = __fold_reduce_active_lanes(
-                __sg, __sg_size, __acc, __owner_length_32, __sg_size,
+                __sg, __sg_size, __acc, __owner_length_32, std::min(__owner_length_32, __sg_size),
                 [&](const std::uint32_t __i) -> decltype(auto) { return __input[__owner_begin + __i]; }, __binary_op);
 
             if (__lane == 0)
@@ -368,8 +369,8 @@ struct __parallel_reduce_by_segment_offsets
     }
 
   private:
-    // Arithmetic input and accumulator on a GPU that lists sub-group sizes: the sub-group, work-group or flat path,
-    // with 32-bit indices when they fit
+    // Compatible arithmetic input and accumulator on a GPU that lists sub-group sizes: the sub-group, work-group
+    // or flat path, with 32-bit indices when they fit
     template <typename _ExecutionPolicy, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size,
               typename _BinaryOperation>
     static bool
@@ -377,8 +378,8 @@ struct __parallel_reduce_by_segment_offsets
                         _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
                         const _Size __num_segments, const _Acc& __init, _BinaryOperation __binary_op)
     {
-        if constexpr (std::is_arithmetic_v<_Acc> &&
-                      std::is_arithmetic_v<oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>>)
+        if constexpr (__can_use_segmented_reduce_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
+                                                       _BinaryOperation>)
         {
             // As in reduce-then-scan, any non-empty list of sub-group sizes works; queried once per call
             const __segmented_reduce_sub_group_sizes __sub_group_sizes =

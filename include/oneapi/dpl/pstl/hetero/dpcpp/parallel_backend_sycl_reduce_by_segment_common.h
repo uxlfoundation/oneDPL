@@ -14,6 +14,7 @@
 #include <cmath>       // std::sqrt
 #include <cstddef>     // std::size_t
 #include <cstdint>     // std::uint8_t, std::uint32_t, std::uintptr_t
+#include <cstring>     // std::memcpy
 #include <functional>  // std::invoke, std::less, std::plus
 #include <limits>      // std::numeric_limits
 #include <tuple>       // std::get
@@ -37,6 +38,21 @@ namespace __par_backend_hetero
 {
 
 // The paths of reduce_by_segment over segments given by a range of offsets, apart from the choice among them
+
+// The GPU paths may start a partial result by converting an input element to the accumulator. For different
+// arithmetic types this is only safe for known arithmetic, bitwise, logical and min/max operations.
+template <typename _Acc, typename _Input, typename _BinaryOperation>
+inline constexpr bool __can_use_segmented_reduce_gpu_v =
+    std::is_arithmetic_v<_Acc> && std::is_arithmetic_v<_Input> &&
+    (std::is_same_v<_Acc, std::remove_cv_t<_Input>> ||
+     oneapi::dpl::unseq_backend::__is_one_of_ops<
+         _BinaryOperation, _Acc, std::plus, sycl::plus, std::multiplies, sycl::multiplies, std::bit_and, sycl::bit_and,
+         std::bit_or, sycl::bit_or, std::bit_xor, sycl::bit_xor, std::logical_and, sycl::logical_and, std::logical_or,
+         sycl::logical_or, sycl::minimum, sycl::maximum>::value ||
+     oneapi::dpl::unseq_backend::__is_one_of_ops<_BinaryOperation, _Input, std::logical_and, sycl::logical_and,
+                                                 std::logical_or, sycl::logical_or>::value ||
+     std::is_same_v<_BinaryOperation, oneapi::dpl::minimum<_Acc>> ||
+     std::is_same_v<_BinaryOperation, oneapi::dpl::maximum<_Acc>>);
 
 // A zero-initialized value that kernels raise, with atomics or, for a flag, with plain stores of one value.
 // _ByAtomics selects where the kernels write it:
@@ -239,7 +255,8 @@ struct __segmented_reduce_chunk_brick
         // GPU paths
         _Acc __start = __init;
         if (!__is_first_chunk)
-            __start = std::invoke(__binary_op, __input[__chunk_begin], __input[__chunk_begin + 1]);
+            __start = oneapi::dpl::__internal::__invoke_binary_op<_Acc>(__binary_op, __input[__chunk_begin],
+                                                                        __input[__chunk_begin + 1]);
 
         __chunk_partials[__idx] = __serial_accumulate<_Acc>(__input, __chunk_begin + (__is_first_chunk ? 0 : 2),
                                                             __chunk_end, std::move(__start), __binary_op);
@@ -283,7 +300,7 @@ inline constexpr bool __has_pointer_begin_v<
     _Range, std::enable_if_t<std::is_pointer_v<decltype(std::declval<const _Range&>().begin())>>> = true;
 
 // Whether lanes may load the input in vectors of up to 16 bytes: a pointer input of an arithmetic type of 1, 2, 4 or 8
-// bytes, where sycl::vec::load works
+// bytes
 template <typename _InRange>
 constexpr bool
 __may_load_vectors()
@@ -450,7 +467,8 @@ template <typename _Acc, typename _T1, typename _T2, typename _BinaryOperation>
 _Acc
 __reduce_pair(_T1&& __a, _T2&& __b, _BinaryOperation __binary_op)
 {
-    return std::invoke(__binary_op, std::forward<_T1>(__a), std::forward<_T2>(__b));
+    return oneapi::dpl::__internal::__invoke_binary_op<_Acc>(__binary_op, std::forward<_T1>(__a),
+                                                             std::forward<_T2>(__b));
 }
 
 // Op on four values as they are, as two pairs whose results are accumulators; as the arguments of the call, all four
@@ -477,9 +495,10 @@ struct __reduce_vector_loader
     {
         constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
         sycl::vec<_T, __vector_width> __values;
-        __values.load(0,
-                      sycl::address_space_cast<sycl::access::address_space::generic_space, sycl::access::decorated::no>(
-                          __data + __vector_width * __vector_index));
+        static_assert(std::is_trivially_copyable_v<_T> && std::is_trivially_copyable_v<decltype(__values)>);
+        // Not sycl::vec::load: it may read the elements one by one, and the compiler does not always merge the reads
+        std::memcpy(&__values, __builtin_assume_aligned(__data + __vector_width * __vector_index, sizeof(__values)),
+                    sizeof(__values));
         if constexpr (__vector_width == 2)
             return __reduce_pair<_Acc>(_T(__values[0]), _T(__values[1]), __binary_op);
         else
@@ -811,12 +830,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                 __by_vectors = true;
                 __active = std::min(__sub_group_size, __num_vectors);
 
-                const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __loader{__piece_data + __aligned_first,
-                                                                                  __binary_op};
-                // Called through a lambda: passed as it is, the loader makes long segments slower on some GPUs
-                auto __load_vector = [&](const std::uint32_t __vector_index) -> _Acc {
-                    return __loader(__vector_index);
-                };
+                const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __load_vector{__piece_data + __aligned_first,
+                                                                                       __binary_op};
 
                 if (__lane < __active)
                 {
