@@ -303,6 +303,25 @@ check_paths(const std::vector<std::int64_t>& offsets, std::int64_t tail, int fla
                 (message + " takes other GPU paths").c_str());
 }
 
+// The rules of the per-segment paths with their thresholds, which only the rules use
+struct work_group_rules : h::__segmented_reduce_work_group_tuning
+{
+    using h::__segmented_reduce_work_group_tuning::__max_guarded_segment_length;
+};
+
+struct sub_group_rules : h::__segmented_reduce_sub_group_tuning
+{
+    using h::__segmented_reduce_sub_group_tuning::__max_guarded_average_length;
+    using h::__segmented_reduce_sub_group_tuning::__max_guarded_segment_length;
+    using h::__segmented_reduce_sub_group_tuning::__min_guarded_average_length;
+};
+
+struct lane_rules : h::__segmented_reduce_lane_tuning
+{
+    using h::__segmented_reduce_lane_tuning::__max_average_length;
+    using h::__segmented_reduce_lane_tuning::__min_segments;
+};
+
 // The rules of the paths at their bounds: a small input takes a sub-group per segment for a number of segments in a
 // range, else a work-group per segment up to a number of segments; a larger input up to a bound takes a sub-group per
 // segment for averages in a range, and a work-group per segment by the cores of the device. Small inputs are not
@@ -310,8 +329,8 @@ check_paths(const std::vector<std::int64_t>& offsets, std::int64_t tail, int fla
 void
 test_dispatch_rules()
 {
-    using sub_group = h::__segmented_reduce_sub_group_tuning;
-    using work_group = h::__segmented_reduce_work_group_tuning;
+    using sub_group = sub_group_rules;
+    using work_group = work_group_rules;
 
     const sycl::queue q = TestUtils::get_dpcpp_test_policy().queue();
     const std::size_t small = work_group::__max_input_size;
@@ -338,7 +357,7 @@ test_dispatch_rules()
                     !work_group::__applies(q, guarded + 1, max_segments),
                 "wrong rule of a work-group per segment beyond small inputs");
 
-    using lane = h::__segmented_reduce_lane_tuning;
+    using lane = lane_rules;
     const std::size_t max_lane_average = lane::__max_average_length;
     const std::size_t min_lane_segments = lane::__min_segments;
     EXPECT_TRUE(lane::__applies(max_lane_average * min_lane_segments - 1, min_lane_segments) &&

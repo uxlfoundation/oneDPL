@@ -343,7 +343,7 @@ __segmented_reduce_max_work_group_size(const sycl::queue& __q,
 // GPU, arithmetic types: a sub-group reduces a piece of consecutive elements, finds its first segment by search and
 // writes whole segments; a second kernel combines the partial ones. With unsorted offsets (the results are
 // unspecified) a segment may stay unwritten
-struct __segmented_reduce_flat_tuning
+class __segmented_reduce_flat_tuning
 {
     // The sub-group size the tuning assumes for a hardware thread. The kernels do not use it: they require the size
     // __get_req_sub_group_size_device() where the attribute is honored, else take the one the implementation picks
@@ -362,6 +362,7 @@ struct __segmented_reduce_flat_tuning
     // Work-group size limit of both kernels, also of the work-group per segment path
     static constexpr std::size_t __work_group_size_limit = 256;
 
+  public:
     // The largest work-group size within that limit and the device maximum that is a multiple of the largest
     // sub-group size, so that a work-group holds whole sub-groups of any supported size
     static std::size_t
@@ -1181,8 +1182,9 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
 // GPU, arithmetic types, small input: one kernel, a work-group per segment; empty, out-of-input or reversed
 // segments get the init
-struct __segmented_reduce_work_group_tuning
+class __segmented_reduce_work_group_tuning
 {
+  public:
     // Up to this many elements, a single kernel with a work-group per segment (or a sub-group per segment, see
     // __segmented_reduce_sub_group_tuning) beats the flat path whatever the segment lengths; beyond them see
     // __max_guarded_input_size. Positions within a segment fit in 32 bits
@@ -1192,33 +1194,13 @@ struct __segmented_reduce_work_group_tuning
     // Up to this many segments of such an input, also for a sub-group per segment
     static constexpr std::size_t __max_segments = std::size_t(1) << 14;
 
-    // Up to this many elements, a work-group of a power of two about the average segment length
-    static constexpr std::size_t __max_fitted_input_size = std::size_t(1) << 12;
-
-    // Few long segments (up to this many per GPU core, of at least this average length): a larger work-group
-    // keeps the device busy; with more segments the larger work-groups are slower. Also the bound of the work-group
-    // size of small inputs: longer work-items of a smaller work-group cost more than the idle ones of a larger one
-    static constexpr std::size_t __large_work_group_size = 1024;
-    static constexpr std::size_t __min_large_average_length = 1024;
-    static constexpr std::size_t __max_large_segments_per_core = 2;
-
     // Beyond the small inputs, up to this many elements, the rules below choose the per-segment paths, guarded: a
     // segment longer than the cap is left unreduced and the flat path then reduces the whole input. The guard is
     // needed as the kernel time follows the longest segment, which the dispatch cannot see
     static constexpr std::size_t __max_guarded_input_size = std::size_t(1) << 23;
 
-    // The cap of a work-group, so that its time on a capped segment stays close to that of the flat path
-    static constexpr std::size_t __max_guarded_segment_length = std::size_t(1) << 17;
-
-    // Guarded inputs of at least this many segments: a work-group per segment for few elements and segments per
-    // hardware thread, or for a few segments per GPU core of at most a few thousand elements on average. Longer
-    // averages stay on the flat path: few long segments likely include a giant one, and the guard then costs the
-    // kernel and the rerun
+    // The fewest segments of a guarded input, see __applies_guarded
     static constexpr std::size_t __min_guarded_segments = 16;
-    static constexpr std::size_t __max_input_size_per_thread = 4;
-    static constexpr std::size_t __max_mid_input_size_per_thread = 512;
-    static constexpr std::size_t __max_mid_average_length = 4096;
-    static constexpr std::size_t __max_segments_per_core = 40;
 
     static bool
     __applies(const sycl::queue& __q, const std::size_t __input_size, const std::size_t __num_segments)
@@ -1245,29 +1227,6 @@ struct __segmented_reduce_work_group_tuning
         return __capped_length(__input_size, __max_guarded_segment_length);
     }
 
-    static bool
-    __applies_guarded(const sycl::queue& __q, const std::size_t __input_size, const std::size_t __num_segments)
-    {
-        if (__num_segments < __min_guarded_segments)
-            return false;
-
-        const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
-        const std::size_t __max_input_size_beyond = __max_input_size_per_thread * __compute_units.__hw_threads;
-        if (__input_size <= __max_input_size_beyond && __num_segments <= __max_input_size_beyond)
-            return true;
-
-        return __input_size <= __max_mid_input_size_per_thread * __compute_units.__hw_threads &&
-               __input_size <= __max_mid_average_length * __num_segments &&
-               __num_segments <= __max_segments_per_core * __compute_units.__num_xe_cores;
-    }
-
-    // __large_work_group_size within the device maximum, a multiple of the largest supported sub-group size
-    static std::size_t
-    __compute_large_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
-    {
-        return __segmented_reduce_max_work_group_size(__q, __sub_group_sizes, __large_work_group_size);
-    }
-
     // Small inputs: a power of two about the average segment length, up to the large size. Beyond them: the largest
     // size of the flat path, or the large size for few long segments
     static std::size_t
@@ -1292,6 +1251,53 @@ struct __segmented_reduce_work_group_tuning
                             std::max(__max_sub_group_size, oneapi::dpl::__internal::__dpl_bit_ceil(__average)),
                             __max_sub_group_size) *
                             __max_sub_group_size);
+    }
+
+  protected:
+    // The cap of a work-group, so that its time on a capped segment stays close to that of the flat path
+    static constexpr std::size_t __max_guarded_segment_length = std::size_t(1) << 17;
+
+  private:
+    // Up to this many elements, a work-group of a power of two about the average segment length
+    static constexpr std::size_t __max_fitted_input_size = std::size_t(1) << 12;
+
+    // Few long segments (up to this many per GPU core, of at least this average length): a larger work-group
+    // keeps the device busy; with more segments the larger work-groups are slower. Also the bound of the work-group
+    // size of small inputs: longer work-items of a smaller work-group cost more than the idle ones of a larger one
+    static constexpr std::size_t __large_work_group_size = 1024;
+    static constexpr std::size_t __min_large_average_length = 1024;
+    static constexpr std::size_t __max_large_segments_per_core = 2;
+
+    // Guarded inputs of at least __min_guarded_segments segments: a work-group per segment for few elements and
+    // segments per hardware thread, or for a few segments per GPU core of at most a few thousand elements on average.
+    // Longer averages stay on the flat path: few long segments likely include a giant one, and the guard then costs
+    // the kernel and the rerun
+    static constexpr std::size_t __max_input_size_per_thread = 4;
+    static constexpr std::size_t __max_mid_input_size_per_thread = 512;
+    static constexpr std::size_t __max_mid_average_length = 4096;
+    static constexpr std::size_t __max_segments_per_core = 40;
+
+    static bool
+    __applies_guarded(const sycl::queue& __q, const std::size_t __input_size, const std::size_t __num_segments)
+    {
+        if (__num_segments < __min_guarded_segments)
+            return false;
+
+        const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
+        const std::size_t __max_input_size_beyond = __max_input_size_per_thread * __compute_units.__hw_threads;
+        if (__input_size <= __max_input_size_beyond && __num_segments <= __max_input_size_beyond)
+            return true;
+
+        return __input_size <= __max_mid_input_size_per_thread * __compute_units.__hw_threads &&
+               __input_size <= __max_mid_average_length * __num_segments &&
+               __num_segments <= __max_segments_per_core * __compute_units.__num_xe_cores;
+    }
+
+    // __large_work_group_size within the device maximum, a multiple of the largest supported sub-group size
+    static std::size_t
+    __compute_large_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
+    {
+        return __segmented_reduce_max_work_group_size(__q, __sub_group_sizes, __large_work_group_size);
     }
 };
 
@@ -1525,19 +1531,14 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
 // A sub-group per segment: one kernel without local memory or barriers, for segments too short to keep a work-group
 // busy. Used for the small inputs of the work-group path with many segments (at most 128 elements on average) and,
 // guarded like the work-group path, for many segments of 64 to 1024 elements on average
-struct __segmented_reduce_sub_group_tuning
+class __segmented_reduce_sub_group_tuning
 {
+  public:
     // Fewer segments leave the device underused
     static constexpr std::size_t __min_segments = 512;
 
     // Guarded inputs: fewer segments also underuse the device, and one long segment would hold up the kernel
-    static constexpr std::size_t __min_guarded_average_length = 64;
-    static constexpr std::size_t __max_guarded_average_length = 1024;
     static constexpr std::size_t __min_guarded_segments = 1024;
-
-    // The cap of a sub-group: a longer segment would hold up the kernel for longer than the flat path takes; the rerun
-    // of the flat path costs a host read of the flag
-    static constexpr std::size_t __max_guarded_segment_length = std::size_t(1) << 15;
 
     static bool
     __applies(const std::size_t __input_size, const std::size_t __num_segments)
@@ -1558,6 +1559,15 @@ struct __segmented_reduce_sub_group_tuning
     {
         return __segmented_reduce_work_group_tuning::__capped_length(__input_size, __max_guarded_segment_length);
     }
+
+  protected:
+    // The average segment lengths of guarded inputs
+    static constexpr std::size_t __min_guarded_average_length = 64;
+    static constexpr std::size_t __max_guarded_average_length = 1024;
+
+    // The cap of a sub-group: a longer segment would hold up the kernel for longer than the flat path takes; the rerun
+    // of the flat path costs a host read of the flag
+    static constexpr std::size_t __max_guarded_segment_length = std::size_t(1) << 15;
 };
 
 template <typename _Name>
