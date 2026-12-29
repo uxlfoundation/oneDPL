@@ -237,11 +237,22 @@ unit_lengths(std::int64_t n, std::int64_t unit, std::int64_t long_length)
     return lengths;
 }
 
+// Exercise the fallback for devices without atomic maximum even when the test device supports it.
+struct chunks_only_tuning : h::__segmented_reduce_chunk_tuning
+{
+    static std::size_t
+    __short_segment_max(bool)
+    {
+        return 0;
+    }
+};
+
 // Use a distinct CallNumber for each tuning combination to keep kernel names unique.
 // Disable the lane path by default so it cannot intercept inputs intended for other paths.
 // Pass vectors by value because usm_data_transfer requires mutable iterators.
 template <std::size_t CallNumber, typename WorkGroupTuning, typename SubGroupTuning, typename LaneTuning = no_lane_tuning,
-          typename T, typename Offset, typename Acc, typename BinaryOp>
+          typename ChunkTuning = h::__segmented_reduce_chunk_tuning, typename T, typename Offset, typename Acc,
+          typename BinaryOp>
 void
 check_reduce(std::vector<T> in, std::vector<Offset> offsets, Acc init, BinaryOp op, const std::string& message)
 {
@@ -255,6 +266,9 @@ check_reduce(std::vector<T> in, std::vector<Offset> offsets, Acc init, BinaryOp 
     TestUtils::usm_data_transfer<sycl::usm::alloc::device, T> in_usm(q, in.begin(), in.end());
     TestUtils::usm_data_transfer<sycl::usm::alloc::device, Offset> offsets_usm(q, offsets.begin(), offsets.end());
     TestUtils::usm_data_transfer<sycl::usm::alloc::device, Out> out_usm(q, num_segments);
+    // Reused USM may already contain init at empty segments, masking missing writes.
+    if constexpr (std::is_same_v<ChunkTuning, chunks_only_tuning>)
+        q.fill(out_usm.get_data(), init == Out{0} ? Out{1} : Out{0}, num_segments).wait_and_throw();
     {
         auto in_keep = oneapi::dpl::__ranges::__get_sycl_range<h::access_mode::read>();
         auto in_rng = in_keep(in_usm.get_data(), in_usm.get_data() + in.size());
@@ -262,8 +276,8 @@ check_reduce(std::vector<T> in, std::vector<Offset> offsets, Acc init, BinaryOp 
         auto offsets_rng = offsets_keep(offsets_usm.get_data(), offsets_usm.get_data() + offsets.size());
         auto out_keep = oneapi::dpl::__ranges::__get_sycl_range<h::access_mode::write>();
         auto out_rng = out_keep(out_usm.get_data(), out_usm.get_data() + num_segments);
-        h::__parallel_reduce_by_segment_offsets<Acc, h::__segmented_reduce_chunk_tuning, counting_flat_tuning,
-                                                WorkGroupTuning, SubGroupTuning, LaneTuning>{}(
+        h::__parallel_reduce_by_segment_offsets<Acc, ChunkTuning, counting_flat_tuning, WorkGroupTuning, SubGroupTuning,
+                                               LaneTuning>{}(
             oneapi::dpl::__internal::__device_backend_tag{}, policy, in_rng.all_view(), offsets_rng.all_view(),
             out_rng.all_view(), std::int64_t(in.size()), std::int64_t(num_segments), init, op);
     }
@@ -692,6 +706,8 @@ test_mixed_arithmetic_operation()
             in, offsets, std::uint64_t{1}, op, "mixed-type operation with lane tuning");
         check_reduce<15, no_work_group_tuning, no_sub_group_tuning>(in, offsets, std::uint64_t{1}, op,
                                                                     "mixed-type operation with flat tuning");
+        check_reduce<21, no_work_group_tuning, no_sub_group_tuning, no_lane_tuning, chunks_only_tuning>(
+            in, offsets, std::uint64_t{1}, op, "chunk-only reduction with empty segments");
     }
     EXPECT_TRUE(path_calls::flat == 0 && path_calls::sub_group == 0 && path_calls::work_group == 0 &&
                     path_calls::lane == 0,

@@ -261,6 +261,8 @@ struct __segmented_reduce_combine_brick
     static constexpr std::uint8_t __vector_size = 1;
 
     _Size __max_chunks = {}; // Capacity of the partials buffer.
+    bool __write_empty = false;
+    _Acc __init;
     mutable _BinaryOperation __binary_op;
 
     template <typename _IsFull, typename _Params, typename _Result>
@@ -272,13 +274,14 @@ struct __segmented_reduce_combine_brick
 
         const _Size __first_chunk = __idx == 0 ? _Size{0} : __chunk_ends[__idx - 1];
 
-        // Short segments have no partials. Unsorted offsets can exceed the allocation bound;
-        // results are unspecified in that case.
+        // Unsorted offsets can exceed the allocation bound; results are unspecified in that case.
         const _Size __last_chunk = std::min(__chunk_ends[__idx], __max_chunks);
         if (__first_chunk < __last_chunk)
             __result[__idx] =
                 __serial_accumulate<_Acc>(__chunk_partials, std::size_t(__first_chunk) + 1, std::size_t(__last_chunk),
                                           __chunk_partials[__first_chunk], __binary_op);
+        else if (__write_empty)
+            __result[__idx] = __init;
     }
 };
 
@@ -1552,7 +1555,7 @@ class __segmented_reduce_chunk_wrapper;
 template <typename _Name>
 class __segmented_reduce_combine_wrapper;
 
-// Initialize every output, including segments that produce no chunks.
+// An empty input makes every segment empty.
 template <typename _BackendTag, typename _ExecutionPolicy, typename _Range, typename _Size, typename _Acc>
 void
 __parallel_reduce_by_segment_offsets_fill(_BackendTag, _ExecutionPolicy&& __exec, _Range&& __result,
@@ -1604,8 +1607,10 @@ struct __segmented_reduce_chunk_path
                                __input_size, __num_segments, __chunk_size, __init, __binary_op},
                            __max_chunks, __chunk_ends.__all_view(), __offsets, __chunk_partials.__all_view(), __input);
 
+        // With a positive threshold, the short-segment kernel already wrote every segment without chunks.
         __parallel_for(_BackendTag{}, make_wrapped_policy<__segmented_reduce_combine_wrapper>(__exec), __chunks.event(),
-                       __segmented_reduce_combine_brick<_Acc, _Size, _BinaryOperation>{__max_chunks, __binary_op},
+                       __segmented_reduce_combine_brick<_Acc, _Size, _BinaryOperation>{
+                           __max_chunks, __short_segment_max == 0, __init, __binary_op},
                        __num_segments, __chunk_ends.__all_view(), __chunk_partials.__all_view(), __result)
             .event()
             .wait_and_throw();
