@@ -1569,12 +1569,12 @@ __parallel_reduce_by_segment_offsets_fill(_BackendTag, _ExecutionPolicy&& __exec
         .wait_and_throw();
 }
 
-// Reduces segments longer than __short_segment_max in chunks; __max_long_segments bounds their number
-template <typename _Acc, typename _ChunkTuning = __segmented_reduce_chunk_tuning>
-struct __segmented_reduce_chunk_path
+class __segmented_reduce_base
 {
-    template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OffsetRange,
-              typename _OutRange, typename _Size, typename _BinaryOperation>
+  protected:
+    // Reduces segments longer than __short_segment_max in chunks; __max_long_segments bounds their number.
+    template <typename _ChunkTuning, typename _BackendTag, typename _ExecutionPolicy, typename _InRange,
+              typename _OffsetRange, typename _OutRange, typename _Size, typename _Acc, typename _BinaryOperation>
     static void
     __reduce_in_chunks(_BackendTag, _ExecutionPolicy&& __exec, const sycl::queue& __q, const bool __is_gpu,
                        _InRange& __input, _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
