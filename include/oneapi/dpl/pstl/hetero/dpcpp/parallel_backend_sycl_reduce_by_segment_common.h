@@ -282,6 +282,28 @@ template <typename _Range>
 inline constexpr bool __has_pointer_begin_v<
     _Range, std::enable_if_t<std::is_pointer_v<decltype(std::declval<const _Range&>().begin())>>> = true;
 
+// Whether lanes may load the input in vectors of up to 16 bytes: a pointer input of an arithmetic type of 1, 2, 4 or 8
+// bytes, where sycl::vec::load works
+template <typename _InRange>
+constexpr bool
+__may_load_vectors()
+{
+#if !_ONEDPL_SYCL2020_VEC_LOAD_BROKEN
+    if constexpr (__has_pointer_begin_v<_InRange>)
+    {
+        using _T = std::remove_cv_t<std::remove_pointer_t<decltype(std::declval<const _InRange&>().begin())>>;
+        return std::is_arithmetic_v<_T> && !std::is_same_v<_T, bool> &&
+               (sizeof(_T) == 1 || sizeof(_T) == 2 || sizeof(_T) == 4 || sizeof(_T) == 8);
+    }
+#endif
+
+    return false;
+}
+
+// Four elements per vector, two for 8-byte types: at most 16 bytes.
+template <typename _T>
+inline constexpr std::uint32_t __reduce_vector_width_v = std::min<std::uint32_t>(4, 16 / sizeof(_T));
+
 // The sub-group size known at compile time in a GPU kernel where the required size is honored (SPIR-V), else 0: the
 // kernels then read the actual size at run time, see __get_actual_sub_group_size. Like
 // __get_req_sub_group_size_device, it may only be called in device code
@@ -440,6 +462,29 @@ __reduce_four(_T1&& __a, _T2&& __b, _T3&& __c, _T4&& __d, _BinaryOperation __bin
                                __reduce_pair<_Acc>(std::forward<_T3>(__c), std::forward<_T4>(__d), __binary_op),
                                __binary_op);
 }
+
+// Loads a vector of the input and reduces it to an accumulator. The vectors start at __data, aligned to their size; an
+// index is of a vector whose elements are all in the input
+template <typename _Acc, typename _T, typename _BinaryOperation>
+struct __reduce_vector_loader
+{
+    const _T* __data;
+    _BinaryOperation& __binary_op;
+
+    _Acc
+    operator()(const std::uint32_t __vector_index) const
+    {
+        constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
+        sycl::vec<_T, __vector_width> __values;
+        __values.load(0,
+                      sycl::address_space_cast<sycl::access::address_space::generic_space, sycl::access::decorated::no>(
+                          __data + __vector_width * __vector_index));
+        if constexpr (__vector_width == 2)
+            return __reduce_pair<_Acc>(_T(__values[0]), _T(__values[1]), __binary_op);
+        else
+            return __reduce_four<_Acc>(_T(__values[0]), _T(__values[1]), _T(__values[2]), _T(__values[3]), __binary_op);
+    }
+};
 
 // The first value of a work-item: op(init, first element) for the first one, its element for the others. Branches
 // instead of a conditional expression: in debug builds some GPU drivers lose the element loaded by one operand of the
@@ -686,17 +731,6 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     }
 
   private:
-    // Whether lanes may load vectors from a pointer input: not where sycl::vec::load is broken
-    static constexpr bool
-    __vector_loads_supported()
-    {
-#if _ONEDPL_SYCL2020_VEC_LOAD_BROKEN
-        return false;
-#else
-        return true;
-#endif
-    }
-
     // A piece's output on lane 0: head partial with its state, tail partial with its segment (index __num_segments for
     // none)
     template <typename _Size>
@@ -755,60 +789,48 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
         // With a pointer input, lanes load aligned vectors; the unaligned head and tail go to lane 0
         bool __by_vectors = false;
-        if constexpr (__has_pointer_begin_v<_Input> && __vector_loads_supported())
+        if constexpr (__may_load_vectors<_Input>())
         {
             using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
+            const _T* __piece_data = __input.begin() + __piece_begin;
 
-            if constexpr (std::is_arithmetic_v<_T> && !std::is_same_v<_T, bool> &&
-                          (sizeof(_T) == 1 || sizeof(_T) == 2 || sizeof(_T) == 4 || sizeof(_T) == 8))
+            constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
+            using _V = sycl::vec<_T, __vector_width>;
+
+            constexpr std::uint32_t __vector_bytes = sizeof(_V);
+            const std::uint32_t __misalignment =
+                std::uint32_t(reinterpret_cast<std::uintptr_t>(__piece_data + __first_in_piece) % __vector_bytes);
+
+            // First vector-aligned index, at most __last_in_piece
+            const std::uint32_t __aligned_first = std::min<std::uint32_t>(
+                __last_in_piece, __first_in_piece + (__vector_bytes - __misalignment) % __vector_bytes / sizeof(_T));
+            const std::uint32_t __num_vectors = (__last_in_piece - __aligned_first) / __vector_width;
+            if (__num_vectors >= _Tuning::__min_vectors)
             {
-                const _T* __piece_data = __input.begin() + __piece_begin;
+                __by_vectors = true;
+                __active = std::min(__sub_group_size, __num_vectors);
 
-                // Four elements per vector, two for 8-byte types: at most 16 bytes
-                constexpr std::uint32_t __vector_width = std::min<std::uint32_t>(4, 16 / sizeof(_T));
-                using _V = sycl::vec<_T, __vector_width>;
+                const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __loader{__piece_data + __aligned_first,
+                                                                                  __binary_op};
+                // Called through a lambda: passed as it is, the loader makes long segments slower on some GPUs
+                auto __load_vector = [&](const std::uint32_t __vector_index) -> _Acc {
+                    return __loader(__vector_index);
+                };
 
-                constexpr std::uint32_t __vector_bytes = sizeof(_V);
-                const std::uint32_t __misalignment =
-                    std::uint32_t(reinterpret_cast<std::uintptr_t>(__piece_data + __first_in_piece) % __vector_bytes);
-
-                // First vector-aligned index, at most __last_in_piece
-                const std::uint32_t __aligned_first =
-                    std::min<std::uint32_t>(__last_in_piece, __first_in_piece + (__vector_bytes - __misalignment) %
-                                                                                    __vector_bytes / sizeof(_T));
-                const std::uint32_t __num_vectors = (__last_in_piece - __aligned_first) / __vector_width;
-                if (__num_vectors >= _Tuning::__min_vectors)
+                if (__lane < __active)
                 {
-                    __by_vectors = true;
-                    __active = std::min(__sub_group_size, __num_vectors);
+                    __acc.__setup(__fold_strided(__load_vector(__lane), __lane + __active, __num_vectors, __active,
+                                                 __load_vector, __binary_op));
+                }
 
-                    auto __load_vector = [&](const std::uint32_t __vector_index) -> _Acc {
-                        _V __values;
-                        __values.load(0, sycl::address_space_cast<sycl::access::address_space::generic_space,
-                                                                  sycl::access::decorated::no>(
-                                             __piece_data + __aligned_first + __vector_width * __vector_index));
-                        if constexpr (__vector_width == 2)
-                            return __reduce_pair<_Acc>(_T(__values[0]), _T(__values[1]), __binary_op);
-                        else
-                            return __reduce_four<_Acc>(_T(__values[0]), _T(__values[1]), _T(__values[2]),
-                                                       _T(__values[3]), __binary_op);
-                    };
-
-                    if (__lane < __active)
-                    {
-                        __acc.__setup(__fold_strided(__load_vector(__lane), __lane + __active, __num_vectors, __active,
-                                                     __load_vector, __binary_op));
-                    }
-
-                    // Unaligned head and tail, at most three elements each (one for 8 bytes), to lane 0
-                    if (__lane == 0)
-                    {
-                        for (std::uint32_t __i = __first_in_piece; __i < __aligned_first; ++__i)
-                            __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
-                        for (std::uint32_t __i = __aligned_first + __vector_width * __num_vectors;
-                             __i < __last_in_piece; ++__i)
-                            __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
-                    }
+                // Unaligned head and tail, at most three elements each (one for 8 bytes), to lane 0
+                if (__lane == 0)
+                {
+                    for (std::uint32_t __i = __first_in_piece; __i < __aligned_first; ++__i)
+                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
+                    for (std::uint32_t __i = __aligned_first + __vector_width * __num_vectors; __i < __last_in_piece;
+                         ++__i)
+                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
                 }
             }
         }
