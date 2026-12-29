@@ -524,6 +524,19 @@ __fold_strided(_Acc __acc, std::uint32_t __index, const std::uint32_t __end, con
     return __acc;
 }
 
+// The two steps above over a sub-group: every lane folds its strided values from __acc, its first one, then the first
+// __active lanes combine onto lane 0. Every lane passes a constructed value, also the ones beyond __active
+template <typename _Acc, typename _Load, typename _BinaryOperation>
+_Acc
+__fold_reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
+                           const std::uint32_t __units, const std::uint32_t __active, const _Load __load,
+                           _BinaryOperation __binary_op)
+{
+    __acc = __fold_strided(__acc, __sg.get_local_linear_id() + __sub_group_size, __units, __sub_group_size, __load,
+                           __binary_op);
+    return __reduce_active_lanes<_Acc>(__sg, __sub_group_size, __acc, __active, __binary_op);
+}
+
 template <typename _Acc, typename _KernelName, typename _TailKernelName, typename _BinaryOperation, typename _Tuning>
 struct __segmented_reduce_flat_submitter;
 
@@ -1134,13 +1147,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         // Idle lanes hold the tail, unused
         const _Acc* __first_head = __heads + (__unit + 1);
 
-        _Acc __acc = __fold_strided(
-            __lane < __num_heads ? __first_head[__lane] : __tail, __lane + __sub_group_size, __num_heads,
-            __sub_group_size, [&](const std::uint32_t __head_index) -> _Acc { return __first_head[__head_index]; },
-            __binary_op);
-
-        __acc = __reduce_active_lanes<_Acc>(__sg, __sub_group_size, __acc, std::min(__num_heads, __sub_group_size),
-                                            __binary_op);
+        _Acc __acc = __fold_reduce_active_lanes(
+            __sg, __sub_group_size, __lane < __num_heads ? __first_head[__lane] : __tail, __num_heads,
+            std::min(__num_heads, __sub_group_size),
+            [&](const std::uint32_t __head_index) -> _Acc { return __first_head[__head_index]; }, __binary_op);
 
         if (__lane == 0)
             __result[__tail_segment.__index] = __reduce_pair<_Acc>(__tail, __acc, __binary_op);
@@ -1478,12 +1488,10 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
                         : __loc_slots_acc[0].__num_active_sub_groups;
                 // A lane folds the partials of the sub-groups __lane, __lane + the size, ...; inactive lanes read
                 // slot 0 to stay in bounds, their values are unused
-                __acc = __fold_strided(
-                    __loc_slots_acc[__lane < __num_active_sub_groups ? __lane : 0].__partial, __lane + __sg_size,
-                    __num_active_sub_groups, __sg_size,
+                __acc = __fold_reduce_active_lanes(
+                    __sg, __sg_size, __loc_slots_acc[__lane < __num_active_sub_groups ? __lane : 0].__partial,
+                    __num_active_sub_groups, std::min(__num_active_sub_groups, __sg_size),
                     [&](const std::uint32_t __i) -> _Acc { return __loc_slots_acc[__i].__partial; }, __binary_op);
-                __acc = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc,
-                                                    std::min(__num_active_sub_groups, __sg_size), __binary_op);
             }
         }
 

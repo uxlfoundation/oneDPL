@@ -155,10 +155,9 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
         const std::uint32_t __length = __end - __begin;
         const std::uint32_t __load_index = __lane < __length ? __lane : 0;
         _Acc __acc = __reduce_init_lane(__lane, __init, __input[__begin + __load_index], __binary_op);
-        __acc = __fold_strided(
-            __acc, __lane + __sg_size, __length, __sg_size,
+        __acc = __fold_reduce_active_lanes(
+            __sg, __sg_size, __acc, __length, std::min(__length, __sg_size),
             [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
-        __acc = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc, std::min(__length, __sg_size), __binary_op);
 
         if (__lane == 0)
             __result[__segment] = __acc;
@@ -293,10 +292,9 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
             // Longer than the sub-group: every lane loads, lane 0 from op(init, first element)
             const std::uint32_t __owner_length_32 = std::uint32_t(__owner_length);
             _Acc __acc = __reduce_init_lane(__lane, __init, __input[__owner_begin + __lane], __binary_op);
-            __acc = __fold_strided(
-                __acc, __lane + __sg_size, __owner_length_32, __sg_size,
+            __acc = __fold_reduce_active_lanes(
+                __sg, __sg_size, __acc, __owner_length_32, __sg_size,
                 [&](const std::uint32_t __i) -> decltype(auto) { return __input[__owner_begin + __i]; }, __binary_op);
-            __acc = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc, __sg_size, __binary_op);
 
             if (__lane == 0)
                 __result[__owner_segment] = __acc;
