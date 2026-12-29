@@ -152,7 +152,7 @@ struct __segmented_reduce_fixed_short_brick
     static constexpr std::uint8_t __vector_size = 1;
 
     __segmented_reduce_fixed_layout<_Size> __layout;
-    _Acc __init; // init converted to _Acc
+    _Acc __init;
     mutable _BinaryOperation __binary_op;
 
     template <typename _IsFull, typename _Params, typename _Result, typename _Input>
@@ -196,7 +196,7 @@ struct __segmented_reduce_fixed_lane_submitter<_Acc, __internal::__optional_kern
 {
     static_assert(std::is_arithmetic_v<_Acc>, "the lane path takes arithmetic accumulators only");
 
-    _Acc __init; // init converted to _Acc
+    _Acc __init;
     mutable _BinaryOperation __binary_op;
 
     // _ByVectors requires 16-byte alignment at every segment start, checked by the caller.
@@ -262,7 +262,7 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
 {
     static_assert(_SegmentsPerSubGroup == 1 || _SegmentsPerSubGroup == 2);
 
-    _Acc __init; // init converted to _Acc
+    _Acc __init;
     mutable _BinaryOperation __binary_op;
 
     template <typename _InRange, typename _OutRange, typename _Index, bool _ByVectors>
