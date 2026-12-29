@@ -103,11 +103,11 @@ __max_compute_units(const sycl::queue& __q)
     return __q.get_device().template get_info<sycl::info::device::max_compute_units>();
 }
 
-// The compute units of a device, the number of its GPU cores, and its hardware threads, to size a launch by any
+// Use the compute unit count to estimate Xe cores and hardware threads for kernel launch sizing.
 struct __device_compute_units
 {
     static constexpr std::uint32_t __compute_units_per_gpu_core = 8;
-    // Hardware threads per compute unit of a non-GPU device and of a GPU that does not report them
+    // Fall back to this value unless the GPU reports its thread count per execution unit.
     static constexpr std::uint32_t __default_threads_per_compute_unit = 8;
 
     std::uint32_t __max_compute_units = 0;
@@ -137,7 +137,7 @@ __supports_sub_group_size(const sycl::queue& __q, std::size_t __target_size)
     return std::find(__subgroup_sizes.begin(), __subgroup_sizes.end(), __target_size) != __subgroup_sizes.end();
 }
 
-// The smallest and the largest sub-group size the device supports, from a single query; both 0 if it lists none
+// Return {0, 0} if the device reports no supported sub-group sizes.
 inline std::pair<std::uint32_t, std::uint32_t>
 __min_max_sub_group_size(const sycl::queue& __q)
 {
@@ -712,50 +712,41 @@ struct __strided_loop
     }
 };
 
-// To workaround a hardware bug on certain Intel iGPUs with older driver versions and -O0 device compilation, use a
-// sub-group size of 16. Note this function may only be called on the device as _ONEDPL_DETECT_SPIRV_COMPILATION is only
-// valid here.
+// Device only: _ONEDPL_DETECT_SPIRV_COMPILATION depends on the compilation target.
 constexpr inline std::uint8_t
 __get_req_sub_group_size_device()
 {
 #if _ONEDPL_DETECT_COMPILER_OPTIMIZATIONS_ENABLED || !_ONEDPL_DETECT_SPIRV_COMPILATION
-    return 32; // best value
+    return 32;
 #else
-    return 16; // workaround value
+    // Work around a bug on some Intel integrated GPUs with older drivers and unoptimized device code.
+    return 16;
 #endif
 }
 
-// The size of the sub-group __sg of a kernel that requires __get_req_sub_group_size_device() where supported
 inline std::uint8_t
 __get_actual_sub_group_size([[maybe_unused]] const sycl::sub_group& __sg)
 {
 #if _ONEDPL_DETECT_SPIRV_COMPILATION
-    // On SPIR-V, the reqd_sub_group_size attribute is honored, and we ensure the workgroup size is a multiple of the
-    // subgroup size, so the sub-group size is a known fixed compile time constant for all subgroups.
+    // Callers request a fixed sub-group size and use a work-group size that is a multiple of it.
     return __get_req_sub_group_size_device();
 #else
-    // When not compiling for SPIR-V, we must use the real subgroup size obtained at runtime, which may be
-    // implementation-defined and may even differ between subgroups within a work-group per the SYCL spec.
-    // This will cause performance degradation, but is required for correctness according to the sycl specification.
-    // In practice, most implementations will have a fixed subgroup size, but this fallback ensures correctness even
-    // if that is not the case.
+    // Sub-group sizes may vary within a work-group.
     return __sg.get_local_range()[0];
 #endif
 }
 
-// Work-group-local id of this sub-group's first work-item. This is the sub-group's contiguous base within
-// the work-group; it is used to index work-group-sized SLM and is valid for any (even non-uniform)
-// sub-group layout, unlike sub_group_id * size which assumes uniform sizes.
+// For consecutive work-group local IDs in lane order, subtracting the lane ID gives the sub-group's
+// base in local memory even when preceding sub-groups have different sizes.
 inline std::uint32_t
 __get_sub_group_base(const sycl::nd_item<1>& __ndi)
 {
     return static_cast<std::uint32_t>(__ndi.get_local_linear_id()) - __ndi.get_sub_group().get_local_linear_id();
 }
 
-// Lower bound by a whole group, like __pstl_lower_bound_impl: the first index of [__first, __last) where __comp(index)
-// is false, __comp being true on a prefix. Each step tests one index per work-item, so it takes about
-// log(__last - __first) / log(group size + 1) steps. All work-items pass the same arguments. A non-zero _GroupSize is
-// the group size at compile time, which turns the division of each step into a shift
+// Collectively find the first index in [__first, __last) where __comp is false, or return __last.
+// All work-items must use the same range and predicate, which must be true only on an initial prefix.
+// If nonzero, _GroupSize must match the group's size.
 template <std::uint32_t _GroupSize = 0, typename _Group, typename _Size, typename _Compare>
 _Size
 __group_lower_bound(const _Group __group, _Size __first, _Size __last, _Compare __comp)
@@ -764,12 +755,12 @@ __group_lower_bound(const _Group __group, _Size __first, _Size __last, _Compare 
     const _Size __items = _GroupSize > 0 ? _Size(_GroupSize) : _Size(__group.get_local_linear_range());
     while (__first < __last)
     {
-        // One candidate index per work-item; candidates past __last are skipped
+        // Probe the last index of each full block. A partial block stays in the search range.
         const _Size __step = oneapi::dpl::__internal::__dpl_ceiling_div(__last - __first, __items);
         const _Size __idx = __first + (__item + 1) * __step - 1;
         const bool __is_true = __idx < __last && std::invoke(__comp, __idx);
 
-        // A 32-bit count is enough and keeps the reduction narrow
+        // Count blocks, not elements, so the reduction needs only 32 bits.
         const std::uint32_t __count =
             __dpl_sycl::__reduce_over_group(__group, std::uint32_t(__is_true ? 1 : 0), sycl::plus<std::uint32_t>());
         __first += _Size(__count) * __step;

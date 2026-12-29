@@ -108,8 +108,7 @@ make_offsets(segments kind, std::size_t size, std::mt19937& gen)
     return bounds;
 }
 
-// The operation of the overload without a binary operation: the test calls that overload for it, and the reference
-// takes it as std::plus<>, the default of the RFC
+// Select the overload without an explicit operation while using std::plus<> for the serial reference.
 struct default_operation : std::plus<>
 {
 };
@@ -305,7 +304,7 @@ test_segments(Init init, BinaryOp op, Generator generator, Out unwritten)
         }
     }
 
-    // Read-only input; on a device, the kernels are those of the writable input above
+    // Reuse the device kernels above with read-only input.
     const std::size_t n = 1000;
     Sequence<T> in(n, generator);
     const std::vector<Offset> offsets = make_offsets<Offset>(segments::mixed, n, gen);
@@ -393,27 +392,22 @@ test_boundaries()
     }
 }
 
-// Segments at the boundaries of the pieces that a sub-group takes on GPUs and of the ranges of their work-groups, each
-// of which gives the second kernel one head and one tail: many tiny and empty ones, ones ending exactly at the end of a
-// work-item and of a piece, one of hundreds of thousands of elements that crosses many work-groups and ends exactly at
-// the end of one, empty segments between, one crossing several pieces up to the end of a piece, the first offset above
-// zero and the last one below the end of the input. The boundaries are those of GPUs with sub-groups of 32 and
-// work-groups of 256 work-items; the test of the implementation details takes those of the device
+// Place segment ends on work-item, piece and work-group boundaries for a reference GPU layout
+// with 32 lanes per sub-group and 256 work-items per work-group. The internal test uses device-specific sizes.
 template <std::size_t CallNumber>
 void
 test_pieces()
 {
-    const std::int64_t n = 1016000;      // above the last offset for any work-group of up to 16384 elements, below 2^20
+    const std::int64_t n = 1016000;      // Leave unused input after the last segment.
     const std::int64_t num_segments = 16108; // 16000 + 7 + 1 + 100 below: an average length below 64
 
-    // The elements of a work-item, of a piece and of a work-group
     const std::int64_t lane = 16;
     const std::int64_t piece = 512;
     const std::int64_t group = 4096;
 
     std::vector<std::int64_t> offsets{37};
     auto add = [&offsets](std::int64_t length) { offsets.push_back(offsets.back() + length); };
-    // The length up to the next multiple of unit; a whole unit if the last offset is a multiple already, so never zero
+    // Advance a full unit if the current offset is already aligned.
     auto to_boundary = [&offsets](std::int64_t unit) { return unit - offsets.back() % unit; };
     auto add_tiny = [&add](std::int64_t count) {
         for (std::int64_t i = 0; i < count; ++i)
@@ -422,7 +416,7 @@ test_pieces()
     add_tiny(16000);
     add(to_boundary(lane));
     add(to_boundary(piece));
-    // Crosses many work-groups and ends exactly at the end of one
+    // Span many work-groups and end exactly on a work-group boundary.
     add(to_boundary(group) + 950000 / group * group);
     add(0);
     add(0);
@@ -440,22 +434,19 @@ test_pieces()
                                          std::plus<std::int64_t>{}, std::int64_t{-1});
 }
 
-// Long runs of empty segments, which the flat path on GPUs skips by a search once a sub-group of them begins at one
-// element: runs about the sub-group size and far longer, at the start of the input, of a piece and of a work-group,
-// inside a piece and at the end of the input, after a long segment or after tiny ones, and before a short segment
+// Place runs of equal offsets inside pieces and at piece, work-group and input boundaries.
 template <std::size_t CallNumber>
 void
 test_empty_runs()
 {
 #if PSTL_USE_DEBUG
-    // Debug builds take a smaller input and fewer run lengths, to keep the test fast
-    const std::int64_t n = 300000; // above the path of a work-group per segment
+    const std::int64_t n = 300000;
     const std::vector<std::int64_t> runs{32, 65};
 #else
     const std::int64_t n = 1016000;
     const std::vector<std::int64_t> runs{31, 32, 33, 64, 65, 1000, 100000};
 #endif
-    // The elements of a piece and of a work-group on GPUs with sub-groups of 32 and work-groups of 256 work-items
+    // Use the same reference layout as test_pieces.
     const std::int64_t piece = 512;
     const std::int64_t group = 4096;
 
@@ -496,9 +487,8 @@ test_empty_runs()
     }
 }
 
-// Short segments on average, which the lane per segment path on GPUs takes, with longer ones among them: a work-item
-// reduces a short segment and its sub-group the longer ones, a run of long ones fills whole sub-groups, and above 2^16
-// elements one longer than 2^15 sends the input to the flat path
+// Keep the average length low enough for the lane path while including long segments that require
+// cooperation within a sub-group. For inputs larger than 2^16, lengths above 2^15 trigger fallback.
 template <std::size_t CallNumber>
 void
 test_short_segments_with_long_ones()
@@ -535,9 +525,7 @@ test_short_segments_with_long_ones()
     }
 }
 
-// Many segments of a small input, which the GPU path of a sub-group per segment takes: lengths up to 300 around
-// multiples of the sub-group size, empty segments among them, one segment longer than the others, the first offset
-// above zero and the last one below the end of the input
+// Mix empty segments with lengths around multiples of 32 and leave unused input at both ends.
 template <std::size_t CallNumber>
 void
 test_sub_group_per_segment()
@@ -557,9 +545,6 @@ test_sub_group_per_segment()
                                          std::plus<std::int64_t>{}, std::int64_t{-1});
 }
 
-// Few long segments, which the GPU path of a work-group per segment takes in its large work-groups: one segment up to
-// the bound of that path, a few uneven ones with an empty one among them; lengths are not multiples of the
-// work-group size
 template <std::size_t CallNumber>
 void
 test_few_long_segments()
@@ -581,7 +566,6 @@ test_few_long_segments()
     }
 }
 
-// Segments of the given lengths, the first offset at first_offset, tail elements after the last segment
 template <std::size_t CallNumber>
 void
 test_segment_lengths(const std::vector<std::int64_t>& lengths, std::int64_t first_offset, std::int64_t tail)
@@ -599,8 +583,7 @@ test_segment_lengths(const std::vector<std::int64_t>& lengths, std::int64_t firs
                                          std::plus<std::int64_t>{}, std::int64_t{-1});
 }
 
-// Segments of one length (unit) up to a total of n elements, the last one shorter; if long_length is not zero, the
-// first segment has that length and takes the elements of the units after it
+// Keep the total at n by splitting the remainder after the optional long segment into units.
 std::vector<std::int64_t>
 make_unit_lengths(std::int64_t n, std::int64_t unit, std::int64_t long_length)
 {
@@ -622,60 +605,51 @@ template <typename T>
 void
 add_segment(std::vector<T>& lengths, T length, bool at_start)
 {
+    // Using insert(at_start ? begin() : end(), length) triggers a spurious -Warray-bounds warning in GCC 15.
     if (at_start)
         lengths.insert(lengths.begin(), length);
     else
         lengths.push_back(length);
 }
 
-// Inputs above the small ones, which the GPU paths of a sub-group and of a work-group per segment take only with a
-// guard: a segment longer than the cap of the path is left to the flat path, which then reduces all segments. The
-// other segments are short, empty ones among them. A long segment is at the cap of its path, just above it and far
-// above it, at the start and at the end of the input
+// A single segment above the selected GPU path's cap triggers a flat reduction of the entire input.
+// Test the cap and larger lengths at both ends of the input.
 template <std::size_t CallNumber>
 void
 test_guarded_per_segment()
 {
-    // 2000 segments of up to a thousand elements, some 440000 elements in all
     const std::vector<std::int64_t> short_lengths{0, 1, 63, 64, 100, 200, 500, 1000, 33};
     std::vector<std::int64_t> sub_group_lengths;
     for (std::size_t i = 0; i < 2000; ++i)
         sub_group_lengths.push_back(short_lengths[i % short_lengths.size()]);
 
-    // 300 segments of about a thousand elements, some 280000 elements in all: few enough and short enough for the
-    // path of a work-group per segment to take them also with one long segment added
     const std::vector<std::int64_t> long_lengths{1000, 1500, 0, 800, 1200, 999, 1001};
     std::vector<std::int64_t> work_group_lengths;
     for (std::size_t i = 0; i < 300; ++i)
         work_group_lengths.push_back(long_lengths[i % long_lengths.size()]);
 
-    // All segments below the caps
     test_segment_lengths<CallNumber>(sub_group_lengths, 11, 23);
     test_segment_lengths<CallNumber>(work_group_lengths, 11, 23);
 
-    // One long segment at the cap, just above it and far above it; the cap is 2^15 elements for a sub-group, 2^17 for a
-    // work-group
+    // The sub-group and work-group caps are 2^15 and 2^17 elements, respectively.
     for (bool at_start : {true, false})
     {
         for (std::int64_t length : {std::int64_t(1) << 15, (std::int64_t(1) << 15) + 1, std::int64_t(100000)})
         {
             std::vector<std::int64_t> lengths = sub_group_lengths;
-            // Not insert(at_start ? begin() : end(), length): GCC 15 reports a false -Warray-bounds for it
             add_segment(lengths, length, at_start);
             test_segment_lengths<CallNumber>(lengths, 11, 23);
         }
         for (std::int64_t length : {std::int64_t(1) << 17, (std::int64_t(1) << 17) + 1, std::int64_t(300000)})
         {
             std::vector<std::int64_t> lengths = work_group_lengths;
-            // Not insert(at_start ? begin() : end(), length): GCC 15 reports a false -Warray-bounds for it
             add_segment(lengths, length, at_start);
             test_segment_lengths<CallNumber>(lengths, 11, 23);
         }
     }
 }
 
-// The upper bound of the guarded inputs, 2^23 elements, and one element above it, which the flat path takes: segments of
-// 256 elements for the sub-group path, also with a segment above its cap
+// Cross the guarded input limit by one element, with and without a segment above the sub-group cap.
 template <std::size_t CallNumber>
 void
 test_guarded_input_bound()
@@ -705,7 +679,7 @@ test_input_bounds()
         });
         for (segments kind : {segments::mixed, segments::inner, segments::out_of_bounds})
         {
-            // Not const: the iterators of the other tests of the paths, whose kernels it shares
+            // Match the mutable iterator type used by the other tests that share these kernels.
             std::vector<std::int64_t> offsets = make_offsets<std::int64_t>(kind, n, gen);
             const std::int64_t num_segments = offsets.size() - 1;
             Sequence<std::int64_t> out(std::max<std::size_t>(num_segments, 1), [](std::size_t) { return -1; });
@@ -751,9 +725,8 @@ test_usm()
     }
 }
 
-// USM pointers, which the device implementation loads by vectors: segments of lengths 0..7, 31..33, 35..40, 63..65,
-// 127..129 and 250..257 from unaligned positions (the first offset is odd), to reach the head and the tail of the
-// vectors; for elements of 4 and of 8 bytes, whose vectors differ
+// Start at an odd offset and vary segment lengths to exercise unaligned prefixes and partial tails
+// of vector loads for both 4-byte and 8-byte USM elements.
 template <sycl::usm::alloc alloc_type, typename T, std::size_t CallNumber>
 void
 test_usm_vector_edges()
@@ -920,9 +893,8 @@ main()
     // Sum; the initial value is not the identity
     test_segments<0, int, int, int, int>(5, std::plus<int>{}, [](std::size_t i) { return int(i % 101) - 50; }, -1);
 
-    // Sum of 32-bit values by the overload without a binary operation: its std::plus<> deduces the 64-bit accumulator
-    // from the initial value, where std::plus<std::uint32_t> would wrap around. A partial result may start from the
-    // operation on two elements, which adds them in 32 bits as in std::reduce, so two elements fit in 32 bits
+    // The default std::plus<> can add two inputs in 32 bits before combining them with the 64-bit
+    // accumulator. Each pair fits in 32 bits, but longer sums expose an incorrectly narrowed accumulator.
     test_segments<1, std::uint32_t, std::uint64_t, std::int64_t, std::size_t>(
         std::uint64_t{1}, default_operation{}, [](std::size_t i) { return std::uint32_t(2'000'000'000u + i % 1000); },
         std::uint64_t{0});
@@ -937,18 +909,17 @@ main()
         NoDefaultCtorWrapper<int>(5), std::plus<NoDefaultCtorWrapper<int>>{},
         [](std::size_t i) { return int(i % 101) - 50; }, -1);
 
-    // Sum into an accumulator which cannot be made from an input element
+    // The accumulator cannot be constructed from a single input element.
     test_segments<4, int, std::int64_t, std::int64_t, int>(
         sum_acc(5, nullptr), sum_acc_plus{}, [](std::size_t i) { return int(i % 101) - 50; }, std::int64_t{-1});
 
-    // Results of 1 byte, which the writes of the initial value for an empty input take in vectors
+    // Exercise vector stores of the initial value for empty inputs with one-byte results.
     test_segments<5, std::uint8_t, std::uint8_t, int, int>(
         std::uint8_t{3}, std::plus<std::uint8_t>{}, [](std::size_t i) { return std::uint8_t(i % 7); },
         std::uint8_t{255});
 
 #if !PSTL_USE_DEBUG
-    // Debug builds skip the other operations and types, and further below the vector edges of 64-bit values: with the
-    // debug information of every kernel, the binary of the whole test would exceed 2 GB
+    // Omit these cases and the 64-bit vector load test in debug builds to keep the binary below 2 GB.
 
     // Minimum; the initial value is the identity for the input (not the infinity, which EXPECT_EQ_N cannot compare)
     test_segments<6, float, float, std::uint64_t, int>(
@@ -983,13 +954,12 @@ main()
     test_segments<12, int, float, std::int64_t, int>(
         2.5f, int_sum_plus{}, [](std::size_t i) { return int(i % 101) - 50; }, -1.f);
 
-    // Results of 2 bytes, as above
+    // Repeat the empty-input vector store check with two-byte results.
     test_segments<13, std::uint16_t, std::uint16_t, std::int64_t, int>(
         std::uint16_t{3}, std::plus<std::uint16_t>{}, [](std::size_t i) { return std::uint16_t(i % 1000); },
         std::uint16_t{65535});
 
-    // Sum of float values with an int initial value, by the overload without a binary operation: its std::plus<> adds
-    // in float, where std::plus<int> would drop the fractions. The sums are exact in any order
+    // Despite the int initial value, std::plus<> preserves the fractions that std::plus<int> would discard.
     test_segments<14, float, float, int, int>(
         1, default_operation{}, [](std::size_t i) { return float(i % 7) * 0.25f; }, -1.f);
 #endif // !PSTL_USE_DEBUG
@@ -1014,7 +984,7 @@ main()
     test_segments<29, int, std::int64_t, int, int>(
         std::int64_t{5}, reference_minimum{}, [](std::size_t i) { return int(i % 101) - 50; }, std::int64_t{-100});
 
-    // The tests of the paths call the algorithm with the same types: one call number lets them share its kernels
+    // Reuse the call number so tests with identical argument types share device kernels.
     test_boundaries<21>();
     test_input_bounds<21>();
     test_pieces<21>();
@@ -1026,13 +996,12 @@ main()
     test_guarded_input_bound<21>();
 
 #if TEST_DPCPP_BACKEND_PRESENT
-    // Shared and device USM give the same pointer types: one call number lets them share the kernels
+    // Shared and device USM have the same pointer types and can share kernels.
     test_usm<sycl::usm::alloc::shared, 22>();
     test_usm<sycl::usm::alloc::device, 22>();
     test_usm_vector_edges<sycl::usm::alloc::device, int, 23>();
     test_buffer<24>();
 #if !PSTL_USE_DEBUG
-    // Not in debug builds (see above)
     test_usm_vector_edges<sycl::usm::alloc::device, std::int64_t, 25>();
 #endif // !PSTL_USE_DEBUG
 #endif

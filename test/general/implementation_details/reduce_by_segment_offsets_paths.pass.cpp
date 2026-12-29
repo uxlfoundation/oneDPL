@@ -7,20 +7,12 @@
 //
 //===----------------------------------------------------------------------===//
 
-// The GPU paths of reduce_by_segment with offsets, called through __parallel_reduce_by_segment_offsets with tunings
-// of the test, which force a path or keep the rules of the implementation, and count the calls of each path: the
-// dispatch rules at their bounds, the path they choose, the flat path at the boundaries of its pieces and
-// work-groups, a sub-group and a work-group per segment with and without a cap, above which the flat path reduces the
-// input again, and the accumulator type of the arithmetic paths. The algorithm itself is tested through its interface
-// in test/parallel_api/numeric/numeric.ops/reduce_by_segment_offsets.pass.cpp
+// Test GPU dispatch for reduce_by_segment with offsets. Counting tunings preserve the default rules;
+// forced tunings isolate individual paths. A segment longer than the configured cap triggers a second
+// reduction of the entire input on the flat path. A zero cap disables the limit in the forced tunings.
 
-// On SPIR-V targets (Intel GPUs), the GPU kernels require a fixed sub-group size, so the code that reads the size at
-// run time (run on other GPUs) is not exercised. Building with -D_ONEDPL_DETECT_SPIRV_COMPILATION=0 drops the
-// requirement: the compiler picks the size and the kernels read it. All the checks below must pass in that mode too.
-// Building the device code with -O0 exercises the other, smaller, size of the SPIR-V path (a workaround of
-// reduce-then-scan). The flat path lays out its pieces for the largest supported sub-group size, whatever size the
-// sub-groups take, so the checks place boundaries for that size and for the range of a work-group; these are the
-// same in all the modes.
+// On SPIR-V, build device code with -O0 to test the smaller fixed sub-group size or with
+// -D_ONEDPL_DETECT_SPIRV_COMPILATION=0 to exercise the runtime sub-group size query.
 
 #include "support/test_config.h"
 
@@ -48,7 +40,6 @@
 #if TEST_DPCPP_BACKEND_PRESENT && !ONEDPL_FPGA_DEVICE
 namespace h = oneapi::dpl::__par_backend_hetero;
 
-// The calls of the GPU paths, which the tunings below count
 struct path_calls
 {
     inline static int flat = 0;
@@ -68,7 +59,6 @@ struct counting_flat_tuning : h::__segmented_reduce_flat_tuning
     }
 };
 
-// A sub-group per segment by the rules of the implementation
 struct counting_sub_group_tuning : h::__segmented_reduce_sub_group_tuning
 {
     static std::size_t
@@ -79,7 +69,6 @@ struct counting_sub_group_tuning : h::__segmented_reduce_sub_group_tuning
     }
 };
 
-// A sub-group per segment for every input; the segments are capped at cap unless it is zero
 struct forced_sub_group_tuning : h::__segmented_reduce_sub_group_tuning
 {
     inline static std::size_t cap = 0;
@@ -106,7 +95,6 @@ struct no_sub_group_tuning : h::__segmented_reduce_sub_group_tuning
     }
 };
 
-// A work-group per segment by the rules of the implementation
 struct counting_work_group_tuning : h::__segmented_reduce_work_group_tuning
 {
     static std::size_t
@@ -117,7 +105,6 @@ struct counting_work_group_tuning : h::__segmented_reduce_work_group_tuning
     }
 };
 
-// A work-group per segment for every input; the segments are capped at cap unless it is zero
 struct forced_work_group_tuning : h::__segmented_reduce_work_group_tuning
 {
     inline static std::size_t cap = 0;
@@ -144,7 +131,6 @@ struct no_work_group_tuning : h::__segmented_reduce_work_group_tuning
     }
 };
 
-// A work-item per segment with the rules of the implementation
 struct counting_lane_tuning : h::__segmented_reduce_lane_tuning
 {
     static std::size_t
@@ -155,7 +141,6 @@ struct counting_lane_tuning : h::__segmented_reduce_lane_tuning
     }
 };
 
-// A work-item per segment for any input; its sub-groups reduce segments of up to cap elements, all if cap is zero
 struct forced_lane_tuning : h::__segmented_reduce_lane_tuning
 {
     inline static std::size_t cap = 0;
@@ -185,7 +170,6 @@ struct short_lane_tuning : forced_lane_tuning
     }
 };
 
-// No work-item per segment
 struct no_lane_tuning : h::__segmented_reduce_lane_tuning
 {
     static bool
@@ -195,7 +179,6 @@ struct no_lane_tuning : h::__segmented_reduce_lane_tuning
     }
 };
 
-// Whether the device of the test policy takes the GPU paths: a GPU that lists sub-group sizes
 bool
 gpu_paths()
 {
@@ -203,8 +186,8 @@ gpu_paths()
     return q.get_device().is_gpu() && oneapi::dpl::__internal::__min_max_sub_group_size(q).second != 0;
 }
 
-// The geometry of the flat path for an input of n elements on the device of the test policy, and the largest
-// sub-group size the device supports (32 if it lists none: the GPU paths are not taken then)
+// The flat path sizes each piece using the largest supported sub-group size, not the runtime size.
+// Use 32 to construct test inputs on devices that report no sizes and skip the GPU paths.
 std::pair<h::__segmented_reduce_flat_geometry, std::int64_t>
 flat_geometry(std::size_t n)
 {
@@ -218,7 +201,6 @@ flat_geometry(std::size_t n)
                           std::int64_t(sub_group_sizes.second));
 }
 
-// The offsets of segments of the given lengths, the first one at first
 std::vector<std::int64_t>
 offsets_of(std::int64_t first, const std::vector<std::int64_t>& lengths)
 {
@@ -228,7 +210,6 @@ offsets_of(std::int64_t first, const std::vector<std::int64_t>& lengths)
     return offsets;
 }
 
-// count segment lengths, which repeat the pattern
 std::vector<std::int64_t>
 repeated_lengths(const std::vector<std::int64_t>& pattern, std::size_t count)
 {
@@ -238,8 +219,7 @@ repeated_lengths(const std::vector<std::int64_t>& pattern, std::size_t count)
     return lengths;
 }
 
-// Segments of one length (unit) up to a total of n elements, the last one shorter; if long_length is not zero, the
-// first segment has that length and takes the elements of the units after it
+// Keep the total at n by splitting the remainder after the optional long segment into units.
 std::vector<std::int64_t>
 unit_lengths(std::int64_t n, std::int64_t unit, std::int64_t long_length)
 {
@@ -257,10 +237,9 @@ unit_lengths(std::int64_t n, std::int64_t unit, std::int64_t long_length)
     return lengths;
 }
 
-// Reduces the segments of in, given by offsets, by __parallel_reduce_by_segment_offsets with the given tunings of the
-// per-segment paths on the device of the test policy, and compares with the serial result. Each set of tunings takes
-// its own call number, as its kernels differ. Without a lane tuning, no work-item per segment, so that the other paths
-// keep their inputs. The vectors are taken by value, as usm_data_transfer copies from non-const data only
+// Use a distinct CallNumber for each tuning combination to keep kernel names unique.
+// Disable the lane path by default so it cannot intercept inputs intended for other paths.
+// Pass vectors by value because usm_data_transfer requires mutable iterators.
 template <std::size_t CallNumber, typename WorkGroupTuning, typename SubGroupTuning, typename LaneTuning = no_lane_tuning,
           typename T, typename Offset, typename Acc, typename BinaryOp>
 void
@@ -293,8 +272,7 @@ check_reduce(std::vector<T> in, std::vector<Offset> offsets, Acc init, BinaryOp 
     EXPECT_EQ_N(expected.begin(), result.begin(), num_segments, ("wrong result from " + message).c_str());
 }
 
-// Reduces int values into 64-bit sums with the given tunings; on a GPU, checks the calls of the flat path, of a
-// sub-group per segment, of a work-group per segment and of a work-item per segment
+// Check both the sums and the path counts. Devices without GPU dispatch must leave all counters at zero.
 template <std::size_t CallNumber, typename WorkGroupTuning, typename SubGroupTuning, typename LaneTuning = no_lane_tuning>
 void
 check_paths(const std::vector<std::int64_t>& offsets, std::int64_t tail, int flat, int sub_group, int work_group,
@@ -316,7 +294,7 @@ check_paths(const std::vector<std::int64_t>& offsets, std::int64_t tail, int fla
                 (message + " takes other GPU paths").c_str());
 }
 
-// The rules of the per-segment paths with their thresholds, which only the rules use
+// Expose protected dispatch thresholds for boundary checks.
 struct work_group_rules : h::__segmented_reduce_work_group_tuning
 {
     using h::__segmented_reduce_work_group_tuning::__max_guarded_segment_length;
@@ -335,10 +313,7 @@ struct lane_rules : h::__segmented_reduce_lane_tuning
     using h::__segmented_reduce_lane_tuning::__min_segments;
 };
 
-// The rules of the paths at their bounds: a small input takes a sub-group per segment for a number of segments in a
-// range, else a work-group per segment up to a number of segments; a larger input up to a bound takes a sub-group per
-// segment for averages in a range, and a work-group per segment by the cores of the device. Small inputs are not
-// capped, larger ones are
+// Test each eligibility rule independently, including cases where several paths qualify.
 void
 test_dispatch_rules()
 {
@@ -391,11 +366,7 @@ test_dispatch_rules()
                 "wrong caps of the per-segment paths");
 }
 
-// The path the rules choose: a sub-group per segment for many segments of a small input, a work-group per segment for
-// few of them, the flat path for a single segment just beyond the small inputs; up to the bound of the larger inputs,
-// a sub-group per segment for segments of 256 elements, which leaves the input to the flat path if a segment is above
-// its cap, and the flat path one element beyond that bound; a work-item per segment for segments short on average,
-// which also leaves the input to the flat path for a segment above its cap
+// Check which path actually runs under the default rules, including fallback when a segment exceeds the cap.
 void
 test_dispatch()
 {
@@ -419,7 +390,6 @@ test_dispatch()
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(
         offsets_of(0, unit_lengths(bound + 1, 256, 0)), 0, 1, 0, 0, 0, "segments of 256 elements beyond the bound");
 
-    // Short segments on average, also with one above the cap
     const std::vector<std::int64_t> short_pattern{0, 1, 2, 3, 1, 9, 33}; // 7 elements on average
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(
         offsets_of(0, repeated_lengths(short_pattern, 60000)), 0, 0, 0, 0, 1, "short segments");
@@ -429,19 +399,14 @@ test_dispatch()
         offsets_of(0, short_with_long), 0, 1, 0, 0, 1, "short segments with one above the cap");
 }
 
-// The flat path, forced: segments at the boundaries of the pieces that a sub-group takes and of the ranges of their
-// work-groups, each of which gives the second kernel one head and one tail: many tiny and empty ones, ones ending
-// exactly at the end of a work-item and of a piece, one of hundreds of thousands of elements that crosses many
-// work-groups and ends exactly at the end of one, empty segments between, one crossing several pieces up to the end
-// of a piece, the first offset above zero and the last one below the end of the input. The input size is fixed first,
-// so that the elements of a work-item and of a piece are the ones the device implementation picks
+// Fix the input size before computing the device geometry so segment ends coincide with the flat
+// kernel's work-item, piece and work-group boundaries. Leave unused input at both ends.
 void
 test_flat_pieces()
 {
     const std::int64_t n = 1016000;          // above the last offset for any work-group of up to 16384 elements, below 2^20
     const std::int64_t num_segments = 16108; // 16000 + 7 + 1 + 100 below
 
-    // The elements of a work-item, of a piece and of a work-group
     const auto [geometry, max_sub_group_size] = flat_geometry(std::size_t(n));
     const std::int64_t lane = geometry.__inputs_per_item;
     const std::int64_t piece = lane * max_sub_group_size;
@@ -449,7 +414,7 @@ test_flat_pieces()
 
     std::vector<std::int64_t> offsets{37};
     auto add = [&offsets](std::int64_t length) { offsets.push_back(offsets.back() + length); };
-    // The length up to the next multiple of unit; a whole unit if the last offset is a multiple already, so never zero
+    // Advance a full unit if the current offset is already aligned.
     auto to_boundary = [&offsets](std::int64_t unit) { return unit - offsets.back() % unit; };
     auto add_tiny = [&add](std::int64_t count) {
         for (std::int64_t i = 0; i < count; ++i)
@@ -458,7 +423,7 @@ test_flat_pieces()
     add_tiny(16000);
     add(to_boundary(lane));
     add(to_boundary(piece));
-    // Crosses many work-groups and ends exactly at the end of one
+    // Span many work-groups and end exactly on a work-group boundary.
     add(to_boundary(group) + 950000 / group * group);
     add(0);
     add(0);
@@ -473,22 +438,17 @@ test_flat_pieces()
                                                               "the flat path at its pieces");
 }
 
-// The flat path, forced: long runs of empty segments, which it skips by a search once a sub-group of them begins at
-// one element: runs about the sub-group size and far longer, at the start of the input, of a piece and of a
-// work-group, inside a piece and at the end of the input, after a long segment or after tiny ones, and before a short
-// segment
+// Exercise the flat path's search for the end of a run of equal offsets, both inside pieces and at boundaries.
 void
 test_flat_empty_runs()
 {
 #if PSTL_USE_DEBUG
-    // Debug builds take a smaller input and fewer run lengths, to keep the test fast
     const std::int64_t n = 300000;
     const std::vector<std::int64_t> runs{32, 65};
 #else
     const std::int64_t n = 1016000;
     const std::vector<std::int64_t> runs{31, 32, 33, 64, 65, 1000, 100000};
 #endif
-    // The elements of a piece and of a work-group
     const auto [geometry, max_sub_group_size] = flat_geometry(std::size_t(n));
     const std::int64_t piece = geometry.__inputs_per_item * max_sub_group_size;
     const std::int64_t group = geometry.__inputs_per_item * geometry.__work_group_size;
@@ -526,10 +486,7 @@ test_flat_empty_runs()
     }
 }
 
-// A sub-group per segment, forced: lengths up to 300 around multiples of the sub-group size, empty segments among
-// them, one segment longer than the others, the first offset above zero and the last one below the end of the input.
-// With a cap, a long segment at the cap and above it, at the start and at the end: above the cap, the flat path
-// reduces the input again
+// Test lengths around multiples of 32, then check the inclusive cap at both ends of the input.
 void
 test_sub_group_path()
 {
@@ -556,10 +513,7 @@ test_sub_group_path()
     forced_sub_group_tuning::cap = 0;
 }
 
-// A work-item per segment, forced: lengths around multiples of the sub-group size and up to 300, empty segments among
-// them, runs of long ones that fill whole sub-groups, a number of segments that leaves work-items without one, the
-// first offset above zero and the last one below the end of the input. With a cap, a long segment at the cap and above
-// it, at the start and at the end: above the cap, the flat path reduces the input again
+// Exercise cooperative reduction of consecutive long segments and a final group with idle lanes.
 void
 test_lane_path()
 {
@@ -593,9 +547,6 @@ test_lane_path()
     forced_lane_tuning::cap = 0;
 }
 
-// A work-group per segment, forced: one long segment, a few uneven ones with an empty one among them, lengths not
-// multiples of the work-group size. With a cap, 300 segments of about a thousand elements and a long one at the cap
-// and above it, at the start and at the end: above the cap, the flat path reduces the input again
 void
 test_work_group_path()
 {
@@ -624,12 +575,8 @@ test_work_group_path()
     forced_work_group_tuning::cap = 0;
 }
 
-// The operation of the accumulator type controls the accumulation, as in the examples of the RFC (std::plus<int64_t> for
-// no overflow, std::plus<double> for accuracy): every result of the operation is kept in the accumulator type, also
-// where two elements are reduced first, so a 64-bit sum of 32-bit values near the maximum does not wrap, and a double
-// sum of float values does not round. With std::plus<> two elements may be added in their own type, as std::reduce may.
-// Covers a work-group per segment, the flat path and a work-item per segment, all forced, for one segment, ten segments
-// and segments of 7 elements; they take the call numbers CallNumber to CallNumber + 2
+// std::plus<Acc> must add even the first pair of input elements in Acc. Adding them in T instead
+// would wrap the unsigned sum or lose the smaller floating-point term.
 template <std::size_t CallNumber, typename T, typename Acc>
 void
 test_accumulator_type_first(Acc init, T big, T small)
@@ -638,7 +585,7 @@ test_accumulator_type_first(Acc init, T big, T small)
     if (!gpu_paths() || !TestUtils::has_type_support<Acc>(device))
         return;
 
-    // Also around the lengths of eight elements per lane, for sub-groups of 16 and 32 lanes
+    // Include the eight-elements-per-lane boundary for sub-groups of 16 and 32 lanes.
     for (std::size_t n : {std::size_t(128), std::size_t(129), std::size_t(256), std::size_t(257),
                          std::size_t(10000), std::size_t(1) << 20})
     {
