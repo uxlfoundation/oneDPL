@@ -305,60 +305,61 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                __cgh.parallel_for<_Name...>(
                    sycl::nd_range<1>(sycl::range<1>(__num_work_groups * __work_group_size),
                                      sycl::range<1>(__work_group_size)),
-                   [=, *this](sycl::nd_item<1> __item) [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(
-                       __get_req_sub_group_size_device())]] {
-                       const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
-                       const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
-                       const std::uint32_t __lane = __sg.get_local_linear_id();
-                       const std::uint32_t __sg_id = __sg.get_group_linear_id();
-                       const std::size_t __first =
-                           (__item.get_group(0) * std::size_t(__sub_groups_per_work_group) + __sg_id) *
-                           _SegmentsPerSubGroup;
+                   [=, *this](sycl::nd_item<1> __item)
+                       [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
+                           const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
+                           const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
+                           const std::uint32_t __lane = __sg.get_local_linear_id();
+                           const std::uint32_t __sg_id = __sg.get_group_linear_id();
+                           const std::size_t __first =
+                               (__item.get_group(0) * std::size_t(__sub_groups_per_work_group) + __sg_id) *
+                               _SegmentsPerSubGroup;
 
-                       // Uniform across the sub-group, which does not synchronize with the others
-                       if (__sg_id >= __sub_groups_per_work_group || __first >= std::size_t(__layout.__num_segments))
-                           return;
+                           // Uniform across the sub-group, which does not synchronize with the others
+                           if (__sg_id >= __sub_groups_per_work_group ||
+                               __first >= std::size_t(__layout.__num_segments))
+                               return;
 
-                       const _Index __begin = __layout.__begin(_Index(__first));
-                       // Up to __max_sub_group_length per segment, so it fits in 32 bits
-                       const std::uint32_t __length = std::uint32_t(__layout.__length);
-                       // The elements of the segments of this sub-group: fewer if it has the last, shorter segment, or
-                       // only the last segment
-                       const std::uint32_t __span = std::uint32_t(
-                           std::min(__layout.__input_size - __begin, _Index(_SegmentsPerSubGroup) * __layout.__length));
-                       if (__span == _SegmentsPerSubGroup * __length)
-                       {
-                           if constexpr (_ByVectors)
+                           const _Index __begin = __layout.__begin(_Index(__first));
+                           // Up to __max_sub_group_length per segment, so it fits in 32 bits
+                           const std::uint32_t __length = std::uint32_t(__layout.__length);
+                           // The elements of the segments of this sub-group: fewer if it has the last, shorter segment, or
+                           // only the last segment
+                           const std::uint32_t __span = std::uint32_t(std::min(
+                               __layout.__input_size - __begin, _Index(_SegmentsPerSubGroup) * __layout.__length));
+                           if (__span == _SegmentsPerSubGroup * __length)
                            {
-                               using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
-                               constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
+                               if constexpr (_ByVectors)
+                               {
+                                   using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
+                                   constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
 
-                               // A segment of the full length is a multiple of the vector
-                               __reduce_full(__sg, __sg_size, __lane, __result, __first, __length / __vector_width,
-                                             __reduce_vector_loader<_Acc, _T, _BinaryOperation>{
-                                                 __input.begin() + __begin, __binary_op});
+                                   // A segment of the full length is a multiple of the vector
+                                   __reduce_full(__sg, __sg_size, __lane, __result, __first, __length / __vector_width,
+                                                 __reduce_vector_loader<_Acc, _T, _BinaryOperation>{
+                                                     __input.begin() + __begin, __binary_op});
+                               }
+                               else
+                               {
+                                   __reduce_full(__sg, __sg_size, __lane, __result, __first, __length,
+                                                 [&](const std::uint32_t __i) -> decltype(auto) {
+                                                     return __input[__begin + _Index(__i)];
+                                                 });
+                               }
+                               return;
                            }
-                           else
+                           // The last, shorter segment, after the one before it if the sub-group has both
+                           for (std::uint32_t __offset = 0; __offset < __span; __offset += __length)
                            {
-                               __reduce_full(__sg, __sg_size, __lane, __result, __first, __length,
-                                             [&](const std::uint32_t __i) -> decltype(auto) {
-                                                 return __input[__begin + _Index(__i)];
-                                             });
+                               const std::uint32_t __segment_length = std::min(__length, __span - __offset);
+                               const _Acc __acc = __reduce_units(__sg, __sg_size, __lane, __segment_length,
+                                                                 [&](const std::uint32_t __i) -> decltype(auto) {
+                                                                     return __input[__begin + _Index(__offset + __i)];
+                                                                 });
+                               if (__lane == 0)
+                                   __result[__first + __offset / __length] = __acc;
                            }
-                           return;
-                       }
-                       // The last, shorter segment, after the one before it if the sub-group has both
-                       for (std::uint32_t __offset = 0; __offset < __span; __offset += __length)
-                       {
-                           const std::uint32_t __segment_length = std::min(__length, __span - __offset);
-                           const _Acc __acc = __reduce_units(__sg, __sg_size, __lane, __segment_length,
-                                                             [&](const std::uint32_t __i) -> decltype(auto) {
-                                                                 return __input[__begin + _Index(__offset + __i)];
-                                                             });
-                           if (__lane == 0)
-                               __result[__first + __offset / __length] = __acc;
-                       }
-                   });
+                       });
            })
             .wait_and_throw();
     }

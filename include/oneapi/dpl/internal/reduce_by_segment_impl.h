@@ -335,9 +335,9 @@ namespace experimental
 {
 template <typename Policy, typename InputIterator, typename OutputIterator, typename SegmentNumT,
           typename OffsetIterator, typename T, typename BinaryOperator>
-__internal::__returns<OutputIterator,
-    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>,
-                              std::negation<std::is_integral<OffsetIterator>>>>
+__internal::__returns<OutputIterator, __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>,
+                                                                std::is_integral<SegmentNumT>,
+                                                                std::negation<std::is_integral<OffsetIterator>>>>
 reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, OutputIterator result,
                   SegmentNumT num_segments, OffsetIterator offsets, T init, BinaryOperator binary_op)
 {
@@ -356,9 +356,9 @@ reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, Outp
 
 template <typename Policy, typename InputIterator, typename OutputIterator, typename SegmentNumT,
           typename OffsetIterator, typename T>
-__internal::__returns<OutputIterator,
-    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>,
-                              std::negation<std::is_integral<OffsetIterator>>>>
+__internal::__returns<OutputIterator, __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>,
+                                                                std::is_integral<SegmentNumT>,
+                                                                std::negation<std::is_integral<OffsetIterator>>>>
 reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, OutputIterator result,
                   SegmentNumT num_segments, OffsetIterator offsets, T init)
 {
@@ -369,8 +369,8 @@ reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, Outp
 template <typename Policy, typename InputIterator, typename OutputIterator, typename SegmentNumT,
           typename SegmentLengthT, typename T, typename BinaryOperator>
 __internal::__returns<OutputIterator,
-    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>,
-                              std::is_integral<SegmentLengthT>>>
+                      __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>,
+                                                std::is_integral<SegmentNumT>, std::is_integral<SegmentLengthT>>>
 reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, OutputIterator result,
                   SegmentNumT num_segments, SegmentLengthT segment_length, T init, BinaryOperator binary_op)
 {
@@ -398,8 +398,8 @@ reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, Outp
 template <typename Policy, typename InputIterator, typename OutputIterator, typename SegmentNumT,
           typename SegmentLengthT, typename T>
 __internal::__returns<OutputIterator,
-    __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>, std::is_integral<SegmentNumT>,
-                              std::is_integral<SegmentLengthT>>>
+                      __internal::__constrained<oneapi::dpl::is_execution_policy<std::decay_t<Policy>>,
+                                                std::is_integral<SegmentNumT>, std::is_integral<SegmentLengthT>>>
 reduce_by_segment(Policy&& policy, InputIterator first, InputIterator last, OutputIterator result,
                   SegmentNumT num_segments, SegmentLengthT segment_length, T init)
 {
