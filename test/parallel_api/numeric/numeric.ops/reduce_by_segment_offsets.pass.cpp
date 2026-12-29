@@ -545,6 +545,8 @@ test_sub_group_per_segment()
                                          std::plus<std::int64_t>{}, std::int64_t{-1});
 }
 
+// Target one GPU work-group per segment: a single long segment, then uneven lengths that leave
+// some work-items idle on the last iteration. Include an empty segment between nonempty ones.
 template <std::size_t CallNumber>
 void
 test_few_long_segments()
@@ -960,6 +962,7 @@ main()
         std::uint16_t{65535});
 
     // Despite the int initial value, std::plus<> preserves the fractions that std::plus<int> would discard.
+    // These multiples of 0.25 keep the sums exact in any order, so we can compare results exactly.
     test_segments<14, float, float, int, int>(
         1, default_operation{}, [](std::size_t i) { return float(i % 7) * 0.25f; }, -1.f);
 #endif // !PSTL_USE_DEBUG

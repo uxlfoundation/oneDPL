@@ -547,6 +547,8 @@ test_lane_path()
     forced_lane_tuning::cap = 0;
 }
 
+// Force one work-group per segment for a single long segment and uneven lengths including an empty segment.
+// At either end of the input, a segment at the cap stays on this path; one element more triggers a flat rerun.
 void
 test_work_group_path()
 {
@@ -577,6 +579,7 @@ test_work_group_path()
 
 // std::plus<Acc> must add even the first pair of input elements in Acc. Adding them in T instead
 // would wrap the unsigned sum or lose the smaller floating-point term.
+// Reserve CallNumber through CallNumber + 2 for distinct work-group, flat and lane kernel names.
 template <std::size_t CallNumber, typename T, typename Acc>
 void
 test_accumulator_type_first(Acc init, T big, T small)
