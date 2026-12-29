@@ -379,15 +379,6 @@ class __segmented_reduce_flat_tuning
     // Work-group size limit of both kernels, also of the work-group per segment path
     static constexpr std::size_t __work_group_size_limit = 256;
 
-  public:
-    // The largest work-group size within that limit and the device maximum that is a multiple of the largest
-    // sub-group size, so that a work-group holds whole sub-groups of any supported size
-    static std::size_t
-    __compute_max_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
-    {
-        return __segmented_reduce_max_work_group_size(__q, __sub_group_sizes, __work_group_size_limit);
-    }
-
     // Whole segments up to this many elements get a lane each: cheaper than a sub-group per segment
     static constexpr std::size_t __tiny_segment_max = 128;
 
@@ -397,6 +388,35 @@ class __segmented_reduce_flat_tuning
 
     // Above this input size a work-group combines its pieces in local memory before the second kernel
     static constexpr std::size_t __piece_store_input_size_max = std::size_t(1) << 24;
+
+  public:
+    // The largest work-group size within that limit and the device maximum that is a multiple of the largest
+    // sub-group size, so that a work-group holds whole sub-groups of any supported size
+    static std::size_t
+    __compute_max_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
+    {
+        return __segmented_reduce_max_work_group_size(__q, __sub_group_sizes, __work_group_size_limit);
+    }
+
+    static bool
+    __should_combine_pieces_in_work_group(const std::size_t __input_size)
+    {
+        return __input_size > __piece_store_input_size_max;
+    }
+
+    template <typename _Size>
+    static bool
+    __is_tiny_segment(const _Size __begin, const _Size __end, const _Size __piece_begin, const _Size __piece_end)
+    {
+        // A reversed segment has a negative length, so it is tiny
+        return __begin >= __piece_begin && __end <= __piece_end && __end - __begin <= _Size(__tiny_segment_max);
+    }
+
+    static bool
+    __should_use_vector_loads(const std::uint32_t __num_vectors)
+    {
+        return __num_vectors >= __min_vectors;
+    }
 
     // A piece per hardware thread for the tuned sub-group size, with elements per work-item within the bounds, and at
     // least two work-groups per GPU core. A piece is the elements per work-item times the largest supported sub-group
@@ -639,7 +659,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         const std::uint32_t __num_pieces = __num_work_groups * __pieces_per_work_group;
 
         // Second-kernel units: work-groups when pieces are combined in local memory, else pieces
-        const bool __combine_in_work_group = std::size_t(__input_size) > _Tuning::__piece_store_input_size_max;
+        const bool __combine_in_work_group =
+            _Tuning::__should_combine_pieces_in_work_group(std::size_t(__input_size));
         const std::uint32_t __num_units = __combine_in_work_group ? __num_work_groups : __num_pieces;
         const std::uint32_t __unit_size =
             __combine_in_work_group ? __piece_size * __pieces_per_work_group : __piece_size;
@@ -771,16 +792,6 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         _Size __end = {};
     };
 
-    // A very short segment held whole by the piece
-    template <typename _Size>
-    static bool
-    __is_tiny(const _Size __begin, const _Size __end, const _Size __piece_begin, const _Size __piece_end)
-    {
-        // A reversed segment has a negative length, so it is tiny
-        return __begin >= __piece_begin && __end <= __piece_end &&
-               __end - __begin <= _Size(_Tuning::__tiny_segment_max);
-    }
-
     // Element at an offset from the piece start, via a pointer where the input has one
     template <typename _InRange, typename _Size>
     static decltype(auto)
@@ -825,7 +836,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             const std::uint32_t __aligned_first = std::min<std::uint32_t>(
                 __last_in_piece, __first_in_piece + (__vector_bytes - __misalignment) % __vector_bytes / sizeof(_T));
             const std::uint32_t __num_vectors = (__last_in_piece - __aligned_first) / __vector_width;
-            if (__num_vectors >= _Tuning::__min_vectors)
+            if (_Tuning::__should_use_vector_loads(__num_vectors))
             {
                 __by_vectors = true;
                 __active = std::min(__sub_group_size, __num_vectors);
@@ -896,7 +907,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         {
             __lane_begin = __clamp_to_size_and_cast<_Size>(__offsets[__lane_segment], __input_size);
             __lane_end = __clamp_to_size_and_cast<_Size>(__offsets[__lane_segment + 1], __input_size);
-            __in_run = __is_tiny(__lane_begin, __lane_end, __piece_begin, __piece_end);
+            __in_run = _Tuning::__is_tiny_segment(__lane_begin, __lane_end, __piece_begin, __piece_end);
         }
 
         // Run length: the first lane not in the run, or the sub-group size if all are
@@ -1046,7 +1057,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         for (; __segment < __num_segments && __begin < __piece_end; ++__segment)
         {
             const _Size __end = __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size);
-            if (__is_tiny(__begin, __end, __piece_begin, __piece_end))
+            if (_Tuning::__is_tiny_segment(__begin, __end, __piece_begin, __piece_end))
             {
                 const __tiny_run<_Size> __run =
                     __reduce_tiny_run(__sg, __sub_group_size, __input, __offsets, __result, __input_size,
