@@ -320,10 +320,8 @@ template <typename _Acc, typename _ChunkTuning = __segmented_reduce_chunk_tuning
           typename _WorkGroupTuning = __segmented_reduce_work_group_tuning,
           typename _SubGroupTuning = __segmented_reduce_sub_group_tuning,
           typename _LaneTuning = __segmented_reduce_lane_tuning>
-struct __parallel_reduce_by_segment_offsets
+struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
 {
-    using __chunk_path = __segmented_reduce_chunk_path<_Acc, _ChunkTuning>;
-
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OffsetRange,
               typename _OutRange, typename _Size, typename _BinaryOperation>
     void
@@ -365,7 +363,7 @@ struct __parallel_reduce_by_segment_offsets
             // At most __input_size / __short_segment_max segments are longer than __short_segment_max.
             __max_long_segments = __input_size / __short_segment_max;
         }
-        __chunk_path::__reduce_in_chunks(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
+        __reduce_in_chunks<_ChunkTuning>(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
                                          __input_size, __num_segments, __short_segment_max, __longest_length,
                                          __max_long_segments, __init, __binary_op);
     }

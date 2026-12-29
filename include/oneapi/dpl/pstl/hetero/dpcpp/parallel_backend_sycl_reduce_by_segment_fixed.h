@@ -388,7 +388,7 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
 // share the offset-based kernels for longer segments, computing offsets on demand.
 template <typename _Acc, typename _ChunkTuning = __segmented_reduce_chunk_tuning,
           typename _Tuning = __segmented_reduce_fixed_tuning>
-struct __parallel_reduce_by_segment_fixed
+struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
 {
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OutRange, typename _Size,
               typename _BinaryOperation>
@@ -603,7 +603,7 @@ struct __parallel_reduce_by_segment_fixed
         }
 
         // Set the short-segment threshold to zero so the chunk path also handles a short final segment.
-        __segmented_reduce_chunk_path<_Acc, _ChunkTuning>::__reduce_in_chunks(
+        __reduce_in_chunks<_ChunkTuning>(
             _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_chunk_wrapper>(__exec), __q, __is_gpu, __input,
             __layout, __result, __layout.__input_size, __layout.__num_segments, /*__short_segment_max*/ _Size{0},
             __layout.__length, /*__max_long_segments*/ __layout.__num_segments, __init, __binary_op);
