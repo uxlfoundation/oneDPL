@@ -154,13 +154,6 @@ struct __evenly_divided_binhash_can_overflow : __evenly_divided_binhash_int_base
         __large_range = __num_bins_ != 0 && this->__range > std::numeric_limits<std::uint64_t>::max() / __num_bins_;
         if (!__large_range)
             return;
-#if defined(__SIZEOF_INT128__) && !_ONEDPL_BACKEND_SYCL
-        // Divide one word at a time. The remainder is below range, so the second numerator fits in 128 bits.
-        const __uint128_t __top = __uint128_t(this->__num_bins) << 64;
-        __frac = static_cast<std::uint64_t>(__top / this->__range);
-        const __uint128_t __low = (__top % this->__range) << 64;
-        __frac2 = static_cast<std::uint64_t>((__low + (this->__range - 1)) / this->__range);
-#else
         // Long division of num_bins * 2^128 by range, shifting quotient bits in through the low word. A large range
         // exceeds UINT64_MAX / num_bins >= 2^33, so num_bins < range and the remainder stays below range throughout
         std::uint64_t __rem = std::uint64_t(this->__num_bins);
@@ -178,7 +171,6 @@ struct __evenly_divided_binhash_can_overflow : __evenly_divided_binhash_int_base
         }
         if (__rem != 0 && ++__frac2 == 0)
             ++__frac;
-#endif
     }
 
     // Valid for any range, but only needed for large ones
