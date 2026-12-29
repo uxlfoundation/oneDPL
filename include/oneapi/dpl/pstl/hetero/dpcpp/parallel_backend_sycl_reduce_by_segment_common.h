@@ -1279,7 +1279,7 @@ class __segmented_reduce_work_group_tuning
     static bool
     __applies_guarded(const sycl::queue& __q, const std::size_t __input_size, const std::size_t __num_segments)
     {
-        if (__num_segments < __min_guarded_segments)
+        if (!__has_enough_guarded_segments(__num_segments))
             return false;
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
@@ -1340,15 +1340,15 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
 
     template <typename _Size, typename _MakeKernel>
     static bool
-    __run(sycl::queue& __q, const sycl::nd_range<1> __range, const _Size __input_size,
-          const std::size_t __longest_length, const std::size_t __length_cap, const _MakeKernel __make_kernel)
+    __run(sycl::queue& __q, const sycl::nd_range<1> __range, const _Size __longest_length,
+          const std::size_t __length_cap, const _MakeKernel __make_kernel)
     {
-        if (__longest_length <= __length_cap)
+        if (std::size_t(__longest_length) <= __length_cap)
         {
             __q.submit([&](sycl::handler& __cgh) {
                    __cgh.parallel_for<_Name...>(
                        __range, __make_kernel(__cgh, __segmented_reduce_length_guard<_Size, std::nullptr_t>{
-                                                         __input_size, nullptr}));
+                                                         __longest_length, nullptr}));
                })
                 .wait_and_throw();
             return true;
@@ -1360,8 +1360,9 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
                auto __flag_acc = __get_result_accessor(sycl::write_only, __flag, __cgh);
                __cgh.parallel_for<_CappedName...>(
                    __range,
+                   // The cap is smaller than __longest_length, so it fits in _Size.
                    __make_kernel(__cgh, __segmented_reduce_length_guard<_Size, decltype(__flag_acc)>{
-                                            _Size(std::min<std::size_t>(__length_cap, __input_size)), __flag_acc}));
+                                            _Size(__length_cap), __flag_acc}));
            })
             .wait_and_throw();
         return !__flag.__load();
@@ -1395,7 +1396,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
     bool
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
                _OffsetRange&& __offsets, _OutRange&& __result, const _Size __input_size, const _Size __num_segments,
-               const std::size_t __longest_length) const
+               const _Size __longest_length) const
     {
         const std::uint32_t __work_group_size =
             _Tuning::__work_group_size(__q, __sub_group_sizes, __input_size, __num_segments);
@@ -1408,7 +1409,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, __input_size, __longest_length, __length_cap,
+            __run(__q, __range, __longest_length, __length_cap,
                   [&](sycl::handler& __cgh, auto __raise_flag) {
                       oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
                       __dpl_sycl::__local_accessor<__segmented_reduce_work_group_slot<_Acc>> __loc_slots_acc(
@@ -1535,12 +1536,13 @@ class __segmented_reduce_sub_group_tuning
     static bool
     __applies(const std::size_t __input_size, const std::size_t __num_segments)
     {
-        if (__segmented_reduce_work_group_tuning::__is_small_input(__input_size))
-            return __num_segments >= __min_segments &&
-                   __segmented_reduce_work_group_tuning::__is_within_small_input_segment_limit(__num_segments);
+        const bool __small_input = __segmented_reduce_work_group_tuning::__is_small_input(__input_size);
+        if (!__has_enough_segments(__small_input, __num_segments))
+            return false;
+        if (__small_input)
+            return __segmented_reduce_work_group_tuning::__is_within_small_input_segment_limit(__num_segments);
 
         return __segmented_reduce_work_group_tuning::__is_within_guarded_input_size(__input_size) &&
-               __num_segments >= __min_guarded_segments &&
                __input_size >= __min_guarded_average_length * __num_segments &&
                __input_size <= __max_guarded_average_length * __num_segments;
     }

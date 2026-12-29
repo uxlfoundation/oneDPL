@@ -614,7 +614,7 @@ struct __parallel_reduce_by_segment_fixed
             __segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel, _BinaryOperation,
                                                     __segmented_reduce_fixed_work_group_tuning>{__init, __binary_op}(
                 __q, __sub_group_sizes, __input, __offsets, __result, __index_input_size, __index_num_segments,
-                __length);
+                __layout.__length);
             return;
         }
 
