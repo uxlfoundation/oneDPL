@@ -1569,7 +1569,8 @@ class __segmented_reduce_chunk_wrapper;
 template <typename _Name>
 class __segmented_reduce_combine_wrapper;
 
-// An empty input makes every segment empty.
+// Fill all results with __init for empty input or zero segment length, or just the trailing results
+// for fixed-length segments that start at or beyond the end of the input.
 template <typename _BackendTag, typename _ExecutionPolicy, typename _Range, typename _Size, typename _Acc>
 void
 __parallel_reduce_by_segment_offsets_fill(_BackendTag, _ExecutionPolicy&& __exec, _Range&& __result,
