@@ -1334,8 +1334,8 @@ __clamp_to_size_and_cast(_Tp __value, _Size __n)
     return static_cast<_ResultT>(std::min<_Common>(std::max<_Tp>(__value, 0), __n));
 }
 
-// Convert a reference result before temporaries made by argument conversions expire. Calling a function object
-// through std::invoke would destroy those temporaries before the caller can convert the returned reference.
+// A function object may return a reference to a temporary created by an argument conversion.
+// Call it directly so the temporary survives until the result is converted to _Result.
 template <typename _Result, typename _BinaryOperation, typename _T1, typename _T2>
 _Result
 __invoke_binary_op(_BinaryOperation& __binary_op, _T1&& __a, _T2&& __b)

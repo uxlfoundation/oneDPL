@@ -514,10 +514,9 @@ struct __combined_storage : public __device_storage<_T>
     }
 };
 
-// Device storage of per-element temporary data, with a view that __parallel_for takes as a range; it is over device
-// USM or, without it, a SYCL buffer. E.g. reduce-then-scan sets it at reduce and reads it at scan by "input
-// generators", by global index to support block processing.
-// The offset reserves extra space at the beginning of the buffer - it's needed for 'unique'.
+// Reuse one block of temporary storage across successive input blocks. The view exposes device USM
+// or a SYCL buffer as a range for __parallel_for. For example, reduce-then-scan writes per-element
+// data during reduction and reads it during the scan.
 template <typename _T, std::size_t __offset>
 struct __block_storage : public __device_storage<_T>
 {
@@ -529,7 +528,7 @@ struct __block_storage : public __device_storage<_T>
         _T* __data = nullptr;
         __acc_t __acc;
 
-        // Element access is only valid in device code
+        // Only device code may access elements.
         _T&
         operator[](std::size_t __lidx) const
         {
@@ -537,7 +536,6 @@ struct __block_storage : public __device_storage<_T>
             return __data ? __data[__lidx] : __acc[__lidx];
         }
 
-        // Elements addressable through the view, so that __parallel_for takes it as a range
         std::size_t
         size() const
         {
@@ -547,16 +545,15 @@ struct __block_storage : public __device_storage<_T>
         std::size_t
         __local_index(std::size_t __gidx)
         {
-            // If __offset is non-zero, __gidx should not be less than __offset.
-            // In practice, __offset is 1 for __is_unique_pattern_v, which handles the index 0 specially.
+            // __gidx must be at least __offset. For unique, reserve slot 0 for the first element.
             return (__gidx - __offset) % __block_sz + __offset;
         }
 
-        // ADL-discoverable call used by __ranges::__require_access in utils_ranges_sycl.h
+        // __ranges::__require_access finds this overload by argument-dependent lookup.
         friend void
         __require_access_range(sycl::handler& __cgh, __view& __v)
         {
-            assert(__v.__block_sz > 0); // check that the view was properly constructed
+            assert(__v.__block_sz > 0);
             if (__v.__acc.size() != 0)
                 __cgh.require(__v.__acc);
         }
@@ -572,8 +569,8 @@ struct __block_storage : public __device_storage<_T>
     __view
     __all_view()
     {
-        // checking the buffer size is the simplest way to cover both "no device USM"
-        // and _ONEDPL_SYCL2020_DEFAULT_ACCESSOR_CONSTRUCTOR_BROKEN
+        // Check the buffer size because _ONEDPL_SYCL2020_DEFAULT_ACCESSOR_CONSTRUCTOR_BROKEN
+        // can require a buffer even when device USM is available.
         if (this->__sycl_buf.size() != 0)
             return __view{__block_sz, this->__usm_buf.get(), {this->__sycl_buf}};
         else
@@ -587,7 +584,7 @@ struct __block_storage<void, __offset>
     __block_storage(const sycl::queue&, std::size_t) {}
 };
 
-// A range zipped with the view of a block storage; the range itself without one
+// Zip the range with temporary storage unless the element type is void.
 template <typename _Range, typename _T, std::size_t __offset>
 auto
 __zip_with_block_storage(_Range&& __rng, __block_storage<_T, __offset>& __blockbuf)

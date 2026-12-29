@@ -103,8 +103,8 @@
 #define _ONEDPL_SYCL2020_SPAN_BROKEN (_ONEDPL_ACPP_VERSION != 0)
 // SYCL 2020 section 4.17.7 requires sycl::mul_hi, but ACPP does not provide it.
 #define _ONEDPL_SYCL2020_MUL_HI_BROKEN (_ONEDPL_ACPP_VERSION != 0)
-// SYCL 2020 section 4.14.2 requires vec::load from a multi_ptr of any decoration and from a raw pointer, but ACPP
-// takes only legacy multi_ptrs.
+// SYCL 2020 section 4.14.2 requires vec::load to accept raw pointers and multi_ptrs with any decoration.
+// ACPP accepts only legacy multi_ptrs.
 #define _ONEDPL_SYCL2020_VEC_LOAD_BROKEN (_ONEDPL_ACPP_VERSION != 0)
 // SYCL 2020 section 4.6.4.4 requires info::device::atomic_memory_scope_capabilities, but ACPP does not provide it.
 // See https://github.com/AdaptiveCpp/AdaptiveCpp/issues/2310

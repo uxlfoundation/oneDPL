@@ -1669,10 +1669,9 @@ __parallel_transform_reduce_then_scan_impl(
     using _ValueType = typename _InitType::__value_type;
     using oneapi::dpl::__internal::__dpl_ceiling_div;
 
-    // Query the device's supported sub-group sizes to allocate storage conservatively and round
-    // the work-group size appropriately. The actual sub-group size used by each kernel is determined
-    // on the device (see __get_actual_sub_group_size): a compile-time constant on the SPIR-V path and
-    // the actual per-sub-group get_local_range() otherwise.
+    // Use the supported sub-group sizes to size storage and round the work-group size.
+    // On the device, __get_actual_sub_group_size returns a compile-time constant for SPIR-V
+    // and queries each sub-group at run time otherwise.
     const auto __supported_sg_sizes = __q.get_device().template get_info<sycl::info::device::sub_group_sizes>();
     const auto [__min_sg_it, __max_sg_it] =
         std::minmax_element(__supported_sg_sizes.begin(), __supported_sg_sizes.end());
