@@ -307,6 +307,17 @@ struct __segmented_reduce_flat_geometry
 // work-groups are multiples of the largest one
 using __segmented_reduce_sub_group_sizes = std::pair<std::uint32_t, std::uint32_t>;
 
+// The largest work-group size of the device up to __limit, a multiple of the largest sub-group size
+inline std::size_t
+__segmented_reduce_max_work_group_size(const sycl::queue& __q,
+                                       const __segmented_reduce_sub_group_sizes __sub_group_sizes,
+                                       const std::size_t __limit)
+{
+    const std::size_t __max_sub_group_size = __sub_group_sizes.second;
+    return std::max(__max_sub_group_size, oneapi::dpl::__internal::__max_work_group_size(__q, __limit) /
+                                              __max_sub_group_size * __max_sub_group_size);
+}
+
 // GPU, arithmetic types: a sub-group reduces a piece of consecutive elements, finds its first segment by search and
 // writes whole segments; a second kernel combines the partial ones. With unsorted offsets (the results are
 // unspecified) a segment may stay unwritten
@@ -334,10 +345,7 @@ struct __segmented_reduce_flat_tuning
     static std::size_t
     __compute_max_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
     {
-        const std::size_t __max_sub_group_size = __sub_group_sizes.second;
-        return std::max<std::size_t>(__max_sub_group_size,
-                                     oneapi::dpl::__internal::__max_work_group_size(__q, __work_group_size_limit) /
-                                         __max_sub_group_size * __max_sub_group_size);
+        return __segmented_reduce_max_work_group_size(__q, __sub_group_sizes, __work_group_size_limit);
     }
 
     // Whole segments up to this many elements get a lane each: cheaper than a sub-group per segment
@@ -1225,10 +1233,7 @@ struct __segmented_reduce_work_group_tuning
     static std::size_t
     __compute_large_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
     {
-        const std::size_t __max_sub_group_size = __sub_group_sizes.second;
-        return std::max(__max_sub_group_size,
-                        oneapi::dpl::__internal::__max_work_group_size(__q, __large_work_group_size) /
-                            __max_sub_group_size * __max_sub_group_size);
+        return __segmented_reduce_max_work_group_size(__q, __sub_group_sizes, __large_work_group_size);
     }
 
     // Small inputs: a power of two about the average segment length, up to the large size. Beyond them: the largest
