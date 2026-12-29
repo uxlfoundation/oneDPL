@@ -1666,7 +1666,7 @@ struct __segmented_reduce_chunk_path
             __segmented_reduce_chunk_count<_Size>{__input_size, __chunk_size, __short_segment_max},
             unseq_backend::__no_init_value<_Size>{}, std::plus<_Size>{}, /*_Inclusive=*/std::true_type{});
 
-        // At most __input_size / __chunk_size + 1 chunks per segment, unless the offsets are not ordered
+        // For ordered offsets, this bounds the total partials: at most __input_size / __chunk_size plus one per long segment
         const _Size __max_chunks = __input_size / __chunk_size + __max_long_segments + 1;
         __block_storage<_Acc, 0> __chunk_partials(__q, __max_chunks);
 
