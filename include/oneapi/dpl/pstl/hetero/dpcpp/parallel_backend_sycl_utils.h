@@ -764,7 +764,7 @@ __group_lower_bound(const _Group __group, _Size __first, _Size __last, _Compare 
     const _Size __items = _GroupSize > 0 ? _Size(_GroupSize) : _Size(__group.get_local_linear_range());
     while (__first < __last)
     {
-        // One index per work-item, the last at or before __last - 1
+        // One candidate index per work-item; candidates past __last are skipped
         const _Size __step = oneapi::dpl::__internal::__dpl_ceiling_div(__last - __first, __items);
         const _Size __idx = __first + (__item + 1) * __step - 1;
         const bool __is_true = __idx < __last && std::invoke(__comp, __idx);
