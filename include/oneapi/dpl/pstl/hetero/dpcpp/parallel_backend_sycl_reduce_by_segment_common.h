@@ -14,6 +14,7 @@
 #include <cmath>       // std::sqrt
 #include <cstddef>     // std::size_t
 #include <cstdint>     // std::uint8_t, std::uint32_t, std::uintptr_t
+#include <cstring>     // std::memcpy
 #include <functional>  // std::invoke, std::less, std::plus
 #include <limits>      // std::numeric_limits
 #include <tuple>       // std::get
@@ -477,9 +478,9 @@ struct __reduce_vector_loader
     {
         constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
         sycl::vec<_T, __vector_width> __values;
-        __values.load(0,
-                      sycl::address_space_cast<sycl::access::address_space::generic_space, sycl::access::decorated::no>(
-                          __data + __vector_width * __vector_index));
+        // Not sycl::vec::load: it may read the elements one by one, and the compiler does not always merge the reads
+        std::memcpy(&__values, __builtin_assume_aligned(__data + __vector_width * __vector_index, sizeof(__values)),
+                    sizeof(__values));
         if constexpr (__vector_width == 2)
             return __reduce_pair<_Acc>(_T(__values[0]), _T(__values[1]), __binary_op);
         else
