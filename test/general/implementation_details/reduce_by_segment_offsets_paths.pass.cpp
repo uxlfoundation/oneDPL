@@ -57,7 +57,6 @@ struct path_calls
     inline static int lane = 0;
 };
 
-// The flat path of the implementation
 struct counting_flat_tuning : h::__segmented_reduce_flat_tuning
 {
     static h::__segmented_reduce_flat_geometry
