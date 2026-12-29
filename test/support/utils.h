@@ -48,6 +48,7 @@
 #include "utils_const.h"
 #include "iterator_utils.h"
 #include "utils_sequence.h"
+#include "utils_error.h"
 #include "utils_test_base.h"
 
 #if TEST_DPCPP_BACKEND_PRESENT
@@ -83,15 +84,6 @@ const_size(const T (&)[N]) noexcept
 // Check the expected and actual ranges are equal.
 #define EXPECT_EQ_RANGES(expected, actual, message)                                                                    \
     ::TestUtils::expect_equal(expected, actual, __FILE__, __LINE__, message)
-
-// Issue error message from outstr, adding a newline.
-// Real purpose of this routine is to have a place to hang a breakpoint.
-inline void
-issue_error_message(const std::stringstream& outstr)
-{
-    std::cerr << outstr.str() << std::endl;
-    std::exit(EXIT_FAILURE);
-}
 
 template <typename TStream>
 inline void
