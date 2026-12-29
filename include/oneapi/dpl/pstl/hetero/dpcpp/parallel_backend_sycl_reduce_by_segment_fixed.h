@@ -151,7 +151,8 @@ struct __segmented_reduce_fixed_one_element
     void
     operator()(_Value&& __value, _Out&& __output) const
     {
-        _Acc __acc = std::invoke(__binary_op, __init, std::forward<_Value>(__value));
+        _Acc __acc =
+            oneapi::dpl::__internal::__invoke_binary_op<_Acc>(__binary_op, __init, std::forward<_Value>(__value));
         __output = std::move(__acc);
     }
 };

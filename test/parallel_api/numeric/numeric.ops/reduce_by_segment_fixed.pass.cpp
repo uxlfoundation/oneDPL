@@ -425,6 +425,13 @@ main()
     test_paths<0>();
     test_argument_types<9>();
 
+    test_segments<25, int, std::int64_t, int, int>(
+        std::int64_t{5}, oneapi::dpl::minimum<std::int64_t>{}, [](std::size_t i) { return int(i % 101) - 50; },
+        std::int64_t{-100});
+    test_segments<26, int, std::int64_t, int, int>(
+        std::int64_t{-5}, oneapi::dpl::maximum<std::int64_t>{}, [](std::size_t i) { return int(i % 101) - 50; },
+        std::int64_t{-100});
+
 #if TEST_DPCPP_BACKEND_PRESENT
     // Shared and device USM give the same pointer types: one call number lets them share the kernels
     test_usm<sycl::usm::alloc::shared, 10>();
