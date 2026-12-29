@@ -268,7 +268,7 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
 
         if (__has_segment && !__is_long)
         {
-            // Within the lane length, whose size fits in 32 bits. Branches, as in __reduce_init_lane
+            // The lane length fits in 32 bits; skip the input load for an empty segment
             if (__length > 0)
                 __result[__segment] = __fold_strided(
                     __reduce_pair<_Acc>(__init, __input[__begin], __binary_op), 1, std::uint32_t(__length), 1,
