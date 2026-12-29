@@ -328,8 +328,8 @@ struct __segmented_reduce_flat_geometry
     std::size_t __inputs_per_item = {};
 };
 
-// Size storage for the smallest supported sub-group (the most sub-groups per work-group)
-// and round work-group sizes to multiples of the largest.
+// first: minimum supported sub-group size, which determines the maximum number of sub-groups to store.
+// second: maximum supported sub-group size, used to round work-group sizes to whole sub-groups.
 using __segmented_reduce_sub_group_sizes = std::pair<std::uint32_t, std::uint32_t>;
 
 // The largest work-group size of the device up to __limit, a multiple of the largest sub-group size
@@ -677,6 +677,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
                         __piece_parts<_Size> __parts(__num_segments);
 
+                        // Even sub-groups with no input piece must write their share of empty segments.
                         __write_empty_segments(__sg, __sg_size, __offsets, __result, __input_size, __num_segments,
                                                __group_id * __work_group_size + __sg_base,
                                                __num_work_groups * __work_group_size);
@@ -1263,8 +1264,10 @@ class __segmented_reduce_work_group_tuning
     static constexpr std::size_t __min_large_average_length = 1024;
     static constexpr std::size_t __max_large_segments_per_core = 2;
 
-    // Prefer the flat path when a high average length makes an over-limit segment likely.
-    // Otherwise we risk paying for both the guarded kernel and a full rerun.
+    // With at least __min_guarded_segments, use one work-group per segment if both the input size and
+    // segment count fit the per-thread limit. Otherwise require a bounded input size per hardware thread,
+    // average segment length and segment count per GPU core. A high average increases the risk of exceeding
+    // the cap and having to rerun the entire reduction on the flat path.
     static constexpr std::size_t __max_input_size_per_thread = 4;
     static constexpr std::size_t __max_mid_input_size_per_thread = 512;
     static constexpr std::size_t __max_mid_average_length = 4096;
@@ -1452,11 +1455,11 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
         const std::uint32_t __length = __end - __begin;
         const std::uint32_t __load_index = __local_id < __length ? __local_id : 0;
         _Acc __acc = __reduce_init_lane(__local_id, __init, __input[__begin + __load_index], __binary_op);
-        // With at most one extra element per work-item, a single step is cheaper than the general fold.
         if (__length > 2 * __work_group_size)
             __acc = __fold_strided(
                 __acc, __local_id + __work_group_size, __length, __work_group_size,
                 [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
+        // Up to twice the work-group size, one extra step per work-item suffices and is cheaper than a fold.
         else if (__local_id + __work_group_size < __length)
             __acc =
                 __reduce_pair<_Acc>(std::move(__acc), __input[__begin + __local_id + __work_group_size], __binary_op);
