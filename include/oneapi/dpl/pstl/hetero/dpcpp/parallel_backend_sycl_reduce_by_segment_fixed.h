@@ -79,10 +79,11 @@ struct __segmented_reduce_fixed_offsets
 // The work-group per segment path of the fixed-length segments: as that of the offsets, but beyond the inputs whose
 // work-group the offsets fit to the average, segments of up to __max_one_sub_group_length elements, known from the
 // length, get a work-group of one largest sub-group in place of the largest size of the flat path
-struct __segmented_reduce_fixed_work_group_tuning : __segmented_reduce_work_group_tuning
+class __segmented_reduce_fixed_work_group_tuning : public __segmented_reduce_work_group_tuning
 {
     static constexpr std::size_t __max_one_sub_group_length = 256;
 
+  public:
     static std::size_t
     __work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes,
                       const std::size_t __input_size, const std::size_t __num_segments)
@@ -96,8 +97,9 @@ struct __segmented_reduce_fixed_work_group_tuning : __segmented_reduce_work_grou
 };
 
 // The paths by the length, chosen on the host; the bounds come from the measurements of the offsets paths
-struct __segmented_reduce_fixed_tuning
+class __segmented_reduce_fixed_tuning
 {
+  public:
     // Several segments per sub-group, a lane per segment, up to this many largest sub-groups of elements: a sub-group
     // per segment is slower for shorter segments. For a small input, only up to the smallest sub-group size: beyond it
     // the sub-group per segment path of the offsets is faster there
