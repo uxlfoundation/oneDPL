@@ -313,8 +313,6 @@ template <typename... _Name>
 class __segmented_reduce_lane_kernel;
 template <typename... _Name>
 class __segmented_reduce_lane_capped_kernel;
-template <typename _Name>
-class __segmented_reduce_init_wrapper;
 
 // Each adjacent pair of offsets defines one segment and one output.
 template <typename _Acc, typename _ChunkTuning = __segmented_reduce_chunk_tuning,
@@ -398,7 +396,6 @@ struct __parallel_reduce_by_segment_offsets
         return false;
     }
 
-    // Initialize all outputs first because empty segments produce no chunks.
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OffsetRange,
               typename _OutRange, typename _Size, typename _BinaryOperation>
     static bool
@@ -411,9 +408,6 @@ struct __parallel_reduce_by_segment_offsets
             return false;
 
         // Without an atomic maximum, use the chunk path even for short segments.
-        __parallel_reduce_by_segment_offsets_fill(_BackendTag{},
-                                                  make_wrapped_policy<__segmented_reduce_init_wrapper>(__exec),
-                                                  __result, std::size_t(__num_segments), __init);
         __chunk_path::__reduce_in_chunks(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
                                          __input_size, __num_segments, _Size{0}, __input_size, __num_segments, __init,
                                          __binary_op);
