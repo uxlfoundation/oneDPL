@@ -178,7 +178,12 @@ struct forced_lane_tuning : h::__segmented_reduce_lane_tuning
 // Exercise a segment shorter than the actual sub-group even on devices whose sub-groups have fewer than 64 lanes.
 struct short_lane_tuning : forced_lane_tuning
 {
-    static constexpr std::size_t __max_lane_length = 1;
+    template <typename _Size>
+    static constexpr bool
+    __is_short_enough_for_lane(_Size __length)
+    {
+        return __length <= _Size(1);
+    }
 };
 
 // No work-item per segment
@@ -402,11 +407,11 @@ test_dispatch()
         offsets_of(11, many), 23, 0, 1, 0, 0, "many segments of a small input");
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(
         offsets_of(0, {20000, 0, 7, 13001}), 0, 0, 0, 1, 0, "few segments of a small input");
+    constexpr std::int64_t small_input_bound = std::int64_t{1} << 16;
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(
-        offsets_of(0, {std::int64_t(h::__segmented_reduce_work_group_tuning::__max_input_size) + 1}), 0, 1, 0, 0, 0,
-        "a single segment beyond the small inputs");
+        offsets_of(0, {small_input_bound + 1}), 0, 1, 0, 0, 0, "a single segment beyond the small inputs");
 
-    const std::int64_t bound = h::__segmented_reduce_work_group_tuning::__max_guarded_input_size;
+    constexpr std::int64_t bound = std::int64_t{1} << 23;
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(
         offsets_of(0, unit_lengths(bound, 256, 0)), 0, 0, 1, 0, 0, "segments of 256 elements at the bound");
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(
