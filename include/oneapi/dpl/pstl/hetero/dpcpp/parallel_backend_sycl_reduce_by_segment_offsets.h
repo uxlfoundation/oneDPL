@@ -531,8 +531,7 @@ struct __parallel_reduce_by_segment_offsets
                             const _Size __num_segments, const _Size __short_segment_max, const _Acc& __init,
                             _BinaryOperation __binary_op)
     {
-        // The longest segment length, raised by atomics: 32 bits, as every device has such atomics;
-        // the brick caps a longer length, which the chunk size ignores
+        // This path has device-scope atomics; the brick caps lengths at 32 bits, enough for the capped chunk size
         __single_value_storage<std::uint32_t, /*_ByAtomics*/ true> __longest_length_storage(__q);
         __parallel_for(_BackendTag{}, __exec, __longest_length_storage.__zero_done,
                        __segmented_reduce_short_brick<_Acc, _Size, _BinaryOperation>{__input_size, __short_segment_max,
