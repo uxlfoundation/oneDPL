@@ -812,12 +812,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                 __by_vectors = true;
                 __active = std::min(__sub_group_size, __num_vectors);
 
-                const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __loader{__piece_data + __aligned_first,
-                                                                                  __binary_op};
-                // Called through a lambda: passed as it is, the loader makes long segments slower on some GPUs
-                auto __load_vector = [&](const std::uint32_t __vector_index) -> _Acc {
-                    return __loader(__vector_index);
-                };
+                const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __load_vector{__piece_data + __aligned_first,
+                                                                                       __binary_op};
 
                 if (__lane < __active)
                 {
