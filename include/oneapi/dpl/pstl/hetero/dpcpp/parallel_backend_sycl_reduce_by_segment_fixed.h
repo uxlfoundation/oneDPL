@@ -558,10 +558,11 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         }
 
         // Set the short-segment threshold to zero so the chunk path also handles a short final segment.
-        __reduce_in_chunks<_ChunkTuning>(
-            _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_chunk_wrapper>(__exec), __is_gpu, __input,
-            __layout, __result, __layout.__input_size, __layout.__num_segments, /*__short_segment_max*/ _Size{0},
-            __layout.__length, /*__max_long_segments*/ __layout.__num_segments, __init, __binary_op);
+        const _Size __chunk_size = _ChunkTuning::__chunk_size(__is_gpu, __length);
+        __reduce_in_chunks(_BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_chunk_wrapper>(__exec), __input,
+                           __layout, __result, __layout.__input_size, __layout.__num_segments,
+                           /*__short_segment_max*/ _Size{0}, __chunk_size,
+                           /*__max_long_segments*/ __layout.__num_segments, __init, __binary_op);
     }
 };
 
