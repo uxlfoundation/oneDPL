@@ -700,7 +700,10 @@ test_mixed_arithmetic_operation()
         TestUtils::get_dpcpp_test_policy().queue().get_device().is_gpu());
     for (int n : {limit - 1, limit, limit + 1})
     {
-        const std::vector<int> in(n, 40);
+        // Give each endpoint a unique bit so the union detects either endpoint being skipped.
+        std::vector<int> in(n, 40);
+        in.front() = 39;
+        in.back() = 41;
         const std::vector<int> offsets{0, 0, n + 1, n + 1};
         check_reduce<15, no_work_group_tuning, no_sub_group_tuning>(in, offsets, std::uint64_t{1}, op,
                                                                     "clamped offsets at the short input limit");
