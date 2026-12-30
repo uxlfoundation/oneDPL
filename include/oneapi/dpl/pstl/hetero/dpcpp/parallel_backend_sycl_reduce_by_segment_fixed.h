@@ -255,14 +255,8 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
 {
     static_assert(_SegmentsPerSubGroup == 1 || _SegmentsPerSubGroup == 2);
 
-    using _Base = __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>;
-    using _Base::_Base;
+    using __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>::__segmented_reduce_sub_group_base;
 
-  private:
-    using _Base::__binary_op;
-    using _Base::__init;
-
-  public:
     template <typename _InRange, typename _OutRange, typename _Index, bool _ByVectors>
     void
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
@@ -310,7 +304,7 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
 
                                    __reduce_full(__sg, __sg_size, __lane, __result, __first, __length / __vector_width,
                                                  __reduce_vector_loader<_Acc, _T, _BinaryOperation>{
-                                                     __input.begin() + __begin, __binary_op});
+                                                     __input.begin() + __begin, this->__binary_op});
                                }
                                else
                                {
@@ -356,18 +350,18 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
             const std::uint32_t __unit = __lane < __units ? __lane : 0;
             auto&& __first0 = __load(__unit);
             auto&& __first1 = __load(__units + __unit);
-            _Acc __acc0 = __reduce_init_lane(__lane, __init, __first0, __binary_op);
-            _Acc __acc1 = __reduce_init_lane(__lane, __init, __first1, __binary_op);
+            _Acc __acc0 = __reduce_init_lane(__lane, this->__init, __first0, this->__binary_op);
+            _Acc __acc1 = __reduce_init_lane(__lane, this->__init, __first1, this->__binary_op);
             for (std::uint32_t __u = __lane + __sg_size; __u < __units; __u += __sg_size)
             {
                 auto&& __x0 = __load(__u);
                 auto&& __x1 = __load(__units + __u);
-                __acc0 = __reduce_pair<_Acc>(std::move(__acc0), __x0, __binary_op);
-                __acc1 = __reduce_pair<_Acc>(std::move(__acc1), __x1, __binary_op);
+                __acc0 = __reduce_pair<_Acc>(std::move(__acc0), __x0, this->__binary_op);
+                __acc1 = __reduce_pair<_Acc>(std::move(__acc1), __x1, this->__binary_op);
             }
             const std::uint32_t __active = std::min(__units, __sg_size);
-            __acc0 = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc0, __active, __binary_op);
-            __acc1 = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc1, __active, __binary_op);
+            __acc0 = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc0, __active, this->__binary_op);
+            __acc1 = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc1, __active, this->__binary_op);
             if (__lane == 0)
             {
                 __result[__first] = __acc0;
