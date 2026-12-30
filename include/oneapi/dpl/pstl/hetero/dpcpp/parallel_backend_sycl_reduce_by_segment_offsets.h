@@ -40,7 +40,7 @@ struct __segmented_reduce_short_brick
               typename _LongestLengthView = std::nullptr_t>
     void
     operator()(_IsFull, const std::size_t __idx, _Params, const _Offsets __offsets, const _Result __result,
-               const _Input __input, const _LongestLengthView __longest_length_view = nullptr) const
+               const _Input __input, const _LongestLengthView __longest_length_view = {}) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
         using oneapi::dpl::__internal::__serial_accumulate;
