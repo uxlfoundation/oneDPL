@@ -118,8 +118,6 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
 
         const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
-        const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
-        const std::uint32_t __lane = __sg.get_local_linear_id();
         const std::uint32_t __sg_id = __sg.get_group_linear_id();
         const std::size_t __segment = __item.get_group(0) * std::size_t(__segments_per_work_group) + __sg_id;
 
@@ -127,6 +125,7 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
         if (__sg_id >= __segments_per_work_group || __segment >= std::size_t(__num_segments))
             return;
 
+        const std::uint32_t __lane = __sg.get_local_linear_id();
         const _Size __begin = __clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size);
         const _Size __end = __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size);
         if (__begin >= __end)
@@ -144,7 +143,7 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
         }
 
         const _Acc __acc = this->__reduce_segment_units(
-            __sg, __sg_size, std::uint32_t(__end - __begin),
+            __sg, __get_actual_sub_group_size(__sg), std::uint32_t(__end - __begin),
             [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; });
 
         if (__lane == 0)
@@ -268,16 +267,16 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
             if (__lane == __owner)
                 __pending = false;
 
-            const _Size __owner_begin = __dpl_sycl::__select_from_group(__sg, __begin, __owner);
             const _Size __owner_length = __dpl_sycl::__select_from_group(__sg, __length, __owner);
-            const std::size_t __owner_segment = __dpl_sycl::__select_from_group(__sg, __segment, __owner);
-
             if (__guard.__exceeded_by(__owner_length))
             {
                 if (__lane == 0)
                     __guard();
                 continue;
             }
+
+            const _Size __owner_begin = __dpl_sycl::__select_from_group(__sg, __begin, __owner);
+            const std::size_t __owner_segment = __dpl_sycl::__select_from_group(__sg, __segment, __owner);
 
             // A segment beyond the lane limit may still be shorter than the actual sub-group.
             const _Acc __acc = this->__reduce_segment_units(
