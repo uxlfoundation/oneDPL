@@ -50,11 +50,10 @@ struct __segmented_reduce_fixed_layout
 
     // Supply offsets to the shared kernels. For the final offset, multiplying by __length could
     // overflow or extend past a partial last segment.
-    template <typename _Index>
     _Size
-    operator[](const _Index __idx) const
+    operator[](const _Size __idx) const
     {
-        return _Size(__idx) < __num_segments ? __begin(_Size(__idx)) : __input_size;
+        return __idx < __num_segments ? __begin(__idx) : __input_size;
     }
 
     // Include the end offset in the range exposed to the chunk path.
@@ -371,8 +370,7 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
 
 // Reduce the covered input prefix and fill trailing empty segments separately. The GPU and generic paths
 // share the offset-based kernels for longer segments, computing offsets on demand.
-template <typename _Acc, typename _ChunkTuning = __segmented_reduce_chunk_tuning,
-          typename _Tuning = __segmented_reduce_fixed_tuning>
+template <typename _Acc>
 struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
 {
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OutRange, typename _Size,
@@ -387,23 +385,23 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         assert(__input_size > 0 && __num_segments > 0 && __length > 0 && __length <= __input_size);
 
         // Round up without adding __length - 1 to __input_size, which could overflow.
-        const _Size __num_with_elements =
+        const _Size __num_nonempty_segments =
             std::min(__num_segments, __input_size / __length + _Size(__input_size % __length != 0));
         // Clip the last segment before adding its length to avoid overflow and exclude any unused suffix.
-        const _Size __last_begin = (__num_with_elements - 1) * __length;
+        const _Size __last_begin = (__num_nonempty_segments - 1) * __length;
         const __segmented_reduce_fixed_layout<_Size> __layout{
-            __last_begin + std::min(__length, __input_size - __last_begin), __length, __num_with_elements};
+            __last_begin + std::min(__length, __input_size - __last_begin), __length, __num_nonempty_segments};
 
-        if (__num_with_elements < __num_segments)
+        if (__num_nonempty_segments < __num_segments)
             __parallel_reduce_by_segment_fill(
                 _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_beyond_wrapper>(__exec),
-                oneapi::dpl::__ranges::drop_view_simple(__result, __num_with_elements),
-                __num_segments - __num_with_elements, __init);
+                oneapi::dpl::__ranges::drop_view_simple(__result, __num_nonempty_segments),
+                __num_segments - __num_nonempty_segments, __init);
 
         if (__length == 1)
         {
             using _OneElement = __segmented_reduce_fixed_one_element<_Acc, _BinaryOperation>;
-            const std::size_t __count = std::size_t(__num_with_elements);
+            const std::size_t __count = std::size_t(__num_nonempty_segments);
             __parallel_for(
                 _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_one_wrapper>(__exec),
                 unseq_backend::walk_n_vectors_or_scalars<_OneElement>(_OneElement{__init, __binary_op}, __count),
@@ -435,6 +433,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                     _OutRange& __result, const __segmented_reduce_fixed_layout<_Index> __layout, const _Acc& __init,
                     _BinaryOperation __binary_op)
     {
+        using _Tuning = __segmented_reduce_fixed_tuning;
         using _WorkGroupTuning = __segmented_reduce_work_group_tuning;
 
         const std::size_t __length = std::size_t(__layout.__length);
@@ -544,6 +543,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                            const __segmented_reduce_fixed_layout<_Size> __layout, const _Acc& __init,
                            _BinaryOperation __binary_op)
     {
+        using _ChunkTuning = __segmented_reduce_chunk_tuning;
         const std::size_t __length = std::size_t(__layout.__length);
         if (__length <= _ChunkTuning::__short_segment_max(__is_gpu))
         {

@@ -1193,7 +1193,7 @@ class __segmented_reduce_work_group_tuning
         if (__is_small_input(__input_size))
             return __is_within_small_input_segment_limit(__num_segments);
 
-        if (!__is_within_guarded_input_size(__input_size) || __num_segments < __min_guarded_segments)
+        if (!__is_within_guarded_input_size(__input_size) || !__has_enough_guarded_segments(__num_segments))
             return false;
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
