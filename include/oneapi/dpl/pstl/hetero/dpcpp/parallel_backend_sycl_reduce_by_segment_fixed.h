@@ -65,6 +65,12 @@ struct __segmented_reduce_fixed_layout
     }
 };
 
+struct __segmented_reduce_fixed_flat_tuning : __segmented_reduce_flat_tuning
+{
+    // The dispatcher fills the trailing empty segments before submitting the nonempty prefix.
+    static constexpr bool __may_have_empty_segments = false;
+};
+
 // For large inputs with a short average segment length, size each work-group to one maximum-size sub-group.
 // Otherwise use the same work-group sizing as for explicit offsets.
 class __segmented_reduce_fixed_work_group_tuning : public __segmented_reduce_work_group_tuning
@@ -540,7 +546,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             __internal::__kernel_name_provider<__segmented_reduce_fixed_flat_tail_kernel<_CustomName, _Index>>;
 
         __segmented_reduce_flat_submitter<_Acc, _FlatKernel, _FlatTailKernel, _BinaryOperation,
-                                          __segmented_reduce_flat_tuning>{__init, __binary_op}(
+                                          __segmented_reduce_fixed_flat_tuning>{__init, __binary_op}(
             __q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size, __layout.__num_segments);
     }
 

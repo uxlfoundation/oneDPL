@@ -377,6 +377,8 @@ class __segmented_reduce_flat_tuning
     static constexpr std::size_t __piece_store_input_size_max = std::size_t(1) << 24;
 
   public:
+    static constexpr bool __may_have_empty_segments = true;
+
     static std::size_t
     __compute_max_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
     {
@@ -595,31 +597,6 @@ __fold_reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32
     return __reduce_active_lanes<_Acc>(__sg, __sub_group_size, __acc, __active, __binary_op);
 }
 
-template <typename _Acc, typename _BinaryOperation>
-struct __segmented_reduce_sub_group_base
-{
-    __segmented_reduce_sub_group_base(const _Acc& __value, const _BinaryOperation& __op)
-        : __init(__value), __binary_op(__op)
-    {
-    }
-
-  protected:
-    _Acc __init;
-    mutable _BinaryOperation __binary_op;
-
-    // Only lane 0 includes init. Inactive lanes load unit 0 to stay in bounds but do not contribute.
-    template <typename _Load>
-    _Acc
-    __reduce_segment_units(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sg_size,
-                           const std::uint32_t __units, const _Load __load) const
-    {
-        const std::uint32_t __lane = __sg.get_local_linear_id();
-        _Acc __acc = __reduce_init_lane(__lane, __init, __load(__lane < __units ? __lane : 0), __binary_op);
-        return __fold_reduce_active_lanes(__sg, __sg_size, __acc, __units, std::min(__units, __sg_size), __load,
-                                          __binary_op);
-    }
-};
-
 template <typename _Acc, typename _KernelName, typename _TailKernelName, typename _BinaryOperation, typename _Tuning>
 struct __segmented_reduce_flat_submitter;
 
@@ -706,9 +683,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                         __piece_parts<_Size> __parts(__num_segments);
 
                         // Even sub-groups with no input piece must write their share of empty segments.
-                        __write_empty_segments(__sg, __sg_size, __offsets, __result, __input_size, __num_segments,
-                                               __group_id * __work_group_size + __sg_base,
-                                               __num_work_groups * __work_group_size);
+                        if constexpr (_Tuning::__may_have_empty_segments)
+                            __write_empty_segments(__sg, __sg_size, __offsets, __result, __input_size, __num_segments,
+                                                   __group_id * __work_group_size + __sg_base,
+                                                   __num_work_groups * __work_group_size);
                         if (__piece_begin < __piece_end)
                             __reduce_piece(__sg, __sg_size, __input, __offsets, __result, __input_size, __num_segments,
                                            __piece_begin, __piece_end, __parts);
@@ -1361,7 +1339,7 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
 {
     // Plain stores can race, but all writers store true and only the host reads the flag after completion.
     // Some GPUs lack aspect::usm_atomic_host_allocations, which host USM atomics require.
-    using __long_segment_flag = __single_value_storage<bool, /*_ByAtomics=*/false>;
+    using __long_segment_flag = __single_value_storage<bool, false>;
 
     template <typename _Size, typename _MakeKernel>
     static bool
