@@ -1341,7 +1341,7 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
 {
     // Plain stores can race, but all writers store true and only the host reads the flag after completion.
     // Some GPUs lack aspect::usm_atomic_host_allocations, which host USM atomics require.
-    using __long_segment_flag = __single_value_storage<bool, false>;
+    using __long_segment_flag = __single_value_storage<bool, /*_ByAtomics=*/false>;
 
     template <typename _Size, typename _MakeKernel>
     static bool
