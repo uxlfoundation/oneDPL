@@ -464,7 +464,7 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
                             _BinaryOperation __binary_op)
     {
         // Saturating the atomic maximum at 32 bits is sufficient because the chunk size is capped.
-        __single_value_storage<std::uint32_t, /*_ByAtomics*/ true> __longest_length_storage(__q);
+        __single_value_storage<std::uint32_t, /*_ByAtomics=*/true> __longest_length_storage(__q);
         __parallel_for(_BackendTag{}, __exec, __longest_length_storage.__zero_done,
                        __segmented_reduce_short_brick<_Acc, _Size, _BinaryOperation>{__input_size, __short_segment_max,
                                                                                      __init, __binary_op},
