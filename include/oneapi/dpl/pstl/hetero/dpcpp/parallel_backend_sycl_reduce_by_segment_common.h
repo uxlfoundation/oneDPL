@@ -585,8 +585,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         const std::uint32_t __num_pieces = __num_work_groups * __pieces_per_work_group;
 
         // Second-kernel units: work-groups when pieces are combined in local memory, else pieces
-        const bool __combine_in_work_group =
-            _Tuning::__should_combine_pieces_in_work_group(std::size_t(__input_size));
+        const bool __combine_in_work_group = _Tuning::__should_combine_pieces_in_work_group(std::size_t(__input_size));
         const std::uint32_t __num_units = __combine_in_work_group ? __num_work_groups : __num_pieces;
         const std::uint32_t __unit_size =
             __combine_in_work_group ? __piece_size * __pieces_per_work_group : __piece_size;
