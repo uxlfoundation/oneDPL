@@ -308,6 +308,11 @@ check_paths(const std::vector<std::int64_t>& offsets, std::int64_t tail, int fla
                 (message + " takes other GPU paths").c_str());
 }
 
+struct gpu_rules : h::__segmented_reduce_base
+{
+    using h::__segmented_reduce_base::__can_use_gpu_v;
+};
+
 // Expose protected dispatch thresholds for boundary checks.
 struct work_group_rules : h::__segmented_reduce_work_group_tuning
 {
@@ -617,7 +622,7 @@ template <typename T, typename Acc, typename BinaryOp>
 void
 test_standard_arithmetic_operation(Acc init, BinaryOp op, const std::vector<T>& pattern)
 {
-    static_assert(h::__can_use_segmented_reduce_gpu_v<Acc, T, BinaryOp>);
+    static_assert(gpu_rules::__can_use_gpu_v<Acc, T, BinaryOp>);
     std::vector<T> in(4103);
     for (std::size_t i = 0; i < in.size(); ++i)
         in[i] = pattern[i % pattern.size()];

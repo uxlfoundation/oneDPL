@@ -39,21 +39,6 @@ namespace __par_backend_hetero
 
 // Shared reduction kernels and tuning for offset-defined and fixed-length segments.
 
-// The GPU paths may start a partial result by converting an input element to the accumulator. For different
-// arithmetic types this is only safe for known arithmetic, bitwise, logical and min/max operations.
-template <typename _Acc, typename _Input, typename _BinaryOperation>
-inline constexpr bool __can_use_segmented_reduce_gpu_v =
-    std::is_arithmetic_v<_Acc> && std::is_arithmetic_v<_Input> &&
-    (std::is_same_v<_Acc, std::remove_cv_t<_Input>> ||
-     oneapi::dpl::unseq_backend::__is_one_of_ops<
-         _BinaryOperation, _Acc, std::plus, sycl::plus, std::multiplies, sycl::multiplies, std::bit_and, sycl::bit_and,
-         std::bit_or, sycl::bit_or, std::bit_xor, sycl::bit_xor, std::logical_and, sycl::logical_and, std::logical_or,
-         sycl::logical_or, sycl::minimum, sycl::maximum>::value ||
-     oneapi::dpl::unseq_backend::__is_one_of_ops<_BinaryOperation, _Input, std::logical_and, sycl::logical_and,
-                                                 std::logical_or, sycl::logical_or>::value ||
-     std::is_same_v<_BinaryOperation, oneapi::dpl::minimum<_Acc>> ||
-     std::is_same_v<_BinaryOperation, oneapi::dpl::maximum<_Acc>>);
-
 // Atomic updates use device scratch space because host USM may not support atomics.
 // Plain stores update the result directly, avoiding device commands to clear and read host USM.
 // Without USM, scratch and result share a SYCL buffer.
@@ -164,32 +149,6 @@ class __segmented_reduce_chunk_tuning
                               oneapi::dpl::__internal::__dpl_bit_ceil(std::size_t(std::sqrt(__longest_length))),
                               __gpu_min_chunk_size, __gpu_max_chunk_size)
                         : __cpu_chunk_size;
-    }
-};
-
-// An inclusive scan of these counts gives the exclusive end of each segment's chunk range.
-template <typename _Size>
-struct __segmented_reduce_chunk_count
-{
-    _Size __input_size = {};
-    _Size __chunk_size = {};
-    _Size __short_segment_max = {};
-
-    template <typename _Bounds>
-    _Size
-    operator()(const _Bounds& __bounds) const
-    {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-
-        const _Size __begin = __clamp_to_size_and_cast<_Size>(std::get<0>(__bounds), __input_size);
-        const _Size __end = __clamp_to_size_and_cast<_Size>(std::get<1>(__bounds), __input_size);
-
-        // A reversed segment has a negative length, hence no chunks
-        static_assert(std::is_signed_v<_Size>, "The size type must be signed");
-        const _Size __length = __end - __begin;
-
-        return __length > __short_segment_max ? oneapi::dpl::__internal::__dpl_ceiling_div(__length, __chunk_size)
-                                              : _Size{0};
     }
 };
 
@@ -436,32 +395,6 @@ class __segmented_reduce_flat_tuning
     }
 };
 
-// A head continues a segment that started in an earlier piece.
-enum class __segmented_reduce_head_state : std::uint8_t
-{
-    __none = 0,      // no incoming segment
-    __ends_in_piece, // the segment ends in the piece
-    __goes_on        // the segment continues into the next piece
-};
-
-// Cache the segment end so the second kernel need not read offsets. Index __num_segments means no tail.
-template <typename _Size>
-struct __segmented_reduce_flat_tail_segment
-{
-    _Size __index = {};
-    _Size __end = {};
-};
-
-// Pack each piece's partials into one local accessor to reduce launch overhead.
-template <typename _Acc, typename _Size>
-struct __segmented_reduce_flat_piece
-{
-    _Acc __head;
-    _Acc __tail;
-    __segmented_reduce_flat_tail_segment<_Size> __tail_segment = {};
-    __segmented_reduce_head_state __head_state = __segmented_reduce_head_state::__none;
-};
-
 // Preserve operand types for overload resolution. Convert only the result to the accumulator type.
 template <typename _Acc, typename _T1, typename _T2, typename _BinaryOperation>
 _Acc
@@ -504,103 +437,10 @@ struct __reduce_vector_loader
     }
 };
 
-// Only lane 0 applies init. Keep the explicit branch: in debug builds some GPU drivers
-// lose the loaded value when other lanes call the operation in a conditional expression.
-template <typename _Acc, typename _Value, typename _BinaryOperation>
-_Acc
-__reduce_init_lane(const std::uint32_t __lane, const _Acc& __init, _Value&& __value, _BinaryOperation __binary_op)
-{
-    if (__lane == 0)
-        return __reduce_pair<_Acc>(__init, std::forward<_Value>(__value), __binary_op);
-
-    return _Acc(std::forward<_Value>(__value));
-}
-
-// Every lane supplies a valid value, but only the first __active lanes contribute and only lane 0
-// receives the final result. Without a known identity, prefer constant shifts when possible
-// to avoid indirect register access.
 template <typename _Acc, typename _BinaryOperation>
-_Acc
-__reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
-                      const std::uint32_t __active, _BinaryOperation __binary_op)
+struct __segmented_reduce_submitter_base
 {
-    const std::uint32_t __lane = __sg.get_local_linear_id();
-
-    if constexpr (oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<_BinaryOperation, _Acc>::value)
-    {
-        return __dpl_sycl::__reduce_over_group(
-            __sg, __lane < __active ? __acc : sycl::known_identity_v<_BinaryOperation, _Acc>, __binary_op);
-    }
-    else
-    {
-        // __shift < __active is uniform, as the shift needs all lanes
-#pragma unroll
-        for (std::uint32_t __shift = 1; __shift < __sub_group_size; __shift *= 2)
-        {
-            if (__shift < __active)
-            {
-                _Acc __other = sycl::shift_group_left(__sg, __acc, __shift);
-                if (__lane + __shift < __active)
-                    __acc = __reduce_pair<_Acc>(std::move(__acc), std::move(__other), __binary_op);
-            }
-        }
-
-        return __acc;
-    }
-}
-
-// Batch strided loads in groups of eight, then handle the remainder in groups of four, two and one.
-template <typename _Acc, typename _Load, typename _BinaryOperation>
-_Acc
-__fold_strided(_Acc __acc, std::uint32_t __index, const std::uint32_t __end, const std::uint32_t __stride,
-               const _Load __load, _BinaryOperation __binary_op)
-{
-    auto __four = [&](const std::uint32_t __i) -> _Acc {
-        return __reduce_four<_Acc>(__load(__i), __load(__i + __stride), __load(__i + 2 * __stride),
-                                   __load(__i + 3 * __stride), __binary_op);
-    };
-
-    for (; __index + 7 * __stride < __end; __index += 8 * __stride)
-        __acc = __reduce_pair<_Acc>(std::move(__acc),
-                                    __reduce_pair<_Acc>(__four(__index), __four(__index + 4 * __stride), __binary_op),
-                                    __binary_op);
-
-    if (__index + 3 * __stride < __end)
-    {
-        __acc = __reduce_pair<_Acc>(std::move(__acc), __four(__index), __binary_op);
-        __index += 4 * __stride;
-    }
-
-    if (__index + __stride < __end)
-    {
-        __acc = __reduce_pair<_Acc>(std::move(__acc),
-                                    __reduce_pair<_Acc>(__load(__index), __load(__index + __stride), __binary_op),
-                                    __binary_op);
-        __index += 2 * __stride;
-    }
-
-    if (__index < __end)
-        __acc = __reduce_pair<_Acc>(std::move(__acc), __load(__index), __binary_op);
-
-    return __acc;
-}
-
-// Fold each lane's strided values into its initial accumulator, then combine active lanes on lane 0.
-template <typename _Acc, typename _Load, typename _BinaryOperation>
-_Acc
-__fold_reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
-                           const std::uint32_t __units, const std::uint32_t __active, const _Load __load,
-                           _BinaryOperation __binary_op)
-{
-    __acc = __fold_strided(__acc, __sg.get_local_linear_id() + __sub_group_size, __units, __sub_group_size, __load,
-                           __binary_op);
-    return __reduce_active_lanes<_Acc>(__sg, __sub_group_size, __acc, __active, __binary_op);
-}
-
-template <typename _Acc, typename _BinaryOperation>
-struct __segmented_reduce_sub_group_base
-{
-    __segmented_reduce_sub_group_base(const _Acc& __value, const _BinaryOperation& __op)
+    __segmented_reduce_submitter_base(const _Acc& __value, const _BinaryOperation& __op)
         : __init(__value), __binary_op(__op)
     {
     }
@@ -609,6 +449,96 @@ struct __segmented_reduce_sub_group_base
     _Acc __init;
     mutable _BinaryOperation __binary_op;
 
+    // Only lane 0 applies init. Keep the explicit branch: in debug builds some GPU drivers
+    // lose the loaded value when other lanes call the operation in a conditional expression.
+    template <typename _Value>
+    _Acc
+    __reduce_init_lane(const std::uint32_t __lane, _Value&& __value) const
+    {
+        if (__lane == 0)
+            return __reduce_pair<_Acc>(__init, std::forward<_Value>(__value), __binary_op);
+
+        return _Acc(std::forward<_Value>(__value));
+    }
+
+    // Every lane supplies a valid value, but only the first __active lanes contribute and only lane 0
+    // receives the final result. Without a known identity, prefer constant shifts when possible
+    // to avoid indirect register access.
+    _Acc
+    __reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
+                          const std::uint32_t __active) const
+    {
+        const std::uint32_t __lane = __sg.get_local_linear_id();
+
+        if constexpr (oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<_BinaryOperation, _Acc>::value)
+        {
+            return __dpl_sycl::__reduce_over_group(
+                __sg, __lane < __active ? __acc : sycl::known_identity_v<_BinaryOperation, _Acc>, __binary_op);
+        }
+        else
+        {
+            // __shift < __active is uniform, as the shift needs all lanes
+#pragma unroll
+            for (std::uint32_t __shift = 1; __shift < __sub_group_size; __shift *= 2)
+            {
+                if (__shift < __active)
+                {
+                    _Acc __other = sycl::shift_group_left(__sg, __acc, __shift);
+                    if (__lane + __shift < __active)
+                        __acc = __reduce_pair<_Acc>(std::move(__acc), std::move(__other), __binary_op);
+                }
+            }
+
+            return __acc;
+        }
+    }
+
+    // Batch strided loads in groups of eight, then handle the remainder in groups of four, two and one.
+    template <typename _Load>
+    _Acc
+    __fold_strided(_Acc __acc, std::uint32_t __index, const std::uint32_t __end, const std::uint32_t __stride,
+                   const _Load __load) const
+    {
+        auto __four = [&](const std::uint32_t __i) -> _Acc {
+            return __reduce_four<_Acc>(__load(__i), __load(__i + __stride), __load(__i + 2 * __stride),
+                                       __load(__i + 3 * __stride), __binary_op);
+        };
+
+        for (; __index + 7 * __stride < __end; __index += 8 * __stride)
+            __acc = __reduce_pair<_Acc>(
+                std::move(__acc), __reduce_pair<_Acc>(__four(__index), __four(__index + 4 * __stride), __binary_op),
+                __binary_op);
+
+        if (__index + 3 * __stride < __end)
+        {
+            __acc = __reduce_pair<_Acc>(std::move(__acc), __four(__index), __binary_op);
+            __index += 4 * __stride;
+        }
+
+        if (__index + __stride < __end)
+        {
+            __acc = __reduce_pair<_Acc>(std::move(__acc),
+                                        __reduce_pair<_Acc>(__load(__index), __load(__index + __stride), __binary_op),
+                                        __binary_op);
+            __index += 2 * __stride;
+        }
+
+        if (__index < __end)
+            __acc = __reduce_pair<_Acc>(std::move(__acc), __load(__index), __binary_op);
+
+        return __acc;
+    }
+
+    // Fold each lane's strided values into its initial accumulator, then combine active lanes on lane 0.
+    template <typename _Load>
+    _Acc
+    __fold_reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
+                               const std::uint32_t __units, const _Load __load) const
+    {
+        __acc = __fold_strided(__acc, __sg.get_local_linear_id() + __sub_group_size, __units, __sub_group_size, __load);
+        return __reduce_active_lanes(__sg, __sub_group_size, __acc, std::min(__units, __sub_group_size));
+    }
+
     // Only lane 0 includes init. Inactive lanes load unit 0 to stay in bounds but do not contribute.
     template <typename _Load>
     _Acc
@@ -616,9 +546,8 @@ struct __segmented_reduce_sub_group_base
                            const std::uint32_t __units, const _Load __load) const
     {
         const std::uint32_t __lane = __sg.get_local_linear_id();
-        _Acc __acc = __reduce_init_lane(__lane, __init, __load(__lane < __units ? __lane : 0), __binary_op);
-        return __fold_reduce_active_lanes(__sg, __sg_size, __acc, __units, std::min(__units, __sg_size), __load,
-                                          __binary_op);
+        _Acc __acc = __reduce_init_lane(__lane, __load(__lane < __units ? __lane : 0));
+        return __fold_reduce_active_lanes(__sg, __sg_size, __acc, __units, __load);
     }
 };
 
@@ -628,9 +557,9 @@ struct __segmented_reduce_flat_submitter;
 template <typename _Acc, typename... _Name, typename... _TailName, typename _BinaryOperation, typename _Tuning>
 struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                          __internal::__optional_kernel_name<_TailName...>, _BinaryOperation, _Tuning>
+    : private __segmented_reduce_submitter_base<_Acc, _BinaryOperation>
 {
-    _Acc __init;
-    mutable _BinaryOperation __binary_op;
+    using __segmented_reduce_submitter_base<_Acc, _BinaryOperation>::__segmented_reduce_submitter_base;
 
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     void
@@ -663,7 +592,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             __combine_in_work_group ? __piece_size * __pieces_per_work_group : __piece_size;
 
         // Store tail metadata, heads and tails in one allocation with the stricter alignment.
-        using _TailSegment = __segmented_reduce_flat_tail_segment<_Size>;
+        using _TailSegment = __tail_segment_t<_Size>;
         using _StorageWord = std::conditional_t<(alignof(_Acc) > alignof(_Size)), _Acc, _Size>;
         const std::uint32_t __segment_slots =
             oneapi::dpl::__internal::__dpl_ceiling_div(__num_units * sizeof(_TailSegment), sizeof(_StorageWord));
@@ -676,7 +605,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
             auto __units_acc = __get_accessor(sycl::write_only, __units_storage, __cgh, __dpl_sycl::__no_init{});
 
-            __dpl_sycl::__local_accessor<__segmented_reduce_flat_piece<_Acc, _Size>> __loc_pieces_acc(
+            __dpl_sycl::__local_accessor<__local_piece<_Size>> __loc_pieces_acc(
                 sycl::range<1>(__combine_in_work_group ? __pieces_per_work_group : 0), __cgh);
 
             __cgh.parallel_for<_Name...>(
@@ -769,12 +698,38 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     }
 
   private:
+    // A head continues a segment that started in an earlier piece.
+    enum class __head_state_t : std::uint8_t
+    {
+        __none = 0,      // no incoming segment
+        __ends_in_piece, // the segment ends in the piece
+        __goes_on        // the segment continues into the next piece
+    };
+
+    // Cache the segment end so the second kernel need not read offsets. Index __num_segments means no tail.
+    template <typename _Size>
+    struct __tail_segment_t
+    {
+        _Size __index = {};
+        _Size __end = {};
+    };
+
+    // Pack each piece's partials into one local accessor to reduce launch overhead.
+    template <typename _Size>
+    struct __local_piece
+    {
+        _Acc __head;
+        _Acc __tail;
+        __tail_segment_t<_Size> __tail_segment = {};
+        __head_state_t __head_state = __head_state_t::__none;
+    };
+
     // Only lane 0 holds the piece's partial results.
     template <typename _Size>
     struct __piece_parts
     {
-        __segmented_reduce_flat_tail_segment<_Size> __tail_segment = {};
-        __segmented_reduce_head_state __head_state = __segmented_reduce_head_state::__none;
+        __tail_segment_t<_Size> __tail_segment = {};
+        __head_state_t __head_state = __head_state_t::__none;
         oneapi::dpl::__internal::__lazy_ctor_storage<_Acc> __head, __tail;
 
         explicit __piece_parts(const _Size __num_segments) : __tail_segment{__num_segments} {}
@@ -836,21 +791,21 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                 __active = std::min(__sub_group_size, __num_vectors);
 
                 const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __load_vector{__piece_data + __aligned_first,
-                                                                                       __binary_op};
+                                                                                       this->__binary_op};
 
                 if (__lane < __active)
                 {
-                    __acc.__setup(__fold_strided(__load_vector(__lane), __lane + __active, __num_vectors, __active,
-                                                 __load_vector, __binary_op));
+                    __acc.__setup(this->__fold_strided(__load_vector(__lane), __lane + __active, __num_vectors,
+                                                       __active, __load_vector));
                 }
 
                 if (__lane == 0)
                 {
                     for (std::uint32_t __i = __first_in_piece; __i < __aligned_first; ++__i)
-                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
+                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], this->__binary_op);
                     for (std::uint32_t __i = __aligned_first + __vector_width * __num_vectors; __i < __last_in_piece;
                          ++__i)
-                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
+                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], this->__binary_op);
                 }
             }
         }
@@ -859,24 +814,23 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         {
             const std::uint32_t __i = __first_in_piece + __lane;
 
-            __acc.__setup(__fold_strided(
+            __acc.__setup(this->__fold_strided(
                 __reduce_pair<_Acc>(__element(__input, __piece_begin, __i),
-                                    __element(__input, __piece_begin, __i + __active), __binary_op),
+                                    __element(__input, __piece_begin, __i + __active), this->__binary_op),
                 __i + 2 * __active, __last_in_piece, __active,
-                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); },
-                __binary_op));
+                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); }));
         }
 
         if (__lane >= __active)
-            __acc.__setup(__init);
+            __acc.__setup(this->__init);
 
         if (__active > 0)
-            __acc.__v = __reduce_active_lanes<_Acc>(__sg, __sub_group_size, __acc.__v, __active, __binary_op);
+            __acc.__v = this->__reduce_active_lanes(__sg, __sub_group_size, __acc.__v, __active);
 
         // A singleton has no active lanes. Apply init only at the segment start.
         const _Acc __total = __active > 0 ? __acc.__v : _Acc(__element(__input, __piece_begin, __first_in_piece));
 
-        return __starts_in_piece ? __reduce_pair<_Acc>(__init, __total, __binary_op) : __total;
+        return __starts_in_piece ? __reduce_pair<_Acc>(this->__init, __total, this->__binary_op) : __total;
     }
 
     // Process a run of tiny segments, one per lane. Count empty and reversed segments in the run
@@ -914,11 +868,11 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             const std::uint32_t __begin_in_piece = std::uint32_t(__lane_begin - __piece_begin);
             const std::uint32_t __end_in_piece = std::uint32_t(__lane_end - __piece_begin);
 
-            __result[__lane_segment] = __fold_strided(
-                __reduce_pair<_Acc>(__init, __element(__input, __piece_begin, __begin_in_piece), __binary_op),
+            __result[__lane_segment] = this->__fold_strided(
+                __reduce_pair<_Acc>(this->__init, __element(__input, __piece_begin, __begin_in_piece),
+                                    this->__binary_op),
                 __begin_in_piece + 1, __end_in_piece, 1,
-                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); },
-                __binary_op);
+                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); });
         }
 
         __run.__end = __dpl_sycl::__select_from_group(__sg, __lane_end, __run.__count - 1);
@@ -976,7 +930,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
              __segment += _Size(__sub_group_size))
             if (__clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size) >=
                 __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size))
-                __result[__segment] = __init;
+                __result[__segment] = this->__init;
     }
 
     // Write complete segments directly. A segment that starts before the piece contributes a head;
@@ -1015,8 +969,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             else
             {
                 __parts.__head.__setup(__acc);
-                __parts.__head_state = __ends_in_piece ? __segmented_reduce_head_state::__ends_in_piece
-                                                       : __segmented_reduce_head_state::__goes_on;
+                __parts.__head_state = __ends_in_piece ? __head_state_t::__ends_in_piece : __head_state_t::__goes_on;
             }
         }
     }
@@ -1078,9 +1031,9 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     static void
     __store_piece_parts(const std::uint32_t __lane, const std::uint32_t __piece, const _Size __num_segments,
                         const __piece_parts<_Size>& __parts, _Acc* __heads, _Acc* __tails,
-                        __segmented_reduce_flat_tail_segment<_Size>* __tail_segments)
+                        __tail_segment_t<_Size>* __tail_segments)
     {
-        if (__lane == 0 && __parts.__head_state != __segmented_reduce_head_state::__none)
+        if (__lane == 0 && __parts.__head_state != __head_state_t::__none)
             __heads[__piece] = __parts.__head.__v;
         if (__lane == 0 && __parts.__tail_segment.__index < __num_segments)
             __tails[__piece] = __parts.__tail.__v;
@@ -1093,17 +1046,17 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     // work-group boundaries for the second kernel.
     template <typename _Size, typename _OutRange>
     void
-    __combine_pieces_in_work_group(
-        const sycl::nd_item<1> __item, const std::uint32_t __sub_group_size, const std::uint32_t __sg_id,
-        const std::uint32_t __lane, const std::uint32_t __group_id, const std::uint32_t __pieces_per_work_group,
-        const _Size __num_segments, const __piece_parts<_Size>& __parts,
-        const __dpl_sycl::__local_accessor<__segmented_reduce_flat_piece<_Acc, _Size>> __loc_pieces_acc,
-        const _OutRange __result, _Acc* __heads, _Acc* __tails,
-        __segmented_reduce_flat_tail_segment<_Size>* __tail_segments) const
+    __combine_pieces_in_work_group(const sycl::nd_item<1> __item, const std::uint32_t __sub_group_size,
+                                   const std::uint32_t __sg_id, const std::uint32_t __lane,
+                                   const std::uint32_t __group_id, const std::uint32_t __pieces_per_work_group,
+                                   const _Size __num_segments, const __piece_parts<_Size>& __parts,
+                                   const __dpl_sycl::__local_accessor<__local_piece<_Size>> __loc_pieces_acc,
+                                   const _OutRange __result, _Acc* __heads, _Acc* __tails,
+                                   __tail_segment_t<_Size>* __tail_segments) const
     {
         if (__lane == 0 && __sg_id < __pieces_per_work_group)
         {
-            if (__parts.__head_state != __segmented_reduce_head_state::__none)
+            if (__parts.__head_state != __head_state_t::__none)
                 __loc_pieces_acc[__sg_id].__head = __parts.__head.__v;
             if (__parts.__tail_segment.__index < __num_segments)
                 __loc_pieces_acc[__sg_id].__tail = __parts.__tail.__v;
@@ -1120,13 +1073,12 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             return;
 
         // Fold consecutive heads until the segment or work-group ends.
-        auto __chain = [&](_Acc& __acc, __segmented_reduce_head_state __state,
-                           std::uint32_t __piece) -> __segmented_reduce_head_state {
-            for (; __state == __segmented_reduce_head_state::__goes_on && __piece < __pieces_per_work_group; ++__piece)
+        auto __chain = [&](_Acc& __acc, __head_state_t __state, std::uint32_t __piece) -> __head_state_t {
+            for (; __state == __head_state_t::__goes_on && __piece < __pieces_per_work_group; ++__piece)
             {
                 __state = __loc_pieces_acc[__piece].__head_state;
-                if (__state != __segmented_reduce_head_state::__none)
-                    __acc = __reduce_pair<_Acc>(std::move(__acc), __loc_pieces_acc[__piece].__head, __binary_op);
+                if (__state != __head_state_t::__none)
+                    __acc = __reduce_pair<_Acc>(std::move(__acc), __loc_pieces_acc[__piece].__head, this->__binary_op);
             }
             return __state;
         };
@@ -1134,18 +1086,16 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         for (std::uint32_t __tail_piece = __lane; __tail_piece < __pieces_per_work_group;
              __tail_piece += __sub_group_size)
         {
-            const __segmented_reduce_flat_tail_segment<_Size> __tail_segment =
-                __loc_pieces_acc[__tail_piece].__tail_segment;
+            const __tail_segment_t<_Size> __tail_segment = __loc_pieces_acc[__tail_piece].__tail_segment;
             if (__tail_segment.__index < __num_segments)
             {
                 _Acc __acc = __loc_pieces_acc[__tail_piece].__tail;
-                const __segmented_reduce_head_state __state =
-                    __chain(__acc, __segmented_reduce_head_state::__goes_on, __tail_piece + 1);
+                const __head_state_t __state = __chain(__acc, __head_state_t::__goes_on, __tail_piece + 1);
 
-                if (__state == __segmented_reduce_head_state::__ends_in_piece)
+                if (__state == __head_state_t::__ends_in_piece)
                     __result[__tail_segment.__index] = __acc;
 
-                if (__state != __segmented_reduce_head_state::__ends_in_piece)
+                if (__state != __head_state_t::__ends_in_piece)
                 {
                     __tails[__group_id] = __acc;
                     __tail_segments[__group_id] = __tail_segment;
@@ -1153,7 +1103,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             }
         }
 
-        if (__lane == 0 && __loc_pieces_acc[0].__head_state != __segmented_reduce_head_state::__none)
+        if (__lane == 0 && __loc_pieces_acc[0].__head_state != __head_state_t::__none)
         {
             _Acc __acc = __loc_pieces_acc[0].__head;
             __chain(__acc, __loc_pieces_acc[0].__head_state, 1);
@@ -1167,11 +1117,11 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     __combine_tail_with_heads(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size,
                               const _OutRange __result, const _Size __num_segments, const std::uint32_t __unit,
                               const std::size_t __unit_size, const _Acc* __heads, const _Acc* __tails,
-                              const __segmented_reduce_flat_tail_segment<_Size>* __tail_segments) const
+                              const __tail_segment_t<_Size>* __tail_segments) const
     {
         const std::uint32_t __lane = __sg.get_local_linear_id();
 
-        const __segmented_reduce_flat_tail_segment<_Size> __tail_segment = __tail_segments[__unit];
+        const __tail_segment_t<_Size> __tail_segment = __tail_segments[__unit];
         if (__tail_segment.__index >= __num_segments)
             return;
 
@@ -1186,13 +1136,12 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         // Each head is already an accumulator, so one suffices to seed a lane.
         const _Acc* __first_head = __heads + (__unit + 1);
 
-        _Acc __acc = __fold_reduce_active_lanes(
+        _Acc __acc = this->__fold_reduce_active_lanes(
             __sg, __sub_group_size, __lane < __num_heads ? __first_head[__lane] : __tail, __num_heads,
-            std::min(__num_heads, __sub_group_size),
-            [&](const std::uint32_t __head_index) -> _Acc { return __first_head[__head_index]; }, __binary_op);
+            [&](const std::uint32_t __head_index) -> _Acc { return __first_head[__head_index]; });
 
         if (__lane == 0)
-            __result[__tail_segment.__index] = __reduce_pair<_Acc>(__tail, __acc, __binary_op);
+            __result[__tail_segment.__index] = __reduce_pair<_Acc>(__tail, __acc, this->__binary_op);
     }
 };
 
@@ -1325,30 +1274,6 @@ class __segmented_reduce_work_group_tuning
     }
 };
 
-// Flag segments that exceed the length cap. A null accessor disables the guard.
-template <typename _Size, typename _FlagAccessor>
-struct __segmented_reduce_length_guard
-{
-    _Size __length_cap;
-    _FlagAccessor __flag_acc;
-
-    bool
-    __exceeded_by(const _Size __length) const
-    {
-        if constexpr (std::is_null_pointer_v<_FlagAccessor>)
-            return false;
-        else
-            return __length > __length_cap;
-    }
-
-    void
-    operator()() const
-    {
-        if constexpr (!std::is_null_pointer_v<_FlagAccessor>)
-            __flag_acc.__data()[0] = true;
-    }
-};
-
 // __longest_length bounds every segment. Use the input size if no tighter bound is known.
 // If the bound fits the cap, launch the kernel without a flag. Otherwise, the kernel skips segments
 // above the cap and sets a flag. In that case, return false so the flat path recomputes all results.
@@ -1359,6 +1284,32 @@ template <typename... _Name, typename... _CappedName>
 struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                              __internal::__optional_kernel_name<_CappedName...>>
 {
+  private:
+    // Flag segments that exceed the length cap. A null accessor disables the guard.
+    template <typename _Size, typename _FlagAccessor>
+    struct __length_guard
+    {
+        _Size __length_cap;
+        _FlagAccessor __flag_acc;
+
+        bool
+        __exceeded_by(const _Size __length) const
+        {
+            if constexpr (std::is_null_pointer_v<_FlagAccessor>)
+                return false;
+            else
+                return __length > __length_cap;
+        }
+
+        void
+        operator()() const
+        {
+            if constexpr (!std::is_null_pointer_v<_FlagAccessor>)
+                __flag_acc.__data()[0] = true;
+        }
+    };
+
+  public:
     // Plain stores can race, but all writers store true and only the host reads the flag after completion.
     // Some GPUs lack aspect::usm_atomic_host_allocations, which host USM atomics require.
     using __long_segment_flag = __single_value_storage<bool, /*_ByAtomics=*/false>;
@@ -1372,8 +1323,7 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
         {
             __q.submit([&](sycl::handler& __cgh) {
                    __cgh.parallel_for<_Name...>(
-                       __range, __make_kernel(__cgh, __segmented_reduce_length_guard<_Size, std::nullptr_t>{
-                                                         __longest_length, nullptr}));
+                       __range, __make_kernel(__cgh, __length_guard<_Size, std::nullptr_t>{__longest_length, nullptr}));
                })
                 .wait_and_throw();
             return true;
@@ -1386,21 +1336,11 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
                __cgh.parallel_for<_CappedName...>(
                    __range,
                    // The cap is smaller than __longest_length, so it fits in _Size.
-                   __make_kernel(__cgh, __segmented_reduce_length_guard<_Size, decltype(__flag_acc)>{
-                                            _Size(__length_cap), __flag_acc}));
+                   __make_kernel(__cgh, __length_guard<_Size, decltype(__flag_acc)>{_Size(__length_cap), __flag_acc}));
            })
             .wait_and_throw();
         return !__flag.__load();
     }
-};
-
-// Slot 0 also holds the active sub-group count when the sub-group size is determined at run time.
-// Sharing the partials accessor avoids extra launch overhead on small inputs.
-template <typename _Acc>
-struct __segmented_reduce_work_group_slot
-{
-    _Acc __partial;
-    std::uint32_t __num_active_sub_groups = {};
 };
 
 template <typename _Acc, typename _KernelName, typename _CappedKernelName, typename _BinaryOperation, typename _Tuning>
@@ -1410,11 +1350,21 @@ template <typename _Acc, typename... _Name, typename... _CappedName, typename _B
 struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                                __internal::__optional_kernel_name<_CappedName...>, _BinaryOperation,
                                                _Tuning>
+    : private __segmented_reduce_submitter_base<_Acc, _BinaryOperation>
 {
+  private:
+    // Slot 0 also holds the active sub-group count when the sub-group size is determined at run time.
+    // Sharing the partials accessor avoids extra launch overhead on small inputs.
+    struct __local_slot
+    {
+        _Acc __partial;
+        std::uint32_t __num_active_sub_groups = {};
+    };
+
+  public:
     static_assert(std::is_arithmetic_v<_Acc>, "the work-group per segment path takes arithmetic accumulators only");
 
-    _Acc __init;
-    mutable _BinaryOperation __binary_op;
+    using __segmented_reduce_submitter_base<_Acc, _BinaryOperation>::__segmented_reduce_submitter_base;
 
     // Returns false if any segment exceeded the cap and was skipped.
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
@@ -1437,8 +1387,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
             __run(__q, __range, __longest_length, __length_cap,
                   [&](sycl::handler& __cgh, auto __raise_flag) {
                       oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
-                      __dpl_sycl::__local_accessor<__segmented_reduce_work_group_slot<_Acc>> __loc_slots_acc(
-                          sycl::range<1>(__max_partials), __cgh);
+                      __dpl_sycl::__local_accessor<__local_slot> __loc_slots_acc(sycl::range<1>(__max_partials), __cgh);
 
                       return [=, *this](sycl::nd_item<1> __item)
                                  [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
@@ -1454,7 +1403,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
     __reduce_segment(const sycl::nd_item<1> __item, const std::uint32_t __work_group_size,
                      const std::uint32_t __min_sub_group_size, const _InRange __input, const _OffsetRange __offsets,
                      const _OutRange __result, const _Size __input_size,
-                     const __dpl_sycl::__local_accessor<__segmented_reduce_work_group_slot<_Acc>> __loc_slots_acc,
+                     const __dpl_sycl::__local_accessor<__local_slot> __loc_slots_acc,
                      const _LengthGuard __raise_flag) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
@@ -1469,7 +1418,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
         if (__begin >= __end)
         {
             if (__local_id == 0)
-                __result[__segment] = __init;
+                __result[__segment] = this->__init;
             return;
         }
 
@@ -1483,15 +1432,15 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
         // Inactive work-items load the first element to stay in bounds.
         const std::uint32_t __length = __end - __begin;
         const std::uint32_t __load_index = __local_id < __length ? __local_id : 0;
-        _Acc __acc = __reduce_init_lane(__local_id, __init, __input[__begin + __load_index], __binary_op);
+        _Acc __acc = this->__reduce_init_lane(__local_id, __input[__begin + __load_index]);
         if (__length > 2 * __work_group_size)
-            __acc = __fold_strided(
-                __acc, __local_id + __work_group_size, __length, __work_group_size,
-                [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
+            __acc =
+                this->__fold_strided(__acc, __local_id + __work_group_size, __length, __work_group_size,
+                                     [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; });
         // Up to twice the work-group size, one extra step per work-item suffices and is cheaper than a fold.
         else if (__local_id + __work_group_size < __length)
-            __acc =
-                __reduce_pair<_Acc>(std::move(__acc), __input[__begin + __local_id + __work_group_size], __binary_op);
+            __acc = __reduce_pair<_Acc>(std::move(__acc), __input[__begin + __local_id + __work_group_size],
+                                        this->__binary_op);
 
         const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
         const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
@@ -1499,7 +1448,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
         const std::uint32_t __items = std::min(__length, __work_group_size);
         const std::uint32_t __sg_first = __get_sub_group_base(__item);
         const std::uint32_t __active = __items > __sg_first ? std::min(__sg_size, __items - __sg_first) : 0;
-        __acc = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc, __active, __binary_op);
+        __acc = this->__reduce_active_lanes(__sg, __sg_size, __acc, __active);
 
         // Skip the barrier if all active work-items fit in the first sub-group. Use the minimum
         // supported size when the actual size is unknown so every work-item makes the same decision.
@@ -1528,10 +1477,10 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
                         ? oneapi::dpl::__internal::__dpl_ceiling_div(__items, __known_sub_group_size)
                         : __loc_slots_acc[0].__num_active_sub_groups;
                 // Fold partials in strides of the sub-group size. Inactive lanes safely read slot 0.
-                __acc = __fold_reduce_active_lanes(
+                __acc = this->__fold_reduce_active_lanes(
                     __sg, __sg_size, __loc_slots_acc[__lane < __num_active_sub_groups ? __lane : 0].__partial,
-                    __num_active_sub_groups, std::min(__num_active_sub_groups, __sg_size),
-                    [&](const std::uint32_t __i) -> _Acc { return __loc_slots_acc[__i].__partial; }, __binary_op);
+                    __num_active_sub_groups,
+                    [&](const std::uint32_t __i) -> _Acc { return __loc_slots_acc[__i].__partial; });
             }
         }
 
@@ -1614,13 +1563,54 @@ __parallel_reduce_by_segment_offsets_fill(_BackendTag, _ExecutionPolicy&& __exec
 
 class __segmented_reduce_base
 {
+    // An inclusive scan of these counts gives the exclusive end of each segment's chunk range.
+    template <typename _Size>
+    struct __chunk_count
+    {
+        _Size __input_size = {};
+        _Size __chunk_size = {};
+        _Size __short_segment_max = {};
+
+        template <typename _Bounds>
+        _Size
+        operator()(const _Bounds& __bounds) const
+        {
+            using oneapi::dpl::__internal::__clamp_to_size_and_cast;
+
+            const _Size __begin = __clamp_to_size_and_cast<_Size>(std::get<0>(__bounds), __input_size);
+            const _Size __end = __clamp_to_size_and_cast<_Size>(std::get<1>(__bounds), __input_size);
+
+            // A reversed segment has a negative length, hence no chunks
+            static_assert(std::is_signed_v<_Size>, "The size type must be signed");
+            const _Size __length = __end - __begin;
+
+            return __length > __short_segment_max ? oneapi::dpl::__internal::__dpl_ceiling_div(__length, __chunk_size)
+                                                  : _Size{0};
+        }
+    };
+
   protected:
+    // The GPU paths may start a partial result by converting an input element to the accumulator. For different
+    // arithmetic types this is only safe for known arithmetic, bitwise, logical and min/max operations.
+    template <typename _Acc, typename _Input, typename _BinaryOperation>
+    static constexpr bool __can_use_gpu_v =
+        std::is_arithmetic_v<_Acc> && std::is_arithmetic_v<_Input> &&
+        (std::is_same_v<_Acc, std::remove_cv_t<_Input>> ||
+         oneapi::dpl::unseq_backend::__is_one_of_ops<
+             _BinaryOperation, _Acc, std::plus, sycl::plus, std::multiplies, sycl::multiplies, std::bit_and,
+             sycl::bit_and, std::bit_or, sycl::bit_or, std::bit_xor, sycl::bit_xor, std::logical_and, sycl::logical_and,
+             std::logical_or, sycl::logical_or, sycl::minimum, sycl::maximum>::value ||
+         oneapi::dpl::unseq_backend::__is_one_of_ops<_BinaryOperation, _Input, std::logical_and, sycl::logical_and,
+                                                     std::logical_or, sycl::logical_or>::value ||
+         std::is_same_v<_BinaryOperation, oneapi::dpl::minimum<_Acc>> ||
+         std::is_same_v<_BinaryOperation, oneapi::dpl::maximum<_Acc>>);
+
     template <typename _Acc, typename _InRange, typename _BinaryOperation, typename _Size, typename _Submit>
     static bool
     __try_reduce_on_gpu(sycl::queue& __q, bool __is_gpu, _Size __input_size, _Size __num_segments, _Submit __submit)
     {
         using _Input = oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>;
-        if constexpr (__can_use_segmented_reduce_gpu_v<_Acc, _Input, _BinaryOperation>)
+        if constexpr (__can_use_gpu_v<_Acc, _Input, _BinaryOperation>)
         {
             if (!__is_gpu)
                 return false;
@@ -1659,7 +1649,7 @@ class __segmented_reduce_base
             oneapi::dpl::__ranges::make_zip_view(oneapi::dpl::__ranges::take_view_simple(__offsets, __num_segments),
                                                  oneapi::dpl::__ranges::drop_view_simple(__offsets, _Size{1})),
             __chunk_ends.__all_view(), __num_segments,
-            __segmented_reduce_chunk_count<_Size>{__input_size, __chunk_size, __short_segment_max},
+            __chunk_count<_Size>{__input_size, __chunk_size, __short_segment_max},
             unseq_backend::__no_init_value<_Size>{}, std::plus<_Size>{}, /*_Inclusive=*/std::true_type{});
 
         // For ordered offsets, this bounds the total partials: at most __input_size / __chunk_size plus one per long segment
