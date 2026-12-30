@@ -461,6 +461,8 @@ test_flat_pieces()
     offsets.resize(2 + max_sub_group_size, 2 * piece + 1);
     check_paths<2, no_work_group_tuning, no_sub_group_tuning>(offsets, n - offsets.back(), 1, 0, 0, 0,
                                                               "singleton piece boundaries and trailing empty segments");
+    check_paths<2, no_work_group_tuning, no_sub_group_tuning>({37, n - 1}, 1, 1, 0, 0, 0,
+                                                              "one segment spanning multiple flat pieces");
 }
 
 // Exercise the flat path's search for the end of a run of equal offsets, both inside pieces and at boundaries.
@@ -693,11 +695,20 @@ void
 test_mixed_arithmetic_operation()
 {
     path_calls::flat = path_calls::sub_group = path_calls::work_group = path_calls::lane = 0;
+    const bit_set_union<std::uint64_t> op;
+    const int limit = h::__segmented_reduce_chunk_tuning::__short_segment_max(
+        TestUtils::get_dpcpp_test_policy().queue().get_device().is_gpu());
+    for (int n : {limit - 1, limit, limit + 1})
+    {
+        const std::vector<int> in(n, 40);
+        const std::vector<int> offsets{0, 0, n + 1, n + 1};
+        check_reduce<15, no_work_group_tuning, no_sub_group_tuning>(in, offsets, std::uint64_t{1}, op,
+                                                                    "clamped offsets at the short input limit");
+    }
     for (int length : {2, 65, 513, 32769})
     {
         std::vector<int> in(3 * length + 1, 40);
         std::vector<int> offsets{0, 0, 1, length + 1, 2 * length + 1, 3 * length + 1, 3 * length + 5};
-        const bit_set_union<std::uint64_t> op;
         check_reduce<12, forced_work_group_tuning, no_sub_group_tuning>(in, offsets, std::uint64_t{1}, op,
                                                                         "mixed-type operation with work-group tuning");
         check_reduce<13, no_work_group_tuning, forced_sub_group_tuning>(in, offsets, std::uint64_t{1}, op,
