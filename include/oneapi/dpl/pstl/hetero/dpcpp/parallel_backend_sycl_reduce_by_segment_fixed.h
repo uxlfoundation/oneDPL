@@ -117,9 +117,9 @@ class __segmented_reduce_fixed_tuning
 template <typename _Name>
 class __segmented_reduce_fixed_empty_wrapper;
 template <typename _Name>
-class __segmented_reduce_fixed_beyond_wrapper;
+class __segmented_reduce_fixed_trailing_empty_wrapper;
 template <typename _Name>
-class __segmented_reduce_fixed_one_wrapper;
+class __segmented_reduce_fixed_one_element_wrapper;
 template <typename _Name>
 class __segmented_reduce_fixed_segment_wrapper;
 template <typename _Name>
@@ -394,7 +394,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
 
         if (__num_nonempty_segments < __num_segments)
             __parallel_reduce_by_segment_fill(
-                _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_beyond_wrapper>(__exec),
+                _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_trailing_empty_wrapper>(__exec),
                 oneapi::dpl::__ranges::drop_view_simple(__result, __num_nonempty_segments),
                 __num_segments - __num_nonempty_segments, __init);
 
@@ -403,7 +403,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             using _OneElement = __segmented_reduce_fixed_one_element<_Acc, _BinaryOperation>;
             const std::size_t __count = std::size_t(__num_nonempty_segments);
             __parallel_for(
-                _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_one_wrapper>(__exec),
+                _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_one_element_wrapper>(__exec),
                 unseq_backend::walk_n_vectors_or_scalars<_OneElement>(_OneElement{__init, __binary_op}, __count),
                 __count, __input, __result)
                 .event()
@@ -482,12 +482,12 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             const bool __pairs =
                 __num_segments >= _Tuning::__min_paired_segments_per_thread *
                                       oneapi::dpl::__internal::__device_compute_units(__q).__hw_threads;
-            auto __submit = [&](auto __by_vectors, auto __segments) {
+            auto __submit = [&](auto __by_vectors, auto __segments_per_sub_group) {
                 using _Kernel = __internal::__kernel_name_provider<__segmented_reduce_fixed_sub_group_kernel<
-                    _CustomName, _Index, decltype(__by_vectors), decltype(__segments)>>;
+                    _CustomName, _Index, decltype(__by_vectors), decltype(__segments_per_sub_group)>>;
                 __segmented_reduce_fixed_sub_group_submitter<_Acc, _Kernel, _BinaryOperation,
-                                                             decltype(__segments)::value>{__init, __binary_op}(
-                    __q, __sub_group_sizes, __input, __result, __layout, __by_vectors);
+                                                             decltype(__segments_per_sub_group)::value>{
+                    __init, __binary_op}(__q, __sub_group_sizes, __input, __result, __layout, __by_vectors);
             };
             auto __dispatch = [&](auto __by_vectors) {
                 if (__pairs)
