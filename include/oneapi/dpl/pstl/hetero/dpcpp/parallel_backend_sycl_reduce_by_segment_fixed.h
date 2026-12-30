@@ -68,7 +68,7 @@ struct __segmented_reduce_fixed_layout
 struct __segmented_reduce_fixed_flat_tuning : __segmented_reduce_flat_tuning
 {
     // The dispatcher fills the trailing empty segments before submitting the nonempty prefix.
-    static constexpr bool __may_have_empty_segments = false;
+    static constexpr bool __fixed_length = true;
 };
 
 // For large inputs with a short average segment length, size each work-group to one maximum-size sub-group.
