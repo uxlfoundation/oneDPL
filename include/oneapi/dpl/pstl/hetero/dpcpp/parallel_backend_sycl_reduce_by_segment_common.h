@@ -703,7 +703,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     {
         __none = 0,      // no incoming segment
         __ends_in_piece, // the segment ends in the piece
-        __goes_on        // the segment continues into the next piece
+        __continues_past_piece
     };
 
     // Cache the segment end so the second kernel need not read offsets. Index __num_segments means no tail.
@@ -758,13 +758,13 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     template <typename _Size, typename _Input>
     _Acc
     __reduce_by_sub_group(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size,
-                          const _Size __piece_begin, const std::uint32_t __first_in_piece,
-                          const std::uint32_t __last_in_piece, const bool __starts_in_piece, const _Input __input) const
+                          const _Size __piece_begin, const std::uint32_t __part_begin, const std::uint32_t __part_end,
+                          const bool __starts_in_piece, const _Input __input) const
     {
         const std::uint32_t __lane = __sg.get_local_linear_id();
 
         // Give each active scalar lane at least two inputs to seed its accumulator.
-        std::uint32_t __active = std::min(__sub_group_size, (__last_in_piece - __first_in_piece) / 2);
+        std::uint32_t __active = std::min(__sub_group_size, (__part_end - __part_begin) / 2);
         oneapi::dpl::__internal::__lazy_ctor_storage<_Acc> __acc;
 
         // With a pointer input, lanes load aligned vectors; the unaligned head and tail go to lane 0
@@ -779,12 +779,12 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
             constexpr std::uint32_t __vector_bytes = sizeof(_V);
             const std::uint32_t __misalignment =
-                std::uint32_t(reinterpret_cast<std::uintptr_t>(__piece_data + __first_in_piece) % __vector_bytes);
+                std::uint32_t(reinterpret_cast<std::uintptr_t>(__piece_data + __part_begin) % __vector_bytes);
 
-            // First vector-aligned index, at most __last_in_piece
+            // First vector-aligned index, at most __part_end
             const std::uint32_t __aligned_first = std::min<std::uint32_t>(
-                __last_in_piece, __first_in_piece + (__vector_bytes - __misalignment) % __vector_bytes / sizeof(_T));
-            const std::uint32_t __num_vectors = (__last_in_piece - __aligned_first) / __vector_width;
+                __part_end, __part_begin + (__vector_bytes - __misalignment) % __vector_bytes / sizeof(_T));
+            const std::uint32_t __num_vectors = (__part_end - __aligned_first) / __vector_width;
             if (_Tuning::__should_use_vector_loads(__num_vectors))
             {
                 __by_vectors = true;
@@ -801,10 +801,9 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
                 if (__lane == 0)
                 {
-                    for (std::uint32_t __i = __first_in_piece; __i < __aligned_first; ++__i)
+                    for (std::uint32_t __i = __part_begin; __i < __aligned_first; ++__i)
                         __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], this->__binary_op);
-                    for (std::uint32_t __i = __aligned_first + __vector_width * __num_vectors; __i < __last_in_piece;
-                         ++__i)
+                    for (std::uint32_t __i = __aligned_first + __vector_width * __num_vectors; __i < __part_end; ++__i)
                         __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], this->__binary_op);
                 }
             }
@@ -812,12 +811,12 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
         if (!__by_vectors && __lane < __active)
         {
-            const std::uint32_t __i = __first_in_piece + __lane;
+            const std::uint32_t __i = __part_begin + __lane;
 
             __acc.__setup(this->__fold_strided(
                 __reduce_pair<_Acc>(__element(__input, __piece_begin, __i),
                                     __element(__input, __piece_begin, __i + __active), this->__binary_op),
-                __i + 2 * __active, __last_in_piece, __active,
+                __i + 2 * __active, __part_end, __active,
                 [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); }));
         }
 
@@ -828,7 +827,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             __acc.__v = this->__reduce_active_lanes(__sg, __sub_group_size, __acc.__v, __active);
 
         // A singleton has no active lanes. Apply init only at the segment start.
-        const _Acc __total = __active > 0 ? __acc.__v : _Acc(__element(__input, __piece_begin, __first_in_piece));
+        const _Acc __total = __active > 0 ? __acc.__v : _Acc(__element(__input, __piece_begin, __part_begin));
 
         return __starts_in_piece ? __reduce_pair<_Acc>(this->__init, __total, this->__binary_op) : __total;
     }
@@ -938,22 +937,23 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     template <typename _InRange, typename _OutRange, typename _Size>
     void
     __reduce_segment_part(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size,
-                          const _InRange __input, const _OutRange __result, const _Size __segment, const _Size __begin,
-                          const _Size __end, const _Size __piece_begin, const _Size __piece_end,
-                          __piece_parts<_Size>& __parts) const
+                          const _InRange __input, const _OutRange __result, const _Size __segment,
+                          const _Size __segment_begin, const _Size __segment_end, const _Size __piece_begin,
+                          const _Size __piece_end, __piece_parts<_Size>& __parts) const
     {
         const std::uint32_t __lane = __sg.get_local_linear_id();
-        const std::uint32_t __part_first = __begin > __piece_begin ? std::uint32_t(__begin - __piece_begin) : 0;
-        const std::uint32_t __part_last =
-            std::uint32_t(std::max(__piece_begin, std::min(__end, __piece_end)) - __piece_begin);
+        const std::uint32_t __part_begin =
+            __segment_begin > __piece_begin ? std::uint32_t(__segment_begin - __piece_begin) : 0;
+        const std::uint32_t __part_end =
+            std::uint32_t(std::max(__piece_begin, std::min(__segment_end, __piece_end)) - __piece_begin);
 
-        if (__part_first < __part_last)
+        if (__part_begin < __part_end)
         {
-            const bool __starts_in_piece = __begin >= __piece_begin;
-            const _Acc __acc = __reduce_by_sub_group(__sg, __sub_group_size, __piece_begin, __part_first, __part_last,
+            const bool __starts_in_piece = __segment_begin >= __piece_begin;
+            const _Acc __acc = __reduce_by_sub_group(__sg, __sub_group_size, __piece_begin, __part_begin, __part_end,
                                                      __starts_in_piece, __input);
 
-            const bool __ends_in_piece = __end <= __piece_end;
+            const bool __ends_in_piece = __segment_end <= __piece_end;
 
             if (__starts_in_piece)
             {
@@ -963,13 +963,14 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                 if (!__ends_in_piece)
                 {
                     __parts.__tail.__setup(__acc);
-                    __parts.__tail_segment = {__segment, __end};
+                    __parts.__tail_segment = {__segment, __segment_end};
                 }
             }
             else
             {
                 __parts.__head.__setup(__acc);
-                __parts.__head_state = __ends_in_piece ? __head_state_t::__ends_in_piece : __head_state_t::__goes_on;
+                __parts.__head_state =
+                    __ends_in_piece ? __head_state_t::__ends_in_piece : __head_state_t::__continues_past_piece;
             }
         }
     }
@@ -1074,7 +1075,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
         // Fold consecutive heads until the segment or work-group ends.
         auto __chain = [&](_Acc& __acc, __head_state_t __state, std::uint32_t __piece) -> __head_state_t {
-            for (; __state == __head_state_t::__goes_on && __piece < __pieces_per_work_group; ++__piece)
+            for (; __state == __head_state_t::__continues_past_piece && __piece < __pieces_per_work_group; ++__piece)
             {
                 __state = __loc_pieces_acc[__piece].__head_state;
                 if (__state != __head_state_t::__none)
@@ -1090,7 +1091,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             if (__tail_segment.__index < __num_segments)
             {
                 _Acc __acc = __loc_pieces_acc[__tail_piece].__tail;
-                const __head_state_t __state = __chain(__acc, __head_state_t::__goes_on, __tail_piece + 1);
+                const __head_state_t __state = __chain(__acc, __head_state_t::__continues_past_piece, __tail_piece + 1);
 
                 if (__state == __head_state_t::__ends_in_piece)
                     __result[__tail_segment.__index] = __acc;
