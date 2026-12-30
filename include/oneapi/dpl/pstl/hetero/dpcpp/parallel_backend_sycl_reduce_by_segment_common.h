@@ -373,7 +373,7 @@ class __segmented_reduce_flat_tuning
         std::size_t __work_group_size = __max_work_group_size;
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
         const std::size_t __min_work_groups = 2 * __compute_units.__num_xe_cores;
-        const std::size_t __hw_threads = __compute_units.__hw_threads;
+        const std::size_t __hw_threads = __compute_units.__hw_threads(__q);
 
         const std::size_t __min_inputs =
             __input_size <= __tiny_input_size_max_per_thread * __hw_threads    ? __tiny_min_inputs_per_item
@@ -587,8 +587,6 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         // Second-kernel units: work-groups when pieces are combined in local memory, else pieces
         const bool __combine_in_work_group = _Tuning::__should_combine_pieces_in_work_group(std::size_t(__input_size));
         const std::uint32_t __num_units = __combine_in_work_group ? __num_work_groups : __num_pieces;
-        const std::uint32_t __unit_size =
-            __combine_in_work_group ? __piece_size * __pieces_per_work_group : __piece_size;
 
         // Store tail metadata, heads and tails in one allocation with the stricter alignment.
         using _TailSegment = __tail_segment_t<_Size>;
@@ -657,6 +655,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         // A single unit has no boundaries to merge.
         if (__num_units > 1)
         {
+            const std::uint32_t __unit_size =
+                __combine_in_work_group ? __piece_size * __pieces_per_work_group : __piece_size;
             const std::uint32_t __num_tail_sub_groups = __max_work_group_size / __max_sub_group_size;
             const std::size_t __num_tail_work_groups =
                 oneapi::dpl::__internal::__dpl_ceiling_div(__num_units, __num_tail_sub_groups);
@@ -1197,11 +1197,12 @@ class __segmented_reduce_work_group_tuning
             return false;
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
-        const std::size_t __small_workload_limit = __max_input_size_per_thread * __compute_units.__hw_threads;
+        const std::size_t __hw_threads = __compute_units.__hw_threads(__q);
+        const std::size_t __small_workload_limit = __max_input_size_per_thread * __hw_threads;
         if (__input_size <= __small_workload_limit && __num_segments <= __small_workload_limit)
             return true;
 
-        return __input_size <= __max_mid_input_size_per_thread * __compute_units.__hw_threads &&
+        return __input_size <= __max_mid_input_size_per_thread * __hw_threads &&
                __input_size <= __max_mid_average_length * __num_segments &&
                __num_segments <= __max_segments_per_core * __compute_units.__num_xe_cores;
     }
