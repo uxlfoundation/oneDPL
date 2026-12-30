@@ -348,9 +348,9 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
         _Size __max_long_segments = __num_segments;
         if (__short_segment_max > 0)
         {
-            __longest_length = __reduce_short_segments(_BackendTag{}, __exec, __q, __input, __offsets, __result,
-                                                       __input_size, __num_segments, __short_segment_max, __init,
-                                                       __binary_op);
+            __longest_length =
+                __reduce_short_segments(_BackendTag{}, __exec, __q, __input, __offsets, __result, __input_size,
+                                        __num_segments, __short_segment_max, __init, __binary_op);
             if (__longest_length == 0)
                 return;
             // At most __input_size / __short_segment_max segments are longer than __short_segment_max.
