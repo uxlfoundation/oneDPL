@@ -363,16 +363,16 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
         if (__short_segment_max > 0)
         {
             __longest_length =
-                __reduce_short_segments(_BackendTag{}, __exec, __q, __input, __offsets, __result, __input_size,
+                __reduce_short_segments(_BackendTag{}, __exec, __input, __offsets, __result, __input_size,
                                         __num_segments, __short_segment_max, __init, __binary_op);
             if (__longest_length == 0)
                 return;
             // At most __input_size / __short_segment_max segments are longer than __short_segment_max.
             __max_long_segments = std::min(__num_segments, __input_size / __short_segment_max);
         }
-        __reduce_in_chunks<_ChunkTuning>(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
-                                         __input_size, __num_segments, __short_segment_max, __longest_length,
-                                         __max_long_segments, __init, __binary_op);
+        __reduce_in_chunks<_ChunkTuning>(_BackendTag{}, __exec, __is_gpu, __input, __offsets, __result, __input_size,
+                                         __num_segments, __short_segment_max, __longest_length, __max_long_segments,
+                                         __init, __binary_op);
     }
 
   private:
@@ -435,11 +435,11 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OffsetRange,
               typename _OutRange, typename _Size, typename _BinaryOperation>
     static _Size
-    __reduce_short_segments(_BackendTag, _ExecutionPolicy&& __exec, sycl::queue& __q, _InRange& __input,
-                            _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
-                            const _Size __num_segments, const _Size __short_segment_max, const _Acc& __init,
-                            _BinaryOperation __binary_op)
+    __reduce_short_segments(_BackendTag, _ExecutionPolicy&& __exec, _InRange& __input, _OffsetRange& __offsets,
+                            _OutRange& __result, const _Size __input_size, const _Size __num_segments,
+                            const _Size __short_segment_max, const _Acc& __init, _BinaryOperation __binary_op)
     {
+        sycl::queue __q = __exec.queue();
         // Saturating the atomic maximum at 32 bits is sufficient because the chunk size is capped.
         __single_value_storage<std::uint32_t, /*_ByAtomics=*/true> __longest_length_storage(__q);
         __parallel_for(_BackendTag{}, __exec, __longest_length_storage.__zero_done,
