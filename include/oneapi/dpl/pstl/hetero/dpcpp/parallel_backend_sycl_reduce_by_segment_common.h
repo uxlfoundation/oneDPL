@@ -992,7 +992,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         _Size __segment = 0;
         if constexpr (_Tuning::__fixed_length)
             __segment = __piece_begin == 0 ? 0 : (__piece_begin - 1) / __offsets.__length;
-        else
+        else if (__piece_begin != 0 && __num_segments > 1)
             __segment = std::max<_Size>(0, __group_lower_bound<__segmented_reduce_known_sub_group_size()>(
                                                __sg, _Size{0}, __num_segments,
                                                [&](const _Size __i) -> bool {
