@@ -72,11 +72,11 @@ template <typename _Acc, typename... _Name, typename... _CappedName, typename _B
 struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                               __internal::__optional_kernel_name<_CappedName...>, _BinaryOperation,
                                               _Tuning>
+    : private __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>
 {
     static_assert(std::is_arithmetic_v<_Acc>, "the sub-group per segment path takes arithmetic accumulators only");
 
-    _Acc __init;
-    mutable _BinaryOperation __binary_op;
+    using __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>::__segmented_reduce_sub_group_base;
 
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
@@ -132,7 +132,7 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
         if (__begin >= __end)
         {
             if (__lane == 0)
-                __result[__segment] = __init;
+                __result[__segment] = this->__init;
             return;
         }
 
@@ -143,9 +143,9 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
             return;
         }
 
-        const _Acc __acc = __reduce_segment_units(
+        const _Acc __acc = this->__reduce_segment_units(
             __sg, __sg_size, std::uint32_t(__end - __begin),
-            [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __init, __binary_op);
+            [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; });
 
         if (__lane == 0)
             __result[__segment] = __acc;
@@ -193,11 +193,11 @@ struct __segmented_reduce_lane_submitter;
 template <typename _Acc, typename... _Name, typename... _CappedName, typename _BinaryOperation, typename _Tuning>
 struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                          __internal::__optional_kernel_name<_CappedName...>, _BinaryOperation, _Tuning>
+    : private __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>
 {
     static_assert(std::is_arithmetic_v<_Acc>, "the lane per segment path takes arithmetic accumulators only");
 
-    _Acc __init;
-    mutable _BinaryOperation __binary_op;
+    using __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>::__segmented_reduce_sub_group_base;
 
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
@@ -251,10 +251,11 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
         {
             if (__length > 0)
                 __result[__segment] = __fold_strided(
-                    __reduce_pair<_Acc>(__init, __input[__begin], __binary_op), 1, std::uint32_t(__length), 1,
-                    [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
+                    __reduce_pair<_Acc>(this->__init, __input[__begin], this->__binary_op), 1, std::uint32_t(__length),
+                    1, [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; },
+                    this->__binary_op);
             else
-                __result[__segment] = __init;
+                __result[__segment] = this->__init;
         }
 
         // All lanes process the same pending segment, starting with the lowest lane ID.
@@ -280,10 +281,9 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
             }
 
             // A segment beyond the lane limit may still be shorter than the actual sub-group.
-            const _Acc __acc = __reduce_segment_units(
+            const _Acc __acc = this->__reduce_segment_units(
                 __sg, __sg_size, std::uint32_t(__owner_length),
-                [&](const std::uint32_t __i) -> decltype(auto) { return __input[__owner_begin + __i]; }, __init,
-                __binary_op);
+                [&](const std::uint32_t __i) -> decltype(auto) { return __input[__owner_begin + __i]; });
 
             if (__lane == 0)
                 __result[__owner_segment] = __acc;
