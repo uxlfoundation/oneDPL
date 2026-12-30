@@ -455,6 +455,12 @@ test_flat_pieces()
 
     check_paths<2, no_work_group_tuning, no_sub_group_tuning>(offsets, n - offsets.back(), 1, 0, 0, 0,
                                                               "the flat path at its pieces");
+
+    // One element in each boundary piece, then a full sub-group of empty segments before the unused suffix.
+    offsets = {piece - 1, 2 * piece + 1};
+    offsets.resize(2 + max_sub_group_size, 2 * piece + 1);
+    check_paths<2, no_work_group_tuning, no_sub_group_tuning>(offsets, n - offsets.back(), 1, 0, 0, 0,
+                                                              "singleton piece boundaries and trailing empty segments");
 }
 
 // Exercise the flat path's search for the end of a run of equal offsets, both inside pieces and at boundaries.

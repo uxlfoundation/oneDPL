@@ -468,6 +468,9 @@ struct __segmented_reduce_submitter_base
     __reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
                           const std::uint32_t __active) const
     {
+        if (__active <= 1)
+            return __acc;
+
         const std::uint32_t __lane = __sg.get_local_linear_id();
 
         if constexpr (oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<_BinaryOperation, _Acc>::value)
@@ -760,6 +763,12 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                           const _Size __piece_begin, const std::uint32_t __part_begin, const std::uint32_t __part_end,
                           const bool __starts_in_piece, const _Input __input) const
     {
+        if (__part_end - __part_begin == 1)
+        {
+            const _Acc __value(__element(__input, __piece_begin, __part_begin));
+            return __starts_in_piece ? __reduce_pair<_Acc>(this->__init, __value, this->__binary_op) : __value;
+        }
+
         const std::uint32_t __lane = __sg.get_local_linear_id();
 
         // Give each active scalar lane at least two inputs to seed its accumulator.
@@ -822,12 +831,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         if (__lane >= __active)
             __acc.__setup(this->__init);
 
-        if (__active > 0)
-            __acc.__v = this->__reduce_active_lanes(__sg, __sub_group_size, __acc.__v, __active);
-
-        // A singleton has no active lanes. Apply init only at the segment start.
-        const _Acc __total = __active > 0 ? __acc.__v : _Acc(__element(__input, __piece_begin, __part_begin));
-
+        const _Acc __total = this->__reduce_active_lanes(__sg, __sub_group_size, __acc.__v, __active);
         return __starts_in_piece ? __reduce_pair<_Acc>(this->__init, __total, this->__binary_op) : __total;
     }
 
@@ -1010,6 +1014,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
                 // Continue after the run; __run.__count >= 1, as __segment is tiny
                 __segment += _Size(__run.__count) - 1;
+                if (__segment + 1 == __num_segments)
+                    break;
 
                 // A full sub-group of empty segments may signal a long run. Skip the rest by search.
                 if (__run.__count == __sub_group_size && __run.__end == __begin)
