@@ -371,7 +371,7 @@ class __segmented_reduce_flat_tuning
         std::size_t __work_group_size = __max_work_group_size;
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
         const std::size_t __min_work_groups = 2 * __compute_units.__num_xe_cores;
-        const std::size_t __hw_threads = __compute_units.__hw_threads;
+        const std::size_t __hw_threads = __compute_units.__hw_threads(__q);
 
         const std::size_t __min_inputs =
             __input_size <= __tiny_input_size_max_per_thread * __hw_threads    ? __tiny_min_inputs_per_item
@@ -1184,11 +1184,12 @@ class __segmented_reduce_work_group_tuning
             return false;
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
-        const std::size_t __small_workload_limit = __max_input_size_per_thread * __compute_units.__hw_threads;
+        const std::size_t __hw_threads = __compute_units.__hw_threads(__q);
+        const std::size_t __small_workload_limit = __max_input_size_per_thread * __hw_threads;
         if (__input_size <= __small_workload_limit && __num_segments <= __small_workload_limit)
             return true;
 
-        return __input_size <= __max_mid_input_size_per_thread * __compute_units.__hw_threads &&
+        return __input_size <= __max_mid_input_size_per_thread * __hw_threads &&
                __input_size <= __max_mid_average_length * __num_segments &&
                __num_segments <= __max_segments_per_core * __compute_units.__num_xe_cores;
     }

@@ -112,11 +112,15 @@ struct __device_compute_units
 
     std::uint32_t __max_compute_units = 0;
     std::uint32_t __num_xe_cores = 0;
-    std::size_t __hw_threads = 0;
 
     explicit __device_compute_units(const sycl::queue& __q)
         : __max_compute_units(oneapi::dpl::__internal::__max_compute_units(__q)),
           __num_xe_cores(std::max(1u, __max_compute_units / __compute_units_per_gpu_core))
+    {
+    }
+
+    std::size_t
+    __hw_threads([[maybe_unused]] const sycl::queue& __q) const
     {
         std::uint32_t __threads_per_compute_unit = __default_threads_per_compute_unit;
 #if defined(SYCL_EXT_INTEL_DEVICE_INFO)
@@ -125,7 +129,7 @@ struct __device_compute_units
             __threads_per_compute_unit =
                 std::max(1u, std::uint32_t(__device.get_info<sycl::ext::intel::info::device::gpu_hw_threads_per_eu>()));
 #endif
-        __hw_threads = std::max<std::size_t>(1, std::size_t{__max_compute_units} * __threads_per_compute_unit);
+        return std::max<std::size_t>(1, std::size_t{__max_compute_units} * __threads_per_compute_unit);
     }
 };
 
