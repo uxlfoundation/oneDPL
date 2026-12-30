@@ -21,6 +21,9 @@ namespace dpl
 namespace __par_backend_hetero
 {
 
+template <typename _Name>
+class __segmented_reduce_all_short_wrapper;
+
 // Each work-item reduces one short segment or updates the maximum long segment length.
 template <typename _Acc, typename _Size, typename _BinaryOperation>
 struct __segmented_reduce_short_brick
@@ -34,34 +37,34 @@ struct __segmented_reduce_short_brick
     mutable _BinaryOperation __binary_op;
 
     template <typename _IsFull, typename _Params, typename _Offsets, typename _Result, typename _Input,
-              typename _LongestLengthView>
+              typename _LongestLengthView = std::nullptr_t>
     void
     operator()(_IsFull, const std::size_t __idx, _Params, const _Offsets __offsets, const _Result __result,
-               const _Input __input, const _LongestLengthView __longest_length_view) const
+               const _Input __input, const _LongestLengthView __longest_length_view = nullptr) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
         using oneapi::dpl::__internal::__serial_accumulate;
-        using _LongestLength = oneapi::dpl::__internal::__value_t<_LongestLengthView>;
-        using __atomic_ref_t = sycl::atomic_ref<_LongestLength, sycl::memory_order::relaxed, sycl::memory_scope::device,
-                                                sycl::access::address_space::global_space>;
 
         const _Size __begin = __clamp_to_size_and_cast<_Size>(__offsets[__idx], __input_size);
         const _Size __end = __clamp_to_size_and_cast<_Size>(__offsets[__idx + 1], __input_size);
 
         // Reversed offsets give a negative length, so the serial reduction returns init.
         static_assert(std::is_signed_v<_Size>, "The size type must be signed");
-        const _Size __length = __end - __begin;
-        if (__length > __short_segment_max)
+        if constexpr (!std::is_null_pointer_v<_LongestLengthView>)
         {
-            __atomic_ref_t __ref(__longest_length_view[0]);
-
-            __ref.fetch_max(
-                __clamp_to_size_and_cast<_LongestLength>(__length, std::numeric_limits<_LongestLength>::max()));
+            const _Size __length = __end - __begin;
+            if (__length > __short_segment_max)
+            {
+                using _LongestLength = oneapi::dpl::__internal::__value_t<_LongestLengthView>;
+                sycl::atomic_ref<_LongestLength, sycl::memory_order::relaxed, sycl::memory_scope::device,
+                                 sycl::access::address_space::global_space>
+                    __ref(__longest_length_view[0]);
+                __ref.fetch_max(
+                    __clamp_to_size_and_cast<_LongestLength>(__length, std::numeric_limits<_LongestLength>::max()));
+                return;
+            }
         }
-        else
-        {
-            __result[__idx] = __serial_accumulate<_Acc>(__input, __begin, __end, __init, __binary_op);
-        }
+        __result[__idx] = __serial_accumulate<_Acc>(__input, __begin, __end, __init, __binary_op);
     }
 };
 
@@ -335,10 +338,22 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
                                 __init, __binary_op))
             return;
 
+        _Size __short_segment_max = _ChunkTuning::__short_segment_max(__is_gpu);
+        // Clamped offsets bound every segment by the input size, so no maximum needs to be tracked.
+        if (__input_size <= __short_segment_max)
+        {
+            __parallel_for(_BackendTag{}, make_wrapped_policy<__segmented_reduce_all_short_wrapper>(__exec),
+                           __segmented_reduce_short_brick<_Acc, _Size, _BinaryOperation>{
+                               __input_size, __short_segment_max, __init, __binary_op},
+                           __num_segments, __offsets, __result, __input)
+                .event()
+                .wait_and_throw();
+            return;
+        }
+
         // Without an atomic maximum, process all segments in chunks and use the input size as the length bound.
-        const _Size __short_segment_max = oneapi::dpl::__internal::__has_device_scope_atomics(__device)
-                                              ? _ChunkTuning::__short_segment_max(__is_gpu)
-                                              : 0;
+        if (!oneapi::dpl::__internal::__has_device_scope_atomics(__device))
+            __short_segment_max = 0;
         _Size __longest_length = __input_size;
         _Size __max_long_segments = __num_segments;
         if (__short_segment_max > 0)
