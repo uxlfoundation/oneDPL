@@ -356,7 +356,7 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
         }
 
         // Without an atomic maximum, process all segments in chunks and use the input size as the length bound.
-        if (!oneapi::dpl::__internal::__has_device_scope_atomics(__device))
+        if (__short_segment_max > 0 && !oneapi::dpl::__internal::__has_device_scope_atomics(__device))
             __short_segment_max = 0;
         _Size __longest_length = __input_size;
         _Size __max_long_segments = __num_segments;
