@@ -1589,14 +1589,14 @@ class __segmented_reduce_base
          std::is_same_v<_BinaryOperation, oneapi::dpl::minimum<_Acc>> ||
          std::is_same_v<_BinaryOperation, oneapi::dpl::maximum<_Acc>>);
 
-    // Reduces segments longer than __short_segment_max in chunks; __max_long_segments bounds their number.
+    // Reduces segments longer than __short_segment_max in chunks.
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OffsetRange,
               typename _OutRange, typename _Size, typename _Acc, typename _BinaryOperation>
     static void
     __reduce_in_chunks(_BackendTag, _ExecutionPolicy&& __exec, _InRange& __input, _OffsetRange& __offsets,
                        _OutRange& __result, const _Size __input_size, const _Size __num_segments,
-                       const _Size __short_segment_max, const _Size __chunk_size, const _Size __max_long_segments,
-                       const _Acc& __init, _BinaryOperation __binary_op)
+                       const _Size __short_segment_max, const _Size __chunk_size, const _Acc& __init,
+                       _BinaryOperation __binary_op)
     {
         const sycl::queue __q = __exec.queue();
 
@@ -1611,7 +1611,9 @@ class __segmented_reduce_base
             __chunk_count<_Size>{__input_size, __chunk_size, __short_segment_max},
             unseq_backend::__no_init_value<_Size>{}, std::plus<_Size>{}, /*_Inclusive=*/std::true_type{});
 
-        // For ordered offsets, this bounds the total partials: at most __input_size / __chunk_size plus one per long segment
+        // With ordered offsets, each long segment adds at most one partial beyond its full chunks.
+        const _Size __max_long_segments =
+            __short_segment_max == 0 ? __num_segments : std::min(__num_segments, __input_size / __short_segment_max);
         const _Size __max_chunks = __input_size / __chunk_size + __max_long_segments + 1;
         __block_storage<_Acc, 0> __chunk_partials(__q, __max_chunks);
 
