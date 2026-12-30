@@ -426,7 +426,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                 }))
             return;
 
-        __reduce_by_work_items(_BackendTag{}, __exec, __q, __is_gpu, __input, __result, __layout, __init, __binary_op);
+        __reduce_by_work_items(_BackendTag{}, __exec, __is_gpu, __input, __result, __layout, __init, __binary_op);
     }
 
   private:
@@ -540,10 +540,9 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OutRange, typename _Size,
               typename _BinaryOperation>
     static void
-    __reduce_by_work_items(_BackendTag, _ExecutionPolicy&& __exec, const sycl::queue& __q, const bool __is_gpu,
-                           _InRange& __input, _OutRange& __result,
-                           const __segmented_reduce_fixed_layout<_Size> __layout, const _Acc& __init,
-                           _BinaryOperation __binary_op)
+    __reduce_by_work_items(_BackendTag, _ExecutionPolicy&& __exec, const bool __is_gpu, _InRange& __input,
+                           _OutRange& __result, const __segmented_reduce_fixed_layout<_Size> __layout,
+                           const _Acc& __init, _BinaryOperation __binary_op)
     {
         using _ChunkTuning = __segmented_reduce_chunk_tuning;
         const std::size_t __length = std::size_t(__layout.__length);
@@ -560,7 +559,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
 
         // Set the short-segment threshold to zero so the chunk path also handles a short final segment.
         __reduce_in_chunks<_ChunkTuning>(
-            _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_chunk_wrapper>(__exec), __q, __is_gpu, __input,
+            _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_chunk_wrapper>(__exec), __is_gpu, __input,
             __layout, __result, __layout.__input_size, __layout.__num_segments, /*__short_segment_max*/ _Size{0},
             __layout.__length, /*__max_long_segments*/ __layout.__num_segments, __init, __binary_op);
     }
