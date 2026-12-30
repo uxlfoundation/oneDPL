@@ -165,12 +165,6 @@ class __segmented_reduce_fixed_lane_vector_kernel;
 template <typename... _Name>
 class __segmented_reduce_fixed_sub_group_kernel;
 template <typename... _Name>
-class __segmented_reduce_fixed_sub_group_vector_kernel;
-template <typename... _Name>
-class __segmented_reduce_fixed_sub_group_pairs_kernel;
-template <typename... _Name>
-class __segmented_reduce_fixed_sub_group_vector_pairs_kernel;
-template <typename... _Name>
 class __segmented_reduce_fixed_work_group_kernel;
 template <typename... _Name>
 class __segmented_reduce_fixed_work_group_capped_kernel;
@@ -444,24 +438,6 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
     }
 
   private:
-    template <typename _KernelName, typename _PairsKernelName, bool _ByVectors, typename _InRange, typename _OutRange,
-              typename _Index, typename _BinaryOperation>
-    static void
-    __reduce_by_sub_groups(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes,
-                           _InRange& __input, _OutRange& __result,
-                           const __segmented_reduce_fixed_layout<_Index> __layout, const _Acc& __init,
-                           _BinaryOperation __binary_op, const bool __pairs)
-    {
-        if (__pairs)
-            __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__kernel_name_provider<_PairsKernelName>,
-                                                         _BinaryOperation, 2>{__init, __binary_op}(
-                __q, __sub_group_sizes, __input, __result, __layout, std::bool_constant<_ByVectors>{});
-        else
-            __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__kernel_name_provider<_KernelName>,
-                                                         _BinaryOperation, 1>{__init, __binary_op}(
-                __q, __sub_group_sizes, __input, __result, __layout, std::bool_constant<_ByVectors>{});
-    }
-
     template <typename _CustomName, typename _InRange, typename _OutRange, typename _Index, typename _BinaryOperation>
     static void
     __reduce_on_gpu(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange& __input,
@@ -521,21 +497,25 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             const bool __pairs =
                 __num_segments >= _Tuning::__min_paired_segments_per_thread *
                                       oneapi::dpl::__internal::__device_compute_units(__q).__hw_threads;
+            auto __submit = [&](auto __by_vectors, auto __segments) {
+                using _Kernel = __internal::__kernel_name_provider<__segmented_reduce_fixed_sub_group_kernel<
+                    _CustomName, _Index, decltype(__by_vectors), decltype(__segments)>>;
+                __segmented_reduce_fixed_sub_group_submitter<_Acc, _Kernel, _BinaryOperation,
+                                                             decltype(__segments)::value>{__init, __binary_op}(
+                    __q, __sub_group_sizes, __input, __result, __layout, __by_vectors);
+            };
+            auto __dispatch = [&](auto __by_vectors) {
+                if (__pairs)
+                    __submit(__by_vectors, std::integral_constant<std::uint32_t, 2>{});
+                else
+                    __submit(__by_vectors, std::integral_constant<std::uint32_t, 1>{});
+            };
             if constexpr (__vectorizable)
             {
                 if (__aligned && __segment_bytes <= _Tuning::__max_sub_group_vector_bytes)
-                {
-                    __reduce_by_sub_groups<__segmented_reduce_fixed_sub_group_vector_kernel<_CustomName, _Index>,
-                                           __segmented_reduce_fixed_sub_group_vector_pairs_kernel<_CustomName, _Index>,
-                                           true>(__q, __sub_group_sizes, __input, __result, __layout, __init,
-                                                 __binary_op, __pairs);
-                    return;
-                }
+                    return __dispatch(std::true_type{});
             }
-            __reduce_by_sub_groups<__segmented_reduce_fixed_sub_group_kernel<_CustomName, _Index>,
-                                   __segmented_reduce_fixed_sub_group_pairs_kernel<_CustomName, _Index>, false>(
-                __q, __sub_group_sizes, __input, __result, __layout, __init, __binary_op, __pairs);
-            return;
+            return __dispatch(std::false_type{});
         }
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
