@@ -467,9 +467,9 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         if (__length <= __max_lane_length && !__prefer_sub_group)
         {
             auto __submit = [&](auto __by_vectors) {
-                using _Kernel = __internal::__kernel_name_provider<
+                using _LaneKernelName = __internal::__kernel_name_provider<
                     __segmented_reduce_fixed_lane_kernel<_CustomName, _Index, decltype(__by_vectors)>>;
-                __segmented_reduce_fixed_lane_submitter<_Acc, _Kernel, _BinaryOperation>{__init, __binary_op}(
+                __segmented_reduce_fixed_lane_submitter<_Acc, _LaneKernelName, _BinaryOperation>{__init, __binary_op}(
                     __q, __sub_group_sizes, __input, __result, __layout, __by_vectors);
             };
             if constexpr (__vectorizable)
@@ -486,9 +486,10 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             const bool __pair_segments =
                 __num_segments >= _Tuning::__min_paired_segments_per_thread * __device_hw_threads(__q);
             auto __submit = [&](auto __by_vectors, auto __segments_per_sub_group) {
-                using _Kernel = __internal::__kernel_name_provider<__segmented_reduce_fixed_sub_group_kernel<
-                    _CustomName, _Index, decltype(__by_vectors), decltype(__segments_per_sub_group)>>;
-                __segmented_reduce_fixed_sub_group_submitter<_Acc, _Kernel, _BinaryOperation,
+                using _SubGroupKernelName =
+                    __internal::__kernel_name_provider<__segmented_reduce_fixed_sub_group_kernel<
+                        _CustomName, _Index, decltype(__by_vectors), decltype(__segments_per_sub_group)>>;
+                __segmented_reduce_fixed_sub_group_submitter<_Acc, _SubGroupKernelName, _BinaryOperation,
                                                              decltype(__segments_per_sub_group)::value>{
                     __init, __binary_op}(__q, __sub_group_sizes, __input, __result, __layout, __by_vectors);
             };
@@ -514,24 +515,24 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
              _WorkGroupTuning::__has_enough_guarded_segments(__num_segments) &&
              __input_size <= __max_inputs_per_thread * __device_hw_threads(__q)))
         {
-            using _WorkGroupKernel =
+            using _WorkGroupKernelName =
                 __internal::__kernel_name_provider<__segmented_reduce_fixed_work_group_kernel<_CustomName, _Index>>;
-            using _WorkGroupCappedKernel = __internal::__kernel_name_provider<
+            using _WorkGroupCappedKernelName = __internal::__kernel_name_provider<
                 __segmented_reduce_fixed_work_group_capped_kernel<_CustomName, _Index>>;
 
-            if (__segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel,
+            if (__segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernelName, _WorkGroupCappedKernelName,
                                                         _BinaryOperation, __segmented_reduce_fixed_work_group_tuning>{
                     __init, __binary_op}(__q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size,
                                          __layout.__num_segments, __layout.__length))
                 return;
         }
 
-        using _FlatKernel =
+        using _FlatKernelName =
             __internal::__kernel_name_provider<__segmented_reduce_fixed_flat_kernel<_CustomName, _Index>>;
-        using _FlatTailKernel =
+        using _FlatTailKernelName =
             __internal::__kernel_name_provider<__segmented_reduce_fixed_flat_tail_kernel<_CustomName, _Index>>;
 
-        __segmented_reduce_flat_submitter<_Acc, _FlatKernel, _FlatTailKernel, _BinaryOperation,
+        __segmented_reduce_flat_submitter<_Acc, _FlatKernelName, _FlatTailKernelName, _BinaryOperation,
                                           __segmented_reduce_fixed_flat_tuning>{__init, __binary_op}(
             __q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size, __layout.__num_segments);
     }
