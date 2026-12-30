@@ -692,6 +692,24 @@ test_standard_arithmetic_operations()
 }
 
 void
+test_chunk_boundaries()
+{
+    const bool gpu = TestUtils::get_dpcpp_test_policy().queue().get_device().is_gpu();
+    const std::int64_t chunk = chunks_only_tuning::__chunk_size(gpu, 1);
+    auto offsets = offsets_of(0, {0, chunk - 1, 0, chunk, 0, chunk + 1, 0, 2 * chunk + 1, 0});
+    std::vector<int> in(static_cast<std::size_t>(offsets.back()));
+    EXPECT_EQ(std::size_t(chunk), chunks_only_tuning::__chunk_size(gpu, in.size()), "unexpected chunk size");
+    for (std::size_t i = 0; i < in.size(); ++i)
+        in[i] = int(i + 1);
+
+    // A mixed-type user operation bypasses GPU dispatch, including the flat path.
+    auto sum = [](std::int64_t a, std::int64_t b) { return a + b; };
+    static_assert(!gpu_rules::__can_use_gpu_v<std::int64_t, int, decltype(sum)>);
+    check_reduce<22, no_work_group_tuning, no_sub_group_tuning, no_lane_tuning, chunks_only_tuning>(
+        std::move(in), std::move(offsets), std::int64_t{5}, sum, "chunk boundaries separated by empty segments");
+}
+
+void
 test_mixed_arithmetic_operation()
 {
     path_calls::flat = path_calls::sub_group = path_calls::work_group = path_calls::lane = 0;
@@ -741,6 +759,7 @@ main()
     test_sub_group_path();
     test_work_group_path();
     test_lane_path();
+    test_chunk_boundaries();
     test_mixed_arithmetic_operation();
     test_standard_arithmetic_operations();
 
