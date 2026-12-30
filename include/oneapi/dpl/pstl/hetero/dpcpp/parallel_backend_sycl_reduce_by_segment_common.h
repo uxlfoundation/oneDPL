@@ -1231,8 +1231,17 @@ class __segmented_reduce_work_group_tuning
         if (__is_small_input(__input_size))
             return __is_within_small_input_segment_limit(__num_segments);
 
-        return __is_within_guarded_input_size(__input_size) &&
-               __applies_guarded(__q, __input_size, __num_segments);
+        if (!__is_within_guarded_input_size(__input_size) || __num_segments < __min_guarded_segments)
+            return false;
+
+        const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
+        const std::size_t __max_input_size_beyond = __max_input_size_per_thread * __compute_units.__hw_threads;
+        if (__input_size <= __max_input_size_beyond && __num_segments <= __max_input_size_beyond)
+            return true;
+
+        return __input_size <= __max_mid_input_size_per_thread * __compute_units.__hw_threads &&
+               __input_size <= __max_mid_average_length * __num_segments &&
+               __num_segments <= __max_segments_per_core * __compute_units.__num_xe_cores;
     }
 
     static std::size_t
@@ -1294,22 +1303,6 @@ class __segmented_reduce_work_group_tuning
     static constexpr std::size_t __max_mid_input_size_per_thread = 512;
     static constexpr std::size_t __max_mid_average_length = 4096;
     static constexpr std::size_t __max_segments_per_core = 40;
-
-    static bool
-    __applies_guarded(const sycl::queue& __q, const std::size_t __input_size, const std::size_t __num_segments)
-    {
-        if (__num_segments < __min_guarded_segments)
-            return false;
-
-        const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
-        const std::size_t __max_input_size_beyond = __max_input_size_per_thread * __compute_units.__hw_threads;
-        if (__input_size <= __max_input_size_beyond && __num_segments <= __max_input_size_beyond)
-            return true;
-
-        return __input_size <= __max_mid_input_size_per_thread * __compute_units.__hw_threads &&
-               __input_size <= __max_mid_average_length * __num_segments &&
-               __num_segments <= __max_segments_per_core * __compute_units.__num_xe_cores;
-    }
 
     // __large_work_group_size within the device maximum, a multiple of the largest supported sub-group size
     static std::size_t
