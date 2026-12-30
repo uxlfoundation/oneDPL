@@ -350,7 +350,7 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
             if (__longest_length == 0)
                 return;
             // At most __input_size / __short_segment_max segments are longer than __short_segment_max.
-            __max_long_segments = __input_size / __short_segment_max;
+            __max_long_segments = std::min(__num_segments, __input_size / __short_segment_max);
         }
         __reduce_in_chunks<_ChunkTuning>(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
                                          __input_size, __num_segments, __short_segment_max, __longest_length,
