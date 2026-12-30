@@ -167,8 +167,6 @@ struct __segmented_reduce_fixed_short_brick
 template <typename... _Name>
 class __segmented_reduce_fixed_lane_kernel;
 template <typename... _Name>
-class __segmented_reduce_fixed_lane_vector_kernel;
-template <typename... _Name>
 class __segmented_reduce_fixed_sub_group_kernel;
 template <typename... _Name>
 class __segmented_reduce_fixed_work_group_kernel;
@@ -466,24 +464,18 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                                         __num_segments <= _Tuning::__max_unaligned_sub_group_segments;
         if (__length <= __max_lane_length && !__prefer_sub_group)
         {
+            auto __submit = [&](auto __by_vectors) {
+                using _Kernel = __internal::__kernel_name_provider<
+                    __segmented_reduce_fixed_lane_kernel<_CustomName, _Index, decltype(__by_vectors)>>;
+                __segmented_reduce_fixed_lane_submitter<_Acc, _Kernel, _BinaryOperation>{__init, __binary_op}(
+                    __q, __sub_group_sizes, __input, __result, __layout, __by_vectors);
+            };
             if constexpr (__vectorizable)
             {
                 if (__aligned)
-                {
-                    using _LaneVectorKernel = __internal::__kernel_name_provider<
-                        __segmented_reduce_fixed_lane_vector_kernel<_CustomName, _Index>>;
-                    __segmented_reduce_fixed_lane_submitter<_Acc, _LaneVectorKernel, _BinaryOperation>{
-                        __init, __binary_op}(__q, __sub_group_sizes, __input, __result, __layout,
-                                             /*_ByVectors=*/std::true_type{});
-                    return;
-                }
+                    return __submit(/*__by_vectors=*/std::true_type{});
             }
-            using _LaneKernel =
-                __internal::__kernel_name_provider<__segmented_reduce_fixed_lane_kernel<_CustomName, _Index>>;
-
-            __segmented_reduce_fixed_lane_submitter<_Acc, _LaneKernel, _BinaryOperation>{__init, __binary_op}(
-                __q, __sub_group_sizes, __input, __result, __layout, /*_ByVectors=*/std::false_type{});
-            return;
+            return __submit(/*__by_vectors=*/std::false_type{});
         }
 
         if (__by_sub_groups)
