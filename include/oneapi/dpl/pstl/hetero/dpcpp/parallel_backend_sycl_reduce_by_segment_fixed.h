@@ -245,12 +245,18 @@ struct __segmented_reduce_fixed_sub_group_submitter;
 template <typename _Acc, typename... _Name, typename _BinaryOperation, std::uint32_t _SegmentsPerSubGroup>
 struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                                     _BinaryOperation, _SegmentsPerSubGroup>
+    : private __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>
 {
     static_assert(_SegmentsPerSubGroup == 1 || _SegmentsPerSubGroup == 2);
 
-    _Acc __init;
-    mutable _BinaryOperation __binary_op;
+    using _Base = __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>;
+    using _Base::_Base;
 
+  private:
+    using _Base::__binary_op;
+    using _Base::__init;
+
+  public:
     template <typename _InRange, typename _OutRange, typename _Index, bool _ByVectors>
     void
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
@@ -313,10 +319,10 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                            for (std::uint32_t __offset = 0; __offset < __span; __offset += __length)
                            {
                                const std::uint32_t __segment_length = std::min(__length, __span - __offset);
-                               const _Acc __acc = __reduce_units(__sg, __sg_size, __lane, __segment_length,
-                                                                 [&](const std::uint32_t __i) -> decltype(auto) {
-                                                                     return __input[__begin + _Index(__offset + __i)];
-                                                                 });
+                               const _Acc __acc = this->__reduce_segment_units(
+                                   __sg, __sg_size, __segment_length, [&](const std::uint32_t __i) -> decltype(auto) {
+                                       return __input[__begin + _Index(__offset + __i)];
+                                   });
                                if (__lane == 0)
                                    __result[__first + __offset / __length] = __acc;
                            }
@@ -326,19 +332,6 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
     }
 
   private:
-    // Lanes process units (elements or vectors) with a stride of __sg_size. Only lane 0 includes __init.
-    // Inactive lanes load unit 0 to stay in bounds but do not contribute to the result.
-    template <typename _Load>
-    _Acc
-    __reduce_units(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sg_size, const std::uint32_t __lane,
-                   const std::uint32_t __units, const _Load __load) const
-    {
-        auto&& __first = __load(__lane < __units ? __lane : 0);
-        _Acc __acc = __reduce_init_lane(__lane, __init, __first, __binary_op);
-        return __fold_reduce_active_lanes(__sg, __sg_size, __acc, __units, std::min(__units, __sg_size), __load,
-                                          __binary_op);
-    }
-
     template <typename _OutRange, typename _Load>
     void
     __reduce_full(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sg_size, const std::uint32_t __lane,
@@ -347,7 +340,7 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
     {
         if constexpr (_SegmentsPerSubGroup == 1)
         {
-            const _Acc __acc = __reduce_units(__sg, __sg_size, __lane, __units, __load);
+            const _Acc __acc = this->__reduce_segment_units(__sg, __sg_size, __units, __load);
             if (__lane == 0)
                 __result[__first] = __acc;
         }
