@@ -70,13 +70,32 @@ struct __segmented_reduce_fixed_flat_tuning : __segmented_reduce_flat_tuning
     static constexpr bool __fixed_length = true;
 };
 
-// For large inputs with a short average segment length, size each work-group to one maximum-size sub-group.
-// Otherwise use the same work-group sizing as for explicit offsets.
 class __segmented_reduce_fixed_work_group_tuning : public __segmented_reduce_work_group_tuning
 {
     static constexpr std::size_t __max_one_sub_group_length = 256;
+    static constexpr std::size_t __max_work_group_length = std::size_t(1) << 15;
+    static constexpr std::size_t __max_work_group_inputs_per_thread = 2048;
+    // Shorter segments favor one work-group per segment even at higher input densities.
+    static constexpr std::size_t __max_dense_work_group_length = 8192;
+    static constexpr std::size_t __max_dense_work_group_inputs_per_thread = 8192;
 
   public:
+    static bool
+    __applies(const sycl::queue& __q, const std::size_t __input_size, const std::size_t __num_segments,
+              const std::size_t __length)
+    {
+        if (__is_small_input(__input_size) && __is_within_small_input_segment_limit(__num_segments))
+            return true;
+        if (__length > __max_work_group_length || !__has_enough_guarded_segments(__num_segments))
+            return false;
+
+        const std::size_t __max_inputs_per_thread = __length <= __max_dense_work_group_length
+                                                        ? __max_dense_work_group_inputs_per_thread
+                                                        : __max_work_group_inputs_per_thread;
+        return __input_size <= __max_inputs_per_thread * oneapi::dpl::__internal::__device_hw_threads(__q);
+    }
+
+    // For large inputs with short segments, use one maximum-size sub-group per work-group.
     static std::size_t
     __work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes,
                       const std::size_t __input_size, const std::size_t __num_segments)
@@ -92,7 +111,6 @@ class __segmented_reduce_fixed_work_group_tuning : public __segmented_reduce_wor
 // Host dispatch thresholds based on measurements of the offset-based kernels.
 class __segmented_reduce_fixed_tuning
 {
-  public:
     // Express the lane cutoff in multiples of the largest sub-group size. For small inputs the crossover
     // to one sub-group per segment occurs earlier, at the smallest sub-group size.
     static constexpr std::size_t __max_lane_length_in_sub_groups = 2;
@@ -100,18 +118,37 @@ class __segmented_reduce_fixed_tuning
     static constexpr std::size_t __min_unaligned_sub_group_length = 35;
     static constexpr std::size_t __max_unaligned_sub_group_segments = std::size_t(1) << 16;
 
-    static constexpr std::size_t __max_sub_group_length = 1024;
     // Pair segments to overlap loads only when enough independent sub-groups remain to keep the device busy.
     static constexpr std::size_t __min_paired_segments_per_thread = 4;
+    static constexpr std::size_t __max_sub_group_length = 1024;
+
+  public:
     // Vector loads were slower than scalar loads above this segment size.
     static constexpr std::size_t __max_sub_group_vector_bytes = 3072;
 
-    // Baseline limits for choosing one work-group per segment over the flat path on large inputs.
-    static constexpr std::size_t __max_work_group_length = std::size_t(1) << 15;
-    static constexpr std::size_t __max_work_group_inputs_per_thread = 2048;
-    // Shorter segments favor one work-group per segment even at higher input densities.
-    static constexpr std::size_t __max_dense_work_group_length = 8192;
-    static constexpr std::size_t __max_dense_work_group_inputs_per_thread = 8192;
+    static bool
+    __can_use_sub_group(const bool __small_input, const std::size_t __length, const std::size_t __num_segments)
+    {
+        return __length <= __max_sub_group_length &&
+               __segmented_reduce_sub_group_tuning::__has_enough_segments(__small_input, __num_segments);
+    }
+
+    static bool
+    __pair_segments(const sycl::queue& __q, const std::size_t __num_segments)
+    {
+        return __num_segments >= __min_paired_segments_per_thread * oneapi::dpl::__internal::__device_hw_threads(__q);
+    }
+
+    static bool
+    __use_lane(const __segmented_reduce_sub_group_sizes __sub_group_sizes, const bool __small_input,
+               const std::size_t __length, const std::size_t __num_segments, const bool __unaligned_sub_group)
+    {
+        const std::size_t __max_lane_length =
+            __small_input ? __sub_group_sizes.first : __max_lane_length_in_sub_groups * __sub_group_sizes.second;
+        const bool __prefer_sub_group = __unaligned_sub_group && __length >= __min_unaligned_sub_group_length &&
+                                        __num_segments <= __max_unaligned_sub_group_segments;
+        return __length <= __max_lane_length && !__prefer_sub_group;
+    }
 };
 
 template <typename _Name>
@@ -455,19 +492,14 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                     _BinaryOperation __binary_op)
     {
         using _Tuning = __segmented_reduce_fixed_tuning;
-        using _WorkGroupTuning = __segmented_reduce_work_group_tuning;
+        using _WorkGroupTuning = __segmented_reduce_fixed_work_group_tuning;
 
         const std::size_t __length = std::size_t(__layout.__length);
         const std::size_t __input_size = std::size_t(__layout.__input_size);
         const std::size_t __num_segments = std::size_t(__layout.__num_segments);
 
         const bool __small_input = _WorkGroupTuning::__is_small_input(__input_size);
-        const std::size_t __max_lane_length = __small_input
-                                                  ? __sub_group_sizes.first
-                                                  : _Tuning::__max_lane_length_in_sub_groups * __sub_group_sizes.second;
-        const bool __can_use_sub_group =
-            __length <= _Tuning::__max_sub_group_length &&
-            __segmented_reduce_sub_group_tuning::__has_enough_segments(__small_input, __num_segments);
+        const bool __can_use_sub_group = _Tuning::__can_use_sub_group(__small_input, __length, __num_segments);
         constexpr bool __vectorizable = __may_load_vectors<std::decay_t<_InRange>>();
         bool __aligned = false;
         std::size_t __segment_bytes = 0;
@@ -478,11 +510,8 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             __aligned = __segment_bytes % 16 == 0 && reinterpret_cast<std::uintptr_t>(__input.begin()) % 16 == 0;
         }
 
-        // Prefer one lane per short segment unless misalignment favors the sub-group path.
-        const bool __prefer_sub_group = __can_use_sub_group && __vectorizable && !__aligned &&
-                                        __length >= _Tuning::__min_unaligned_sub_group_length &&
-                                        __num_segments <= _Tuning::__max_unaligned_sub_group_segments;
-        if (__length <= __max_lane_length && !__prefer_sub_group)
+        if (_Tuning::__use_lane(__sub_group_sizes, __small_input, __length, __num_segments,
+                                __can_use_sub_group && __vectorizable && !__aligned))
         {
             auto __submit = [&](auto __by_vectors) {
                 using _LaneKernelName = __internal::__kernel_name_provider<
@@ -498,11 +527,10 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             return __submit(/*__by_vectors=*/std::false_type{});
         }
 
-        using oneapi::dpl::__internal::__device_hw_threads;
         if (__can_use_sub_group)
         {
-            const bool __pair_segments =
-                __num_segments >= _Tuning::__min_paired_segments_per_thread * __device_hw_threads(__q);
+            const bool __pair_segments = _Tuning::__pair_segments(__q, __num_segments);
+            const bool __use_vectors = __aligned && __segment_bytes <= _Tuning::__max_sub_group_vector_bytes;
             auto __submit = [&](auto __by_vectors, auto __segments_per_sub_group) {
                 using _SubGroupKernelName =
                     __internal::__kernel_name_provider<__segmented_reduce_fixed_sub_group_kernel<
@@ -519,19 +547,13 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             };
             if constexpr (__vectorizable)
             {
-                if (__aligned && __segment_bytes <= _Tuning::__max_sub_group_vector_bytes)
+                if (__use_vectors)
                     return __dispatch(/*__by_vectors=*/std::true_type{});
             }
             return __dispatch(/*__by_vectors=*/std::false_type{});
         }
 
-        const std::size_t __max_inputs_per_thread = __length <= _Tuning::__max_dense_work_group_length
-                                                        ? _Tuning::__max_dense_work_group_inputs_per_thread
-                                                        : _Tuning::__max_work_group_inputs_per_thread;
-        if ((__small_input && _WorkGroupTuning::__is_within_small_input_segment_limit(__num_segments)) ||
-            (__length <= _Tuning::__max_work_group_length &&
-             _WorkGroupTuning::__has_enough_guarded_segments(__num_segments) &&
-             __input_size <= __max_inputs_per_thread * __device_hw_threads(__q)))
+        if (_WorkGroupTuning::__applies(__q, __input_size, __num_segments, __length))
         {
             using _WorkGroupKernelName =
                 __internal::__kernel_name_provider<__segmented_reduce_fixed_work_group_kernel<_CustomName, _Index>>;
@@ -539,9 +561,9 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                 __segmented_reduce_fixed_work_group_capped_kernel<_CustomName, _Index>>;
 
             if (__segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernelName, _WorkGroupCappedKernelName,
-                                                        _BinaryOperation, __segmented_reduce_fixed_work_group_tuning>{
-                    __init, __binary_op}(__q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size,
-                                         __layout.__num_segments, __layout.__length))
+                                                        _BinaryOperation, _WorkGroupTuning>{__init, __binary_op}(
+                    __q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size, __layout.__num_segments,
+                    __layout.__length))
                 return;
         }
 
