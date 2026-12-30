@@ -143,13 +143,9 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
             return;
         }
 
-        // Inactive lanes load the first element to stay in bounds but do not contribute to the reduction.
-        const std::uint32_t __length = __end - __begin;
-        const std::uint32_t __load_index = __lane < __length ? __lane : 0;
-        _Acc __acc = __reduce_init_lane(__lane, __init, __input[__begin + __load_index], __binary_op);
-        __acc = __fold_reduce_active_lanes(
-            __sg, __sg_size, __acc, __length, std::min(__length, __sg_size),
-            [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
+        const _Acc __acc = __reduce_segment_units(
+            __sg, __sg_size, std::uint32_t(__end - __begin),
+            [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __init, __binary_op);
 
         if (__lane == 0)
             __result[__segment] = __acc;
@@ -284,12 +280,10 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
             }
 
             // A segment beyond the lane limit may still be shorter than the actual sub-group.
-            const std::uint32_t __owner_length_32 = std::uint32_t(__owner_length);
-            const std::uint32_t __load_index = __lane < __owner_length_32 ? __lane : 0;
-            _Acc __acc = __reduce_init_lane(__lane, __init, __input[__owner_begin + __load_index], __binary_op);
-            __acc = __fold_reduce_active_lanes(
-                __sg, __sg_size, __acc, __owner_length_32, std::min(__owner_length_32, __sg_size),
-                [&](const std::uint32_t __i) -> decltype(auto) { return __input[__owner_begin + __i]; }, __binary_op);
+            const _Acc __acc = __reduce_segment_units(
+                __sg, __sg_size, std::uint32_t(__owner_length),
+                [&](const std::uint32_t __i) -> decltype(auto) { return __input[__owner_begin + __i]; }, __init,
+                __binary_op);
 
             if (__lane == 0)
                 __result[__owner_segment] = __acc;
