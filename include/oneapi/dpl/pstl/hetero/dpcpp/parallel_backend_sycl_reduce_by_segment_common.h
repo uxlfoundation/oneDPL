@@ -595,17 +595,30 @@ __fold_reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32
     return __reduce_active_lanes<_Acc>(__sg, __sub_group_size, __acc, __active, __binary_op);
 }
 
-// Only lane 0 includes init. Inactive lanes load unit 0 to stay in bounds but do not contribute.
-template <typename _Acc, typename _Load, typename _BinaryOperation>
-_Acc
-__reduce_segment_units(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sg_size, const std::uint32_t __units,
-                       const _Load __load, const _Acc& __init, _BinaryOperation __binary_op)
+template <typename _Acc, typename _BinaryOperation>
+struct __segmented_reduce_sub_group_base
 {
-    const std::uint32_t __lane = __sg.get_local_linear_id();
-    _Acc __acc = __reduce_init_lane(__lane, __init, __load(__lane < __units ? __lane : 0), __binary_op);
-    return __fold_reduce_active_lanes(__sg, __sg_size, __acc, __units, std::min(__units, __sg_size), __load,
-                                      __binary_op);
-}
+    __segmented_reduce_sub_group_base(const _Acc& __value, const _BinaryOperation& __op)
+        : __init(__value), __binary_op(__op)
+    {
+    }
+
+  protected:
+    _Acc __init;
+    mutable _BinaryOperation __binary_op;
+
+    // Only lane 0 includes init. Inactive lanes load unit 0 to stay in bounds but do not contribute.
+    template <typename _Load>
+    _Acc
+    __reduce_segment_units(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sg_size,
+                           const std::uint32_t __units, const _Load __load) const
+    {
+        const std::uint32_t __lane = __sg.get_local_linear_id();
+        _Acc __acc = __reduce_init_lane(__lane, __init, __load(__lane < __units ? __lane : 0), __binary_op);
+        return __fold_reduce_active_lanes(__sg, __sg_size, __acc, __units, std::min(__units, __sg_size), __load,
+                                          __binary_op);
+    }
+};
 
 template <typename _Acc, typename _KernelName, typename _TailKernelName, typename _BinaryOperation, typename _Tuning>
 struct __segmented_reduce_flat_submitter;
