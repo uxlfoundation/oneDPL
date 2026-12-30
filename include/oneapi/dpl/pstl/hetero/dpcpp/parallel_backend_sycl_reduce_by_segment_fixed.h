@@ -480,12 +480,11 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             return __submit(/*__by_vectors=*/std::false_type{});
         }
 
-        const auto __hw_threads = [&] {
-            return oneapi::dpl::__internal::__device_compute_units(__q).__hw_threads(__q);
-        };
+        using oneapi::dpl::__internal::__device_hw_threads;
         if (__can_use_sub_group)
         {
-            const bool __pair_segments = __num_segments >= _Tuning::__min_paired_segments_per_thread * __hw_threads();
+            const bool __pair_segments =
+                __num_segments >= _Tuning::__min_paired_segments_per_thread * __device_hw_threads(__q);
             auto __submit = [&](auto __by_vectors, auto __segments_per_sub_group) {
                 using _Kernel = __internal::__kernel_name_provider<__segmented_reduce_fixed_sub_group_kernel<
                     _CustomName, _Index, decltype(__by_vectors), decltype(__segments_per_sub_group)>>;
@@ -513,7 +512,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         if ((__small_input && _WorkGroupTuning::__is_within_small_input_segment_limit(__num_segments)) ||
             (__length <= _Tuning::__max_work_group_length &&
              _WorkGroupTuning::__has_enough_guarded_segments(__num_segments) &&
-             __input_size <= __max_inputs_per_thread * __hw_threads()))
+             __input_size <= __max_inputs_per_thread * __device_hw_threads(__q)))
         {
             using _WorkGroupKernel =
                 __internal::__kernel_name_provider<__segmented_reduce_fixed_work_group_kernel<_CustomName, _Index>>;
