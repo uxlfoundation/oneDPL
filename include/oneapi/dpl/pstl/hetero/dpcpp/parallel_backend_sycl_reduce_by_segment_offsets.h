@@ -367,8 +367,8 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
                         _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
                         const _Size __num_segments, const _Acc& __init, _BinaryOperation __binary_op)
     {
-        if constexpr (__can_use_segmented_reduce_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
-                                                       _BinaryOperation>)
+        if constexpr (__can_use_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
+                                      _BinaryOperation>)
         {
             const __segmented_reduce_sub_group_sizes __sub_group_sizes =
                 __is_gpu ? oneapi::dpl::__internal::__min_max_sub_group_size(__q)
