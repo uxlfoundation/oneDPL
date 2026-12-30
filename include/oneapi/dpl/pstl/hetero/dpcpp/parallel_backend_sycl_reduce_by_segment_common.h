@@ -986,13 +986,15 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
 
         // The last segment beginning before the piece, 0 for the first piece
-        _Size __segment = std::max<_Size>(0, __group_lower_bound<__segmented_reduce_known_sub_group_size()>(
-                                                 __sg, _Size{0}, __num_segments,
-                                                 [&](const _Size __i) -> bool {
-                                                     return __clamp_to_size_and_cast<_Size>(
-                                                                __offsets[__i], __input_size) < __piece_begin;
-                                                 }) -
-                                                 1);
+        _Size __segment = 0;
+        if (__piece_begin != 0 && __num_segments > 1)
+            __segment = std::max<_Size>(0, __group_lower_bound<__segmented_reduce_known_sub_group_size()>(
+                                               __sg, _Size{0}, __num_segments,
+                                               [&](const _Size __i) -> bool {
+                                                   return __clamp_to_size_and_cast<_Size>(__offsets[__i],
+                                                                                          __input_size) < __piece_begin;
+                                               }) -
+                                               1);
 
         // Reuse each segment's end as the next segment's start.
         _Size __begin = __clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size);
