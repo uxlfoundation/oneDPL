@@ -403,12 +403,12 @@ __reduce_pair(_T1&& __a, _T2&& __b, _BinaryOperation __binary_op)
 }
 
 // Pass all four values as arguments so their loads can overlap before either pair is reduced.
-template <typename _Acc, typename _T1, typename _T2, typename _T3, typename _T4, typename _BinaryOperation>
+template <typename _Acc, typename _T, typename _BinaryOperation>
 _Acc
-__reduce_four(_T1&& __a, _T2&& __b, _T3&& __c, _T4&& __d, _BinaryOperation __binary_op)
+__reduce_four(_T&& __a, _T&& __b, _T&& __c, _T&& __d, _BinaryOperation __binary_op)
 {
-    return __reduce_pair<_Acc>(__reduce_pair<_Acc>(std::forward<_T1>(__a), std::forward<_T2>(__b), __binary_op),
-                               __reduce_pair<_Acc>(std::forward<_T3>(__c), std::forward<_T4>(__d), __binary_op),
+    return __reduce_pair<_Acc>(__reduce_pair<_Acc>(std::forward<_T>(__a), std::forward<_T>(__b), __binary_op),
+                               __reduce_pair<_Acc>(std::forward<_T>(__c), std::forward<_T>(__d), __binary_op),
                                __binary_op);
 }
 
