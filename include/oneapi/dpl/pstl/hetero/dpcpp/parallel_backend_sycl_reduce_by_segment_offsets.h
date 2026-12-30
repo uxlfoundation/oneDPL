@@ -410,45 +410,46 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
         // If any segment exceeds the selected path's cap, rerun the entire reduction on the flat path.
         if (_LaneTuning::__applies(__input_size, __num_segments))
         {
-            using _LaneKernel = __internal::__kernel_name_provider<__segmented_reduce_lane_kernel<_CustomName, _Index>>;
-            using _LaneCappedKernel =
+            using _LaneKernelName =
+                __internal::__kernel_name_provider<__segmented_reduce_lane_kernel<_CustomName, _Index>>;
+            using _LaneCappedKernelName =
                 __internal::__kernel_name_provider<__segmented_reduce_lane_capped_kernel<_CustomName, _Index>>;
 
-            if (__segmented_reduce_lane_submitter<_Acc, _LaneKernel, _LaneCappedKernel, _BinaryOperation, _LaneTuning>{
-                    __init, __binary_op}(__q, __sub_group_sizes, __input, __offsets, __result, __input_size,
-                                         __num_segments))
+            if (__segmented_reduce_lane_submitter<_Acc, _LaneKernelName, _LaneCappedKernelName, _BinaryOperation,
+                                                  _LaneTuning>{__init, __binary_op}(
+                    __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments))
                 return;
         }
         else if (_SubGroupTuning::__applies(__input_size, __num_segments))
         {
-            using _SubGroupKernel =
+            using _SubGroupKernelName =
                 __internal::__kernel_name_provider<__segmented_reduce_sub_group_kernel<_CustomName, _Index>>;
-            using _SubGroupCappedKernel =
+            using _SubGroupCappedKernelName =
                 __internal::__kernel_name_provider<__segmented_reduce_sub_group_capped_kernel<_CustomName, _Index>>;
 
-            if (__segmented_reduce_sub_group_submitter<_Acc, _SubGroupKernel, _SubGroupCappedKernel, _BinaryOperation,
-                                                       _SubGroupTuning>{__init, __binary_op}(
+            if (__segmented_reduce_sub_group_submitter<_Acc, _SubGroupKernelName, _SubGroupCappedKernelName,
+                                                       _BinaryOperation, _SubGroupTuning>{__init, __binary_op}(
                     __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments))
                 return;
         }
         else if (_WorkGroupTuning::__applies(__q, __input_size, __num_segments))
         {
-            using _WorkGroupKernel =
+            using _WorkGroupKernelName =
                 __internal::__kernel_name_provider<__segmented_reduce_work_group_kernel<_CustomName, _Index>>;
-            using _WorkGroupCappedKernel =
+            using _WorkGroupCappedKernelName =
                 __internal::__kernel_name_provider<__segmented_reduce_work_group_capped_kernel<_CustomName, _Index>>;
 
-            if (__segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel,
+            if (__segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernelName, _WorkGroupCappedKernelName,
                                                         _BinaryOperation, _WorkGroupTuning>{__init, __binary_op}(
                     __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments))
                 return;
         }
 
-        using _FlatKernel = __internal::__kernel_name_provider<__segmented_reduce_flat_kernel<_CustomName, _Index>>;
-        using _FlatTailKernel =
+        using _FlatKernelName = __internal::__kernel_name_provider<__segmented_reduce_flat_kernel<_CustomName, _Index>>;
+        using _FlatTailKernelName =
             __internal::__kernel_name_provider<__segmented_reduce_flat_tail_kernel<_CustomName, _Index>>;
 
-        __segmented_reduce_flat_submitter<_Acc, _FlatKernel, _FlatTailKernel, _BinaryOperation, _FlatTuning>{
+        __segmented_reduce_flat_submitter<_Acc, _FlatKernelName, _FlatTailKernelName, _BinaryOperation, _FlatTuning>{
             __init, __binary_op}(__q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments);
     }
 
