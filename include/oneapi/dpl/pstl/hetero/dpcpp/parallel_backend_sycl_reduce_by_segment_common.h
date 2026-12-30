@@ -466,6 +466,9 @@ struct __segmented_reduce_submitter_base
     __reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
                           const std::uint32_t __active) const
     {
+        if (__active <= 1)
+            return __acc;
+
         const std::uint32_t __lane = __sg.get_local_linear_id();
 
         if constexpr (oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<_BinaryOperation, _Acc>::value)
