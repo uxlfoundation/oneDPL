@@ -509,21 +509,24 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             __aligned = __segment_bytes % 16 == 0 && reinterpret_cast<std::uintptr_t>(__input.begin()) % 16 == 0;
         }
 
+        auto __dispatch_load_mode = [](bool __use_vectors, auto __submit) {
+            if constexpr (__vectorizable)
+            {
+                if (__use_vectors)
+                    return __submit(/*__by_vectors=*/std::true_type{});
+            }
+            return __submit(/*__by_vectors=*/std::false_type{});
+        };
+
         if (_Tuning::__use_lane(__sub_group_sizes, __small_input, __length, __num_segments,
                                 __can_use_sub_group && __vectorizable && !__aligned))
         {
-            auto __submit = [&](auto __by_vectors) {
+            return __dispatch_load_mode(__aligned, [&](auto __by_vectors) {
                 using _LaneKernelName = __internal::__kernel_name_provider<
                     __segmented_reduce_fixed_lane_kernel<_CustomName, _Index, decltype(__by_vectors)>>;
                 __segmented_reduce_fixed_lane_submitter<_Acc, _LaneKernelName, _BinaryOperation>{__init, __binary_op}(
                     __q, __sub_group_sizes, __input, __result, __layout, __by_vectors);
-            };
-            if constexpr (__vectorizable)
-            {
-                if (__aligned)
-                    return __submit(/*__by_vectors=*/std::true_type{});
-            }
-            return __submit(/*__by_vectors=*/std::false_type{});
+            });
         }
 
         if (__can_use_sub_group)
@@ -538,18 +541,12 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                                                              decltype(__segments_per_sub_group)::value>{
                     __init, __binary_op}(__q, __sub_group_sizes, __input, __result, __layout, __by_vectors);
             };
-            auto __dispatch = [&](auto __by_vectors) {
+            return __dispatch_load_mode(__use_vectors, [&](auto __by_vectors) {
                 if (__pair_segments)
                     __submit(__by_vectors, std::integral_constant<std::uint32_t, 2>{});
                 else
                     __submit(__by_vectors, std::integral_constant<std::uint32_t, 1>{});
-            };
-            if constexpr (__vectorizable)
-            {
-                if (__use_vectors)
-                    return __dispatch(/*__by_vectors=*/std::true_type{});
-            }
-            return __dispatch(/*__by_vectors=*/std::false_type{});
+            });
         }
 
         if (_WorkGroupTuning::__applies(__q, __input_size, __num_segments, __length))
