@@ -418,15 +418,33 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         const bool __is_gpu = __q.get_device().is_gpu();
 
         using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
-        if (__try_reduce_on_gpu<_Acc, _InRange, _BinaryOperation>(
-                __q, __is_gpu, __layout.__input_size, __layout.__num_segments, [&](auto __sizes, auto __n, auto __m) {
+        if (__is_gpu &&
+            __try_reduce_on_gpu<_Acc, _InRange, _BinaryOperation>(
+                __q, __layout.__input_size, __layout.__num_segments, [&](auto __sizes, auto __n, auto __m) {
                     using _Index = decltype(__n);
                     const __segmented_reduce_fixed_layout<_Index> __indexed{__n, _Index(__layout.__length), __m};
                     __reduce_on_gpu<_CustomName>(__q, __sizes, __input, __result, __indexed, __init, __binary_op);
                 }))
             return;
 
-        __reduce_by_work_items(_BackendTag{}, __exec, __is_gpu, __input, __result, __layout, __init, __binary_op);
+        using _ChunkTuning = __segmented_reduce_chunk_tuning;
+        if (std::size_t(__length) <= _ChunkTuning::__short_segment_max(__is_gpu))
+        {
+            __parallel_for(
+                _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_segment_wrapper>(__exec),
+                __segmented_reduce_fixed_short_brick<_Acc, _Size, _BinaryOperation>{__layout, __init, __binary_op},
+                __layout.__num_segments, __result, __input)
+                .event()
+                .wait_and_throw();
+            return;
+        }
+
+        const _Size __chunk_size = _ChunkTuning::__chunk_size(__is_gpu, __length);
+        // Set the short-segment threshold to zero so the chunk path also handles a short final segment.
+        __reduce_in_chunks(_BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_chunk_wrapper>(__exec), __input,
+                           __layout, __result, __layout.__input_size, __layout.__num_segments,
+                           /*__short_segment_max*/ _Size{0}, __chunk_size,
+                           /*__max_long_segments*/ __layout.__num_segments, __init, __binary_op);
     }
 
   private:
@@ -535,34 +553,6 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         __segmented_reduce_flat_submitter<_Acc, _FlatKernelName, _FlatTailKernelName, _BinaryOperation,
                                           __segmented_reduce_fixed_flat_tuning>{__init, __binary_op}(
             __q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size, __layout.__num_segments);
-    }
-
-    template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OutRange, typename _Size,
-              typename _BinaryOperation>
-    static void
-    __reduce_by_work_items(_BackendTag, _ExecutionPolicy&& __exec, const bool __is_gpu, _InRange& __input,
-                           _OutRange& __result, const __segmented_reduce_fixed_layout<_Size> __layout,
-                           const _Acc& __init, _BinaryOperation __binary_op)
-    {
-        using _ChunkTuning = __segmented_reduce_chunk_tuning;
-        const std::size_t __length = std::size_t(__layout.__length);
-        if (__length <= _ChunkTuning::__short_segment_max(__is_gpu))
-        {
-            __parallel_for(
-                _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_segment_wrapper>(__exec),
-                __segmented_reduce_fixed_short_brick<_Acc, _Size, _BinaryOperation>{__layout, __init, __binary_op},
-                __layout.__num_segments, __result, __input)
-                .event()
-                .wait_and_throw();
-            return;
-        }
-
-        // Set the short-segment threshold to zero so the chunk path also handles a short final segment.
-        const _Size __chunk_size = _ChunkTuning::__chunk_size(__is_gpu, __length);
-        __reduce_in_chunks(_BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_chunk_wrapper>(__exec), __input,
-                           __layout, __result, __layout.__input_size, __layout.__num_segments,
-                           /*__short_segment_max*/ _Size{0}, __chunk_size,
-                           /*__max_long_segments*/ __layout.__num_segments, __init, __binary_op);
     }
 };
 
