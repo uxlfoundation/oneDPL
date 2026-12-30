@@ -97,13 +97,13 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, __input_size, __length_cap, [&](sycl::handler& __cgh, auto __raise_flag) {
+            __run(__q, __range, __input_size, __length_cap, [&](sycl::handler& __cgh, auto __guard) {
                 oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
 
                 return [=, *this](sycl::nd_item<1> __item)
                            [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
                                __reduce_segment(__item, __segments_per_work_group, __input, __offsets, __result,
-                                                __input_size, __num_segments, __raise_flag);
+                                                __input_size, __num_segments, __guard);
                            };
             });
     }
@@ -113,7 +113,7 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
     void
     __reduce_segment(const sycl::nd_item<1> __item, const std::uint32_t __segments_per_work_group,
                      const _InRange __input, const _OffsetRange __offsets, const _OutRange __result,
-                     const _Size __input_size, const _Size __num_segments, const _LengthGuard __raise_flag) const
+                     const _Size __input_size, const _Size __num_segments, const _LengthGuard __guard) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
 
@@ -136,10 +136,10 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
             return;
         }
 
-        if (__raise_flag.__exceeded_by(__end - __begin))
+        if (__guard.__exceeded_by(__end - __begin))
         {
             if (__lane == 0)
-                __raise_flag();
+                __guard();
             return;
         }
 
@@ -215,13 +215,13 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, __input_size, __length_cap, [&](sycl::handler& __cgh, auto __raise_flag) {
+            __run(__q, __range, __input_size, __length_cap, [&](sycl::handler& __cgh, auto __guard) {
                 oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
 
                 return [=, *this](sycl::nd_item<1> __item)
                            [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
                                __reduce_segments(__item, __input, __offsets, __result, __input_size, __num_segments,
-                                                 __raise_flag);
+                                                 __guard);
                            };
             });
     }
@@ -231,7 +231,7 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
     void
     __reduce_segments(const sycl::nd_item<1> __item, const _InRange __input, const _OffsetRange __offsets,
                       const _OutRange __result, const _Size __input_size, const _Size __num_segments,
-                      const _LengthGuard __raise_flag) const
+                      const _LengthGuard __guard) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
 
@@ -272,10 +272,10 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
             const _Size __owner_length = __dpl_sycl::__select_from_group(__sg, __length, __owner);
             const std::size_t __owner_segment = __dpl_sycl::__select_from_group(__sg, __segment, __owner);
 
-            if (__raise_flag.__exceeded_by(__owner_length))
+            if (__guard.__exceeded_by(__owner_length))
             {
                 if (__lane == 0)
-                    __raise_flag();
+                    __guard();
                 continue;
             }
 
