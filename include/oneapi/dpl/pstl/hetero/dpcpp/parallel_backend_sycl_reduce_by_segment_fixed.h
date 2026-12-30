@@ -395,7 +395,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             __last_begin + std::min(__length, __input_size - __last_begin), __length, __num_with_elements};
 
         if (__num_with_elements < __num_segments)
-            __parallel_reduce_by_segment_offsets_fill(
+            __parallel_reduce_by_segment_fill(
                 _BackendTag{}, make_wrapped_policy<__segmented_reduce_fixed_beyond_wrapper>(__exec),
                 oneapi::dpl::__ranges::drop_view_simple(__result, __num_with_elements),
                 __num_segments - __num_with_elements, __init);

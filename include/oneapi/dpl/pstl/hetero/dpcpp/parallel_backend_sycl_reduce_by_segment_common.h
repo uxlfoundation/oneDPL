@@ -1547,8 +1547,8 @@ class __segmented_reduce_combine_wrapper;
 // for fixed-length segments that start at or beyond the end of the input.
 template <typename _BackendTag, typename _ExecutionPolicy, typename _Range, typename _Size, typename _Acc>
 void
-__parallel_reduce_by_segment_offsets_fill(_BackendTag, _ExecutionPolicy&& __exec, _Range&& __result,
-                                          const _Size __num_segments, const _Acc& __init)
+__parallel_reduce_by_segment_fill(_BackendTag, _ExecutionPolicy&& __exec, _Range&& __result, const _Size __num_segments,
+                                  const _Acc& __init)
 {
     using _Fill = oneapi::dpl::__internal::__brick_fill<oneapi::dpl::__internal::__hetero_tag<_BackendTag>, _Acc>;
 

@@ -300,9 +300,9 @@ __pattern_reduce_by_segment_offsets(__hetero_tag<_BackendTag>, _ExecutionPolicy&
 
     if (__first == __last)
     {
-        __par_backend_hetero::__parallel_reduce_by_segment_offsets_fill(
-            _BackendTag{}, std::forward<_ExecutionPolicy>(__exec), __result_buf.all_view(), _Size(__num_segments),
-            __init_acc);
+        __par_backend_hetero::__parallel_reduce_by_segment_fill(_BackendTag{}, std::forward<_ExecutionPolicy>(__exec),
+                                                                __result_buf.all_view(), _Size(__num_segments),
+                                                                __init_acc);
         return __result + __num_segments;
     }
 
@@ -357,7 +357,7 @@ __pattern_reduce_by_segment_fixed(__hetero_tag<_BackendTag>, _ExecutionPolicy&& 
     // This also covers empty input after clamping.
     if (__length == 0)
     {
-        __par_backend_hetero::__parallel_reduce_by_segment_offsets_fill(
+        __par_backend_hetero::__parallel_reduce_by_segment_fill(
             _BackendTag{},
             __par_backend_hetero::make_wrapped_policy<__par_backend_hetero::__segmented_reduce_fixed_empty_wrapper>(
                 std::forward<_ExecutionPolicy>(__exec)),
