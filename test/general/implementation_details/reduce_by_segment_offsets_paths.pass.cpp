@@ -500,7 +500,23 @@ test_flat_empty_runs()
     }
 }
 
-// Test lengths around multiples of 32, then check the inclusive cap at both ends of the input.
+// Check the inclusive cap at both ends of the input.
+template <typename Tuning, typename Check>
+void
+check_capped_segments(const std::vector<std::int64_t>& lengths, std::int64_t cap, Check check)
+{
+    Tuning::cap = cap;
+    for (bool at_start : {true, false})
+        for (std::int64_t length : {cap, cap + 1})
+        {
+            auto capped = lengths;
+            capped.insert(at_start ? capped.begin() : capped.end(), length);
+            check(offsets_of(11, capped), length > cap ? 1 : 0);
+        }
+    Tuning::cap = 0;
+}
+
+// Test lengths around multiples of 32.
 void
 test_sub_group_path()
 {
@@ -512,19 +528,10 @@ test_sub_group_path()
     check_paths<3, no_work_group_tuning, forced_sub_group_tuning>(offsets_of(11, with_long), 23, 0, 1, 0, 0,
                                                                   "a sub-group per segment");
 
-    const std::int64_t cap = 1000;
-    forced_sub_group_tuning::cap = cap;
-    for (bool at_start : {true, false})
-    {
-        for (std::int64_t length : {cap, cap + 1})
-        {
-            std::vector<std::int64_t> capped = lengths;
-            capped.insert(at_start ? capped.begin() : capped.end(), length);
-            check_paths<3, no_work_group_tuning, forced_sub_group_tuning>(
-                offsets_of(11, capped), 23, length > cap ? 1 : 0, 1, 0, 0, "a capped sub-group per segment");
-        }
-    }
-    forced_sub_group_tuning::cap = 0;
+    check_capped_segments<forced_sub_group_tuning>(lengths, 1000, [](const auto& offsets, int flat) {
+        check_paths<3, no_work_group_tuning, forced_sub_group_tuning>(offsets, 23, flat, 1, 0, 0,
+                                                                      "a capped sub-group per segment");
+    });
 }
 
 // Exercise cooperative reduction of consecutive long segments and a final group with idle lanes.
@@ -546,19 +553,10 @@ test_lane_path()
     check_paths<11, no_work_group_tuning, no_sub_group_tuning, forced_lane_tuning>(offsets_of(11, lengths), 23, 0, 0, 0,
                                                                                    1, "a work-item per segment");
 
-    const std::int64_t cap = 1000;
-    forced_lane_tuning::cap = cap;
-    for (bool at_start : {true, false})
-    {
-        for (std::int64_t length : {cap, cap + 1})
-        {
-            std::vector<std::int64_t> capped = lengths;
-            capped.insert(at_start ? capped.begin() : capped.end(), length);
-            check_paths<11, no_work_group_tuning, no_sub_group_tuning, forced_lane_tuning>(
-                offsets_of(11, capped), 23, length > cap ? 1 : 0, 0, 0, 1, "a capped work-item per segment");
-        }
-    }
-    forced_lane_tuning::cap = 0;
+    check_capped_segments<forced_lane_tuning>(lengths, 1000, [](const auto& offsets, int flat) {
+        check_paths<11, no_work_group_tuning, no_sub_group_tuning, forced_lane_tuning>(
+            offsets, 23, flat, 0, 0, 1, "a capped work-item per segment");
+    });
 }
 
 // Force one work-group per segment for a single long segment and uneven lengths including an empty segment.
@@ -576,19 +574,10 @@ test_work_group_path()
     }
 
     const std::vector<std::int64_t> lengths = repeated_lengths({1000, 1500, 0, 800, 1200, 999, 1001}, 300);
-    const std::int64_t cap = 5000;
-    forced_work_group_tuning::cap = cap;
-    for (bool at_start : {true, false})
-    {
-        for (std::int64_t length : {cap, cap + 1})
-        {
-            std::vector<std::int64_t> capped = lengths;
-            capped.insert(at_start ? capped.begin() : capped.end(), length);
-            check_paths<4, forced_work_group_tuning, no_sub_group_tuning>(
-                offsets_of(11, capped), 23, length > cap ? 1 : 0, 0, 1, 0, "a capped work-group per segment");
-        }
-    }
-    forced_work_group_tuning::cap = 0;
+    check_capped_segments<forced_work_group_tuning>(lengths, 5000, [](const auto& offsets, int flat) {
+        check_paths<4, forced_work_group_tuning, no_sub_group_tuning>(offsets, 23, flat, 0, 1, 0,
+                                                                      "a capped work-group per segment");
+    });
 }
 
 // std::plus<Acc> must add even the first pair of input elements in Acc. Adding them in T instead
