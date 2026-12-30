@@ -334,8 +334,9 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
         const sycl::device __device = __q.get_device();
         const bool __is_gpu = __device.is_gpu();
 
-        if (__try_reduce_on_gpu(__exec, __q, __is_gpu, __input, __offsets, __result, __input_size, __num_segments,
-                                __init, __binary_op))
+        using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
+        if (__try_reduce_on_gpu<_CustomName>(__q, __is_gpu, __input, __offsets, __result, __input_size, __num_segments,
+                                             __init, __binary_op))
             return;
 
         _Size __short_segment_max = _ChunkTuning::__short_segment_max(__is_gpu);
@@ -359,26 +360,26 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
         if (__short_segment_max > 0)
         {
             __longest_length =
-                __reduce_short_segments(_BackendTag{}, __exec, __q, __input, __offsets, __result, __input_size,
+                __reduce_short_segments(_BackendTag{}, __exec, __input, __offsets, __result, __input_size,
                                         __num_segments, __short_segment_max, __init, __binary_op);
             if (__longest_length == 0)
                 return;
             // At most __input_size / __short_segment_max segments are longer than __short_segment_max.
             __max_long_segments = std::min(__num_segments, __input_size / __short_segment_max);
         }
-        __reduce_in_chunks<_ChunkTuning>(_BackendTag{}, __exec, __q, __is_gpu, __input, __offsets, __result,
-                                         __input_size, __num_segments, __short_segment_max, __longest_length,
-                                         __max_long_segments, __init, __binary_op);
+        __reduce_in_chunks<_ChunkTuning>(_BackendTag{}, __exec, __is_gpu, __input, __offsets, __result, __input_size,
+                                         __num_segments, __short_segment_max, __longest_length, __max_long_segments,
+                                         __init, __binary_op);
     }
 
   private:
     // GPU paths require compatible arithmetic types and at least one supported sub-group size.
-    template <typename _ExecutionPolicy, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size,
+    template <typename _CustomName, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size,
               typename _BinaryOperation>
     static bool
-    __try_reduce_on_gpu(_ExecutionPolicy&&, sycl::queue& __q, const bool __is_gpu, _InRange& __input,
-                        _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
-                        const _Size __num_segments, const _Acc& __init, _BinaryOperation __binary_op)
+    __try_reduce_on_gpu(sycl::queue& __q, const bool __is_gpu, _InRange& __input, _OffsetRange& __offsets,
+                        _OutRange& __result, const _Size __input_size, const _Size __num_segments, const _Acc& __init,
+                        _BinaryOperation __binary_op)
     {
         if constexpr (__can_use_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
                                       _BinaryOperation>)
@@ -389,8 +390,6 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
             const std::uint32_t __max_sub_group_size = __sub_group_sizes.second;
             if (__max_sub_group_size != 0)
             {
-                using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
-
                 // Prefer 32-bit indices to avoid emulated 64-bit arithmetic. Leave room for sums of two sizes.
                 using _Index32 = std::int32_t;
                 if constexpr (sizeof(_Size) > sizeof(_Index32))
@@ -472,11 +471,11 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OffsetRange,
               typename _OutRange, typename _Size, typename _BinaryOperation>
     static _Size
-    __reduce_short_segments(_BackendTag, _ExecutionPolicy&& __exec, sycl::queue& __q, _InRange& __input,
-                            _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
-                            const _Size __num_segments, const _Size __short_segment_max, const _Acc& __init,
-                            _BinaryOperation __binary_op)
+    __reduce_short_segments(_BackendTag, _ExecutionPolicy&& __exec, _InRange& __input, _OffsetRange& __offsets,
+                            _OutRange& __result, const _Size __input_size, const _Size __num_segments,
+                            const _Size __short_segment_max, const _Acc& __init, _BinaryOperation __binary_op)
     {
+        sycl::queue __q = __exec.queue();
         // Saturating the atomic maximum at 32 bits is sufficient because the chunk size is capped.
         __single_value_storage<std::uint32_t, /*_ByAtomics=*/true> __longest_length_storage(__q);
         __parallel_for(_BackendTag{}, __exec, __longest_length_storage.__zero_done,

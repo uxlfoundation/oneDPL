@@ -1593,12 +1593,13 @@ class __segmented_reduce_base
     template <typename _ChunkTuning, typename _BackendTag, typename _ExecutionPolicy, typename _InRange,
               typename _OffsetRange, typename _OutRange, typename _Size, typename _Acc, typename _BinaryOperation>
     static void
-    __reduce_in_chunks(_BackendTag, _ExecutionPolicy&& __exec, const sycl::queue& __q, const bool __is_gpu,
-                       _InRange& __input, _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
+    __reduce_in_chunks(_BackendTag, _ExecutionPolicy&& __exec, const bool __is_gpu, _InRange& __input,
+                       _OffsetRange& __offsets, _OutRange& __result, const _Size __input_size,
                        const _Size __num_segments, const _Size __short_segment_max, const _Size __longest_length,
                        const _Size __max_long_segments, const _Acc& __init, _BinaryOperation __binary_op)
     {
         const _Size __chunk_size = _ChunkTuning::__chunk_size(__is_gpu, __longest_length);
+        const sycl::queue __q = __exec.queue();
 
         // Keep the scan event alive until the partials are combined so its temporaries remain valid.
         __block_storage<_Size, 0> __chunk_ends(__q, __num_segments);
