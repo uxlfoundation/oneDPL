@@ -72,11 +72,11 @@ template <typename _Acc, typename... _Name, typename... _CappedName, typename _B
 struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                               __internal::__optional_kernel_name<_CappedName...>, _BinaryOperation,
                                               _Tuning>
-    : private __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>
+    : private __segmented_reduce_submitter_base<_Acc, _BinaryOperation>
 {
     static_assert(std::is_arithmetic_v<_Acc>, "the sub-group per segment path takes arithmetic accumulators only");
 
-    using __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>::__segmented_reduce_sub_group_base;
+    using __segmented_reduce_submitter_base<_Acc, _BinaryOperation>::__segmented_reduce_submitter_base;
 
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
@@ -193,11 +193,11 @@ struct __segmented_reduce_lane_submitter;
 template <typename _Acc, typename... _Name, typename... _CappedName, typename _BinaryOperation, typename _Tuning>
 struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                          __internal::__optional_kernel_name<_CappedName...>, _BinaryOperation, _Tuning>
-    : private __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>
+    : private __segmented_reduce_submitter_base<_Acc, _BinaryOperation>
 {
     static_assert(std::is_arithmetic_v<_Acc>, "the lane per segment path takes arithmetic accumulators only");
 
-    using __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>::__segmented_reduce_sub_group_base;
+    using __segmented_reduce_submitter_base<_Acc, _BinaryOperation>::__segmented_reduce_submitter_base;
 
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
@@ -250,10 +250,9 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
         if (__has_segment && !__is_long)
         {
             if (__length > 0)
-                __result[__segment] = __fold_strided(
+                __result[__segment] = this->__fold_strided(
                     __reduce_pair<_Acc>(this->__init, __input[__begin], this->__binary_op), 1, std::uint32_t(__length),
-                    1, [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; },
-                    this->__binary_op);
+                    1, [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; });
             else
                 __result[__segment] = this->__init;
         }

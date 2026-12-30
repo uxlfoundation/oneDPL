@@ -183,11 +183,11 @@ struct __segmented_reduce_fixed_lane_submitter;
 
 template <typename _Acc, typename... _Name, typename _BinaryOperation>
 struct __segmented_reduce_fixed_lane_submitter<_Acc, __internal::__optional_kernel_name<_Name...>, _BinaryOperation>
+    : private __segmented_reduce_submitter_base<_Acc, _BinaryOperation>
 {
     static_assert(std::is_arithmetic_v<_Acc>, "the lane path takes arithmetic accumulators only");
 
-    _Acc __init;
-    mutable _BinaryOperation __binary_op;
+    using __segmented_reduce_submitter_base<_Acc, _BinaryOperation>::__segmented_reduce_submitter_base;
 
     // _ByVectors requires 16-byte alignment at every segment start, checked by the caller.
     template <typename _InRange, typename _OutRange, typename _Index, bool _ByVectors>
@@ -222,10 +222,10 @@ struct __segmented_reduce_fixed_lane_submitter<_Acc, __internal::__optional_kern
                            if (__length % __vector_width == 0)
                            {
                                const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __load_vector{
-                                   __input.begin() + __begin, __binary_op};
-                               __result[__segment] =
-                                   __fold_strided(__reduce_pair<_Acc>(__init, __load_vector(0), __binary_op), 1,
-                                                  __length / __vector_width, 1, __load_vector, __binary_op);
+                                   __input.begin() + __begin, this->__binary_op};
+                               __result[__segment] = this->__fold_strided(
+                                   __reduce_pair<_Acc>(this->__init, __load_vector(0), this->__binary_op), 1,
+                                   __length / __vector_width, 1, __load_vector);
                                return;
                            }
                        }
@@ -233,8 +233,8 @@ struct __segmented_reduce_fixed_lane_submitter<_Acc, __internal::__optional_kern
                            return __input[__begin + _Index(__i)];
                        };
 
-                       __result[__segment] = __fold_strided(__reduce_pair<_Acc>(__init, __load(0), __binary_op), 1,
-                                                            __length, 1, __load, __binary_op);
+                       __result[__segment] = this->__fold_strided(
+                           __reduce_pair<_Acc>(this->__init, __load(0), this->__binary_op), 1, __length, 1, __load);
                    });
            })
             .wait_and_throw();
@@ -249,11 +249,11 @@ struct __segmented_reduce_fixed_sub_group_submitter;
 template <typename _Acc, typename... _Name, typename _BinaryOperation, std::uint32_t _SegmentsPerSubGroup>
 struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                                     _BinaryOperation, _SegmentsPerSubGroup>
-    : private __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>
+    : private __segmented_reduce_submitter_base<_Acc, _BinaryOperation>
 {
     static_assert(_SegmentsPerSubGroup == 1 || _SegmentsPerSubGroup == 2);
 
-    using __segmented_reduce_sub_group_base<_Acc, _BinaryOperation>::__segmented_reduce_sub_group_base;
+    using __segmented_reduce_submitter_base<_Acc, _BinaryOperation>::__segmented_reduce_submitter_base;
 
     template <typename _InRange, typename _OutRange, typename _Index, bool _ByVectors>
     void
@@ -348,8 +348,8 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
             const std::uint32_t __unit = __lane < __units ? __lane : 0;
             auto&& __first0 = __load(__unit);
             auto&& __first1 = __load(__units + __unit);
-            _Acc __acc0 = __reduce_init_lane(__lane, this->__init, __first0, this->__binary_op);
-            _Acc __acc1 = __reduce_init_lane(__lane, this->__init, __first1, this->__binary_op);
+            _Acc __acc0 = this->__reduce_init_lane(__lane, __first0);
+            _Acc __acc1 = this->__reduce_init_lane(__lane, __first1);
             for (std::uint32_t __u = __lane + __sg_size; __u < __units; __u += __sg_size)
             {
                 auto&& __x0 = __load(__u);
@@ -358,8 +358,8 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                 __acc1 = __reduce_pair<_Acc>(std::move(__acc1), __x1, this->__binary_op);
             }
             const std::uint32_t __active = std::min(__units, __sg_size);
-            __acc0 = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc0, __active, this->__binary_op);
-            __acc1 = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc1, __active, this->__binary_op);
+            __acc0 = this->__reduce_active_lanes(__sg, __sg_size, __acc0, __active);
+            __acc1 = this->__reduce_active_lanes(__sg, __sg_size, __acc1, __active);
             if (__lane == 0)
             {
                 __result[__first] = __acc0;
