@@ -505,7 +505,6 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         }
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
-        // These limits keep the segment length within the work-group cap, avoiding a fallback to the flat path.
         const std::size_t __max_inputs_per_thread = __length <= _Tuning::__max_dense_work_group_length
                                                         ? _Tuning::__max_dense_work_group_inputs_per_thread
                                                         : _Tuning::__max_work_group_inputs_per_thread;
@@ -519,11 +518,11 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             using _WorkGroupCappedKernel = __internal::__kernel_name_provider<
                 __segmented_reduce_fixed_work_group_capped_kernel<_CustomName, _Index>>;
 
-            __segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel, _BinaryOperation,
-                                                    __segmented_reduce_fixed_work_group_tuning>{__init, __binary_op}(
-                __q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size, __layout.__num_segments,
-                __layout.__length);
-            return;
+            if (__segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernel, _WorkGroupCappedKernel,
+                                                        _BinaryOperation, __segmented_reduce_fixed_work_group_tuning>{
+                    __init, __binary_op}(__q, __sub_group_sizes, __input, __layout, __result, __layout.__input_size,
+                                         __layout.__num_segments, __layout.__length))
+                return;
         }
 
         using _FlatKernel =
