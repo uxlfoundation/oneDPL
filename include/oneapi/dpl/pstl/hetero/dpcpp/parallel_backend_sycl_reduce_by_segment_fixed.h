@@ -279,16 +279,16 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                            const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
                            const std::uint32_t __lane = __sg.get_local_linear_id();
                            const std::uint32_t __sg_id = __sg.get_group_linear_id();
-                           const std::size_t __first =
+                           const std::size_t __first_segment =
                                (__item.get_group(0) * std::size_t(__sub_groups_per_work_group) + __sg_id) *
                                _SegmentsPerSubGroup;
 
                            // All lanes in a sub-group take the same branch before the collectives.
                            if (__sg_id >= __sub_groups_per_work_group ||
-                               __first >= std::size_t(__layout.__num_segments))
+                               __first_segment >= std::size_t(__layout.__num_segments))
                                return;
 
-                           const _Index __begin = __layout.__begin(_Index(__first));
+                           const _Index __begin = __layout.__begin(_Index(__first_segment));
                            const std::uint32_t __length = std::uint32_t(__layout.__length);
                            const std::uint32_t __span = std::uint32_t(std::min(
                                __layout.__input_size - __begin, _Index(_SegmentsPerSubGroup) * __layout.__length));
@@ -299,13 +299,14 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                                    using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
                                    constexpr std::uint32_t __vector_width = __reduce_vector_width_v<_T>;
 
-                                   __reduce_full(__sg, __sg_size, __lane, __result, __first, __length / __vector_width,
+                                   __reduce_full(__sg, __sg_size, __lane, __result, __first_segment,
+                                                 __length / __vector_width,
                                                  __reduce_vector_loader<_Acc, _T, _BinaryOperation>{
                                                      __input.begin() + __begin, this->__binary_op});
                                }
                                else
                                {
-                                   __reduce_full(__sg, __sg_size, __lane, __result, __first, __length,
+                                   __reduce_full(__sg, __sg_size, __lane, __result, __first_segment, __length,
                                                  [&](const std::uint32_t __i) -> decltype(auto) {
                                                      return __input[__begin + _Index(__i)];
                                                  });
@@ -321,7 +322,7 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                                        return __input[__begin + _Index(__offset + __i)];
                                    });
                                if (__lane == 0)
-                                   __result[__first + __offset / __length] = __acc;
+                                   __result[__first_segment + __offset / __length] = __acc;
                            }
                        });
            })
@@ -332,14 +333,14 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
     template <typename _OutRange, typename _Load>
     void
     __reduce_full(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sg_size, const std::uint32_t __lane,
-                  const _OutRange& __result, const std::size_t __first, const std::uint32_t __units,
+                  const _OutRange& __result, const std::size_t __first_segment, const std::uint32_t __units,
                   const _Load __load) const
     {
         if constexpr (_SegmentsPerSubGroup == 1)
         {
             const _Acc __acc = this->__reduce_segment_units(__sg, __sg_size, __units, __load);
             if (__lane == 0)
-                __result[__first] = __acc;
+                __result[__first_segment] = __acc;
         }
         else
         {
@@ -361,8 +362,8 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
             __acc1 = this->__reduce_active_lanes(__sg, __sg_size, __acc1, __active);
             if (__lane == 0)
             {
-                __result[__first] = __acc0;
-                __result[__first + 1] = __acc1;
+                __result[__first_segment] = __acc0;
+                __result[__first_segment + 1] = __acc1;
             }
         }
     }
@@ -444,7 +445,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         const std::size_t __max_lane_length = __small_input
                                                   ? __sub_group_sizes.first
                                                   : _Tuning::__max_lane_length_in_sub_groups * __sub_group_sizes.second;
-        const bool __by_sub_groups =
+        const bool __can_use_sub_group =
             __length <= _Tuning::__max_sub_group_length &&
             __segmented_reduce_sub_group_tuning::__has_enough_segments(__small_input, __num_segments);
         constexpr bool __vectorizable = __may_load_vectors<std::decay_t<_InRange>>();
@@ -458,7 +459,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         }
 
         // Prefer one lane per short segment unless misalignment favors the sub-group path.
-        const bool __prefer_sub_group = __by_sub_groups && __vectorizable && !__aligned &&
+        const bool __prefer_sub_group = __can_use_sub_group && __vectorizable && !__aligned &&
                                         __length >= _Tuning::__min_unaligned_sub_group_length &&
                                         __num_segments <= _Tuning::__max_unaligned_sub_group_segments;
         if (__length <= __max_lane_length && !__prefer_sub_group)
@@ -477,9 +478,9 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             return __submit(/*__by_vectors=*/std::false_type{});
         }
 
-        if (__by_sub_groups)
+        if (__can_use_sub_group)
         {
-            const bool __pairs =
+            const bool __pair_segments =
                 __num_segments >= _Tuning::__min_paired_segments_per_thread *
                                       oneapi::dpl::__internal::__device_compute_units(__q).__hw_threads;
             auto __submit = [&](auto __by_vectors, auto __segments_per_sub_group) {
@@ -490,7 +491,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                     __init, __binary_op}(__q, __sub_group_sizes, __input, __result, __layout, __by_vectors);
             };
             auto __dispatch = [&](auto __by_vectors) {
-                if (__pairs)
+                if (__pair_segments)
                     __submit(__by_vectors, std::integral_constant<std::uint32_t, 2>{});
                 else
                     __submit(__by_vectors, std::integral_constant<std::uint32_t, 1>{});
