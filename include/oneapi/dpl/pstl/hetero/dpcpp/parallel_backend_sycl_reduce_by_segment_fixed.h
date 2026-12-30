@@ -480,7 +480,8 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                     using _LaneVectorKernel = __internal::__kernel_name_provider<
                         __segmented_reduce_fixed_lane_vector_kernel<_CustomName, _Index>>;
                     __segmented_reduce_fixed_lane_submitter<_Acc, _LaneVectorKernel, _BinaryOperation>{
-                        __init, __binary_op}(__q, __sub_group_sizes, __input, __result, __layout, std::true_type{});
+                        __init, __binary_op}(__q, __sub_group_sizes, __input, __result, __layout,
+                                             /*_ByVectors=*/std::true_type{});
                     return;
                 }
             }
@@ -488,7 +489,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                 __internal::__kernel_name_provider<__segmented_reduce_fixed_lane_kernel<_CustomName, _Index>>;
 
             __segmented_reduce_fixed_lane_submitter<_Acc, _LaneKernel, _BinaryOperation>{__init, __binary_op}(
-                __q, __sub_group_sizes, __input, __result, __layout, std::false_type{});
+                __q, __sub_group_sizes, __input, __result, __layout, /*_ByVectors=*/std::false_type{});
             return;
         }
 
@@ -513,9 +514,9 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             if constexpr (__vectorizable)
             {
                 if (__aligned && __segment_bytes <= _Tuning::__max_sub_group_vector_bytes)
-                    return __dispatch(std::true_type{});
+                    return __dispatch(/*__by_vectors=*/std::true_type{});
             }
-            return __dispatch(std::false_type{});
+            return __dispatch(/*__by_vectors=*/std::false_type{});
         }
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
