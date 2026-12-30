@@ -405,12 +405,12 @@ __reduce_pair(_T1&& __a, _T2&& __b, _BinaryOperation __binary_op)
 }
 
 // Pass all four values as arguments so their loads can overlap before either pair is reduced.
-template <typename _Acc, typename _T1, typename _T2, typename _T3, typename _T4, typename _BinaryOperation>
+template <typename _Acc, typename _T, typename _BinaryOperation>
 _Acc
-__reduce_four(_T1&& __a, _T2&& __b, _T3&& __c, _T4&& __d, _BinaryOperation __binary_op)
+__reduce_four(_T&& __a, _T&& __b, _T&& __c, _T&& __d, _BinaryOperation __binary_op)
 {
-    return __reduce_pair<_Acc>(__reduce_pair<_Acc>(std::forward<_T1>(__a), std::forward<_T2>(__b), __binary_op),
-                               __reduce_pair<_Acc>(std::forward<_T3>(__c), std::forward<_T4>(__d), __binary_op),
+    return __reduce_pair<_Acc>(__reduce_pair<_Acc>(std::forward<_T>(__a), std::forward<_T>(__b), __binary_op),
+                               __reduce_pair<_Acc>(std::forward<_T>(__c), std::forward<_T>(__d), __binary_op),
                                __binary_op);
 }
 
@@ -1197,8 +1197,8 @@ class __segmented_reduce_work_group_tuning
             return false;
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
-        const std::size_t __max_input_size_beyond = __max_input_size_per_thread * __compute_units.__hw_threads;
-        if (__input_size <= __max_input_size_beyond && __num_segments <= __max_input_size_beyond)
+        const std::size_t __small_workload_limit = __max_input_size_per_thread * __compute_units.__hw_threads;
+        if (__input_size <= __small_workload_limit && __num_segments <= __small_workload_limit)
             return true;
 
         return __input_size <= __max_mid_input_size_per_thread * __compute_units.__hw_threads &&
@@ -1384,17 +1384,16 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, __longest_length, __length_cap,
-                  [&](sycl::handler& __cgh, auto __raise_flag) {
-                      oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
-                      __dpl_sycl::__local_accessor<__local_slot> __loc_slots_acc(sycl::range<1>(__max_partials), __cgh);
+            __run(__q, __range, __longest_length, __length_cap, [&](sycl::handler& __cgh, auto __guard) {
+                oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
+                __dpl_sycl::__local_accessor<__local_slot> __loc_slots_acc(sycl::range<1>(__max_partials), __cgh);
 
-                      return [=, *this](sycl::nd_item<1> __item)
-                                 [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
-                                     __reduce_segment(__item, __work_group_size, __min_sub_group_size, __input,
-                                                      __offsets, __result, __input_size, __loc_slots_acc, __raise_flag);
-                                 };
-                  });
+                return [=, *this](sycl::nd_item<1> __item)
+                           [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
+                               __reduce_segment(__item, __work_group_size, __min_sub_group_size, __input, __offsets,
+                                                __result, __input_size, __loc_slots_acc, __guard);
+                           };
+            });
     }
 
   private:
@@ -1403,8 +1402,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
     __reduce_segment(const sycl::nd_item<1> __item, const std::uint32_t __work_group_size,
                      const std::uint32_t __min_sub_group_size, const _InRange __input, const _OffsetRange __offsets,
                      const _OutRange __result, const _Size __input_size,
-                     const __dpl_sycl::__local_accessor<__local_slot> __loc_slots_acc,
-                     const _LengthGuard __raise_flag) const
+                     const __dpl_sycl::__local_accessor<__local_slot> __loc_slots_acc, const _LengthGuard __guard) const
     {
         using oneapi::dpl::__internal::__clamp_to_size_and_cast;
 
@@ -1422,10 +1420,10 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
             return;
         }
 
-        if (__raise_flag.__exceeded_by(__end - __begin))
+        if (__guard.__exceeded_by(__end - __begin))
         {
             if (__local_id == 0)
-                __raise_flag();
+                __guard();
             return;
         }
 
