@@ -444,27 +444,6 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
     }
 
   private:
-    // Both the base address and the byte stride must preserve 16-byte alignment.
-    template <typename _InRange>
-    static bool
-    __segments_aligned(const _InRange& __input, const std::size_t __length)
-    {
-        using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
-
-        return __length * sizeof(_T) % 16 == 0 && reinterpret_cast<std::uintptr_t>(__input.begin()) % 16 == 0;
-    }
-
-    template <typename _InRange>
-    static bool
-    __unaligned_by_sub_groups(const _InRange& __input, const std::size_t __length, const std::size_t __num_segments)
-    {
-        if constexpr (__may_load_vectors<_InRange>())
-            return __length >= _Tuning::__min_unaligned_sub_group_length &&
-                   __num_segments <= _Tuning::__max_unaligned_sub_group_segments &&
-                   !__segments_aligned(__input, __length);
-        return false;
-    }
-
     template <typename _KernelName, typename _PairsKernelName, bool _ByVectors, typename _InRange, typename _OutRange,
               typename _Index, typename _BinaryOperation>
     static void
@@ -502,13 +481,25 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         const bool __by_sub_groups =
             __length <= _Tuning::__max_sub_group_length &&
             __segmented_reduce_sub_group_tuning::__has_enough_segments(__small_input, __num_segments);
-        // Prefer one lane per short segment unless misalignment favors the sub-group path.
-        if (__length <= __max_lane_length &&
-            !(__by_sub_groups && __unaligned_by_sub_groups(__input, __length, __num_segments)))
+        constexpr bool __vectorizable = __may_load_vectors<std::decay_t<_InRange>>();
+        bool __aligned = false;
+        std::size_t __segment_bytes = 0;
+        if constexpr (__vectorizable)
         {
-            if constexpr (__may_load_vectors<std::decay_t<_InRange>>())
+            // Both the base address and the byte stride must preserve 16-byte alignment.
+            __segment_bytes = __length * sizeof(*__input.begin());
+            __aligned = __segment_bytes % 16 == 0 && reinterpret_cast<std::uintptr_t>(__input.begin()) % 16 == 0;
+        }
+
+        // Prefer one lane per short segment unless misalignment favors the sub-group path.
+        const bool __prefer_sub_group = __by_sub_groups && __vectorizable && !__aligned &&
+                                        __length >= _Tuning::__min_unaligned_sub_group_length &&
+                                        __num_segments <= _Tuning::__max_unaligned_sub_group_segments;
+        if (__length <= __max_lane_length && !__prefer_sub_group)
+        {
+            if constexpr (__vectorizable)
             {
-                if (__segments_aligned(__input, __length))
+                if (__aligned)
                 {
                     using _LaneVectorKernel = __internal::__kernel_name_provider<
                         __segmented_reduce_fixed_lane_vector_kernel<_CustomName, _Index>>;
@@ -530,12 +521,9 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             const bool __pairs =
                 __num_segments >= _Tuning::__min_paired_segments_per_thread *
                                       oneapi::dpl::__internal::__device_compute_units(__q).__hw_threads;
-            if constexpr (__may_load_vectors<std::decay_t<_InRange>>())
+            if constexpr (__vectorizable)
             {
-                using _T = std::remove_cv_t<std::remove_pointer_t<decltype(__input.begin())>>;
-
-                if (__segments_aligned(__input, __length) &&
-                    __length * sizeof(_T) <= _Tuning::__max_sub_group_vector_bytes)
+                if (__aligned && __segment_bytes <= _Tuning::__max_sub_group_vector_bytes)
                 {
                     __reduce_by_sub_groups<__segmented_reduce_fixed_sub_group_vector_kernel<_CustomName, _Index>,
                                            __segmented_reduce_fixed_sub_group_vector_pairs_kernel<_CustomName, _Index>,
