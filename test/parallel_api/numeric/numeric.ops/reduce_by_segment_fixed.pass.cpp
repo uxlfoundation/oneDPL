@@ -376,6 +376,8 @@ test_usm_short_segments()
                     reduce_by_segment_fixed_serial(in.begin() + first, in.begin() + first + n, m, length,
                                                    std::int64_t{5}, std::plus<std::int64_t>{}, expected.begin());
 
+                    // Changing only the tail leaves all preceding sums unchanged, masking skipped writes.
+                    q.fill(out_usm.get_data(), std::int64_t{poison}, m).wait_and_throw();
                     auto res = oneapi::dpl::experimental::reduce_by_segment(
                         policy, in_usm.get_data() + first, in_usm.get_data() + first + n, out_usm.get_data(), m,
                         length, std::int64_t{5}, std::plus<std::int64_t>{});
