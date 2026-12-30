@@ -276,8 +276,6 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                    [=, *this](sycl::nd_item<1> __item)
                        [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
                            const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
-                           const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
-                           const std::uint32_t __lane = __sg.get_local_linear_id();
                            const std::uint32_t __sg_id = __sg.get_group_linear_id();
                            const std::size_t __first_segment =
                                (__item.get_group(0) * std::size_t(__sub_groups_per_work_group) + __sg_id) *
@@ -288,6 +286,8 @@ struct __segmented_reduce_fixed_sub_group_submitter<_Acc, __internal::__optional
                                __first_segment >= std::size_t(__layout.__num_segments))
                                return;
 
+                           const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
+                           const std::uint32_t __lane = __sg.get_local_linear_id();
                            const _Index __begin = __layout.__begin(_Index(__first_segment));
                            const std::uint32_t __length = std::uint32_t(__layout.__length);
                            const std::uint32_t __span = std::uint32_t(std::min(
@@ -506,14 +506,14 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
             return __dispatch(/*__by_vectors=*/std::false_type{});
         }
 
-        const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
         const std::size_t __max_inputs_per_thread = __length <= _Tuning::__max_dense_work_group_length
                                                         ? _Tuning::__max_dense_work_group_inputs_per_thread
                                                         : _Tuning::__max_work_group_inputs_per_thread;
         if ((__small_input && _WorkGroupTuning::__is_within_small_input_segment_limit(__num_segments)) ||
             (__length <= _Tuning::__max_work_group_length &&
              _WorkGroupTuning::__has_enough_guarded_segments(__num_segments) &&
-             __input_size <= __max_inputs_per_thread * __compute_units.__hw_threads))
+             __input_size <=
+                 __max_inputs_per_thread * oneapi::dpl::__internal::__device_compute_units(__q).__hw_threads))
         {
             using _WorkGroupKernel =
                 __internal::__kernel_name_provider<__segmented_reduce_fixed_work_group_kernel<_CustomName, _Index>>;
