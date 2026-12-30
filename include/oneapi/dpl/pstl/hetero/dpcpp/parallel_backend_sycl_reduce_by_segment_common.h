@@ -377,6 +377,8 @@ class __segmented_reduce_flat_tuning
     static constexpr std::size_t __piece_store_input_size_max = std::size_t(1) << 24;
 
   public:
+    static constexpr bool __may_have_empty_segments = true;
+
     static std::size_t
     __compute_max_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
     {
@@ -706,9 +708,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                         __piece_parts<_Size> __parts(__num_segments);
 
                         // Even sub-groups with no input piece must write their share of empty segments.
-                        __write_empty_segments(__sg, __sg_size, __offsets, __result, __input_size, __num_segments,
-                                               __group_id * __work_group_size + __sg_base,
-                                               __num_work_groups * __work_group_size);
+                        if constexpr (_Tuning::__may_have_empty_segments)
+                            __write_empty_segments(__sg, __sg_size, __offsets, __result, __input_size, __num_segments,
+                                                   __group_id * __work_group_size + __sg_base,
+                                                   __num_work_groups * __work_group_size);
                         if (__piece_begin < __piece_end)
                             __reduce_piece(__sg, __sg_size, __input, __offsets, __result, __input_size, __num_segments,
                                            __piece_begin, __piece_end, __parts);
