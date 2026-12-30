@@ -435,103 +435,10 @@ struct __reduce_vector_loader
     }
 };
 
-// Only lane 0 applies init. Keep the explicit branch: in debug builds some GPU drivers
-// lose the loaded value when other lanes call the operation in a conditional expression.
-template <typename _Acc, typename _Value, typename _BinaryOperation>
-_Acc
-__reduce_init_lane(const std::uint32_t __lane, const _Acc& __init, _Value&& __value, _BinaryOperation __binary_op)
-{
-    if (__lane == 0)
-        return __reduce_pair<_Acc>(__init, std::forward<_Value>(__value), __binary_op);
-
-    return _Acc(std::forward<_Value>(__value));
-}
-
-// Every lane supplies a valid value, but only the first __active lanes contribute and only lane 0
-// receives the final result. Without a known identity, prefer constant shifts when possible
-// to avoid indirect register access.
 template <typename _Acc, typename _BinaryOperation>
-_Acc
-__reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
-                      const std::uint32_t __active, _BinaryOperation __binary_op)
+struct __segmented_reduce_submitter_base
 {
-    const std::uint32_t __lane = __sg.get_local_linear_id();
-
-    if constexpr (oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<_BinaryOperation, _Acc>::value)
-    {
-        return __dpl_sycl::__reduce_over_group(
-            __sg, __lane < __active ? __acc : sycl::known_identity_v<_BinaryOperation, _Acc>, __binary_op);
-    }
-    else
-    {
-        // __shift < __active is uniform, as the shift needs all lanes
-#pragma unroll
-        for (std::uint32_t __shift = 1; __shift < __sub_group_size; __shift *= 2)
-        {
-            if (__shift < __active)
-            {
-                _Acc __other = sycl::shift_group_left(__sg, __acc, __shift);
-                if (__lane + __shift < __active)
-                    __acc = __reduce_pair<_Acc>(std::move(__acc), std::move(__other), __binary_op);
-            }
-        }
-
-        return __acc;
-    }
-}
-
-// Batch strided loads in groups of eight, then handle the remainder in groups of four, two and one.
-template <typename _Acc, typename _Load, typename _BinaryOperation>
-_Acc
-__fold_strided(_Acc __acc, std::uint32_t __index, const std::uint32_t __end, const std::uint32_t __stride,
-               const _Load __load, _BinaryOperation __binary_op)
-{
-    auto __four = [&](const std::uint32_t __i) -> _Acc {
-        return __reduce_four<_Acc>(__load(__i), __load(__i + __stride), __load(__i + 2 * __stride),
-                                   __load(__i + 3 * __stride), __binary_op);
-    };
-
-    for (; __index + 7 * __stride < __end; __index += 8 * __stride)
-        __acc = __reduce_pair<_Acc>(std::move(__acc),
-                                    __reduce_pair<_Acc>(__four(__index), __four(__index + 4 * __stride), __binary_op),
-                                    __binary_op);
-
-    if (__index + 3 * __stride < __end)
-    {
-        __acc = __reduce_pair<_Acc>(std::move(__acc), __four(__index), __binary_op);
-        __index += 4 * __stride;
-    }
-
-    if (__index + __stride < __end)
-    {
-        __acc = __reduce_pair<_Acc>(std::move(__acc),
-                                    __reduce_pair<_Acc>(__load(__index), __load(__index + __stride), __binary_op),
-                                    __binary_op);
-        __index += 2 * __stride;
-    }
-
-    if (__index < __end)
-        __acc = __reduce_pair<_Acc>(std::move(__acc), __load(__index), __binary_op);
-
-    return __acc;
-}
-
-// Fold each lane's strided values into its initial accumulator, then combine active lanes on lane 0.
-template <typename _Acc, typename _Load, typename _BinaryOperation>
-_Acc
-__fold_reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
-                           const std::uint32_t __units, const std::uint32_t __active, const _Load __load,
-                           _BinaryOperation __binary_op)
-{
-    __acc = __fold_strided(__acc, __sg.get_local_linear_id() + __sub_group_size, __units, __sub_group_size, __load,
-                           __binary_op);
-    return __reduce_active_lanes<_Acc>(__sg, __sub_group_size, __acc, __active, __binary_op);
-}
-
-template <typename _Acc, typename _BinaryOperation>
-struct __segmented_reduce_sub_group_base
-{
-    __segmented_reduce_sub_group_base(const _Acc& __value, const _BinaryOperation& __op)
+    __segmented_reduce_submitter_base(const _Acc& __value, const _BinaryOperation& __op)
         : __init(__value), __binary_op(__op)
     {
     }
@@ -540,6 +447,96 @@ struct __segmented_reduce_sub_group_base
     _Acc __init;
     mutable _BinaryOperation __binary_op;
 
+    // Only lane 0 applies init. Keep the explicit branch: in debug builds some GPU drivers
+    // lose the loaded value when other lanes call the operation in a conditional expression.
+    template <typename _Value>
+    _Acc
+    __reduce_init_lane(const std::uint32_t __lane, _Value&& __value) const
+    {
+        if (__lane == 0)
+            return __reduce_pair<_Acc>(__init, std::forward<_Value>(__value), __binary_op);
+
+        return _Acc(std::forward<_Value>(__value));
+    }
+
+    // Every lane supplies a valid value, but only the first __active lanes contribute and only lane 0
+    // receives the final result. Without a known identity, prefer constant shifts when possible
+    // to avoid indirect register access.
+    _Acc
+    __reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
+                          const std::uint32_t __active) const
+    {
+        const std::uint32_t __lane = __sg.get_local_linear_id();
+
+        if constexpr (oneapi::dpl::unseq_backend::__can_use_group_reduce_scan<_BinaryOperation, _Acc>::value)
+        {
+            return __dpl_sycl::__reduce_over_group(
+                __sg, __lane < __active ? __acc : sycl::known_identity_v<_BinaryOperation, _Acc>, __binary_op);
+        }
+        else
+        {
+            // __shift < __active is uniform, as the shift needs all lanes
+#pragma unroll
+            for (std::uint32_t __shift = 1; __shift < __sub_group_size; __shift *= 2)
+            {
+                if (__shift < __active)
+                {
+                    _Acc __other = sycl::shift_group_left(__sg, __acc, __shift);
+                    if (__lane + __shift < __active)
+                        __acc = __reduce_pair<_Acc>(std::move(__acc), std::move(__other), __binary_op);
+                }
+            }
+
+            return __acc;
+        }
+    }
+
+    // Batch strided loads in groups of eight, then handle the remainder in groups of four, two and one.
+    template <typename _Load>
+    _Acc
+    __fold_strided(_Acc __acc, std::uint32_t __index, const std::uint32_t __end, const std::uint32_t __stride,
+                   const _Load __load) const
+    {
+        auto __four = [&](const std::uint32_t __i) -> _Acc {
+            return __reduce_four<_Acc>(__load(__i), __load(__i + __stride), __load(__i + 2 * __stride),
+                                       __load(__i + 3 * __stride), __binary_op);
+        };
+
+        for (; __index + 7 * __stride < __end; __index += 8 * __stride)
+            __acc = __reduce_pair<_Acc>(
+                std::move(__acc), __reduce_pair<_Acc>(__four(__index), __four(__index + 4 * __stride), __binary_op),
+                __binary_op);
+
+        if (__index + 3 * __stride < __end)
+        {
+            __acc = __reduce_pair<_Acc>(std::move(__acc), __four(__index), __binary_op);
+            __index += 4 * __stride;
+        }
+
+        if (__index + __stride < __end)
+        {
+            __acc = __reduce_pair<_Acc>(std::move(__acc),
+                                        __reduce_pair<_Acc>(__load(__index), __load(__index + __stride), __binary_op),
+                                        __binary_op);
+            __index += 2 * __stride;
+        }
+
+        if (__index < __end)
+            __acc = __reduce_pair<_Acc>(std::move(__acc), __load(__index), __binary_op);
+
+        return __acc;
+    }
+
+    // Fold each lane's strided values into its initial accumulator, then combine active lanes on lane 0.
+    template <typename _Load>
+    _Acc
+    __fold_reduce_active_lanes(const __dpl_sycl::__sub_group __sg, const std::uint32_t __sub_group_size, _Acc __acc,
+                               const std::uint32_t __units, const _Load __load) const
+    {
+        __acc = __fold_strided(__acc, __sg.get_local_linear_id() + __sub_group_size, __units, __sub_group_size, __load);
+        return __reduce_active_lanes(__sg, __sub_group_size, __acc, std::min(__units, __sub_group_size));
+    }
+
     // Only lane 0 includes init. Inactive lanes load unit 0 to stay in bounds but do not contribute.
     template <typename _Load>
     _Acc
@@ -547,9 +544,8 @@ struct __segmented_reduce_sub_group_base
                            const std::uint32_t __units, const _Load __load) const
     {
         const std::uint32_t __lane = __sg.get_local_linear_id();
-        _Acc __acc = __reduce_init_lane(__lane, __init, __load(__lane < __units ? __lane : 0), __binary_op);
-        return __fold_reduce_active_lanes(__sg, __sg_size, __acc, __units, std::min(__units, __sg_size), __load,
-                                          __binary_op);
+        _Acc __acc = __reduce_init_lane(__lane, __load(__lane < __units ? __lane : 0));
+        return __fold_reduce_active_lanes(__sg, __sg_size, __acc, __units, __load);
     }
 };
 
@@ -559,9 +555,9 @@ struct __segmented_reduce_flat_submitter;
 template <typename _Acc, typename... _Name, typename... _TailName, typename _BinaryOperation, typename _Tuning>
 struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                          __internal::__optional_kernel_name<_TailName...>, _BinaryOperation, _Tuning>
+    : private __segmented_reduce_submitter_base<_Acc, _BinaryOperation>
 {
-    _Acc __init;
-    mutable _BinaryOperation __binary_op;
+    using __segmented_reduce_submitter_base<_Acc, _BinaryOperation>::__segmented_reduce_submitter_base;
 
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     void
@@ -792,21 +788,21 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                 __active = std::min(__sub_group_size, __num_vectors);
 
                 const __reduce_vector_loader<_Acc, _T, _BinaryOperation> __load_vector{__piece_data + __aligned_first,
-                                                                                       __binary_op};
+                                                                                       this->__binary_op};
 
                 if (__lane < __active)
                 {
-                    __acc.__setup(__fold_strided(__load_vector(__lane), __lane + __active, __num_vectors, __active,
-                                                 __load_vector, __binary_op));
+                    __acc.__setup(this->__fold_strided(__load_vector(__lane), __lane + __active, __num_vectors,
+                                                       __active, __load_vector));
                 }
 
                 if (__lane == 0)
                 {
                     for (std::uint32_t __i = __first_in_piece; __i < __aligned_first; ++__i)
-                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
+                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], this->__binary_op);
                     for (std::uint32_t __i = __aligned_first + __vector_width * __num_vectors; __i < __last_in_piece;
                          ++__i)
-                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], __binary_op);
+                        __acc.__v = __reduce_pair<_Acc>(std::move(__acc.__v), __piece_data[__i], this->__binary_op);
                 }
             }
         }
@@ -815,24 +811,23 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         {
             const std::uint32_t __i = __first_in_piece + __lane;
 
-            __acc.__setup(__fold_strided(
+            __acc.__setup(this->__fold_strided(
                 __reduce_pair<_Acc>(__element(__input, __piece_begin, __i),
-                                    __element(__input, __piece_begin, __i + __active), __binary_op),
+                                    __element(__input, __piece_begin, __i + __active), this->__binary_op),
                 __i + 2 * __active, __last_in_piece, __active,
-                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); },
-                __binary_op));
+                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); }));
         }
 
         if (__lane >= __active)
-            __acc.__setup(__init);
+            __acc.__setup(this->__init);
 
         if (__active > 0)
-            __acc.__v = __reduce_active_lanes<_Acc>(__sg, __sub_group_size, __acc.__v, __active, __binary_op);
+            __acc.__v = this->__reduce_active_lanes(__sg, __sub_group_size, __acc.__v, __active);
 
         // A singleton has no active lanes. Apply init only at the segment start.
         const _Acc __total = __active > 0 ? __acc.__v : _Acc(__element(__input, __piece_begin, __first_in_piece));
 
-        return __starts_in_piece ? __reduce_pair<_Acc>(__init, __total, __binary_op) : __total;
+        return __starts_in_piece ? __reduce_pair<_Acc>(this->__init, __total, this->__binary_op) : __total;
     }
 
     // Process a run of tiny segments, one per lane. Count empty and reversed segments in the run
@@ -870,11 +865,11 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             const std::uint32_t __begin_in_piece = std::uint32_t(__lane_begin - __piece_begin);
             const std::uint32_t __end_in_piece = std::uint32_t(__lane_end - __piece_begin);
 
-            __result[__lane_segment] = __fold_strided(
-                __reduce_pair<_Acc>(__init, __element(__input, __piece_begin, __begin_in_piece), __binary_op),
+            __result[__lane_segment] = this->__fold_strided(
+                __reduce_pair<_Acc>(this->__init, __element(__input, __piece_begin, __begin_in_piece),
+                                    this->__binary_op),
                 __begin_in_piece + 1, __end_in_piece, 1,
-                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); },
-                __binary_op);
+                [&](const std::uint32_t __j) -> decltype(auto) { return __element(__input, __piece_begin, __j); });
         }
 
         __run.__end = __dpl_sycl::__select_from_group(__sg, __lane_end, __run.__count - 1);
@@ -932,7 +927,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
              __segment += _Size(__sub_group_size))
             if (__clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size) >=
                 __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size))
-                __result[__segment] = __init;
+                __result[__segment] = this->__init;
     }
 
     // Write complete segments directly. A segment that starts before the piece contributes a head;
@@ -1076,7 +1071,7 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             {
                 __state = __loc_pieces_acc[__piece].__head_state;
                 if (__state != __head_state_t::__none)
-                    __acc = __reduce_pair<_Acc>(std::move(__acc), __loc_pieces_acc[__piece].__head, __binary_op);
+                    __acc = __reduce_pair<_Acc>(std::move(__acc), __loc_pieces_acc[__piece].__head, this->__binary_op);
             }
             return __state;
         };
@@ -1134,13 +1129,12 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
         // Each head is already an accumulator, so one suffices to seed a lane.
         const _Acc* __first_head = __heads + (__unit + 1);
 
-        _Acc __acc = __fold_reduce_active_lanes(
+        _Acc __acc = this->__fold_reduce_active_lanes(
             __sg, __sub_group_size, __lane < __num_heads ? __first_head[__lane] : __tail, __num_heads,
-            std::min(__num_heads, __sub_group_size),
-            [&](const std::uint32_t __head_index) -> _Acc { return __first_head[__head_index]; }, __binary_op);
+            [&](const std::uint32_t __head_index) -> _Acc { return __first_head[__head_index]; });
 
         if (__lane == 0)
-            __result[__tail_segment.__index] = __reduce_pair<_Acc>(__tail, __acc, __binary_op);
+            __result[__tail_segment.__index] = __reduce_pair<_Acc>(__tail, __acc, this->__binary_op);
     }
 };
 
@@ -1342,6 +1336,7 @@ template <typename _Acc, typename... _Name, typename... _CappedName, typename _B
 struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kernel_name<_Name...>,
                                                __internal::__optional_kernel_name<_CappedName...>, _BinaryOperation,
                                                _Tuning>
+    : private __segmented_reduce_submitter_base<_Acc, _BinaryOperation>
 {
   private:
     // Slot 0 also holds the active sub-group count when the sub-group size is determined at run time.
@@ -1355,8 +1350,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
   public:
     static_assert(std::is_arithmetic_v<_Acc>, "the work-group per segment path takes arithmetic accumulators only");
 
-    _Acc __init;
-    mutable _BinaryOperation __binary_op;
+    using __segmented_reduce_submitter_base<_Acc, _BinaryOperation>::__segmented_reduce_submitter_base;
 
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
@@ -1408,7 +1402,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
         if (__begin >= __end)
         {
             if (__local_id == 0)
-                __result[__segment] = __init;
+                __result[__segment] = this->__init;
             return;
         }
 
@@ -1422,15 +1416,15 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
         // Inactive work-items load the first element to stay in bounds.
         const std::uint32_t __length = __end - __begin;
         const std::uint32_t __load_index = __local_id < __length ? __local_id : 0;
-        _Acc __acc = __reduce_init_lane(__local_id, __init, __input[__begin + __load_index], __binary_op);
+        _Acc __acc = this->__reduce_init_lane(__local_id, __input[__begin + __load_index]);
         if (__length > 2 * __work_group_size)
-            __acc = __fold_strided(
-                __acc, __local_id + __work_group_size, __length, __work_group_size,
-                [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; }, __binary_op);
+            __acc =
+                this->__fold_strided(__acc, __local_id + __work_group_size, __length, __work_group_size,
+                                     [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; });
         // Up to twice the work-group size, one extra step per work-item suffices and is cheaper than a fold.
         else if (__local_id + __work_group_size < __length)
-            __acc =
-                __reduce_pair<_Acc>(std::move(__acc), __input[__begin + __local_id + __work_group_size], __binary_op);
+            __acc = __reduce_pair<_Acc>(std::move(__acc), __input[__begin + __local_id + __work_group_size],
+                                        this->__binary_op);
 
         const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
         const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
@@ -1438,7 +1432,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
         const std::uint32_t __items = std::min(__length, __work_group_size);
         const std::uint32_t __sg_first = __get_sub_group_base(__item);
         const std::uint32_t __active = __items > __sg_first ? std::min(__sg_size, __items - __sg_first) : 0;
-        __acc = __reduce_active_lanes<_Acc>(__sg, __sg_size, __acc, __active, __binary_op);
+        __acc = this->__reduce_active_lanes(__sg, __sg_size, __acc, __active);
 
         // Skip the barrier if all active work-items fit in the first sub-group. Use the minimum
         // supported size when the actual size is unknown so every work-item makes the same decision.
@@ -1467,10 +1461,10 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
                         ? oneapi::dpl::__internal::__dpl_ceiling_div(__items, __known_sub_group_size)
                         : __loc_slots_acc[0].__num_active_sub_groups;
                 // Fold partials in strides of the sub-group size. Inactive lanes safely read slot 0.
-                __acc = __fold_reduce_active_lanes(
+                __acc = this->__fold_reduce_active_lanes(
                     __sg, __sg_size, __loc_slots_acc[__lane < __num_active_sub_groups ? __lane : 0].__partial,
-                    __num_active_sub_groups, std::min(__num_active_sub_groups, __sg_size),
-                    [&](const std::uint32_t __i) -> _Acc { return __loc_slots_acc[__i].__partial; }, __binary_op);
+                    __num_active_sub_groups,
+                    [&](const std::uint32_t __i) -> _Acc { return __loc_slots_acc[__i].__partial; });
             }
         }
 
