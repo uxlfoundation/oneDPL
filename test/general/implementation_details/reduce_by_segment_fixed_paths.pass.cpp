@@ -133,11 +133,11 @@ struct __segmented_reduce_flat_submitter<int, __internal::__optional_kernel_name
 
 void
 check_paths(std::size_t length, std::size_t segments, std::size_t shift, const std::vector<path>& expected_paths,
-            const char* message)
+            const char* message, std::size_t cut = 1)
 {
     auto policy = TestUtils::get_dpcpp_test_policy<0, traced_plus>();
     sycl::queue q = policy.queue();
-    const std::size_t n = length * segments - 1;
+    const std::size_t n = length * segments - cut;
     const std::size_t count = segments + 1;
     constexpr int init = 5;
     constexpr int poison = -1;
@@ -188,9 +188,12 @@ test_fixed_paths(const sycl::queue& q, std::size_t min_width, std::size_t max_wi
     }
     if (max_width < 128)
     {
-        const std::size_t odd_count = std::max<std::size_t>(1024, pair_threshold) + 1;
-        check_paths(256, odd_count, 0, {vectors ? path::vector_paired : path::paired}, "aligned paired sub-group");
-        check_paths(256, odd_count, 1, {path::paired}, "shifted paired sub-group");
+        const std::size_t even_count = std::max<std::size_t>(1024, pair_threshold);
+        const path aligned = vectors ? path::vector_paired : path::paired;
+        check_paths(256, even_count + 1, 0, {aligned}, "aligned paired sub-group");
+        check_paths(256, even_count + 1, 1, {path::paired}, "shifted paired sub-group");
+        check_paths(256, even_count, 0, {aligned}, "aligned pair with singleton second segment", /*cut=*/255);
+        check_paths(256, even_count, 1, {path::paired}, "shifted pair with singleton second segment", /*cut=*/255);
     }
 
     // At cap + 1 only the first segment exceeds the cap; the truncated second segment still fits.
