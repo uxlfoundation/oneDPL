@@ -335,8 +335,8 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
         const bool __is_gpu = __device.is_gpu();
 
         using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
-        if (__try_reduce_on_gpu<_CustomName>(__q, __is_gpu, __input, __offsets, __result, __input_size, __num_segments,
-                                             __init, __binary_op))
+        if (__is_gpu && __try_reduce_on_gpu<_CustomName>(__q, __input, __offsets, __result, __input_size,
+                                                         __num_segments, __init, __binary_op))
             return;
 
         _Size __short_segment_max = _ChunkTuning::__short_segment_max(__is_gpu);
@@ -378,16 +378,15 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
     template <typename _CustomName, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size,
               typename _BinaryOperation>
     static bool
-    __try_reduce_on_gpu(sycl::queue& __q, const bool __is_gpu, _InRange& __input, _OffsetRange& __offsets,
-                        _OutRange& __result, const _Size __input_size, const _Size __num_segments, const _Acc& __init,
+    __try_reduce_on_gpu(sycl::queue& __q, _InRange& __input, _OffsetRange& __offsets, _OutRange& __result,
+                        const _Size __input_size, const _Size __num_segments, const _Acc& __init,
                         _BinaryOperation __binary_op)
     {
         if constexpr (__can_use_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
                                       _BinaryOperation>)
         {
             const __segmented_reduce_sub_group_sizes __sub_group_sizes =
-                __is_gpu ? oneapi::dpl::__internal::__min_max_sub_group_size(__q)
-                         : __segmented_reduce_sub_group_sizes(0, 0);
+                oneapi::dpl::__internal::__min_max_sub_group_size(__q);
             const std::uint32_t __max_sub_group_size = __sub_group_sizes.second;
             if (__max_sub_group_size != 0)
             {
