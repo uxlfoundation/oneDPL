@@ -386,12 +386,9 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         assert(__input_size > 0 && __num_segments > 0 && __length > 0 && __length <= __input_size);
 
         // Round up without adding __length - 1 to __input_size, which could overflow.
-        const _Size __num_nonempty_segments =
-            std::min(__num_segments, __input_size / __length + _Size(__input_size % __length != 0));
-        // Clip the last segment before adding its length to avoid overflow and exclude any unused suffix.
-        const _Size __last_begin = (__num_nonempty_segments - 1) * __length;
-        const __segmented_reduce_fixed_layout<_Size> __layout{
-            __last_begin + std::min(__length, __input_size - __last_begin), __length, __num_nonempty_segments};
+        const _Size __available_segments =
+            __length == 1 ? __input_size : __input_size / __length + _Size(__input_size % __length != 0);
+        const _Size __num_nonempty_segments = std::min(__num_segments, __available_segments);
 
         if (__num_nonempty_segments < __num_segments)
             __parallel_reduce_by_segment_fill(
@@ -411,6 +408,11 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
                 .wait_and_throw();
             return;
         }
+
+        // Clip the last segment before adding its length to avoid overflow and exclude any unused suffix.
+        const _Size __last_begin = (__num_nonempty_segments - 1) * __length;
+        const __segmented_reduce_fixed_layout<_Size> __layout{
+            __last_begin + std::min(__length, __input_size - __last_begin), __length, __num_nonempty_segments};
 
         sycl::queue __q = __exec.queue();
         const bool __is_gpu = __q.get_device().is_gpu();
