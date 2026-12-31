@@ -61,10 +61,10 @@ __pattern_exclusive_scan_by_segment(_Tag, Policy&& policy, InputIterator1 first1
         return result + 1;
     }
 
-    using OutputType = typename std::iterator_traits<OutputIterator>::value_type;
+    using ValueType = typename std::iterator_traits<InputIterator2>::value_type;
     using FlagType = unsigned int;
-
-    InputIterator2 last2 = first2 + n;
+    using ScanFun = oneapi::dpl::__internal::__segmented_exclusive_scan_fun<ValueType, T, FlagType, Operator>;
+    using PartialResult = typename ScanFun::__partial_result_t;
 
     // compute head flags
     oneapi::dpl::__par_backend::__buffer<FlagType> _flags(n);
@@ -74,20 +74,20 @@ __pattern_exclusive_scan_by_segment(_Tag, Policy&& policy, InputIterator1 first1
     oneapi::dpl::transform(policy, first1, last1 - 1, first1 + 1, _flags.get() + 1,
                            oneapi::dpl::__internal::__not_pred<BinaryPredicate>(binary_pred));
 
-    // shift input one to the right and initialize segments with init
-    oneapi::dpl::__par_backend::__buffer<OutputType> _temp(n);
-    auto temp = _temp.get();
+    // the partial results of the values but the last one, of the type of init: at the head of a segment it is the
+    // operation on init and the value, then the operation on the partial result and the next value
+    oneapi::dpl::__par_backend::__buffer<T> _partial(n - 1);
 
-    temp[0] = init;
+    oneapi::dpl::inclusive_scan(policy, make_zip_iterator(first2, _flags.get()),
+                                make_zip_iterator(first2, _flags.get()) + (n - 1),
+                                make_zip_iterator(_partial.get(), oneapi::dpl::discard_iterator()),
+                                ScanFun{binary_op, init}, PartialResult(init, FlagType{0}));
 
-    oneapi::dpl::transform(policy, first2, last2 - 1, _flags.get() + 1, _temp.get() + 1,
+    // the result at the head of a segment is init, otherwise the partial result of the values before it
+    *result = init;
+    oneapi::dpl::transform(
+        std::forward<Policy>(policy), _partial.get(), _partial.get() + (n - 1), _flags.get() + 1, result + 1,
         oneapi::dpl::__internal::__replace_if_fun<T, std::negate<FlagType>>{std::negate<FlagType>{}, init});
-
-    // scan key-flag tuples
-    oneapi::dpl::inclusive_scan(
-        std::forward<Policy>(policy), make_zip_iterator(_temp.get(), _flags.get()),
-        make_zip_iterator(_temp.get(), _flags.get()) + n, make_zip_iterator(result, _flags.get()),
-        oneapi::dpl::__internal::__segmented_scan_fun<OutputType, FlagType, Operator>{binary_op});
     return result + n;
 }
 

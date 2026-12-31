@@ -23,6 +23,11 @@
 #include "support/utils_invoke.h" // CLONE_TEST_POLICY_IDX
 #include "support/scan_serial_impl.h"
 
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <vector>
+
 #if TEST_DPCPP_BACKEND_PRESENT
 #include "support/utils_sycl.h"
 #include "support/sycl_alloc_utils.h"
@@ -287,6 +292,80 @@ test_int_values_double_results()
 #endif // TEST_DPCPP_BACKEND_PRESENT
 }
 
+// A value whose conversion to the type of init loses the quantity that its operator+ takes into account
+struct LossyValue
+{
+    std::int32_t price;
+    std::int32_t qty;
+    operator std::int64_t() const { return price; }
+};
+
+std::int64_t
+operator+(std::int64_t a, const LossyValue& b)
+{
+    return a + std::int64_t(b.price) * b.qty;
+}
+
+std::int64_t
+operator+(const LossyValue& a, std::int64_t b)
+{
+    return std::int64_t(a.price) * a.qty + b;
+}
+
+std::int64_t
+operator+(const LossyValue& a, const LossyValue& b)
+{
+    return std::int64_t(a.price) * a.qty + std::int64_t(b.price) * b.qty;
+}
+
+// exclusive_scan_by_segment with a host policy accumulates in the type of init and passes the values to the operation
+// as they are, as exclusive_scan does
+template <typename Out, typename Policy, typename Value, typename T, typename BinaryOp>
+void
+check_init_type(Policy&& exec, const std::vector<int>& keys, const std::vector<Value>& vals, T init, BinaryOp binary_op,
+                const char* msg)
+{
+    const std::size_t n = keys.size();
+    std::vector<Out> expected(n);
+    T sum = init;
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        if (i > 0 && keys[i] != keys[i - 1])
+            sum = init;
+        expected[i] = sum;
+        sum = binary_op(sum, vals[i]);
+    }
+
+    std::vector<Out> out(n);
+    oneapi::dpl::exclusive_scan_by_segment(std::forward<Policy>(exec), keys.begin(), keys.end(), vals.begin(), out.begin(),
+                                           init, std::equal_to<>(), binary_op);
+    EXPECT_EQ_N(expected.begin(), out.begin(), n, msg);
+}
+
+template <typename Policy>
+void
+test_init_type(Policy&& exec)
+{
+    for (std::size_t n : {1, 2, 3, 10, 100, 1000, 100000})
+    {
+        // segments of 1, 3, 5, ... elements
+        std::vector<int> keys(n);
+        for (std::size_t i = 0; i < n; ++i)
+            keys[i] = int(std::sqrt(double(i)));
+
+        std::vector<LossyValue> items(n);
+        for (std::size_t i = 0; i < n; ++i)
+            items[i] = LossyValue{std::int32_t(i % 7 + 1), std::int32_t(i % 3 + 2)};
+        check_init_type<std::int64_t>(exec, keys, items, std::int64_t{5}, std::plus<>(),
+                                      "wrong result from exclusive_scan_by_segment with values of a class type");
+
+        // the partial sums are of double, the type of init, not of the output type
+        std::vector<double> halves(n, 0.5);
+        check_init_type<int>(exec, keys, halves, 0.25, std::plus<>(),
+                             "wrong result from exclusive_scan_by_segment with init of a wider type than the output");
+    }
+}
+
 int
 main()
 {
@@ -333,6 +412,11 @@ main()
     }
 
     test_int_values_double_results();
+
+    test_init_type(oneapi::dpl::execution::seq);
+    test_init_type(oneapi::dpl::execution::unseq);
+    test_init_type(oneapi::dpl::execution::par);
+    test_init_type(oneapi::dpl::execution::par_unseq);
 
     return TestUtils::done();
 }
