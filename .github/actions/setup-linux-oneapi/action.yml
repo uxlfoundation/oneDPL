@@ -24,12 +24,16 @@ inputs:
     description: Install Intel® oneAPI DPC++/C++ Compiler
     required: false
     default: 'false'
+  dev_utilities:
+    description: Install the oneAPI developer utilities (dpc_common.hpp, which some examples include)
+    required: false
+    default: 'false'
 
 runs:
   using: composite
   steps:
     - name: Set up Intel APT repository
-      if: inputs.tbb == 'true' || inputs.compiler == 'true'
+      if: inputs.tbb == 'true' || inputs.compiler == 'true' || inputs.dev_utilities == 'true'
       shell: bash
       run: |
         # https://www.intel.com/content/www/us/en/docs/oneapi/installation-guide-linux/2024-0/apt.html
@@ -65,3 +69,9 @@ runs:
         sudo apt-get install intel-oneapi-compiler-dpcpp-cpp -y
         # Avoid accidental use of a released version, keeping libpstloffload.so.
         sudo rm -rf "${LINUX_ONEAPI_PATH:?}/dpl/latest/include"
+    - name: Install oneAPI developer utilities
+      if: inputs.dev_utilities == 'true'
+      shell: bash
+      run: |
+        # The compiler package does not always bring this one in as a dependency
+        sudo apt-get install intel-oneapi-dev-utilities -y
