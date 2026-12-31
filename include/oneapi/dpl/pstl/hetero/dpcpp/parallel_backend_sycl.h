@@ -1418,13 +1418,13 @@ __parallel_find_or(oneapi::dpl::__internal::__device_backend_tag, _ExecutionPoli
 
     _PRINT_INFO_IN_DEBUG_MODE(__q_local, __wgroup_size);
 
+    const auto __pred = oneapi::dpl::__par_backend_hetero::__early_exit_find_or<_Brick, __vector_size>{__f};
+
     _AtomicType __result;
     if (__n_groups == 1)
     {
         // We shouldn't have any restrictions for _AtomicType type here
         // because we have a single work-group and we don't need to use atomics for inter-work-group communication.
-
-        const auto __pred = oneapi::dpl::__par_backend_hetero::__early_exit_find_or<_Brick, 1>{__f};
 
         using __find_or_one_wg_kernel_name =
             oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<__find_or_kernel_one_wg<_CustomName>>;
@@ -1445,8 +1445,6 @@ __parallel_find_or(oneapi::dpl::__internal::__device_backend_tag, _ExecutionPoli
 
         using __find_or_kernel_name =
             oneapi::dpl::__par_backend_hetero::__internal::__kernel_name_provider<__find_or_kernel<_CustomName>>;
-
-        const auto __pred = oneapi::dpl::__par_backend_hetero::__early_exit_find_or<_Brick, __vector_size>{__f};
 
         // Multiple WG implementation
         __result =
