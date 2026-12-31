@@ -171,9 +171,6 @@ struct __segmented_reduce_chunk_brick
                const _Offsets __offsets, const typename __block_storage<_Acc, 0>::__view __chunk_partials,
                const _Input __input) const
     {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-        using oneapi::dpl::__internal::__serial_accumulate;
-
         const _Size __chunk_idx = __idx;
         if (__chunk_idx >= __chunk_ends[__num_segments - 1])
             return;
@@ -183,8 +180,10 @@ struct __segmented_reduce_chunk_brick
             __chunk_ends, _Size{0}, __num_segments - 1, &__chunk_idx, std::less<>{}, oneapi::dpl::identity{},
             oneapi::dpl::identity{});
         const _Size __segment_first_chunk = __segment_idx == 0 ? _Size{0} : __chunk_ends[__segment_idx - 1];
-        const _Size __segment_begin = __clamp_to_size_and_cast<_Size>(__offsets[__segment_idx], __input_size);
-        const _Size __segment_end = __clamp_to_size_and_cast<_Size>(__offsets[__segment_idx + 1], __input_size);
+        const _Size __segment_begin =
+            oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment_idx], __input_size);
+        const _Size __segment_end =
+            oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment_idx + 1], __input_size);
 
         // First chunk length: the remainder after the full chunks, in [1, __chunk_size]
         const _Size __first_chunk_length = (__segment_end - __segment_begin) -
@@ -207,8 +206,8 @@ struct __segmented_reduce_chunk_brick
             __start = oneapi::dpl::__internal::__invoke_binary_op<_Acc>(__binary_op, __input[__chunk_begin],
                                                                         __input[__chunk_begin + 1]);
 
-        __chunk_partials[__idx] = __serial_accumulate<_Acc>(__input, __chunk_begin + (__is_first_chunk ? 0 : 2),
-                                                            __chunk_end, std::move(__start), __binary_op);
+        __chunk_partials[__idx] = oneapi::dpl::__internal::__serial_accumulate<_Acc>(
+            __input, __chunk_begin + (__is_first_chunk ? 0 : 2), __chunk_end, std::move(__start), __binary_op);
     }
 };
 
@@ -229,16 +228,14 @@ struct __segmented_reduce_combine_brick
     operator()(_IsFull, const std::size_t __idx, _Params, const typename __block_storage<_Size, 0>::__view __chunk_ends,
                const typename __block_storage<_Acc, 0>::__view __chunk_partials, const _Result __result) const
     {
-        using oneapi::dpl::__internal::__serial_accumulate;
-
         const _Size __first_chunk = __idx == 0 ? _Size{0} : __chunk_ends[__idx - 1];
 
         // Unsorted offsets can exceed the allocation bound; results are unspecified in that case.
         const _Size __last_chunk = std::min(__chunk_ends[__idx], __max_chunks);
         if (__first_chunk < __last_chunk)
-            __result[__idx] =
-                __serial_accumulate<_Acc>(__chunk_partials, std::size_t(__first_chunk) + 1, std::size_t(__last_chunk),
-                                          __chunk_partials[__first_chunk], __binary_op);
+            __result[__idx] = oneapi::dpl::__internal::__serial_accumulate<_Acc>(
+                __chunk_partials, std::size_t(__first_chunk) + 1, std::size_t(__last_chunk),
+                __chunk_partials[__first_chunk], __binary_op);
         else if (__write_empty)
             __result[__idx] = __init;
     }
@@ -844,8 +841,6 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                       const _Size __num_segments, const _Size __first_segment, const _Size __first_begin,
                       const _Size __piece_begin, const _Size __piece_end) const
     {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-
         const std::uint32_t __lane = __sg.get_local_linear_id();
         const _Size __lane_segment = __first_segment + _Size(__lane);
         _Size __lane_begin = __first_begin;
@@ -854,8 +849,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
         if (__lane_segment < __num_segments)
         {
-            __lane_begin = __clamp_to_size_and_cast<_Size>(__offsets[__lane_segment], __input_size);
-            __lane_end = __clamp_to_size_and_cast<_Size>(__offsets[__lane_segment + 1], __input_size);
+            __lane_begin =
+                oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__lane_segment], __input_size);
+            __lane_end =
+                oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__lane_segment + 1], __input_size);
             __in_run = _Tuning::__is_tiny_segment(__lane_begin, __lane_end, __piece_begin, __piece_end);
         }
 
@@ -887,12 +884,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     __skip_empty_run(const __dpl_sycl::__sub_group __sg, const _OffsetRange __offsets, const _Size __input_size,
                      const _Size __num_segments, const _Size __first_segment, const _Size __begin)
     {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-
         // Most runs are short. Search 32 offsets, then 1024, then the rest to avoid touching distant
         // cache lines and pages. The first greater offset ends the next non-empty segment.
         const auto __in_run = [&](const _Size __i) -> bool {
-            return __clamp_to_size_and_cast<_Size>(__offsets[__i], __input_size) <= __begin;
+            return oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__i], __input_size) <= __begin;
         };
         _Size __window_begin = __first_segment;
         _Size __after_run = __first_segment;
@@ -920,8 +915,6 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                            const _Size __num_segments, const std::uint32_t __first_item,
                            const std::uint32_t __num_items) const
     {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-
         const _Size __per_item = oneapi::dpl::__internal::__dpl_ceiling_div(__num_segments, _Size(__num_items));
 
         // At most __num_segments + __num_items: no overflow
@@ -930,8 +923,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
 
         for (_Size __segment = __first_segment + _Size(__sg.get_local_linear_id()); __segment < __last_segment;
              __segment += _Size(__sub_group_size))
-            if (__clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size) >=
-                __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size))
+            if (oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size) >=
+                oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size))
                 __result[__segment] = this->__init;
     }
 
@@ -986,8 +979,6 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                    const _Size __num_segments, const _Size __piece_begin, const _Size __piece_end,
                    __piece_parts<_Size>& __parts) const
     {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-
         // The last segment beginning before the piece, 0 for the first piece
         _Size __segment = 0;
         if constexpr (_Tuning::__fixed_length)
@@ -996,16 +987,17 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
             __segment = std::max<_Size>(0, __group_lower_bound<__segmented_reduce_known_sub_group_size()>(
                                                __sg, _Size{0}, __num_segments,
                                                [&](const _Size __i) -> bool {
-                                                   return __clamp_to_size_and_cast<_Size>(__offsets[__i],
-                                                                                          __input_size) < __piece_begin;
+                                                   return oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(
+                                                              __offsets[__i], __input_size) < __piece_begin;
                                                }) -
                                                1);
 
         // Reuse each segment's end as the next segment's start.
-        _Size __begin = __clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size);
+        _Size __begin = oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size);
         for (; __segment < __num_segments && __begin < __piece_end; ++__segment)
         {
-            const _Size __end = __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size);
+            const _Size __end =
+                oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size);
             if (_Tuning::__is_tiny_segment(__begin, __end, __piece_begin, __piece_end))
             {
                 const __tiny_run<_Size> __run =
@@ -1411,13 +1403,13 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
                      const _OutRange __result, const _Size __input_size,
                      const __dpl_sycl::__local_accessor<__local_slot> __loc_slots_acc, const _LengthGuard __guard) const
     {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-
         const std::uint32_t __segment = __item.get_group(0);
         const std::uint32_t __local_id = __item.get_local_id(0);
 
-        const _Size __begin = __clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size);
-        const _Size __end = __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size);
+        const _Size __begin =
+            oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size);
+        const _Size __end =
+            oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size);
 
         // Both early exits are uniform across the work-group, so no lane misses the barrier.
         if (__begin >= __end)
@@ -1580,10 +1572,10 @@ class __segmented_reduce_base
         _Size
         operator()(const _Bounds& __bounds) const
         {
-            using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-
-            const _Size __begin = __clamp_to_size_and_cast<_Size>(std::get<0>(__bounds), __input_size);
-            const _Size __end = __clamp_to_size_and_cast<_Size>(std::get<1>(__bounds), __input_size);
+            const _Size __begin =
+                oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(std::get<0>(__bounds), __input_size);
+            const _Size __end =
+                oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(std::get<1>(__bounds), __input_size);
 
             // A reversed segment has a negative length, hence no chunks
             static_assert(std::is_signed_v<_Size>, "The size type must be signed");
