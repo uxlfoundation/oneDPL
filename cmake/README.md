@@ -8,13 +8,25 @@ The following variables are provided for oneDPL configuration:
 
 | Variable                                 | Type   | Description                                                                                   | Default value |
 |------------------------------------------|--------|-----------------------------------------------------------------------------------------------|---------------|
-| ONEDPL_BACKEND                           | STRING | Threading backend; supported values: tbb, dpcpp, dpcpp_only, serial, ...; the default value is defined by compiler: dpcpp for DPC++ and tbb for others | tbb/dpcpp |
-| ONEDPL_USE_UNNAMED_LAMBDA                | BOOL   | Pass `-fsycl-unnamed-lambda`, `-fno-sycl-unnamed-lambda` compile options or nothing           |               |
-| ONEDPL_ENABLE_SIMD                       | BOOL   | Enable SIMD vectorization by passing an OpenMP SIMD flag to the compiler if supported; the flag is passed to user project compilation string if enabled | ON           |
-| ONEDPL_CMAKE_QUIET_CHECKS                | BOOL   | Silence compiler/header check output during CMake configuration. Set to OFF to see verbose output for debugging | ON            |
-| ONEDPL_TEST_EXPLICIT_KERNEL_NAMES   | STRING | Control kernel naming. Affects only oneDPL test targets. Supported values: AUTO, ALWAYS. AUTO: rely on the compiler if "Unnamed SYCL lambda kernels" feature is on, otherwise provide kernel names explicitly; ALWAYS: provide kernel names explicitly | AUTO          |
-| ONEDPL_TEST_WIN_ICX_FIXES     | BOOL   | Affects only oneDPL test targets.  Enable icx, icx-cl workarounds to fix issues in CMake for Windows.                      | ON            |
-| ONEDPL_WORKAROUND_FOR_IGPU_64BIT_REDUCTION | BOOL | Use as a workaround for incorrect results, which may be produced by reduction algorithms with 64-bit data types compiled by the Intel&reg; oneAPI DPC++/C++ Compiler and executed on GPU devices. |               |
+| ONEDPL_BACKEND                           | STRING | Set the parallel backend to use; supported values: dpcpp, dpcpp_only, tbb, omp, serial. More details follow. | tbb/dpcpp |
+| ONEDPL_USE_UNNAMED_LAMBDA                | BOOL   | Explicitly pass `-fsycl-unnamed-lambda` or `-fno-sycl-unnamed-lambda` compiler options.       |               |
+| ONEDPL_ENABLE_SIMD                       | BOOL   | Enable SIMD vectorization by passing an OpenMP SIMD compiler option, if supported.            | ON            |
+| ONEDPL_CMAKE_QUIET_CHECKS                | BOOL   | Silence compiler/header check output during CMake configuration. Set to OFF to see verbose output. | ON       |
+| ONEDPL_TEST_EXPLICIT_KERNEL_NAMES        | STRING | Affects only oneDPL test targets. Control kernel naming in tests; supported values: AUTO, ALWAYS. AUTO: rely on the compiler if "Unnamed SYCL lambda kernels" feature is on, otherwise provide kernel names explicitly; ALWAYS: provide kernel names explicitly | AUTO |
+| ONEDPL_TEST_WIN_ICX_FIXES                | BOOL   | Affects only oneDPL test targets.  Enable icx, icx-cl workarounds to fix issues in CMake for Windows. | ON    |
+| ONEDPL_WORKAROUND_FOR_IGPU_64BIT_REDUCTION | BOOL | Use as a workaround for incorrect results, which may be produced by reduction algorithms with 64-bit data types compiled by the Intel&reg; oneAPI DPC++/C++ Compiler and executed on GPU devices. | |
+
+The default value of `ONEDPL_BACKEND` depends on the compiler: dpcpp for oneAPI DPC++, tbb for others.
+The variable controls the values of the [oneDPL macros](https://uxlfoundation.github.io/oneDPL/library_guide/macros.html)
+that enable/disable parallel backends according to the following table:
+
+|                            | dpcpp_only | dpcpp | tbb | omp | serial |
+|----------------------------|------------|-------|-----|-----|--------|
+| ONEDPL_USE_DPCPP_BACKEND   |            |       | 0   | 0   | 0      |
+| ONEDPL_USE_TBB_BACKEND     | 0          |       |     | 0   | 0      |
+| ONEDPL_USE_OPENMP_BACKEND  |            |       |     | 1   | 0      |
+
+When using `ONEDPL_BACKEND`, avoid defining these macros directly with conflicting values.
 
 Some useful CMake variables ([here](https://cmake.org/cmake/help/latest/manual/cmake-variables.7.html) you can find a full list of CMake variables for the latest version):
 
