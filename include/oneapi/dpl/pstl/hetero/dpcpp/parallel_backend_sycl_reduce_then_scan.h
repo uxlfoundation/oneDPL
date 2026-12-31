@@ -57,6 +57,21 @@ struct __get_zeroth_element
     }
 };
 
+// Zip the range with temporary storage unless the element type is void.
+template <typename _Range, typename _T, std::size_t __offset>
+auto
+__zip_with_block_storage(_Range&& __rng, __block_storage<_T, __offset>& __blockbuf)
+{
+    return oneapi::dpl::__ranges::make_zip_view(std::forward<_Range>(__rng), __blockbuf.__all_view());
+}
+
+template <typename _Range, std::size_t __offset>
+auto
+__zip_with_block_storage(_Range&& __rng, __block_storage<void, __offset>&)
+{
+    return std::forward<_Range>(__rng);
+}
+
 // *** Write Operations ***
 
 // Writes a single element to the output range at the specified index, `__id`. The value to write is passed in as `__v`.
@@ -1132,10 +1147,8 @@ struct __parallel_reduce_then_scan_reduce_submitter<__is_inclusive, __is_unique_
             oneapi::dpl::__ranges::__require_access(__cgh, __in_rng);
             auto __temp_acc = __get_accessor(sycl::read_write, __scratch_storage, __cgh); // read for carry-in
             auto __stop_pos_acc = __get_accessor(sycl::write_only, __stop_pos_storage, __cgh);
-            __cgh.parallel_for<
-                _KernelName...>(__nd_range, [=, *this](
-                                                sycl::nd_item<1> __ndi) [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(
-                                                __get_req_sub_group_size_device())]] {
+            __cgh.parallel_for<_KernelName...>(__nd_range, [=, *this](sycl::nd_item<1> __ndi)
+                    [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
                 const __dpl_sycl::__sub_group __sub_group = __ndi.get_sub_group();
                 const std::uint8_t __sub_group_size = __get_actual_sub_group_size(__sub_group);
 
@@ -1397,10 +1410,8 @@ struct __parallel_reduce_then_scan_scan_submitter<_Bounded, __is_inclusive, __is
             auto __res_acc = __get_result_accessor(sycl::write_only, __scratch_storage, __cgh, __dpl_sycl::__no_init{});
             auto __stop_pos_acc = __get_accessor(sycl::read_write, __stop_pos_storage, __cgh);
 
-            __cgh.parallel_for<
-                _KernelName...>(__nd_range, [=, *this](
-                                                sycl::nd_item<1> __ndi) [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(
-                                                __get_req_sub_group_size_device())]] {
+            __cgh.parallel_for<_KernelName...>(__nd_range, [=, *this](sycl::nd_item<1> __ndi)
+                    [[_ONEDPL_SYCL_REQD_SUB_GROUP_SIZE_IF_SUPPORTED(__get_req_sub_group_size_device())]] {
                 _ScanOpsTag __comm_scan_tag = __comm_handler.__get_tag_with_workspace(__comm_acc_or_placeholder);
                 const __dpl_sycl::__sub_group __sub_group = __ndi.get_sub_group();
                 const std::uint8_t __sub_group_size = __get_actual_sub_group_size(__sub_group);

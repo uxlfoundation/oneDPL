@@ -11,10 +11,11 @@
 #define _REDUCE_SERIAL_IMPL_H
 
 #include <algorithm>   // std::max, std::min
-#include <cstdint>     // std::uint64_t
+#include <cstdint>     // std::int64_t, std::uint64_t
 #include <iterator>    // std::iterator_traits
 #include <type_traits> // std::common_type_t, std::decay_t, std::invoke_result_t
 #include <utility>     // std::move
+#include <vector>      // std::vector
 
 template <typename RandAccessItKeysIn, typename RandAccessItValsIn, typename RandAccessItKeysOut,
           typename RandAccessItValsOut, typename Size, typename BinaryPredicate, typename BinaryOperation>
@@ -80,6 +81,24 @@ reduce_by_segment_offsets_serial(RandAccessItIn first, RandAccessItIn last, Rand
         result[s] = std::move(acc);
     }
     return result + s;
+}
+
+// Keep the total at n by splitting the remainder after the optional long segment into units.
+inline std::vector<std::int64_t>
+make_unit_lengths(std::int64_t n, std::int64_t unit, std::int64_t long_length)
+{
+    std::vector<std::int64_t> lengths;
+    std::int64_t rest = n;
+    if (long_length > 0)
+    {
+        lengths.push_back(long_length);
+        rest -= long_length;
+    }
+    for (; rest >= unit; rest -= unit)
+        lengths.push_back(unit);
+    if (rest > 0)
+        lengths.push_back(rest);
+    return lengths;
 }
 
 // Input values are bit indices, not bit patterns: casting an input to Acc is not a valid partial reduction.
