@@ -219,24 +219,6 @@ repeated_lengths(const std::vector<std::int64_t>& pattern, std::size_t count)
     return lengths;
 }
 
-// Keep the total at n by splitting the remainder after the optional long segment into units.
-std::vector<std::int64_t>
-unit_lengths(std::int64_t n, std::int64_t unit, std::int64_t long_length)
-{
-    std::vector<std::int64_t> lengths;
-    std::int64_t rest = n;
-    if (long_length > 0)
-    {
-        lengths.push_back(long_length);
-        rest -= long_length;
-    }
-    for (; rest >= unit; rest -= unit)
-        lengths.push_back(unit);
-    if (rest > 0)
-        lengths.push_back(rest);
-    return lengths;
-}
-
 // Exercise the fallback for devices without atomic maximum even when the test device supports it.
 struct chunks_only_tuning : h::__segmented_reduce_chunk_tuning
 {
@@ -402,12 +384,13 @@ test_dispatch()
 
     constexpr std::int64_t bound = std::int64_t{1} << 23;
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(
-        offsets_of(0, unit_lengths(bound, 256, 0)), 0, 0, 1, 0, 0, "segments of 256 elements at the bound");
+        offsets_of(0, make_unit_lengths(bound, 256, 0)), 0, 0, 1, 0, 0, "segments of 256 elements at the bound");
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(
-        offsets_of(0, unit_lengths(bound, 256, 40000)), 0, 1, 1, 0, 0,
+        offsets_of(0, make_unit_lengths(bound, 256, 40000)), 0, 1, 1, 0, 0,
         "segments of 256 elements at the bound with one above the cap");
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(
-        offsets_of(0, unit_lengths(bound + 1, 256, 0)), 0, 1, 0, 0, 0, "segments of 256 elements beyond the bound");
+        offsets_of(0, make_unit_lengths(bound + 1, 256, 0)), 0, 1, 0, 0, 0,
+        "segments of 256 elements beyond the bound");
 
     const std::vector<std::int64_t> short_pattern{0, 1, 2, 3, 1, 9, 33}; // 7 elements on average
     check_paths<1, counting_work_group_tuning, counting_sub_group_tuning, counting_lane_tuning>(

@@ -585,24 +585,6 @@ test_segment_lengths(const std::vector<std::int64_t>& lengths, std::int64_t firs
                                          std::plus<std::int64_t>{}, std::int64_t{-1});
 }
 
-// Keep the total at n by splitting the remainder after the optional long segment into units.
-std::vector<std::int64_t>
-make_unit_lengths(std::int64_t n, std::int64_t unit, std::int64_t long_length)
-{
-    std::vector<std::int64_t> lengths;
-    std::int64_t rest = n;
-    if (long_length > 0)
-    {
-        lengths.push_back(long_length);
-        rest -= long_length;
-    }
-    for (; rest >= unit; rest -= unit)
-        lengths.push_back(unit);
-    if (rest > 0)
-        lengths.push_back(rest);
-    return lengths;
-}
-
 template <typename T>
 void
 add_segment(std::vector<T>& lengths, T length, bool at_start)
