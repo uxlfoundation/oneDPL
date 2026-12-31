@@ -37,7 +37,7 @@ test_impl(Policy&& exec)
 
     auto pred1 = TestUtils::Pow2<int>();
 
-    auto res1 = -1, res2 = -1, res3 = -1;
+    auto res1 = -1, res2 = -1, res3 = -1, res4 = -1, res5 = -1;
     {
         sycl::buffer<int> A(data, sycl::range<1>(max_n));
 
@@ -46,6 +46,12 @@ test_impl(Policy&& exec)
         res1 = oneapi::dpl::experimental::ranges::transform_reduce(CLONE_TEST_POLICY_IDX(exec, 0), A, view, 0);
         res2 = oneapi::dpl::experimental::ranges::transform_reduce(CLONE_TEST_POLICY_IDX(exec, 1), view, A, 0, std::plus<int>(), std::multiplies<int>());
         res3 = oneapi::dpl::experimental::ranges::transform_reduce(CLONE_TEST_POLICY_IDX(exec, 2), view, 0, std::plus<int>(), pred1);
+        // Both ranges are all_view, which satisfies the C++20 range concepts
+        res4 = oneapi::dpl::experimental::ranges::transform_reduce(CLONE_TEST_POLICY_IDX(exec, 3), view, view, 0, std::plus<int>(), std::multiplies<int>());
+
+        // A oneDPL adaptor over all_view
+        auto squares = view | oneapi::dpl::experimental::ranges::views::transform(pred1);
+        res5 = oneapi::dpl::experimental::ranges::transform_reduce(CLONE_TEST_POLICY_IDX(exec, 4), squares, squares, 0, std::plus<int>(), std::multiplies<int>());
     }
 
     //check result
@@ -59,6 +65,10 @@ test_impl(Policy&& exec)
     EXPECT_EQ(expected1, res1, "wrong effect from transform_reduce1 with sycl ranges");
     EXPECT_EQ(expected2, res2, "wrong effect from transform_reduce2 with sycl ranges");
     EXPECT_EQ(expected3, res3, "wrong effect from transform_reduce3 with sycl ranges");
+    EXPECT_EQ(expected2, res4, "wrong effect from transform_reduce with two all_view");
+
+    auto expected5 = std::inner_product(data_view.begin(), data_view.end(), data_view.begin(), 0);
+    EXPECT_EQ(expected5, res5, "wrong effect from transform_reduce with oneDPL adaptors over all_view");
 }
 #endif // _ENABLE_RANGES_TESTING
 

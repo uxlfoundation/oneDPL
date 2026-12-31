@@ -272,7 +272,8 @@ __parallel_reduce_by_segment_fallback_with_group_algorithms(sycl::queue& __q, _R
 
                 std::size_t __max_end = 0;
                 std::size_t __item_segments = 0;
-                auto __identity = sycl::known_identity<_BinaryOperator, __val_type>::value;
+                const __val_type __identity =
+                    oneapi::dpl::unseq_backend::__known_or_given_identity<__val_type>(__binary_op);
 
                 __val_type __accumulator = __identity;
                 for (std::size_t __i = __start; __i < __end; ++__i)
@@ -388,7 +389,8 @@ __parallel_reduce_by_segment_fallback_with_group_algorithms(sycl::queue& __q, _R
                     std::size_t __item_segments = 0;
 
                     std::int64_t __wg_agg_idx = __group_id - 1;
-                    __val_type __agg_collector = sycl::known_identity<_BinaryOperator, __val_type>::value;
+                    __val_type __agg_collector =
+                        oneapi::dpl::unseq_backend::__known_or_given_identity<__val_type>(__binary_op);
 
                     bool __ag_exists = false;
                     // 3a. Check to see if an aggregate exists and compute that value in the first
@@ -400,11 +402,13 @@ __parallel_reduce_by_segment_fallback_with_group_algorithms(sycl::queue& __q, _R
                         constexpr std::int32_t __vals_to_explore = 16;
                         bool __last_it = false;
                         __loc_seg_ends_acc[__local_id] = false;
-                        __loc_partials_acc[__local_id] = sycl::known_identity<_BinaryOperator, __val_type>::value;
+                        __loc_partials_acc[__local_id] =
+                            oneapi::dpl::unseq_backend::__known_or_given_identity<__val_type>(__binary_op);
                         for (std::int32_t __i = __wg_agg_idx - __vals_to_explore * __local_id; !__last_it;
                              __i -= __wgroup_size * __vals_to_explore)
                         {
-                            __val_type __local_collector = sycl::known_identity<_BinaryOperator, __val_type>::value;
+                            __val_type __local_collector =
+                                oneapi::dpl::unseq_backend::__known_or_given_identity<__val_type>(__binary_op);
                             // exploration phase
                             for (std::int32_t __j = __i;
                                  __j > sycl::maximum<std::int32_t>{}(-1L, __i - __vals_to_explore); --__j)

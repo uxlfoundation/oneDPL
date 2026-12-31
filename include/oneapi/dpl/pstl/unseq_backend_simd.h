@@ -439,9 +439,10 @@ __simd_adjacent_find(_Index __first, _Index __last, _BinaryPredicate __pred, boo
 
 // It was created to reduce the code inside ::std::enable_if
 template <typename _Tp, typename _BinaryOperation>
-using is_arithmetic_plus = ::std::integral_constant<bool, ::std::is_arithmetic_v<_Tp> &&
-                                                              (::std::is_same_v<_BinaryOperation, ::std::plus<_Tp>> ||
-                                                               ::std::is_same_v<_BinaryOperation, ::std::plus<void>>)>;
+using is_arithmetic_plus = std::integral_constant<
+    bool, std::is_arithmetic_v<_Tp> &&
+              (std::is_same_v<oneapi::dpl::__internal::__native_binary_op_t<_BinaryOperation>, std::plus<_Tp>> ||
+               std::is_same_v<oneapi::dpl::__internal::__native_binary_op_t<_BinaryOperation>, std::plus<void>>)>;
 
 template <typename _Tp, typename _BinaryOperation>
 inline constexpr bool is_arithmetic_plus_v = is_arithmetic_plus<_Tp, _BinaryOperation>::value;
@@ -456,8 +457,69 @@ __simd_transform_reduce(_DifferenceType __n, _Tp __init, _BinaryOperation, _Unar
     return __init;
 }
 
+// With the identity of the operation (P3732R2, sections 3.2 and 5.6) the lanes start from it, so the operation is not
+// applied to two transformed elements, and the lanes take the elements from the first one
 template <typename _Size, typename _Tp, typename _BinaryOperation, typename _UnaryOperation>
-::std::enable_if_t<!is_arithmetic_plus_v<_Tp, _BinaryOperation>, _Tp>
+std::enable_if_t<!is_arithmetic_plus_v<_Tp, _BinaryOperation> &&
+                     oneapi::dpl::__internal::__has_identity_v<_BinaryOperation, _Tp>,
+                 _Tp>
+__simd_transform_reduce(_Size __n, _Tp __init, _BinaryOperation __binary_op, _UnaryOperation __f) noexcept
+{
+    const _Size __block_size = __lane_size / sizeof(_Tp);
+    if (__n > __block_size && __block_size > 1)
+    {
+        alignas(__lane_size) char __lane_[__lane_size];
+        _Tp* __lane = reinterpret_cast<_Tp*>(__lane_);
+
+        // initializer
+        const _Tp __identity = oneapi::dpl::__internal::__identity_value<_Tp>(__binary_op);
+        _ONEDPL_PRAGMA_SIMD
+        for (_Size __i = 0; __i < __block_size; ++__i)
+        {
+            ::new (__lane + __i) _Tp(__identity);
+        }
+        // main loop
+        const _Size __last_iteration = __block_size * (__n / __block_size);
+        for (_Size __i = 0; __i < __last_iteration; __i += __block_size)
+        {
+            _ONEDPL_PRAGMA_SIMD
+            for (_Size __j = 0; __j < __block_size; ++__j)
+            {
+                __lane[__j] = __binary_op(__lane[__j], __f(__i + __j));
+            }
+        }
+        // remainder
+        _ONEDPL_PRAGMA_SIMD
+        for (_Size __j = 0; __j < __n - __last_iteration; ++__j)
+        {
+            __lane[__j] = __binary_op(__lane[__j], __f(__last_iteration + __j));
+        }
+        // combiner
+        for (_Size __i = 0; __i < __block_size; ++__i)
+        {
+            __init = __binary_op(std::move(__init), __lane[__i]);
+        }
+        // destroyer
+        _ONEDPL_PRAGMA_SIMD
+        for (_Size __i = 0; __i < __block_size; ++__i)
+        {
+            __lane[__i].~_Tp();
+        }
+    }
+    else
+    {
+        for (_Size __i = 0; __i < __n; ++__i)
+        {
+            __init = __binary_op(std::move(__init), __f(__i));
+        }
+    }
+    return std::move(__init);
+}
+
+template <typename _Size, typename _Tp, typename _BinaryOperation, typename _UnaryOperation>
+std::enable_if_t<!is_arithmetic_plus_v<_Tp, _BinaryOperation> &&
+                     !oneapi::dpl::__internal::__has_identity_v<_BinaryOperation, _Tp>,
+                 _Tp>
 __simd_transform_reduce(_Size __n, _Tp __init, _BinaryOperation __binary_op, _UnaryOperation __f) noexcept
 {
     const _Size __block_size = __lane_size / sizeof(_Tp);

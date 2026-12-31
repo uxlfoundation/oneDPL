@@ -34,10 +34,11 @@ namespace __omp_backend
 //      of r c(x,y) combines values x and y that were the result of r or u
 //------------------------------------------------------------------------
 
+// Without the identity of the operation the accumulators start from the first elements, one per thread
 template <class _RandomAccessIterator, class _UnaryOp, class _Value, class _Combiner, class _Reduction>
 _Value
-__transform_reduce_body(_RandomAccessIterator __first, _RandomAccessIterator __last, _UnaryOp __unary_op, _Value __init,
-                        _Combiner __combiner, _Reduction __reduction)
+__transform_reduce_body_from_elements(_RandomAccessIterator __first, _RandomAccessIterator __last, _UnaryOp __unary_op,
+                                      _Value __init, _Combiner __combiner, _Reduction __reduction)
 {
     const std::size_t __num_threads = omp_get_num_threads();
     const std::size_t __size = __last - __first;
@@ -83,6 +84,63 @@ __transform_reduce_body(_RandomAccessIterator __first, _RandomAccessIterator __l
     }
 
     return std::move(__init);
+}
+
+// With the identity of the operation (P3732R2, sections 3.2 and 5.6) every accumulator starts from it, so no elements
+// are reserved to initialize the accumulators: all of them go to the chunks, which start at __first
+template <class _RandomAccessIterator, class _UnaryOp, class _Value, class _Combiner, class _Reduction>
+_Value
+__transform_reduce_body_from_identity(_RandomAccessIterator __first, _RandomAccessIterator __last,
+                                      _UnaryOp /*__unary_op*/, _Value __init, _Combiner __combiner,
+                                      _Reduction __reduction)
+{
+    const std::size_t __num_threads = omp_get_num_threads();
+    const std::size_t __size = __last - __first;
+
+    // Serial fallback, the case of __chunk_partitioner returning 1 chunk
+    if (__size <= __default_chunk_size)
+    {
+        return __reduction(__first, __last, std::move(__init));
+    }
+
+    const auto __shape =
+        oneapi::dpl::__omp_backend::__chunk_partitioner(__first, __last, __num_threads, __default_chunk_size);
+
+    std::vector<_Value> __accums;
+    __accums.reserve(__num_threads);
+    for (std::size_t __i = 0; __i < __num_threads; ++__i)
+    {
+        __accums.emplace_back(oneapi::dpl::__internal::__identity_value<_Value>(__combiner));
+    }
+
+    _ONEDPL_PRAGMA(omp taskloop shared(__accums))
+    for (std::size_t __chunk = 0; __chunk < __shape.__n_chunks; ++__chunk)
+    {
+        oneapi::dpl::__omp_backend::__process_chunk(
+            __shape, __first, __chunk, [&](auto __chunk_first, auto __chunk_last) {
+                auto __thread_num = omp_get_thread_num();
+                __accums[__thread_num] = __reduction(__chunk_first, __chunk_last, std::move(__accums[__thread_num]));
+            });
+    }
+
+    for (std::size_t __i = 0; __i < __num_threads; ++__i)
+    {
+        __init = __combiner(std::move(__init), std::move(__accums[__i]));
+    }
+    return std::move(__init);
+}
+
+template <class _RandomAccessIterator, class _UnaryOp, class _Value, class _Combiner, class _Reduction>
+_Value
+__transform_reduce_body(_RandomAccessIterator __first, _RandomAccessIterator __last, _UnaryOp __unary_op, _Value __init,
+                        _Combiner __combiner, _Reduction __reduction)
+{
+    if constexpr (oneapi::dpl::__internal::__has_identity_v<_Combiner, _Value>)
+        return oneapi::dpl::__omp_backend::__transform_reduce_body_from_identity(
+            __first, __last, __unary_op, std::move(__init), __combiner, __reduction);
+    else
+        return oneapi::dpl::__omp_backend::__transform_reduce_body_from_elements(
+            __first, __last, __unary_op, std::move(__init), __combiner, __reduction);
 }
 
 template <class _ExecutionPolicy, class _RandomAccessIterator, class _UnaryOp, class _Value, class _Combiner,

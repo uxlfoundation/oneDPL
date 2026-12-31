@@ -183,6 +183,10 @@ Known Limitations
   ``inclusive_scan_by_segment`` should satisfy the ``MoveAssignable`` and the ``CopyConstructible`` requirements.
 * The initial value type for ``reduce``, ``transform_reduce``, should satisfy the ``CopyConstructible`` and the
   ``CopyAssignable`` requirements when used with device execution policies.
+* With the ``unseq`` and ``par_unseq`` policies and with device execution policies, ``reduce`` and ``transform_reduce``
+  of floating-point values with ``std::plus``, also when it is wrapped into ``oneapi::dpl::binary_operation``, may
+  return ``+0.0`` for a sum of negative zeros, where the IEEE 754 sum is ``-0.0``: the vectorized and the work-group
+  reductions start their partial sums from ``+0.0``.
 * The initial value type for ``exclusive_scan``, ``inclusive_scan``,  ``transform_exclusive_scan``,
   ``transform_inclusive_scan`` should satisfy the ``CopyConstructible`` and the ``CopyAssignable`` requirements.
 * For ``max_element``, ``min_element``, ``minmax_element``, ``partial_sort``, ``partial_sort_copy``, ``sort``, ``stable_sort``
