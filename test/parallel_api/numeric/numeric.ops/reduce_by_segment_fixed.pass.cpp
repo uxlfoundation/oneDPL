@@ -276,7 +276,8 @@ test_standard_fixed_operation(Acc init, BinaryOp op, const std::vector<T>& patte
 void
 test_standard_fixed_operations()
 {
-    const std::vector<std::uint32_t> factors{1, 1, 1, 1, 1, 1, 1, 2};
+    // Odd factors keep the product nonzero modulo 2^64 even for the longest segments.
+    const std::vector<std::uint32_t> factors{3, 5, 7, 11, 13, 17, 19, 23};
     test_standard_fixed_operation<14>(std::uint64_t{3}, std::multiplies<std::uint64_t>{}, factors);
     test_standard_fixed_operation<15>(std::uint64_t{3}, sycl::multiplies<>{}, factors);
     const std::vector<std::uint32_t> bits{0x80000001u, 0xaaaaaaaau, 0xffffffffu, 0x55555555u};
