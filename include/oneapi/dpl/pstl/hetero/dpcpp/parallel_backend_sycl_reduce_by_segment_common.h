@@ -699,8 +699,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     // A head continues a segment that started in an earlier piece.
     enum class __head_state_t : std::uint8_t
     {
-        __none = 0,      // no incoming segment
-        __ends_in_piece, // the segment ends in the piece
+        __none = 0,            // no incoming segment
+        __ends_in_piece,       // the segment ends in the piece
         __continues_past_piece // the next piece must extend the partial result
     };
 
