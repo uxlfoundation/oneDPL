@@ -139,6 +139,7 @@ class __segmented_reduce_fixed_tuning
         return __num_segments >= __min_paired_segments_per_thread * oneapi::dpl::__internal::__device_hw_threads(__q);
     }
 
+    // Without aligned vector loads, a sub-group can read adjacent values instead of striding across segments.
     static bool
     __use_lane(const __segmented_reduce_sub_group_sizes __sub_group_sizes, const bool __small_input,
                const std::size_t __length, const std::size_t __num_segments, const bool __unaligned_sub_group)
@@ -519,7 +520,7 @@ struct __parallel_reduce_by_segment_fixed : private __segmented_reduce_base
         };
 
         if (_Tuning::__use_lane(__sub_group_sizes, __small_input, __length, __num_segments,
-                                __can_use_sub_group && __vectorizable && !__aligned))
+                                /*__unaligned_sub_group=*/__can_use_sub_group && __vectorizable && !__aligned))
         {
             return __dispatch_load_mode(__aligned, [&](auto __by_vectors) {
                 using _LaneKernelName = __internal::__kernel_name_provider<

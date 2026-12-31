@@ -334,6 +334,7 @@ class __segmented_reduce_flat_tuning
     static constexpr std::size_t __piece_store_input_size_max = std::size_t(1) << 24;
 
   public:
+    // Only the fixed layout locates segments arithmetically and excludes empty segments from the flat pass.
     static constexpr bool __fixed_length = false;
 
     static std::size_t
