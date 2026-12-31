@@ -42,11 +42,9 @@ struct __segmented_reduce_short_brick
     operator()(_IsFull, const std::size_t __idx, _Params, const _Offsets __offsets, const _Result __result,
                const _Input __input, const _LongestLengthView __longest_length_view = {}) const
     {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-        using oneapi::dpl::__internal::__serial_accumulate;
-
-        const _Size __begin = __clamp_to_size_and_cast<_Size>(__offsets[__idx], __input_size);
-        const _Size __end = __clamp_to_size_and_cast<_Size>(__offsets[__idx + 1], __input_size);
+        const _Size __begin = oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__idx], __input_size);
+        const _Size __end =
+            oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__idx + 1], __input_size);
 
         // Reversed offsets give a negative length, so the serial reduction returns init.
         static_assert(std::is_signed_v<_Size>, "The size type must be signed");
@@ -59,12 +57,13 @@ struct __segmented_reduce_short_brick
                 sycl::atomic_ref<_LongestLength, sycl::memory_order::relaxed, sycl::memory_scope::device,
                                  sycl::access::address_space::global_space>
                     __ref(__longest_length_view[0]);
-                __ref.fetch_max(
-                    __clamp_to_size_and_cast<_LongestLength>(__length, std::numeric_limits<_LongestLength>::max()));
+                __ref.fetch_max(oneapi::dpl::__internal::__clamp_to_size_and_cast<_LongestLength>(
+                    __length, std::numeric_limits<_LongestLength>::max()));
                 return;
             }
         }
-        __result[__idx] = __serial_accumulate<_Acc>(__input, __begin, __end, __init, __binary_op);
+        __result[__idx] =
+            oneapi::dpl::__internal::__serial_accumulate<_Acc>(__input, __begin, __end, __init, __binary_op);
     }
 };
 
@@ -118,8 +117,6 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
                      const _InRange __input, const _OffsetRange __offsets, const _OutRange __result,
                      const _Size __input_size, const _Size __num_segments, const _LengthGuard __guard) const
     {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-
         const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
         const std::uint32_t __sg_id = __sg.get_group_linear_id();
         const std::size_t __segment = __item.get_group(0) * std::size_t(__segments_per_work_group) + __sg_id;
@@ -129,8 +126,10 @@ struct __segmented_reduce_sub_group_submitter<_Acc, __internal::__optional_kerne
             return;
 
         const std::uint32_t __lane = __sg.get_local_linear_id();
-        const _Size __begin = __clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size);
-        const _Size __end = __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size);
+        const _Size __begin =
+            oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size);
+        const _Size __end =
+            oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size);
         if (__begin >= __end)
         {
             if (__lane == 0)
@@ -235,8 +234,6 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
                       const _OutRange __result, const _Size __input_size, const _Size __num_segments,
                       const _LengthGuard __guard) const
     {
-        using oneapi::dpl::__internal::__clamp_to_size_and_cast;
-
         const __dpl_sycl::__sub_group __sg = __item.get_sub_group();
         const std::uint32_t __sg_size = __get_actual_sub_group_size(__sg);
         const std::uint32_t __lane = __sg.get_local_linear_id();
@@ -244,8 +241,13 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
 
         // Treat missing segments as empty so every lane participates in sub-group operations.
         const bool __has_segment = __segment < std::size_t(__num_segments);
-        const _Size __begin = __has_segment ? __clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size) : 0;
-        const _Size __end = __has_segment ? __clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size) : 0;
+        const _Size __begin =
+            __has_segment ? oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment], __input_size)
+                          : 0;
+        const _Size __end =
+            __has_segment
+                ? oneapi::dpl::__internal::__clamp_to_size_and_cast<_Size>(__offsets[__segment + 1], __input_size)
+                : 0;
         const _Size __length = std::max(_Size(0), __end - __begin);
         const bool __is_long = !_Tuning::__is_short_enough_for_lane(__length);
 
