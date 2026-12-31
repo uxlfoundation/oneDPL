@@ -24,7 +24,7 @@ namespace __par_backend_hetero
 template <typename _Name>
 class __segmented_reduce_all_short_wrapper;
 
-// Each work-item reduces one short segment or updates the maximum long segment length.
+// Each work-item reduces one short segment. Only mixed-length launches track the longest skipped segment.
 template <typename _Acc, typename _Size, typename _BinaryOperation>
 struct __segmented_reduce_short_brick
 {
@@ -255,7 +255,7 @@ struct __segmented_reduce_lane_submitter<_Acc, __internal::__optional_kernel_nam
                 __result[__segment] = this->__fold_strided(
                     __reduce_pair<_Acc>(this->__init, __input[__begin], this->__binary_op), 1, std::uint32_t(__length),
                     1, [&](const std::uint32_t __i) -> decltype(auto) { return __input[__begin + __i]; });
-            else
+            if (__length == 0)
                 __result[__segment] = this->__init;
         }
 
@@ -342,7 +342,7 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
                             }))
             return;
 
-        _Size __short_segment_max = _ChunkTuning::__short_segment_max(__is_gpu);
+        _Size __short_segment_max = _Size(_ChunkTuning::__short_segment_max(__is_gpu));
         // Clamped offsets bound every segment by the input size, so no maximum needs to be tracked.
         if (__input_size <= __short_segment_max)
         {
@@ -368,7 +368,7 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
                 return;
         }
 
-        const _Size __chunk_size = _ChunkTuning::__chunk_size(__is_gpu, __longest_length);
+        const _Size __chunk_size = _Size(_ChunkTuning::__chunk_size(__is_gpu, std::size_t(__longest_length)));
         __reduce_in_chunks(_BackendTag{}, __exec, __input, __offsets, __result, __input_size, __num_segments,
                            __short_segment_max, __chunk_size, __init, __binary_op);
     }
