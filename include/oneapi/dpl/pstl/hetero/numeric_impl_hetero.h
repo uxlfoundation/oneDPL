@@ -22,6 +22,7 @@
 #if _ONEDPL_BACKEND_SYCL
 #    include "dpcpp/execution_sycl_defs.h"
 #    include "algorithm_impl_hetero.h" // to use __pattern_walk2_brick
+#    include "dpcpp/parallel_backend_sycl_reduce_by_segment_fixed.h"
 #    include "dpcpp/parallel_backend_sycl_reduce_by_segment_offsets.h"
 #    include "dpcpp/parallel_backend_sycl_utils.h"
 #    include "dpcpp/unseq_backend_sycl.h"
@@ -325,6 +326,63 @@ __pattern_reduce_by_segment_offsets(__hetero_tag<__fpga_backend_tag>, _Execution
                                     _RandomAccessOffsetIt, _InitType, _BinaryOperation)
 {
     static_assert(__always_false_v<_ExecutionPolicy>, "reduce_by_segment with offsets does not support FPGA policies");
+    return __result;
+}
+#endif // _ONEDPL_FPGA_DEVICE
+
+// The caller guarantees a positive segment count and a nonnegative length.
+template <typename _BackendTag, typename _ExecutionPolicy, typename _RandomAccessInputIt, typename _SegmentNum,
+          typename _SegmentLength, typename _RandomAccessOutputIt, typename _InitType, typename _BinaryOperation>
+_RandomAccessOutputIt
+__pattern_reduce_by_segment_fixed(__hetero_tag<_BackendTag>, _ExecutionPolicy&& __exec, _RandomAccessInputIt __first,
+                                  _RandomAccessInputIt __last, _RandomAccessOutputIt __result,
+                                  _SegmentNum __num_segments, _SegmentLength __segment_length, _InitType __init,
+                                  _BinaryOperation __binary_op)
+{
+    using _Acc = __reduction_accumulator_t<_BinaryOperation, _RandomAccessInputIt, _InitType>;
+    using _Size = std::common_type_t<std::int64_t, std::make_signed_t<decltype((__last - __first) + __num_segments)>>;
+
+    // Convert once on the host for both the fill and reduction kernels.
+    _Acc __init_acc = std::move(__init);
+
+    const _Size __n = __last - __first;
+    // Clamp before conversion: __segment_length may exceed the range of _Size.
+    const _Size __length = __clamp_to_size_and_cast<_Size>(__segment_length, __n);
+
+    auto __keep_result = oneapi::dpl::__ranges::__get_sycl_range<__par_backend_hetero::access_mode::write>();
+    auto __result_buf = __keep_result(__result, __result + __num_segments);
+
+    // This also covers empty input after clamping.
+    if (__length == 0)
+    {
+        __par_backend_hetero::__parallel_reduce_by_segment_offsets_fill(
+            _BackendTag{},
+            __par_backend_hetero::make_wrapped_policy<__par_backend_hetero::__segmented_reduce_fixed_empty_wrapper>(
+                std::forward<_ExecutionPolicy>(__exec)),
+            __result_buf.all_view(), _Size(__num_segments), __init_acc);
+        return __result + __num_segments;
+    }
+
+    auto __keep_input = oneapi::dpl::__ranges::__get_sycl_range<__par_backend_hetero::access_mode::read>();
+    auto __input_buf = __keep_input(__first, __last);
+
+    __par_backend_hetero::__parallel_reduce_by_segment_fixed<_Acc>{}(
+        _BackendTag{}, std::forward<_ExecutionPolicy>(__exec), __input_buf.all_view(), __result_buf.all_view(), __n,
+        _Size(__num_segments), __length, std::move(__init_acc), __binary_op);
+
+    return __result + __num_segments;
+}
+
+#if _ONEDPL_FPGA_DEVICE
+template <typename _ExecutionPolicy, typename _RandomAccessInputIt, typename _SegmentNum, typename _SegmentLength,
+          typename _RandomAccessOutputIt, typename _InitType, typename _BinaryOperation>
+_RandomAccessOutputIt
+__pattern_reduce_by_segment_fixed(__hetero_tag<__fpga_backend_tag>, _ExecutionPolicy&&, _RandomAccessInputIt,
+                                  _RandomAccessInputIt, _RandomAccessOutputIt __result, _SegmentNum, _SegmentLength,
+                                  _InitType, _BinaryOperation)
+{
+    static_assert(__always_false_v<_ExecutionPolicy>,
+                  "reduce_by_segment with fixed-length segments does not support FPGA policies");
     return __result;
 }
 #endif // _ONEDPL_FPGA_DEVICE
