@@ -19,11 +19,11 @@
 //!!! NOTE: This file should be included under the macro _ONEDPL_BACKEND_SYCL
 #include <array>
 #include <type_traits>
-#include <algorithm> // std::min, std::find
+#include <algorithm> // std::min, std::max, std::find, std::minmax_element
 #include <functional>
 #include <utility>
 #include <cstddef>
-#include <cstdint> // std::uint8_t
+#include <cstdint> // std::uint8_t, std::uint32_t
 #include <cassert>
 #include <vector>
 
@@ -103,12 +103,54 @@ __max_compute_units(const sycl::queue& __q)
     return __q.get_device().template get_info<sycl::info::device::max_compute_units>();
 }
 
+// Use the compute unit count to estimate Xe cores and hardware threads for kernel launch sizing.
+struct __device_compute_units
+{
+    static constexpr std::uint32_t __compute_units_per_gpu_core = 8;
+    // Fall back to this value unless the GPU reports its thread count per execution unit.
+    static constexpr std::uint32_t __default_threads_per_compute_unit = 8;
+
+    std::uint32_t __max_compute_units = 0;
+    std::uint32_t __num_xe_cores = 0;
+
+    explicit __device_compute_units(const sycl::queue& __q)
+        : __max_compute_units(oneapi::dpl::__internal::__max_compute_units(__q)),
+          __num_xe_cores(std::max(1u, __max_compute_units / __compute_units_per_gpu_core))
+    {
+    }
+
+    std::size_t
+    __hw_threads([[maybe_unused]] const sycl::queue& __q) const
+    {
+        std::uint32_t __threads_per_compute_unit = __default_threads_per_compute_unit;
+#if defined(SYCL_EXT_INTEL_DEVICE_INFO)
+        const sycl::device __device = __q.get_device();
+        if (__device.is_gpu() && __device.has(sycl::aspect::ext_intel_gpu_hw_threads_per_eu))
+            __threads_per_compute_unit =
+                std::max(1u, std::uint32_t(__device.get_info<sycl::ext::intel::info::device::gpu_hw_threads_per_eu>()));
+#endif
+        return std::max<std::size_t>(1, std::size_t{__max_compute_units} * __threads_per_compute_unit);
+    }
+};
+
 inline bool
 __supports_sub_group_size(const sycl::queue& __q, std::size_t __target_size)
 {
     const std::vector<std::size_t> __subgroup_sizes =
         __q.get_device().template get_info<sycl::info::device::sub_group_sizes>();
     return std::find(__subgroup_sizes.begin(), __subgroup_sizes.end(), __target_size) != __subgroup_sizes.end();
+}
+
+// Return {0, 0} if the device reports no supported sub-group sizes.
+inline std::pair<std::uint32_t, std::uint32_t>
+__min_max_sub_group_size(const sycl::queue& __q)
+{
+    const std::vector<std::size_t> __sizes = __q.get_device().template get_info<sycl::info::device::sub_group_sizes>();
+    if (__sizes.empty())
+        return std::make_pair(std::uint32_t(0), std::uint32_t(0));
+
+    const auto [__min_it, __max_it] = std::minmax_element(__sizes.begin(), __sizes.end());
+    return std::make_pair(std::uint32_t(*__min_it), std::uint32_t(*__max_it));
 }
 
 inline bool
@@ -673,6 +715,64 @@ struct __strided_loop
         }
     }
 };
+
+// Device only: _ONEDPL_DETECT_SPIRV_COMPILATION depends on the compilation target.
+constexpr inline std::uint8_t
+__get_req_sub_group_size_device()
+{
+#if _ONEDPL_DETECT_COMPILER_OPTIMIZATIONS_ENABLED || !_ONEDPL_DETECT_SPIRV_COMPILATION
+    return 32;
+#else
+    // Work around a bug on some Intel integrated GPUs with older drivers and unoptimized device code.
+    return 16;
+#endif
+}
+
+inline std::uint8_t
+__get_actual_sub_group_size([[maybe_unused]] const sycl::sub_group& __sg)
+{
+#if _ONEDPL_DETECT_SPIRV_COMPILATION
+    // Callers request a fixed sub-group size and use a work-group size that is a multiple of it.
+    return __get_req_sub_group_size_device();
+#else
+    // Sub-group sizes may vary within a work-group.
+    return __sg.get_local_range()[0];
+#endif
+}
+
+// For consecutive work-group local IDs in lane order, subtracting the lane ID gives the sub-group's
+// base in local memory even when preceding sub-groups have different sizes.
+inline std::uint32_t
+__get_sub_group_base(const sycl::nd_item<1>& __ndi)
+{
+    return static_cast<std::uint32_t>(__ndi.get_local_linear_id()) - __ndi.get_sub_group().get_local_linear_id();
+}
+
+// Collectively find the first index in [__first, __last) where __comp is false, or return __last.
+// All work-items must use the same range and predicate, which must be true only on an initial prefix.
+// If nonzero, _GroupSize must match the group's size.
+template <std::uint32_t _GroupSize = 0, typename _Group, typename _Size, typename _Compare>
+_Size
+__group_lower_bound(const _Group __group, _Size __first, _Size __last, _Compare __comp)
+{
+    const _Size __item = _Size(__group.get_local_linear_id());
+    const _Size __items = _GroupSize > 0 ? _Size(_GroupSize) : _Size(__group.get_local_linear_range());
+    while (__first < __last)
+    {
+        // Probe the last index of each full block. A partial block stays in the search range.
+        const _Size __step = oneapi::dpl::__internal::__dpl_ceiling_div(__last - __first, __items);
+        const _Size __idx = __first + (__item + 1) * __step - 1;
+        const bool __is_true = __idx < __last && std::invoke(__comp, __idx);
+
+        // Count blocks, not elements, so the reduction needs only 32 bits.
+        const std::uint32_t __count =
+            __dpl_sycl::__reduce_over_group(__group, std::uint32_t(__is_true ? 1 : 0), sycl::plus<std::uint32_t>());
+        __first += _Size(__count) * __step;
+        __last = std::min<_Size>(__last, __first + __step - 1);
+    }
+
+    return __first;
+}
 
 } // namespace __par_backend_hetero
 } // namespace dpl

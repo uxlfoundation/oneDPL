@@ -24,6 +24,7 @@
 #include "sycl_defs.h"
 #include "sycl_iterator.h"
 #include "../../tuple_impl.h"
+#include "../../utils_ranges.h" // oneapi::dpl::__ranges::make_zip_view
 
 namespace oneapi::dpl
 {
@@ -511,6 +512,76 @@ struct __combined_storage : public __device_storage<_T>
                 __cgh, __st.__sycl_buf, __st.__usm_buf.get(), /*offset*/ __st.__sz, __st.__result_sz, __prop_list);
         }
     }
+};
+
+// Reuse one block of temporary storage across successive input blocks. The view exposes device USM
+// or a SYCL buffer as a range for __parallel_for. For example, reduce-then-scan writes per-element
+// data during reduction and reads it during the scan.
+template <typename _T, std::size_t __offset>
+struct __block_storage : public __device_storage<_T>
+{
+    struct __view
+    {
+        using value_type = _T;
+        using __acc_t = sycl::accessor<_T, 1, sycl::access_mode::read_write, __dpl_sycl::__target_device>;
+        std::size_t __block_sz = 0;
+        _T* __data = nullptr;
+        __acc_t __acc;
+
+        // Only device code may access elements.
+        _T&
+        operator[](std::size_t __lidx) const
+        {
+            // __lidx must be within [0, __block_sz + __offset)
+            return __data ? __data[__lidx] : __acc[__lidx];
+        }
+
+        std::size_t
+        size() const
+        {
+            return __block_sz + __offset;
+        }
+
+        std::size_t
+        __local_index(std::size_t __gidx)
+        {
+            // __gidx must be at least __offset. For unique, reserve slot 0 for the first element.
+            return (__gidx - __offset) % __block_sz + __offset;
+        }
+
+        // __ranges::__require_access finds this overload by argument-dependent lookup.
+        friend void
+        __require_access_range(sycl::handler& __cgh, __view& __v)
+        {
+            assert(__v.__block_sz > 0);
+            if (__v.__acc.size() != 0)
+                __cgh.require(__v.__acc);
+        }
+    };
+
+    std::size_t __block_sz = 0;
+
+    __block_storage(const sycl::queue& __q, std::size_t __n) : __block_sz(__n)
+    {
+        this->__initialize(__q, __n + __offset);
+    }
+
+    __view
+    __all_view()
+    {
+        // Check the buffer size because _ONEDPL_SYCL2020_DEFAULT_ACCESSOR_CONSTRUCTOR_BROKEN
+        // can require a buffer even when device USM is available.
+        if (this->__sycl_buf.size() != 0)
+            return __view{__block_sz, this->__usm_buf.get(), {this->__sycl_buf}};
+        else
+            return __view{__block_sz, this->__usm_buf.get(), {}};
+    }
+};
+
+template <std::size_t __offset>
+struct __block_storage<void, __offset>
+{
+    __block_storage(const sycl::queue&, std::size_t) {}
 };
 
 template <std::size_t _NScratch, typename... _ResultTypes>
