@@ -255,14 +255,12 @@ template <typename _InRange>
 constexpr bool
 __may_load_vectors()
 {
-#if !_ONEDPL_SYCL2020_VEC_LOAD_BROKEN
     if constexpr (__has_pointer_begin_v<_InRange>)
     {
         using _T = std::remove_cv_t<std::remove_pointer_t<decltype(std::declval<const _InRange&>().begin())>>;
         return std::is_arithmetic_v<_T> && !std::is_same_v<_T, bool> &&
                (sizeof(_T) == 1 || sizeof(_T) == 2 || sizeof(_T) == 4 || sizeof(_T) == 8);
     }
-#endif
 
     return false;
 }
@@ -701,8 +699,8 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     // A head continues a segment that started in an earlier piece.
     enum class __head_state_t : std::uint8_t
     {
-        __none = 0,            // no incoming segment
-        __ends_in_piece,       // the segment ends in the piece
+        __none = 0,      // no incoming segment
+        __ends_in_piece, // the segment ends in the piece
         __continues_past_piece // the next piece must extend the partial result
     };
 
