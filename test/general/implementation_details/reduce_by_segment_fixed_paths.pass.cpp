@@ -1,7 +1,7 @@
 // -*- C++ -*-
 //===-- reduce_by_segment_fixed_paths.pass.cpp ----------------------------===//
 //
-// Copyright (C) Intel Corporation
+// Copyright (C) UXL Foundation Contributors
 //
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
@@ -22,6 +22,7 @@
 #    include <cstddef>
 #    include <cstdint>
 #    include <functional>
+#    include <iostream>
 #    include <type_traits>
 #    include <utility>
 #    include <vector>
@@ -168,33 +169,35 @@ check_paths(std::size_t length, std::size_t segments, std::size_t shift, const s
 void
 test_fixed_paths(const sycl::queue& q, std::size_t min_width, std::size_t max_width)
 {
-#    if _ONEDPL_SYCL2020_VEC_LOAD_BROKEN
-    constexpr bool vectors = false;
-#    else
-    constexpr bool vectors = true;
-#    endif
     if (min_width >= 4)
     {
-        check_paths(4, 17, 0, {vectors ? path::vector_lane : path::lane}, "aligned lane");
+        check_paths(4, 17, 0, {path::vector_lane}, "aligned lane");
         check_paths(4, 17, 1, {path::lane}, "shifted lane");
     }
+    else
+        std::cout << "Skipping lane cases: minimum sub-group width is " << min_width << '\n';
 
     const std::size_t pair_threshold = 4 * oneapi::dpl::__internal::__device_hw_threads(q);
     // 512 segments of length 128 fit the small-input limit. Some GPUs pair even the smallest eligible batch.
     if (min_width < 128 && pair_threshold > 512)
     {
-        check_paths(128, 512, 0, {vectors ? path::vector_single : path::single}, "aligned single sub-group");
+        check_paths(128, 512, 0, {path::vector_single}, "aligned single sub-group");
         check_paths(128, 512, 1, {path::single}, "shifted single sub-group");
     }
+    else
+        std::cout << "Skipping single sub-group cases: minimum width is " << min_width
+                  << ", pairing threshold is " << pair_threshold << '\n';
     if (max_width < 128)
     {
         const std::size_t even_count = std::max<std::size_t>(1024, pair_threshold);
-        const path aligned = vectors ? path::vector_paired : path::paired;
+        constexpr path aligned = path::vector_paired;
         check_paths(256, even_count + 1, 0, {aligned}, "aligned paired sub-group");
         check_paths(256, even_count + 1, 1, {path::paired}, "shifted paired sub-group");
         check_paths(256, even_count, 0, {aligned}, "aligned pair with singleton second segment", /*cut=*/255);
         check_paths(256, even_count, 1, {path::paired}, "shifted pair with singleton second segment", /*cut=*/255);
     }
+    else
+        std::cout << "Skipping paired sub-group cases: maximum width is " << max_width << '\n';
 
     // At cap + 1 only the first segment exceeds the cap; the truncated second segment still fits.
     check_paths(2048, 2, 0, {path::work_group}, "work-group at cap");
