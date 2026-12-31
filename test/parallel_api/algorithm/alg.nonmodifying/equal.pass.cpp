@@ -156,7 +156,7 @@ test_size(std::size_t n, Sequence<T>& in, Sequence<T>& inCopy, Compare comp)
     inCopy[0] = original;
 
     // A single difference in the last element
-    if (n > 0)
+    if (n > 1)
     {
         original = inCopy[n - 1];
         inCopy[n - 1] = !original;
