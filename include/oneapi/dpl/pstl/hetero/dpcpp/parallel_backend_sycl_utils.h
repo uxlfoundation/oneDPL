@@ -133,6 +133,12 @@ struct __device_compute_units
     }
 };
 
+inline std::size_t
+__device_hw_threads(const sycl::queue& __q)
+{
+    return __device_compute_units(__q).__hw_threads(__q);
+}
+
 inline bool
 __supports_sub_group_size(const sycl::queue& __q, std::size_t __target_size)
 {

@@ -337,8 +337,11 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
         const bool __is_gpu = __device.is_gpu();
 
         using _CustomName = oneapi::dpl::__internal::__policy_kernel_name<_ExecutionPolicy>;
-        if (__is_gpu && __try_reduce_on_gpu<_CustomName>(__q, __input, __offsets, __result, __input_size,
-                                                         __num_segments, __init, __binary_op))
+        if (__is_gpu && __try_reduce_on_gpu<_Acc, _InRange, _BinaryOperation>(
+                            __q, __input_size, __num_segments, [&](auto __sizes, auto __n, auto __m) {
+                                __reduce_on_gpu<_CustomName>(__q, __sizes, __input, __offsets, __result, __n, __m,
+                                                             __init, __binary_op);
+                            }))
             return;
 
         _Size __short_segment_max = _Size(_ChunkTuning::__short_segment_max(__is_gpu));
@@ -373,45 +376,6 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
     }
 
   private:
-    // GPU paths require compatible arithmetic types and at least one supported sub-group size.
-    template <typename _CustomName, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size,
-              typename _BinaryOperation>
-    static bool
-    __try_reduce_on_gpu(sycl::queue& __q, _InRange& __input, _OffsetRange& __offsets, _OutRange& __result,
-                        const _Size __input_size, const _Size __num_segments, const _Acc& __init,
-                        _BinaryOperation __binary_op)
-    {
-        if constexpr (__can_use_gpu_v<_Acc, oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>,
-                                      _BinaryOperation>)
-        {
-            const __segmented_reduce_sub_group_sizes __sub_group_sizes =
-                oneapi::dpl::__internal::__min_max_sub_group_size(__q);
-            const std::uint32_t __max_sub_group_size = __sub_group_sizes.second;
-            if (__max_sub_group_size != 0)
-            {
-                // Prefer 32-bit indices to avoid emulated 64-bit arithmetic. Leave room for sums of two sizes.
-                using _Index32 = std::int32_t;
-                if constexpr (sizeof(_Size) > sizeof(_Index32))
-                {
-                    constexpr _Size __index32_max = std::numeric_limits<_Index32>::max() / 2;
-                    if (__input_size <= __index32_max && __num_segments <= __index32_max)
-                    {
-                        __reduce_on_gpu<_CustomName>(__q, __sub_group_sizes, __input, __offsets, __result,
-                                                     _Index32(__input_size), _Index32(__num_segments), __init,
-                                                     __binary_op);
-                        return true;
-                    }
-                }
-
-                __reduce_on_gpu<_CustomName>(__q, __sub_group_sizes, __input, __offsets, __result, __input_size,
-                                             __num_segments, __init, __binary_op);
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     // Try one lane, sub-group or work-group per segment. The flat path instead partitions the input by position.
     template <typename _CustomName, typename _InRange, typename _OffsetRange, typename _OutRange, typename _Index,
               typename _BinaryOperation>
@@ -454,7 +418,8 @@ struct __parallel_reduce_by_segment_offsets : private __segmented_reduce_base
 
             if (__segmented_reduce_work_group_submitter<_Acc, _WorkGroupKernelName, _WorkGroupCappedKernelName,
                                                         _BinaryOperation, _WorkGroupTuning>{__init, __binary_op}(
-                    __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments))
+                    __q, __sub_group_sizes, __input, __offsets, __result, __input_size, __num_segments,
+                    /*__longest_length=*/__input_size))
                 return;
         }
 

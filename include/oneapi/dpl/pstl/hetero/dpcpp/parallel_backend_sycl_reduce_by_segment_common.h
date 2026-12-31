@@ -37,7 +37,7 @@ namespace dpl
 namespace __par_backend_hetero
 {
 
-// Shared reduction kernels and tuning for offset-defined segments.
+// Shared reduction kernels and tuning for offset-defined and fixed-length segments.
 
 // Atomic updates use device scratch space because host USM may not support atomics.
 // Plain stores update the result directly, avoiding device commands to clear and read host USM.
@@ -331,6 +331,9 @@ class __segmented_reduce_flat_tuning
     static constexpr std::size_t __piece_store_input_size_max = std::size_t(1) << 24;
 
   public:
+    // Only the fixed layout locates segments arithmetically and excludes empty segments from the flat pass.
+    static constexpr bool __fixed_length = false;
+
     static std::size_t
     __compute_max_work_group_size(const sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes)
     {
@@ -631,9 +634,10 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
                         __piece_parts<_Size> __parts(__num_segments);
 
                         // Even sub-groups with no input piece must write their share of empty segments.
-                        __write_empty_segments(__sg, __sg_size, __offsets, __result, __input_size, __num_segments,
-                                               __group_id * __work_group_size + __sg_base,
-                                               __num_work_groups * __work_group_size);
+                        if constexpr (!_Tuning::__fixed_length)
+                            __write_empty_segments(__sg, __sg_size, __offsets, __result, __input_size, __num_segments,
+                                                   __group_id * __work_group_size + __sg_base,
+                                                   __num_work_groups * __work_group_size);
                         if (__piece_begin < __piece_end)
                             __reduce_piece(__sg, __sg_size, __input, __offsets, __result, __input_size, __num_segments,
                                            __piece_begin, __piece_end, __parts);
@@ -977,7 +981,9 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     {
         // The last segment beginning before the piece, 0 for the first piece
         _Size __segment = 0;
-        if (__piece_begin != 0 && __num_segments > 1)
+        if constexpr (_Tuning::__fixed_length)
+            __segment = __piece_begin == 0 ? 0 : (__piece_begin - 1) / __offsets.__length;
+        else if (__piece_begin != 0 && __num_segments > 1)
             __segment = std::max<_Size>(0, __group_lower_bound<__segmented_reduce_known_sub_group_size()>(
                                                __sg, _Size{0}, __num_segments,
                                                [&](const _Size __i) -> bool {
@@ -1167,6 +1173,12 @@ class __segmented_reduce_work_group_tuning
     }
 
     static bool
+    __has_enough_guarded_segments(const std::size_t __num_segments)
+    {
+        return __num_segments >= __min_guarded_segments;
+    }
+
+    static bool
     __is_within_guarded_input_size(const std::size_t __input_size)
     {
         return __input_size <= __max_guarded_input_size;
@@ -1179,7 +1191,7 @@ class __segmented_reduce_work_group_tuning
         if (__is_small_input(__input_size))
             return __is_within_small_input_segment_limit(__num_segments);
 
-        if (!__is_within_guarded_input_size(__input_size) || __num_segments < __min_guarded_segments)
+        if (!__is_within_guarded_input_size(__input_size) || !__has_enough_guarded_segments(__num_segments))
             return false;
 
         const oneapi::dpl::__internal::__device_compute_units __compute_units(__q);
@@ -1234,10 +1246,10 @@ class __segmented_reduce_work_group_tuning
     // Limit the time spent on one segment to roughly the cost of the flat path.
     static constexpr std::size_t __max_guarded_segment_length = std::size_t(1) << 17;
 
-  private:
     // Up to this many elements, a work-group of a power of two about the average segment length
     static constexpr std::size_t __max_fitted_input_size = std::size_t(1) << 12;
 
+  private:
     // Larger work-groups help keep the GPU busy when there are few long segments per core.
     // For small inputs, some idle lanes are cheaper than extra iterations per lane.
     static constexpr std::size_t __large_work_group_size = 1024;
@@ -1261,8 +1273,9 @@ class __segmented_reduce_work_group_tuning
     }
 };
 
-// Omit the flag when the entire input fits under the cap. Otherwise the kernel skips and flags
-// oversized segments. Return false after completion if the caller must rerun on the flat path.
+// __longest_length bounds every segment. Use the input size if no tighter bound is known.
+// If the bound fits the cap, launch the kernel without a flag. Otherwise, the kernel skips segments
+// above the cap and sets a flag. In that case, return false so the flat path recomputes all results.
 template <typename _KernelName, typename _CappedKernelName>
 struct __segmented_reduce_per_segment_runner;
 
@@ -1302,14 +1315,14 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
 
     template <typename _Size, typename _MakeKernel>
     static bool
-    __run(sycl::queue& __q, const sycl::nd_range<1> __range, const _Size __input_size, const std::size_t __length_cap,
-          _MakeKernel __make_kernel)
+    __run(sycl::queue& __q, const sycl::nd_range<1> __range, const _Size __longest_length,
+          const std::size_t __length_cap, _MakeKernel __make_kernel)
     {
-        if (std::size_t(__input_size) <= __length_cap)
+        if (std::size_t(__longest_length) <= __length_cap)
         {
             __q.submit([&](sycl::handler& __cgh) {
                    __cgh.parallel_for<_Name...>(
-                       __range, __make_kernel(__cgh, __length_guard<_Size, std::nullptr_t>{__input_size, nullptr}));
+                       __range, __make_kernel(__cgh, __length_guard<_Size, std::nullptr_t>{__longest_length, nullptr}));
                })
                 .wait_and_throw();
             return true;
@@ -1319,9 +1332,9 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
         __q.submit([&](sycl::handler& __cgh) {
                __cgh.depends_on(__flag.__zero_done);
                auto __flag_acc = __get_result_accessor(sycl::write_only, __flag, __cgh);
-               // The cap is below the input size here, so it fits in _Size
                __cgh.parallel_for<_CappedName...>(
                    __range,
+                   // The cap is smaller than __longest_length, so it fits in _Size.
                    __make_kernel(__cgh, __length_guard<_Size, decltype(__flag_acc)>{_Size(__length_cap), __flag_acc}));
            })
             .wait_and_throw();
@@ -1352,11 +1365,12 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
 
     using __segmented_reduce_submitter_base<_Acc, _BinaryOperation>::__segmented_reduce_submitter_base;
 
+    // Returns false if any segment exceeded the cap and was skipped.
     template <typename _InRange, typename _OffsetRange, typename _OutRange, typename _Size>
     bool
     operator()(sycl::queue& __q, const __segmented_reduce_sub_group_sizes __sub_group_sizes, _InRange&& __input,
-               _OffsetRange&& __offsets, _OutRange&& __result, const _Size __input_size,
-               const _Size __num_segments) const
+               _OffsetRange&& __offsets, _OutRange&& __result, const _Size __input_size, const _Size __num_segments,
+               const _Size __longest_length) const
     {
         const std::uint32_t __work_group_size =
             _Tuning::__work_group_size(__q, __sub_group_sizes, __input_size, __num_segments);
@@ -1369,7 +1383,7 @@ struct __segmented_reduce_work_group_submitter<_Acc, __internal::__optional_kern
 
         return __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<_Name...>,
                                                      __internal::__optional_kernel_name<_CappedName...>>::
-            __run(__q, __range, __input_size, __length_cap, [&](sycl::handler& __cgh, auto __guard) {
+            __run(__q, __range, __longest_length, __length_cap, [&](sycl::handler& __cgh, auto __guard) {
                 oneapi::dpl::__ranges::__require_access(__cgh, __input, __offsets, __result);
                 __dpl_sycl::__local_accessor<__local_slot> __loc_slots_acc(sycl::range<1>(__max_partials), __cgh);
 
@@ -1485,14 +1499,21 @@ class __segmented_reduce_sub_group_tuning
 
   public:
     static bool
+    __has_enough_segments(const bool __small_input, const std::size_t __num_segments)
+    {
+        return __num_segments >= (__small_input ? __min_segments : __min_guarded_segments);
+    }
+
+    static bool
     __applies(const std::size_t __input_size, const std::size_t __num_segments)
     {
-        if (__segmented_reduce_work_group_tuning::__is_small_input(__input_size))
-            return __num_segments >= __min_segments &&
-                   __segmented_reduce_work_group_tuning::__is_within_small_input_segment_limit(__num_segments);
+        const bool __small_input = __segmented_reduce_work_group_tuning::__is_small_input(__input_size);
+        if (!__has_enough_segments(__small_input, __num_segments))
+            return false;
+        if (__small_input)
+            return __segmented_reduce_work_group_tuning::__is_within_small_input_segment_limit(__num_segments);
 
         return __segmented_reduce_work_group_tuning::__is_within_guarded_input_size(__input_size) &&
-               __num_segments >= __min_guarded_segments &&
                __input_size >= __min_guarded_average_length * __num_segments &&
                __input_size <= __max_guarded_average_length * __num_segments;
     }
@@ -1519,11 +1540,12 @@ class __segmented_reduce_chunk_wrapper;
 template <typename _Name>
 class __segmented_reduce_combine_wrapper;
 
-// An empty input makes every segment empty.
+// Fill all results with __init for empty input or zero segment length, or just the trailing results
+// for fixed-length segments that start at or beyond the end of the input.
 template <typename _BackendTag, typename _ExecutionPolicy, typename _Range, typename _Size, typename _Acc>
 void
-__parallel_reduce_by_segment_offsets_fill(_BackendTag, _ExecutionPolicy&& __exec, _Range&& __result,
-                                          const _Size __num_segments, const _Acc& __init)
+__parallel_reduce_by_segment_fill(_BackendTag, _ExecutionPolicy&& __exec, _Range&& __result, const _Size __num_segments,
+                                  const _Acc& __init)
 {
     using _Fill = oneapi::dpl::__internal::__brick_fill<oneapi::dpl::__internal::__hetero_tag<_BackendTag>, _Acc>;
 
@@ -1579,6 +1601,29 @@ class __segmented_reduce_base
                                                      std::logical_or, sycl::logical_or>::value ||
          std::is_same_v<_BinaryOperation, oneapi::dpl::minimum<_Acc>> ||
          std::is_same_v<_BinaryOperation, oneapi::dpl::maximum<_Acc>>);
+
+    template <typename _Acc, typename _InRange, typename _BinaryOperation, typename _Size, typename _Submit>
+    static bool
+    __try_reduce_on_gpu(sycl::queue& __q, _Size __input_size, _Size __num_segments, _Submit __submit)
+    {
+        using _Input = oneapi::dpl::__internal::__value_t<std::decay_t<_InRange>>;
+        if constexpr (__can_use_gpu_v<_Acc, _Input, _BinaryOperation>)
+        {
+            const auto __sizes = oneapi::dpl::__internal::__min_max_sub_group_size(__q);
+            if (__sizes.second == 0)
+                return false;
+
+            // Leave room for sums of two indices. Empty segments can outnumber input elements.
+            using _Index32 = std::int32_t;
+            constexpr auto __limit = std::numeric_limits<_Index32>::max() / 2;
+            if (sizeof(_Size) > sizeof(_Index32) && __input_size <= __limit && __num_segments <= __limit)
+                __submit(__sizes, _Index32(__input_size), _Index32(__num_segments));
+            else
+                __submit(__sizes, __input_size, __num_segments);
+            return true;
+        }
+        return false;
+    }
 
     // Reduces segments longer than __short_segment_max in chunks.
     template <typename _BackendTag, typename _ExecutionPolicy, typename _InRange, typename _OffsetRange,
