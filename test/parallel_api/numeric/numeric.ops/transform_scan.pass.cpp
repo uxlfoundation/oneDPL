@@ -310,6 +310,66 @@ test_unary_op_input(Generator generator, UnaryOp unary_op)
     }
 }
 
+// An element that converts to std::int64_t with a loss: "+=" with a partial sum of std::int64_t would convert it,
+// while std::plus<> calls the operator below
+struct LossyElement
+{
+    std::int32_t price;
+    std::int32_t qty;
+    operator std::int64_t() const { return price; }
+};
+
+std::int64_t
+operator+(std::int64_t a, const LossyElement& b)
+{
+    return a + std::int64_t(b.price) * b.qty;
+}
+
+template <typename Policy, typename In, typename T, typename BinaryOp>
+void
+check_scans_with_element_type(Policy&& exec, const std::vector<In>& in, T init, BinaryOp binary_op)
+{
+    const auto unary_op = [](const In& x) { return x; };
+    const std::size_t n = in.size();
+
+    std::vector<T> expected_exclusive(n);
+    std::vector<T> expected_inclusive(n);
+    T sum = init;
+    for (std::size_t k = 0; k < n; ++k)
+    {
+        expected_exclusive[k] = sum;
+        sum = binary_op(sum, unary_op(in[k]));
+        expected_inclusive[k] = sum;
+    }
+
+    std::vector<T> out(n);
+    oneapi::dpl::transform_exclusive_scan(exec, in.begin(), in.end(), out.begin(), init, binary_op, unary_op);
+    EXPECT_EQ_N(expected_exclusive.begin(), out.begin(), n, "wrong result from transform_exclusive_scan with an element of another type");
+    oneapi::dpl::transform_inclusive_scan(exec, in.begin(), in.end(), out.begin(), binary_op, unary_op, init);
+    EXPECT_EQ_N(expected_inclusive.begin(), out.begin(), n, "wrong result from transform_inclusive_scan with an element of another type");
+}
+
+// The SIMD scan of "+" must not add an element with "+=" when the operation would convert it to the type of init
+// first (std::plus<T> with an element of another type), or when "+=" would convert it (std::plus<> with an element
+// of a class type)
+template <typename Policy>
+void
+test_scans_with_element_type(Policy&& exec)
+{
+    for (std::size_t n : {1, 2, 7, 64, 1000, 100000})
+    {
+        std::vector<double> values(n);
+        for (std::size_t k = 0; k < n; ++k)
+            values[k] = double(k % 4) * 0.25 - 0.375;
+        check_scans_with_element_type(exec, values, std::int32_t{1}, std::plus<std::int32_t>());
+
+        std::vector<LossyElement> items(n);
+        for (std::size_t k = 0; k < n; ++k)
+            items[k] = LossyElement{std::int32_t(k % 7 + 1), std::int32_t(k % 3 + 2)};
+        check_scans_with_element_type(exec, items, std::int64_t{5}, std::plus<>());
+    }
+}
+
 int
 main()
 {
@@ -326,6 +386,9 @@ main()
     test_unary_op_input<15, InputItem>([](size_t k) { return InputItem{std::int32_t(k % 5), std::int32_t(k % 3 + 1)}; },
                                        [](const InputItem& i) { return i.price * i.qty; });
 #endif
+
+    test_scans_with_element_type(oneapi::dpl::execution::seq);
+    test_scans_with_element_type(oneapi::dpl::execution::unseq);
 
     return done();
 }

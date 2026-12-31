@@ -446,87 +446,81 @@ using is_arithmetic_plus = ::std::integral_constant<bool, ::std::is_arithmetic_v
 template <typename _Tp, typename _BinaryOperation>
 inline constexpr bool is_arithmetic_plus_v = is_arithmetic_plus<_Tp, _BinaryOperation>::value;
 
-template <typename _DifferenceType, typename _Tp, typename _BinaryOperation, typename _UnaryOperation>
-::std::enable_if_t<is_arithmetic_plus_v<_Tp, _BinaryOperation> && std::is_copy_constructible_v<_Tp>, _Tp>
-__simd_transform_reduce(_DifferenceType __n, _Tp __init, _BinaryOperation, _UnaryOperation __f) noexcept
-{
-    _ONEDPL_PRAGMA_SIMD_REDUCTION(+ : __init)
-    for (_DifferenceType __i = 0; __i < __n; ++__i)
-        __init += __f(__i);
-    return __init;
-}
-
+// "+" on an arithmetic _Tp reduces with "+=", the other operations with the operation
 template <typename _Size, typename _Tp, typename _BinaryOperation, typename _UnaryOperation>
-::std::enable_if_t<!is_arithmetic_plus_v<_Tp, _BinaryOperation>, _Tp>
+_Tp
 __simd_transform_reduce(_Size __n, _Tp __init, _BinaryOperation __binary_op, _UnaryOperation __f) noexcept
 {
-    const _Size __block_size = __lane_size / sizeof(_Tp);
-    if (__n > 2 * __block_size && __block_size > 1)
+    if constexpr (is_arithmetic_plus_v<_Tp, _BinaryOperation>)
     {
-        alignas(__lane_size) char __lane_[__lane_size];
-        _Tp* __lane = reinterpret_cast<_Tp*>(__lane_);
-
-        // initializer
-        _ONEDPL_PRAGMA_SIMD
-        for (_Size __i = 0; __i < __block_size; ++__i)
-        {
-            ::new (__lane + __i) _Tp(__binary_op(__f(__i), __f(__block_size + __i)));
-        }
-        // main loop
-        _Size __i = 2 * __block_size;
-        const _Size last_iteration = __block_size * (__n / __block_size);
-        for (; __i < last_iteration; __i += __block_size)
-        {
-            _ONEDPL_PRAGMA_SIMD
-            for (_Size __j = 0; __j < __block_size; ++__j)
-            {
-                __lane[__j] = __binary_op(__lane[__j], __f(__i + __j));
-            }
-        }
-        // remainder
-        _ONEDPL_PRAGMA_SIMD
-        for (_Size __j = 0; __j < __n - last_iteration; ++__j)
-        {
-            __lane[__j] = __binary_op(__lane[__j], __f(last_iteration + __j));
-        }
-        // combiner
-        for (_Size __i = 0; __i < __block_size; ++__i)
-        {
-            __init = __binary_op(std::move(__init), __lane[__i]);
-        }
-        // destroyer
-        _ONEDPL_PRAGMA_SIMD
-        for (_Size __i = 0; __i < __block_size; ++__i)
-        {
-            __lane[__i].~_Tp();
-        }
+        _ONEDPL_PRAGMA_SIMD_REDUCTION(+ : __init)
+        for (_Size __i = 0; __i < __n; ++__i)
+            __init += __f(__i);
+        return __init;
     }
     else
     {
-        for (_Size __i = 0; __i < __n; ++__i)
+        const _Size __block_size = __lane_size / sizeof(_Tp);
+        if (__n > 2 * __block_size && __block_size > 1)
         {
-            __init = __binary_op(std::move(__init), __f(__i));
+            alignas(__lane_size) char __lane_[__lane_size];
+            _Tp* __lane = reinterpret_cast<_Tp*>(__lane_);
+
+            // initializer
+            _ONEDPL_PRAGMA_SIMD
+            for (_Size __i = 0; __i < __block_size; ++__i)
+            {
+                ::new (__lane + __i) _Tp(__binary_op(__f(__i), __f(__block_size + __i)));
+            }
+            // main loop
+            _Size __i = 2 * __block_size;
+            const _Size last_iteration = __block_size * (__n / __block_size);
+            for (; __i < last_iteration; __i += __block_size)
+            {
+                _ONEDPL_PRAGMA_SIMD
+                for (_Size __j = 0; __j < __block_size; ++__j)
+                {
+                    __lane[__j] = __binary_op(__lane[__j], __f(__i + __j));
+                }
+            }
+            // remainder
+            _ONEDPL_PRAGMA_SIMD
+            for (_Size __j = 0; __j < __n - last_iteration; ++__j)
+            {
+                __lane[__j] = __binary_op(__lane[__j], __f(last_iteration + __j));
+            }
+            // combiner
+            for (_Size __i = 0; __i < __block_size; ++__i)
+            {
+                __init = __binary_op(std::move(__init), __lane[__i]);
+            }
+            // destroyer
+            _ONEDPL_PRAGMA_SIMD
+            for (_Size __i = 0; __i < __block_size; ++__i)
+            {
+                __lane[__i].~_Tp();
+            }
         }
+        else
+        {
+            for (_Size __i = 0; __i < __n; ++__i)
+            {
+                __init = __binary_op(std::move(__init), __f(__i));
+            }
+        }
+        return std::move(__init);
     }
-    return std::move(__init);
 }
 
-// Exclusive scan for "+" and arithmetic types
-template <class _InputIterator, class _Size, class _OutputIterator, class _UnaryOperation, class _Tp,
-          class _BinaryOperation>
-::std::enable_if_t<is_arithmetic_plus_v<_Tp, _BinaryOperation>, ::std::pair<_OutputIterator, _Tp>>
-__simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
-            _BinaryOperation, /*Inclusive*/ ::std::false_type)
-{
-    _ONEDPL_PRAGMA_SIMD_SCAN(+ : __init)
-    for (_Size __i = 0; __i < __n; ++__i)
-    {
-        __result[__i] = __init;
-        _ONEDPL_PRAGMA_SIMD_EXCLUSIVE_SCAN(__init)
-        __init += __unary_op(__first[__i]);
-    }
-    return ::std::make_pair(__result + __n, __init);
-}
+// The scan of "+" adds an element to an arithmetic _Tp with "+=". It is the operation only if the element is a _Tp
+// for std::plus<_Tp>, which would convert an element of another type to _Tp first, or arithmetic for std::plus<>, for
+// which "+=" would convert an element of a class type; otherwise the scan calls the operation
+template <typename _Tp, typename _BinaryOperation, typename _UnaryOperation, typename _InputIterator,
+          typename _Element = std::decay_t<
+              std::invoke_result_t<_UnaryOperation&, typename std::iterator_traits<_InputIterator>::reference>>>
+inline constexpr bool __is_simd_scan_plus_v =
+    std::is_arithmetic_v<_Tp> && ((std::is_same_v<_BinaryOperation, std::plus<_Tp>> && std::is_same_v<_Element, _Tp>) ||
+                                  (std::is_same_v<_BinaryOperation, std::plus<>> && std::is_arithmetic_v<_Element>));
 
 // As soon as we cannot call __binary_op in "combiner" we create a wrapper over _Tp to encapsulate __binary_op
 template <typename _Tp, typename _BinaryOp>
@@ -555,67 +549,78 @@ struct _Combiner
     }
 };
 
-// Exclusive scan for other binary operations and types
+// Exclusive scan: "+=" for "+" on arithmetic types, see __is_simd_scan_plus_v, and the operation otherwise
 template <class _InputIterator, class _Size, class _OutputIterator, class _UnaryOperation, class _Tp,
           class _BinaryOperation>
-::std::enable_if_t<!is_arithmetic_plus_v<_Tp, _BinaryOperation>, ::std::pair<_OutputIterator, _Tp>>
+std::pair<_OutputIterator, _Tp>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
-            _BinaryOperation __binary_op, /*Inclusive*/ ::std::false_type)
+            _BinaryOperation __binary_op, /*Inclusive*/ std::false_type)
 {
-    using _CombinerType = _Combiner<_Tp, _BinaryOperation>;
-    _CombinerType __init_{__init, &__binary_op};
-
-    _ONEDPL_PRAGMA_DECLARE_REDUCTION(__bin_op, _CombinerType)
-
-    _ONEDPL_PRAGMA_SIMD_SCAN(__bin_op : __init_)
-    for (_Size __i = 0; __i < __n; ++__i)
+    if constexpr (__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>)
     {
-        __result[__i] = __init_.__value;
-        _ONEDPL_PRAGMA_SIMD_EXCLUSIVE_SCAN(__init_)
-        _ONEDPL_PRAGMA_FORCEINLINE
-        __init_.__value = __binary_op(__init_.__value, __unary_op(__first[__i]));
+        _ONEDPL_PRAGMA_SIMD_SCAN(+ : __init)
+        for (_Size __i = 0; __i < __n; ++__i)
+        {
+            __result[__i] = __init;
+            _ONEDPL_PRAGMA_SIMD_EXCLUSIVE_SCAN(__init)
+            __init += __unary_op(__first[__i]);
+        }
+        return std::make_pair(__result + __n, __init);
     }
-    return ::std::make_pair(__result + __n, __init_.__value);
+    else
+    {
+        using _CombinerType = _Combiner<_Tp, _BinaryOperation>;
+        _CombinerType __init_{__init, &__binary_op};
+
+        _ONEDPL_PRAGMA_DECLARE_REDUCTION(__bin_op, _CombinerType)
+
+        _ONEDPL_PRAGMA_SIMD_SCAN(__bin_op : __init_)
+        for (_Size __i = 0; __i < __n; ++__i)
+        {
+            __result[__i] = __init_.__value;
+            _ONEDPL_PRAGMA_SIMD_EXCLUSIVE_SCAN(__init_)
+            _ONEDPL_PRAGMA_FORCEINLINE
+            __init_.__value = __binary_op(__init_.__value, __unary_op(__first[__i]));
+        }
+        return std::make_pair(__result + __n, __init_.__value);
+    }
 }
 
-// Inclusive scan for "+" and arithmetic types
+// Inclusive scan: "+=" for "+" on arithmetic types, see __is_simd_scan_plus_v, and the operation otherwise
 template <class _InputIterator, class _Size, class _OutputIterator, class _UnaryOperation, class _Tp,
           class _BinaryOperation>
-::std::enable_if_t<is_arithmetic_plus_v<_Tp, _BinaryOperation>, ::std::pair<_OutputIterator, _Tp>>
+std::pair<_OutputIterator, _Tp>
 __simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
-            _BinaryOperation, /*Inclusive*/ ::std::true_type)
+            _BinaryOperation __binary_op, /*Inclusive*/ std::true_type)
 {
-    _ONEDPL_PRAGMA_SIMD_SCAN(+ : __init)
-    for (_Size __i = 0; __i < __n; ++__i)
+    if constexpr (__is_simd_scan_plus_v<_Tp, _BinaryOperation, _UnaryOperation, _InputIterator>)
     {
-        __init += __unary_op(__first[__i]);
-        _ONEDPL_PRAGMA_SIMD_INCLUSIVE_SCAN(__init)
-        __result[__i] = __init;
+        _ONEDPL_PRAGMA_SIMD_SCAN(+ : __init)
+        for (_Size __i = 0; __i < __n; ++__i)
+        {
+            __init += __unary_op(__first[__i]);
+            _ONEDPL_PRAGMA_SIMD_INCLUSIVE_SCAN(__init)
+            __result[__i] = __init;
+        }
+        return std::make_pair(__result + __n, __init);
     }
-    return ::std::make_pair(__result + __n, __init);
-}
-
-// Inclusive scan for other binary operations and types
-template <class _InputIterator, class _Size, class _OutputIterator, class _UnaryOperation, class _Tp,
-          class _BinaryOperation>
-::std::enable_if_t<!is_arithmetic_plus_v<_Tp, _BinaryOperation>, ::std::pair<_OutputIterator, _Tp>>
-__simd_scan(_InputIterator __first, _Size __n, _OutputIterator __result, _UnaryOperation __unary_op, _Tp __init,
-            _BinaryOperation __binary_op, ::std::true_type)
-{
-    using _CombinerType = _Combiner<_Tp, _BinaryOperation>;
-    _CombinerType __init_{__init, &__binary_op};
-
-    _ONEDPL_PRAGMA_DECLARE_REDUCTION(__bin_op, _CombinerType)
-
-    _ONEDPL_PRAGMA_SIMD_SCAN(__bin_op : __init_)
-    for (_Size __i = 0; __i < __n; ++__i)
+    else
     {
-        _ONEDPL_PRAGMA_FORCEINLINE
-        __init_.__value = __binary_op(__init_.__value, __unary_op(__first[__i]));
-        _ONEDPL_PRAGMA_SIMD_INCLUSIVE_SCAN(__init_)
-        __result[__i] = __init_.__value;
+        using _CombinerType = _Combiner<_Tp, _BinaryOperation>;
+        _CombinerType __init_{__init, &__binary_op};
+
+        _ONEDPL_PRAGMA_DECLARE_REDUCTION(__bin_op, _CombinerType)
+
+        _ONEDPL_PRAGMA_SIMD_SCAN(__bin_op : __init_)
+        for (_Size __i = 0; __i < __n; ++__i)
+        {
+            _ONEDPL_PRAGMA_FORCEINLINE
+            __init_.__value = __binary_op(__init_.__value, __unary_op(__first[__i]));
+            _ONEDPL_PRAGMA_SIMD_INCLUSIVE_SCAN(__init_)
+            __result[__i] = __init_.__value;
+        }
+        return std::make_pair(__result + __n, __init_.__value);
     }
-    return ::std::make_pair(__result + __n, __init_.__value);
 }
 
 template <typename _Iterator, typename _ValueType = typename std::iterator_traits<_Iterator>::value_type,
