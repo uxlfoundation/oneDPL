@@ -15,7 +15,7 @@
 #include <cstddef>     // std::size_t
 #include <cstdint>     // std::uint8_t, std::uint32_t, std::uintptr_t
 #include <cstring>     // std::memcpy
-#include <functional>  // std::invoke, std::less, std::plus
+#include <functional>  // std::less, std::plus, std::multiplies, bitwise and logical operations
 #include <limits>      // std::numeric_limits
 #include <tuple>       // std::get
 #include <type_traits> // std::conditional_t, std::enable_if_t, std::true_type, std::remove_*_t, std::is_*_v
