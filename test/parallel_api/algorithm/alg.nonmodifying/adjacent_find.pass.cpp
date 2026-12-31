@@ -68,8 +68,8 @@ test_adjacent_find_size(std::size_t n, const std::vector<std::size_t>& positions
     CustomPred<T> custom_pred;
     for (std::size_t e : positions)
     {
-        Sequence<T> in(n, [](std::int32_t v) -> T { return static_cast<T>(v); }); // fill 0...n
-        in[e] = in[e + 1] + 2;                                                    // make an adjacent pair
+        Sequence<T> in(n, [](std::int32_t v) -> T { return T(v); }); // fill 0...n
+        in[e] = in[e + 1] + 2;                                       // make an adjacent pair
 
         auto i = std::adjacent_find(in.cbegin(), in.cend(), custom_pred);
         EXPECT_TRUE(i == in.cbegin() + e, "std::adjacent_find returned wrong result");
@@ -87,7 +87,6 @@ template <typename T>
 void
 test_adjacent_find_by_type()
 {
-    CustomPred<T> custom_pred;
     for (std::size_t n : {2, 3, 500})
     {
         std::vector<std::size_t> positions;
@@ -101,6 +100,8 @@ test_adjacent_find_by_type()
     const std::size_t n = early_exit_test_big_n;
     test_adjacent_find_size<invoke_on_all_hetero_policies, T>(n + 1, {0, n / 2, n - 2, n - 1});
 #endif
+
+    CustomPred<T> custom_pred;
 
     //special cases: size=0, size=1;
     for (std::int32_t expect = 0; expect < 1; ++expect)
