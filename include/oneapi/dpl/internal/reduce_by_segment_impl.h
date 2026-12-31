@@ -266,8 +266,6 @@ reduce_by_segment_fixed_impl(_Tag, _Policy&&, _RandomAccessInputIt __first, _Ran
 {
     static_assert(__internal::__is_host_dispatch_tag_v<_Tag>);
 
-    using oneapi::dpl::__internal::__serial_accumulate;
-
     using _Acc = __internal::__reduction_accumulator_t<_BinaryOperation, _RandomAccessInputIt, _InitType>;
     using _Size = typename std::iterator_traits<_RandomAccessInputIt>::difference_type;
 
@@ -282,7 +280,7 @@ reduce_by_segment_fixed_impl(_Tag, _Policy&&, _RandomAccessInputIt __first, _Ran
     for (decltype(+__num_segments) __segment = 0; __segment < __num_segments; ++__segment)
     {
         const _Size __end = __begin + std::min(__length, __n - __begin);
-        *__this_segment = __serial_accumulate<_Acc>(__first, __begin, __end, __init, __binary_op);
+        *__this_segment = __internal::__serial_accumulate<_Acc>(__first, __begin, __end, __init, __binary_op);
         __begin = __end;
         ++__this_segment;
     }
