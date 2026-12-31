@@ -144,7 +144,7 @@ struct __evenly_divided_binhash_can_overflow : __evenly_divided_binhash_int_base
     using _Base = __evenly_divided_binhash_int_base<_T1, std::uint64_t>;
 
     bool __large_range; // offset * num_bins may not fit in 64 bits
-    // floor(num_bins * 2^128 / range) as its high and low words, used only for large ranges
+    // ceil(num_bins * 2^128 / range) as its high and low words, used only for large ranges
     std::uint64_t __frac;
     std::uint64_t __frac2;
 
@@ -169,6 +169,8 @@ struct __evenly_divided_binhash_can_overflow : __evenly_divided_binhash_int_base
                 __frac2 |= 1;
             }
         }
+        if (__rem != 0 && ++__frac2 == 0)
+            ++__frac;
     }
 
     // Valid for any range, but only needed for large ones
@@ -182,13 +184,11 @@ struct __evenly_divided_binhash_can_overflow : __evenly_divided_binhash_int_base
         if ((__value >= this->__minimum) && (__value < this->__maximum))
         {
             const std::uint64_t __offset = _Base::__unsigned_distance(this->__minimum, __value);
-            // The correct bin or the one below it, due to truncation of the fixed-point multiplication
+            // Rounding the fraction up adds less than offset / 2^128 to the scaled result. This is
+            // smaller than 1 / range, the smallest possible gap to the next integer. Take the top word
+            // of the product, including the carry from the middle word.
             const std::uint64_t __bin = __dpl_mul_hi_u64(__offset, __frac);
-            // 2^64 * (offset * num_bins / range - bin) is lo(offset * frac) + hi(offset * frac2) plus truncated terms
-            // in [0, 2). The bin steps up when that reaches 2^64, which as range < 2^64 happens exactly when the
-            // computed sum reaches 2^64 - 1, i.e. lo(offset * frac) >= ~hi(offset * frac2), since bitwise NOT
-            // is equivalent to subtracting from 2^64 - 1
-            ret = __bin + (__offset * __frac >= ~__dpl_mul_hi_u64(__offset, __frac2));
+            ret = __bin + (__offset * __frac > ~__dpl_mul_hi_u64(__offset, __frac2));
         }
         return ret;
     }
