@@ -584,21 +584,6 @@ struct __block_storage<void, __offset>
     __block_storage(const sycl::queue&, std::size_t) {}
 };
 
-// Zip the range with temporary storage unless the element type is void.
-template <typename _Range, typename _T, std::size_t __offset>
-auto
-__zip_with_block_storage(_Range&& __rng, __block_storage<_T, __offset>& __blockbuf)
-{
-    return oneapi::dpl::__ranges::make_zip_view(std::forward<_Range>(__rng), __blockbuf.__all_view());
-}
-
-template <typename _Range, std::size_t __offset>
-auto
-__zip_with_block_storage(_Range&& __rng, __block_storage<void, __offset>&)
-{
-    return std::forward<_Range>(__rng);
-}
-
 template <std::size_t _NScratch, typename... _ResultTypes>
 class __storage_holder
 {
