@@ -20,11 +20,13 @@
 
 #include <type_traits>
 #include <mutex>            // for std::once_flag
-#include <stdexcept>        // for std::logic_error
+#include <exception>
+#include <sstream>
 
 #include "iterator_utils.h"
 #include "oneapi/dpl/execution"
 #include "compile_only_checks.h"
+#include "utils_error.h"
 #include "utils_sycl_defs.h"
 
 #ifdef ONEDPL_USE_PREDEFINED_POLICIES
@@ -212,7 +214,11 @@ struct test_policy_container
     TestingPolicyType get()
     {
         if (__policy_new_returned)
-            throw std::logic_error("The second call of test_policy_container::get() function");
+        {
+            std::stringstream outstr;
+            outstr << "The second call of test_policy_container::get() function";
+            issue_error_message(outstr);
+        }
 
         __policy_new_returned = true;
 
