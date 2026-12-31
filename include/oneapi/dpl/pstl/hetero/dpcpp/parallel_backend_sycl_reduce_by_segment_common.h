@@ -1323,7 +1323,7 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
     template <typename _Size, typename _MakeKernel>
     static bool
     __run(sycl::queue& __q, const sycl::nd_range<1> __range, const _Size __longest_length,
-          const std::size_t __length_cap, const _MakeKernel __make_kernel)
+          const std::size_t __length_cap, _MakeKernel __make_kernel)
     {
         if (std::size_t(__longest_length) <= __length_cap)
         {
