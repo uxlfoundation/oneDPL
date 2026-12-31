@@ -1334,8 +1334,8 @@ __clamp_to_size_and_cast(_Tp __value, _Size __n)
     return static_cast<_ResultT>(std::min<_Common>(std::max<_Tp>(__value, 0), __n));
 }
 
-// A function object may return a reference to a temporary created by an argument conversion.
-// Call it directly so the temporary survives until the result is converted to _Result.
+// A functor such as maximum<int64_t> can return a reference to a converted int argument.
+// Call it directly: std::invoke would destroy the temporary before we copy the result into _Result.
 template <typename _Result, typename _BinaryOperation, typename _T1, typename _T2>
 _Result
 __invoke_binary_op(_BinaryOperation& __binary_op, _T1&& __a, _T2&& __b)

@@ -352,6 +352,7 @@ class __segmented_reduce_flat_tuning
     static bool
     __is_tiny_segment(const _Size __begin, const _Size __end, const _Size __piece_begin, const _Size __piece_end)
     {
+        // A reversed range has negative length and participates in the run as an empty segment.
         return __begin >= __piece_begin && __end <= __piece_end && __end - __begin <= _Size(__tiny_segment_max);
     }
 
@@ -700,9 +701,9 @@ struct __segmented_reduce_flat_submitter<_Acc, __internal::__optional_kernel_nam
     // A head continues a segment that started in an earlier piece.
     enum class __head_state_t : std::uint8_t
     {
-        __none = 0,      // no incoming segment
-        __ends_in_piece, // the segment ends in the piece
-        __continues_past_piece
+        __none = 0,            // no incoming segment
+        __ends_in_piece,       // the segment ends in the piece
+        __continues_past_piece // the next piece must extend the partial result
     };
 
     // Cache the segment end so the second kernel need not read offsets. Index __num_segments means no tail.
@@ -1284,7 +1285,7 @@ struct __segmented_reduce_per_segment_runner<__internal::__optional_kernel_name<
     template <typename _Size, typename _FlagAccessor>
     struct __length_guard
     {
-        _Size __length_cap;
+        _Size __length_cap = {};
         _FlagAccessor __flag_acc;
 
         bool
@@ -1611,9 +1612,11 @@ class __segmented_reduce_base
             __chunk_count<_Size>{__input_size, __chunk_size, __short_segment_max},
             unseq_backend::__no_init_value<_Size>{}, std::plus<_Size>{}, /*_Inclusive=*/std::true_type{});
 
-        // With ordered offsets, each long segment adds at most one partial beyond its full chunks.
+        // With ordered offsets, long segments are disjoint and each consumes more than __short_segment_max
+        // elements. A zero threshold disables the short pass, so only the segment count bounds their number.
         const _Size __max_long_segments =
             __short_segment_max == 0 ? __num_segments : std::min(__num_segments, __input_size / __short_segment_max);
+        // Each long segment adds at most one partial beyond its full chunks.
         const _Size __max_chunks = __input_size / __chunk_size + __max_long_segments + 1;
         __block_storage<_Acc, 0> __chunk_partials(__q, __max_chunks);
 
